@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612172205
+// @version      5.59.202612172213
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -551,6 +551,14 @@ if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySel
         // Kaç gün önce alındı (takvim günü farkı).
         const t0=new Date();t0.setHours(0,0,0,0);
         const days=m?Math.round((t0-new Date(+m[3],+m[2]-1,+m[1]))/864e5):NaN;
+        // Stok kaydı (localStorage, kalıcı): seri → ilk/son görülme; güncel liste her taramada üstüne yazılır, çıkanlar listeden düşer, kayıt silinmez.
+        const sv=ser&&ser.textContent.trim();
+        if(sv){(window.__tsStokNow||(window.__tsStokNow={}))[sv]={ad:String((row.querySelector('[data-ts-role=code]')||{}).textContent||'').trim().slice(0,60),tarih:m?m[0]:'',durum:['saglam','supheli','arizali'].find(s=>states.has(s))||''};
+          clearTimeout(window.__tsStokT);window.__tsStokT=setTimeout(()=>{try{const now=window.__tsStokNow||{};window.__tsStokNow={};const ks=Object.keys(now);if(!ks.length)return;
+            const K='ts-stok-kayit',G='ts-stok-guncel',t=Date.now(),kay=JSON.parse(localStorage.getItem(K)||'{}')||{},eski=JSON.parse(localStorage.getItem(G)||'[]')||[];
+            ks.forEach(s=>{const r=kay[s]||{ilk:t};Object.assign(r,now[s],{son:t});delete r.cikis;kay[s]=r;});
+            if(ks.length>=eski.length*0.5)eski.forEach(s=>{if(!now[s]&&kay[s]&&!kay[s].cikis)kay[s].cikis=t;});
+            localStorage.setItem(K,JSON.stringify(kay));if(ks.length>=eski.length*0.5)localStorage.setItem(G,JSON.stringify(ks));}catch(e){}},1500);}
         if(states.has('supheli')&&days===1)states.add('dun');
         if(states.has('supheli')&&days>=2)states.add('eski');
         const nc=row.querySelector('[data-ts-role=name]')||row.querySelector('[data-ts-role=code]');
