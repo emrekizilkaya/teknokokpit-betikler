@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612172149
+// @version      5.59.202612172154
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -3734,6 +3734,8 @@ html[data-ts-theme=light] #ts-gk-list .m,html[data-ts-theme=light] #ts-gk-list .
       recs.push({no,f});
     });
     const s=recs.map(r=>r.no).join(',');
+    // Teknoser'de "Bugün" listelenen işler Benim listem'e de eklenir (normal akışta kapatılanlar kaybolmasın).
+    try{if(recs.length&&sessionStorage.getItem('ts-gk-day')==='0'&&window.tsRememberClosed){const mm=JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')||{};recs.forEach(r=>{if(mm[r.no]||mm[r.no.replace(/^0+/,'')])return;const nm=(r.f.find(p=>/isyeri|musteri|unvan|firma/.test(fold(p[0])))||r.f.find(p=>/[a-zçğıöşü]{3}/i.test(p[1])&&!/^\d/.test(p[1]))||['',''])[1];window.tsRememberClosed(r.no,nm,'teknoser');});}}catch(e){}
     grids.forEach(t=>t.setAttribute('data-ts-gk-site',''));
     const sb=dateFields()[0];const st=sb&&sb.input&&sb.input.closest('table');if(st)st.setAttribute('data-ts-gk-site','search');
     let list=document.getElementById('ts-gk-list');
@@ -3921,7 +3923,7 @@ html[data-ts-theme=light] #ts-gk-list .m,html[data-ts-theme=light] #ts-gk-list .
       var k=kind(r);if(k)tag(k==='sorunlu'?'Sorunlu':'Başarılı',k==='sorunlu'?'#dc2626':'#16a34a');
       if(r.printed)tag('Yazdırıldı',light?'#1d4ed8':'#93c5fd');
       uploaded(no)?tag('Servis formu yüklendi','#16a34a'):tag('Servis formu yüklenmedi',light?'#b45309':'#fbbf24');
-      if(r.src!=='kapat')tag('Listeden kayboldu',C.mut);
+      if(r.src==='kayboldu')tag('Listeden kayboldu',C.mut);if(r.src==='teknoser')tag('Teknoser kaydı',C.mut);
       if(r.durum)info.title=r.durum;
       info.append(tags);
       var a=el('a','flex:none;display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:#16a34a;color:#fff;-webkit-text-fill-color:#fff;font:800 14px system-ui;text-decoration:none;white-space:nowrap','🖨 Yazdır');
