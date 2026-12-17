@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612172157
+// @version      5.59.202612172159
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -3660,7 +3660,7 @@ html[data-ts-theme=light] #ts-gk-load .s{color:#4d6b60}
 html,body,form{overflow:auto!important;height:auto!important;max-height:none!important;touch-action:auto!important;-webkit-overflow-scrolling:touch}
 body{position:static!important;pointer-events:auto!important}
 [data-ts-gk-site=""]{display:none!important}
-html.ts-gk-mine [data-ts-gk-site],html.ts-gk-mine #ts-gk-list,html.ts-gk-mine #ts-gk-bar .days{display:none!important}
+html.ts-gk-mine [data-ts-gk-hide],html.ts-gk-mine [data-ts-gk-site],html.ts-gk-mine #ts-gk-list,html.ts-gk-mine #ts-gk-bar .days{display:none!important}
 #ts-gk-list{display:flex;flex-direction:column;gap:10px;margin:10px 8px 90px}
 #ts-gk-list .cnt{font:800 13px system-ui;color:#9fc3b8;margin:0 4px}
 #ts-gk-list .card{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:12px;border-radius:14px;background:#1d282e;border:1px solid #36484a;color:#eaf5f1;-webkit-text-fill-color:currentColor;text-decoration:none}
@@ -3760,6 +3760,12 @@ html[data-ts-theme=light] #ts-gk-list .m,html[data-ts-theme=light] #ts-gk-list .
       a.append(t,m,d,b);list.append(a);
     });
   }
+  function hideRest(on){
+    document.querySelectorAll('[data-ts-gk-hide]').forEach(e=>e.removeAttribute('data-ts-gk-hide'));if(!on)return;
+    const KEEP='#ts-gk-bar,#ts-gk-mine-host,header,nav,.navbar,#tdk-topnav';
+    const prune=el=>{for(const s of el.children){if(s.matches(KEEP+',script,style,link,noscript'))continue;const cs=getComputedStyle(s);if(cs.position==='fixed'||cs.position==='sticky'||cs.display==='none')continue;if(s.querySelector(KEEP))prune(s);else s.setAttribute('data-ts-gk-hide','');}};
+    prune(document.body);
+  }
   function tab(v,auto){
     // Teknoser sekmesi kendiliğinden listelemez: Bugün / Dün / Tarih ile yüklenir.
     markSearch();
@@ -3771,6 +3777,7 @@ html[data-ts-theme=light] #ts-gk-list .m,html[data-ts-theme=light] #ts-gk-list .
       if(!host){host=document.createElement('section');host.id='ts-gk-mine-host';document.getElementById('ts-gk-bar').after(host);}
       host.replaceChildren();const h=host;setTimeout(()=>{if(window.tsShowClosedMine&&h.isConnected)window.tsShowClosedMine(h);},0);
     }else if(host)host.remove();
+    hideRest(mine);
     try{sessionStorage.setItem('ts-gk-tab',v);}catch(e){}
   }
   function run(){bar();autoToday();menuSearch();rows();}
@@ -3779,7 +3786,7 @@ html[data-ts-theme=light] #ts-gk-list .m,html[data-ts-theme=light] #ts-gk-list .
   // AJAX ile listelenirse ölçüm isteğin bitişinde.
   const hook=()=>{try{const m=window.Sys&&Sys.WebForms&&Sys.WebForms.PageRequestManager.getInstance();if(m&&!m.__tsGk){m.__tsGk=1;m.add_endRequest(()=>{finishMeasure();autoDone=true;rows();bar();});}}catch(e){}};
   window.addEventListener('load',hook,{once:true});hook();
-  let q=0;new MutationObserver(()=>{if(q)return;q=1;requestAnimationFrame(()=>{q=0;rows();bar();});}).observe(document.documentElement,{childList:true,subtree:true});
+  let q=0;new MutationObserver(()=>{if(q)return;q=1;requestAnimationFrame(()=>{q=0;rows();bar();if(document.documentElement.classList.contains('ts-gk-mine'))hideRest(true);});}).observe(document.documentElement,{childList:true,subtree:true});
 })();
 // Kapattığım işler (localStorage 'ts-closed-mine'): 02'de betikle kapatılan işler + iş listesinden kaybolan işler.
 // Kayıt: {t, src:'kapat'|'kayboldu', name, term, durum, printed}. Menü: "Kapattığım işler"; günlük kapatılan işler sayfasında da geçiş düğmesi.
