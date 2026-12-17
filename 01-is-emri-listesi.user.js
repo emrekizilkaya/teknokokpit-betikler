@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612172159
+// @version      5.59.202612172209
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -3787,6 +3787,24 @@ html[data-ts-theme=light] #ts-gk-list .m,html[data-ts-theme=light] #ts-gk-list .
   const hook=()=>{try{const m=window.Sys&&Sys.WebForms&&Sys.WebForms.PageRequestManager.getInstance();if(m&&!m.__tsGk){m.__tsGk=1;m.add_endRequest(()=>{finishMeasure();autoDone=true;rows();bar();});}}catch(e){}};
   window.addEventListener('load',hook,{once:true});hook();
   let q=0;new MutationObserver(()=>{if(q)return;q=1;requestAnimationFrame(()=>{q=0;rows();bar();if(document.documentElement.classList.contains('ts-gk-mine'))hideRest(true);});}).observe(document.documentElement,{childList:true,subtree:true});
+})();
+// Servis formu yüklenmeyen işler uyarı penceresi (popupposinfirmation): kart görünümü.
+(function tsPosInfo(){
+  if(!/popupposinfirmation\.aspx/i.test(location.pathname)||!preferredModeOn())return;
+  const css=`html,body{background:#eef4f1!important;margin:0!important;color:#17302a!important;font-family:system-ui,sans-serif!important}
+body>form,body>div,form>div{max-width:560px!important;margin:0 auto!important;padding:14px!important;box-sizing:border-box!important;border:0!important;box-shadow:none!important;background:transparent!important}
+:is(h1,h2,h3,.title,[id*=lblBaslik i]){font:800 20px/1.3 system-ui!important;color:#17302a!important;text-align:left!important;margin:6px 0 10px!important;letter-spacing:.2px}
+:is(span,div,p,font)[style*="red" i],font[color]{display:block!important;background:#fff4e0!important;color:#8a4b00!important;border:1px solid #f3c27a!important;border-radius:12px!important;padding:10px 12px!important;font:700 15px/1.4 system-ui!important;text-align:left!important;margin:0 0 12px!important}
+table{width:100%!important;border-collapse:separate!important;border-spacing:0 8px!important;border:0!important;background:transparent!important}
+table th,table tr:first-child>td:not(:has(img,input,a)){background:transparent!important;border:0!important;color:#5b6f68!important;font:800 12px system-ui!important;text-transform:uppercase;text-align:left!important;padding:2px 10px!important}
+table td{background:#fff!important;border:1px solid #d5e3dd!important;border-width:1px 0!important;color:#17302a!important;font:800 16px system-ui!important;padding:12px 10px!important;text-align:left!important}
+table td:first-child{border-left-width:1px!important;border-radius:12px 0 0 12px!important;width:52px!important;text-align:center!important}
+table td:last-child{border-right-width:1px!important;border-radius:0 12px 12px 0!important}
+table td img,table td input[type=image]{width:30px!important;height:30px!important}
+:is(input[type=button],input[type=submit],button,a.btn){display:block!important;width:100%!important;min-height:48px!important;margin:16px 0 0!important;border:0!important;border-radius:12px!important;background:#16a34a!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font:800 16px system-ui!important;opacity:1!important;cursor:pointer}`;
+  const st=document.createElement('style');st.id='ts-posinfo';st.textContent=css;(document.head||document.documentElement).append(st);
+  const fix=()=>{document.querySelectorAll('input[type=button],input[type=submit]').forEach(b=>{if(!String(b.value||'').trim())b.setAttribute('aria-label','Kapat');});};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fix,{once:true});else fix();
 })();
 // Kapattığım işler (localStorage 'ts-closed-mine'): 02'de betikle kapatılan işler + iş listesinden kaybolan işler.
 // Kayıt: {t, src:'kapat'|'kayboldu', name, term, durum, printed}. Menü: "Kapattığım işler"; günlük kapatılan işler sayfasında da geçiş düğmesi.
