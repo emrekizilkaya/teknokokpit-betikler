@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612172203
+// @version      5.59.202612172205
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -13,6 +13,12 @@
 (function(){
 'use strict';
 if(window.__tsGunlukRun)return;window.__tsGunlukRun=1;
+(function crumb(){
+  const hide=()=>{if(!document.documentElement.classList.contains('tk-ops'))return;for(const e of document.querySelectorAll('ol,ul,div,nav,span,td')){if(e.dataset.tsCrumb||e.childElementCount>6||e.closest('#ts-board,#tk-ops'))continue;const t=String(e.textContent||'').replace(/\s+/g,' ').trim();if(t.length<60&&/EKRANI\s*[>›»\/]?\s*Detay$/i.test(t)){const box=e.closest('.page-bar,.breadcrumb,ol,ul,nav')||e;box.dataset.tsCrumb='1';box.style.setProperty('display','none','important');}}};
+  let q=0;const run=()=>{if(q)return;q=1;requestAnimationFrame(()=>{q=0;hide();});};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
+  new MutationObserver(run).observe(document.documentElement,{childList:true,subtree:true});
+})();
 function authFold(t) {
   return String(t||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/\s+/g,' ').trim();
 }
