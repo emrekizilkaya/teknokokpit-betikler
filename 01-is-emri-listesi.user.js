@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612172209
+// @version      5.59.202612172233
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -3661,6 +3661,7 @@ html,body,form{overflow:auto!important;height:auto!important;max-height:none!imp
 body{position:static!important;pointer-events:auto!important}
 [data-ts-gk-site=""]{display:none!important}
 html.ts-gk-mine [data-ts-gk-hide],html.ts-gk-mine [data-ts-gk-site],html.ts-gk-mine #ts-gk-list,html.ts-gk-mine #ts-gk-bar .days{display:none!important}
+html.ts-gk-mine body :is([data-ts-gk-hide],[data-ts-gk-site]):not(#ts-gk-bar):not(#ts-gk-mine-host):not(#tk-ops):not(#tdk-topnav):not(#ts-ops-switch){display:none!important}
 #ts-gk-list{display:flex;flex-direction:column;gap:10px;margin:10px 8px 90px}
 #ts-gk-list .cnt{font:800 13px system-ui;color:#9fc3b8;margin:0 4px}
 #ts-gk-list .card{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:12px;border-radius:14px;background:#1d282e;border:1px solid #36484a;color:#eaf5f1;-webkit-text-fill-color:currentColor;text-decoration:none}
