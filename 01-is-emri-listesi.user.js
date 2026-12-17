@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612172154
+// @version      5.59.202612172157
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -3735,7 +3735,7 @@ html[data-ts-theme=light] #ts-gk-list .m,html[data-ts-theme=light] #ts-gk-list .
     });
     const s=recs.map(r=>r.no).join(',');
     // Teknoser'de "Bugün" listelenen işler Benim listem'e de eklenir (normal akışta kapatılanlar kaybolmasın).
-    try{if(recs.length&&sessionStorage.getItem('ts-gk-day')==='0'&&window.tsRememberClosed){const mm=JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')||{};recs.forEach(r=>{if(mm[r.no]||mm[r.no.replace(/^0+/,'')])return;const nm=(r.f.find(p=>/isyeri|musteri|unvan|firma/.test(fold(p[0])))||r.f.find(p=>/[a-zçğıöşü]{3}/i.test(p[1])&&!/^\d/.test(p[1]))||['',''])[1];window.tsRememberClosed(r.no,nm,'teknoser');});}}catch(e){}
+    try{const df=dateFields()[0],dm=df&&df.input&&String(df.input.value).match(/(\d{2})\.(\d{2})\.(\d{4})/),qd=dm?new Date(+dm[3],+dm[2]-1,+dm[1],12):null;if(recs.length&&qd&&window.tsRememberClosed){const mm=JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')||{};recs.forEach(r=>{if(mm[r.no]||mm[r.no.replace(/^0+/,'')])return;const nm=(r.f.find(p=>/isyeri|musteri|unvan|firma/.test(fold(p[0])))||r.f.find(p=>/[a-zçğıöşü]{3}/i.test(p[1])&&!/^\d/.test(p[1]))||['',''])[1];window.tsRememberClosed(r.no,nm,'teknoser');});const m2=JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')||{};recs.forEach(r=>{const x=m2[r.no];if(x&&x.src==='teknoser'&&new Date(x.t).toDateString()!==qd.toDateString()&&Date.now()-x.t<120000)x.t=qd.getTime();});localStorage.setItem('ts-closed-mine',JSON.stringify(m2));}}catch(e){}
     grids.forEach(t=>t.setAttribute('data-ts-gk-site',''));
     const sb=dateFields()[0];const st=sb&&sb.input&&sb.input.closest('table');if(st)st.setAttribute('data-ts-gk-site','search');
     let list=document.getElementById('ts-gk-list');

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612172137
+// @version      5.59.202612172157
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -255,7 +255,6 @@ function tsDay(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanb
 const norm=s=>authFold(s).replace(/[^a-z0-9]/g,'');
 const pages={
  sapincidentreportterminalsearchpos:'POS terminal sorgulama',
- sapincidenttechinicanclose:'Günlük kapatılan işler',
  stockreportcominglist:'Gelen transferler', stockassign:'Stok transferi',stockreportsendlist:'Gönderilen transferler',
  stockturdegistir:'Stok türü değiştir',stockdeponacek:'Seriyi depona çek',
  stockreporteirsaliye:'E-İrsaliye',sapstockreportlist:'Stoktan malzeme ekle'
