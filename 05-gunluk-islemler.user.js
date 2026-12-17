@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612172157
+// @version      5.59.202612172203
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -12,6 +12,7 @@
 // ==/UserScript==
 (function(){
 'use strict';
+if(window.__tsGunlukRun)return;window.__tsGunlukRun=1;
 function authFold(t) {
   return String(t||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/\s+/g,' ').trim();
 }
@@ -448,6 +449,7 @@ if(sent)try{const key='ts-listed:'+file;listed=Date.now()-Number(sessionStorage.
   const textOf=n=>norm(n.value||n.textContent||n.title||n.alt);
   const put=(e,t)=>{if(e.textContent!==t)e.textContent=t;};
   function setupBoard(){
+    document.querySelectorAll('#ts-board').forEach(n=>n.remove());
     board=document.createElement('section');board.id='ts-board';
     board.innerHTML='<div class="ts-line"><button type="button" id="ts-filter">Sorgu filtreleri</button><button type="button" id="ts-list">Listele</button></div><div id="ts-flags"></div><div class="ts-line" id="ts-search"></div><div id="ts-states"></div><div class="ts-line"><strong aria-live="polite"></strong><button type="button" id="ts-more">Ayrıntılar</button></div><div id="ts-message"></div>';
 board.querySelector('#ts-message').setAttribute('role','status');
@@ -918,6 +920,15 @@ html.tk-ops.ts-cards form tr[data-ts-card] td[data-ts-role=check]:focus-within{o
 html.tk-ops.ts-cards form tr[data-ts-card] td[data-ts-role=check]:has(input:disabled){opacity:.5}
 html.tk-ops.ts-cards form tr[data-ts-card] td[data-ts-role=check]:not(#tk-ops) input[type=checkbox]{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;opacity:0!important;cursor:pointer!important;margin:0!important;max-width:none!important;z-index:1}
 html.tk-ops.ts-cards form tr[data-ts-card] td[data-ts-role=check] span{position:static!important}
+html[data-ts-theme=light].tk-ops.ts-cards form tr[data-ts-card] td[data-ts-role=check]:not(#tk-ops){background:#fff!important;border:2px solid #2f8f6b!important}
+html[data-ts-theme=light].tk-ops.ts-cards form tr[data-ts-card] td[data-ts-role=check]:not(#tk-ops)::after{color:#1f6f53!important;font-weight:800}
+html[data-ts-theme=light].tk-ops.ts-cards form tr[data-ts-card] td[data-ts-role=check]:has(input:checked):not(#tk-ops){background:#16a34a!important;border-color:#15803d!important}
+html[data-ts-theme=light].tk-ops.ts-cards form tr[data-ts-card] td[data-ts-role=check]:has(input:checked):not(#tk-ops)::after{content:"✓ Seçildi · Kaldırmak için dokun";color:#fff!important}
+html[data-ts-theme=light].tk-ops.ts-cards.ts-ops-page form [data-tk-grid] tr[data-ts-card]:has(input:checked):not([data-tk-filtered]):not(#tk-ops){background:#e7f8ef!important;border:2px solid #16a34a!important;box-shadow:0 0 0 3px rgba(22,163,74,.18)!important}
+html[data-ts-theme=light].tk-ops.ts-cards.ts-ops-page form [data-tk-grid] tr[data-ts-card]:has(input:checked):not(#tk-ops) td:not([data-ts-role=check]){background:transparent!important;color:#17302a!important}
+html[data-ts-theme=light].tk-ops.ts-cards form [data-tk-grid]>tbody>tr.rgGroupHeader:not(#tk-ops){background:#e3efea!important}
+html[data-ts-theme=light].tk-ops.ts-cards form [data-tk-grid]>tbody>tr.rgGroupHeader>td:not(#tk-ops){color:#1f4f40!important}
+html:not([data-ts-theme=light]).tk-ops.ts-cards form tr[data-ts-card] td[data-ts-role=check]:has(input:checked):not(#tk-ops)::after{content:"✓ Seçildi · Kaldırmak için dokun"}
 html.tk-ops.ts-ops-page #ts-next[data-reject]{background:#ffb2ab!important;color:#3d171b!important}
 html.tk-ops.ts-ops-page #ts-next:disabled{opacity:.55!important}
 html.tk-ops.ts-ops-page #ts-board #ts-search>input:only-child{grid-column:1/-1!important;width:100%!important}
