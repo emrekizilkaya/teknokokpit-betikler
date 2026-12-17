@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612172137
+// @version      5.59.202612172232
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -6017,5 +6017,32 @@ startDetailSession();
     setInterval(pinBar,400);pinBar();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
+})();
+// Üye işyeri / terminal no: dokununca kopyala ve görünür onay ver (tüm pin kutuları, yeniden çizilse de).
+(function tdkPinCopy(){
+  if(window.__tdkPinCopy)return;window.__tdkPinCopy=1;
+  var SEL='#tdk-ids>button,#tdk-job-pins-v535>button';
+  function copy(t){
+    var ok=false,a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');
+    a.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px';
+    document.body.appendChild(a);a.focus({preventScroll:true});a.select();a.setSelectionRange(0,t.length);
+    try{ok=document.execCommand('copy');}catch(x){}
+    a.remove();
+    try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).catch(function(){});}catch(x){}
+    return ok||!!(navigator.clipboard&&navigator.clipboard.writeText);
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target&&e.target.closest&&e.target.closest(SEL);if(!b)return;
+    var n=b.querySelector('strong'),t=String(n?n.textContent:'').replace(/\s+/g,'').trim();if(!t)return;
+    e.preventDefault();e.stopPropagation();
+    var ok=copy(t);
+    b.setAttribute('data-tdk-copied',ok?'ok':'no');clearTimeout(b.__cpT);
+    b.__cpT=setTimeout(function(){b.removeAttribute('data-tdk-copied');},1600);
+  },true);
+  var st=document.createElement('style');
+  st.textContent=':is(#tdk-ids,#tdk-job-pins-v535)>button{position:relative!important;-webkit-user-select:none;user-select:none}'+
+    ':is(#tdk-ids,#tdk-job-pins-v535)>button[data-tdk-copied]::after{content:"Kopyalandı ✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:inherit;background:#16a34a;color:#fff;-webkit-text-fill-color:#fff;font:800 14px system-ui;pointer-events:none}'+
+    ':is(#tdk-ids,#tdk-job-pins-v535)>button[data-tdk-copied=no]::after{content:"Kopyalanamadı";background:#b3261e}';
+  (document.head||document.documentElement).appendChild(st);
 })();
 })();
