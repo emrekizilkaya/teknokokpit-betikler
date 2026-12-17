@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612172213
+// @version      5.59.202612172226
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -12,7 +12,7 @@
 // ==/UserScript==
 (function(){
 'use strict';
-if(window.__tsGunlukRun)return;window.__tsGunlukRun=1;
+if(window.__tsGunlukRun||document.documentElement?.hasAttribute('data-ts-gunluk'))return;window.__tsGunlukRun=1;document.documentElement?.setAttribute('data-ts-gunluk','');
 (function crumb(){
   const hide=()=>{if(!document.documentElement.classList.contains('tk-ops'))return;for(const e of document.querySelectorAll('ol,ul,div,nav,span,td')){if(e.dataset.tsCrumb||e.childElementCount>6||e.closest('#ts-board,#tk-ops'))continue;const t=String(e.textContent||'').replace(/\s+/g,' ').trim();if(t.length<60&&/EKRANI\s*[>›»\/]?\s*Detay$/i.test(t)){const box=e.closest('.page-bar,.breadcrumb,ol,ul,nav')||e;box.dataset.tsCrumb='1';box.style.setProperty('display','none','important');}}};
   let q=0;const run=()=>{if(q)return;q=1;requestAnimationFrame(()=>{q=0;hide();});};
@@ -408,6 +408,7 @@ if(document.readyState==='loading'&&(pages[file]||serialRoute)&&/\/SAPCONTENT\/(
   }}catch{}
 }
 function boot(){
+  if(document.getElementById('tk-ops'))return;
   const links=Array.from(document.links);
   const stock=links.find(a=>norm(a.textContent)==='stoklistele');
   if(stock&&stock.origin===location.origin&&/\/Forms\/StockReport\w*\.aspx$/i.test(stock.pathname)){
@@ -942,6 +943,14 @@ html[data-ts-theme=light].tk-ops.ts-cards.ts-ops-page form [data-tk-grid] tr[dat
 html[data-ts-theme=light].tk-ops.ts-cards.ts-ops-page form [data-tk-grid] tr[data-ts-card]:has(input:checked):not(#tk-ops) td:not([data-ts-role=check]){background:transparent!important;color:#17302a!important}
 html[data-ts-theme=light].tk-ops.ts-cards form [data-tk-grid]>tbody>tr.rgGroupHeader:not(#tk-ops){background:#e3efea!important}
 html[data-ts-theme=light].tk-ops.ts-cards form [data-tk-grid]>tbody>tr.rgGroupHeader>td:not(#tk-ops){color:#1f4f40!important}
+html[data-ts-theme=light].tk-ops.ts-cards.ts-ops-page form :is(.RadGrid,.rgDataDiv,.rgMasterTable,.rgHeaderDiv,.rgCommandRow,[data-tk-box],table[data-tk-grid],table[data-tk-grid]>tbody):not(#tk-ops){background:transparent!important;border-color:#c6dbd2!important}
+html[data-ts-theme=light].tk-ops.ts-cards.ts-ops-page form [data-tk-grid] tr[data-ts-card]:not(#tk-ops){background:#fff!important;border-color:#c6dbd2!important}
+html[data-ts-theme=light].tk-ops.ts-cards.ts-ops-page form [data-tk-grid] tr[data-ts-card]>td[data-ts-role]:not([data-ts-role=check]):not(#tk-ops){color:#17302a!important;-webkit-text-fill-color:#17302a!important}
+html[data-ts-theme=light].tk-ops.ts-cards form tr[data-ts-card] td[data-ts-role]:not(#tk-ops)::before{color:#4d6b60!important;-webkit-text-fill-color:#4d6b60!important}
+html[data-ts-theme=light].tk-ops.ts-cards.ts-ops-page form [data-tk-grid] tr[data-ts-card]>td[data-ts-role=name]:not(#tk-ops){color:#1f6f53!important;-webkit-text-fill-color:#1f6f53!important}
+html[data-ts-theme=light].tk-ops.ts-cards form tr[data-ts-card] td[data-ts-role=saglam]:not(#tk-ops){background:#e3f4ec!important}
+html[data-ts-theme=light].tk-ops.ts-cards form tr[data-ts-card] td[data-ts-role=supheli]:not(#tk-ops){background:#fbefd9!important}
+html[data-ts-theme=light].tk-ops.ts-cards form tr[data-ts-card] td[data-ts-role=arizali]:not(#tk-ops){background:#fbe2e2!important}
 html:not([data-ts-theme=light]).tk-ops.ts-cards form tr[data-ts-card] td[data-ts-role=check]:has(input:checked):not(#tk-ops)::after{content:"✓ Seçildi · Kaldırmak için dokun"}
 html.tk-ops.ts-ops-page #ts-next[data-reject]{background:#ffb2ab!important;color:#3d171b!important}
 html.tk-ops.ts-ops-page #ts-next:disabled{opacity:.55!important}
@@ -958,7 +967,7 @@ html.tk-ops.ts-ops-page form :is(button,input,textarea,select):focus-visible{out
   document.head.append(style);
   const form=document.querySelector('form');
 
-  let selectAll,transferFilter;
+  let selectAll,transferFilter,bulk=false;
   function choices(){
     return Array.from(form?.querySelectorAll('tbody tr td input[type=checkbox]')||[]).filter(c=>
       c.getClientRects().length&&!c.matches(':disabled,[readonly]')&&!c.closest('.rgPager,.rgFilterRow,.rgGroupHeader,.rgHeader,thead')&&
@@ -975,21 +984,36 @@ html.tk-ops.ts-ops-page form :is(button,input,textarea,select):focus-visible{out
     }
     const fields=choices();
     if(sent)return;
-    selectAll.disabled=!fields.length||pending;
-    selectAll.textContent=fields.length&&fields.every(c=>c.checked)?'Seçimi kaldır':'Hepsini seç';
+    selectAll.disabled=!fields.length||pending||bulk;
+    selectAll.textContent=bulk?'Seçiliyor…':fields.length&&fields.every(c=>c.checked)?'Seçimi kaldır':'Hepsini seç';
   }
   if(transfer){
     const tools=document.createElement('div');tools.className='tk-transfer';
     tools.innerHTML='<input type="search" placeholder="Seri, malzeme veya depo ara" aria-label="Transferlerde ara">'+(sent?'':'<button type="button">Hepsini seç</button>');
     header.append(tools);transferFilter=tools.firstChild;selectAll=sent?null:tools.lastChild;
     transferFilter.oninput=searchTransfers;
-    if(selectAll)selectAll.onclick=()=>{
-      const fields=choices(),check=!fields.every(c=>c.checked);
-      for(const c of fields){
-        if(pending||!c.isConnected)break;
-        if(c.checked!==check)c.click();
-      }
-      report();searchTransfers();refreshBoard();
+    // Her tıklama sunucuya gidebilir ve aynı belgedeki satırları birlikte seçebilir:
+    // tek tek tıkla, her seferinde istek bitince listeyi yeniden oku, yalnız hâlâ farklı olanı tıkla.
+    if(selectAll)selectAll.onclick=async()=>{
+      if(bulk||pending)return;
+      const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+      const busy=()=>pending||!!window.Sys?.WebForms?.PageRequestManager?.getInstance?.()?.get_isInAsyncPostBack?.();
+      const idle=async()=>{for(let t=0;t<200&&busy();t++)await sleep(80);await sleep(120);};
+      const check=!choices().every(c=>c.checked);
+      const left=()=>choices().filter(c=>c.checked!==check);
+      bulk=true;searchTransfers();
+      try{
+        let stuck=0,prev=Infinity;
+        for(let i=0;i<300;i++){
+          await idle();
+          const rest=left();
+          if(!rest.length||!root.classList.contains('tk-ops'))break;
+          stuck=rest.length<prev?0:stuck+1;prev=rest.length;
+          if(stuck>2)break;
+          rest[0].click();
+          await sleep(60);
+        }
+      }finally{bulk=false;report();searchTransfers();refreshBoard();}
     };
   }
   function paintAssign(form){
