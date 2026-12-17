@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612172233
+// @version      5.59.202612172247
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -3872,7 +3872,7 @@ table td img,table td input[type=image]{width:30px!important;height:30px!importa
       if(!b){b=document.createElement('button');b.id='ts-closed-chip';b.type='button';b.onclick=function(){window.tsShowClosedMine();};
         b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:66px;white-space:nowrap;z-index:2147483646;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #36484a;background:#1d282e;color:#eaf5f1;font:800 14px system-ui;box-shadow:0 6px 18px rgba(0,0,0,.35)';
         document.body.append(b);}
-      var t='✔ Bugün '+st.today+' iş'+(st.unup?' · '+st.unup+' form yok':'');if(b.textContent!==t)b.textContent=t;
+      b.hidden=!st.unup;b.style.display=st.unup?'':'none';var t='⚠ '+st.unup+' servis formu yüklenmedi';if(b.textContent!==t)b.textContent=t;
       b.style.borderColor=st.unup?'#f87171':'#36484a';
     };
     setTimeout(chip,1500);setInterval(chip,30000);
