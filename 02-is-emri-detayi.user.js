@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612172232
+// @version      5.59.202612180737
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -223,7 +223,15 @@ function authFold(t) {
 // Arıza tipi seçilmemiş mi? Boş seçenek çoğu zaman "Seçiniz" ve değeri 0 / -1.
 function tsFaultEmpty(el){const o=el&&el.options[el.selectedIndex];return !el.value||/^(0|-1|-)$/.test(String(el.value).trim())||!o||/^(seciniz|secin|sec|bos)?$/.test(authFold(o.text).replace(/[^a-z]/g,''));}
 // Kapattığım işler: betikle kapatılan işin no'su localStorage'a (01 menüsünde listelenir, servis formu bağlantısıyla).
-function tsRememberClosed(no){no=String(no||'').trim();if(!/^\d{6,14}$/.test(no))return;try{const m=JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')||{};const name=(document.querySelector('[id$="inputIsyeriAdi"],[id$="input_isyeriadi"]')||{}).value||(m[no]&&m[no].name)||'';const v=s=>String((document.querySelector(s)||{}).value||'').trim();const dd=document.querySelector('select[id$="ddlDurumDetay_pwDurumDetay"]');const durum=dd&&dd.selectedIndex>=0?String(dd.options[dd.selectedIndex].text||'').trim():'';const old=m[no]||{};m[no]={t:Date.now(),src:'kapat',name:String(name).trim().slice(0,80),term:v('[id$="inputTerminalNo"]')||v('[id$="inputTerminalNumarasi"]')||v('[id$="input_terminalno"]')||old.term||'',durum:old.durum||'',printed:old.printed||0};localStorage.setItem('ts-closed-mine',JSON.stringify(m));}catch(e){}}
+function tsMarkNotClosed(why){
+  var no=String((document.querySelector('[id$="inputBildirimNo"]')||{}).value||new URLSearchParams(location.search).get('bildirimno')||'').trim();
+  if(!/^\d{6,14}$/.test(no))return;
+  try{var n=JSON.parse(localStorage.getItem('ts-not-closed')||'{}')||{},now=Date.now();if(n[no])return;
+    Object.keys(n).forEach(function(k){if(!n[k]||now-n[k].t>14*86400000)delete n[k];});
+    n[no]={t:now,why:why};localStorage.setItem('ts-not-closed',JSON.stringify(n));
+    var m=JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')||{};if(m[no]){delete m[no];localStorage.setItem('ts-closed-mine',JSON.stringify(m));}}catch(e){}
+}
+function tsRememberClosed(no){no=String(no||'').trim();if(!/^\d{6,14}$/.test(no))return;try{var nc=JSON.parse(localStorage.getItem('ts-not-closed')||'{}')||{};if(nc[no]){delete nc[no];localStorage.setItem('ts-not-closed',JSON.stringify(nc));}}catch(e){}try{const m=JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')||{};const name=(document.querySelector('[id$="inputIsyeriAdi"],[id$="input_isyeriadi"]')||{}).value||(m[no]&&m[no].name)||'';const v=s=>String((document.querySelector(s)||{}).value||'').trim();const dd=document.querySelector('select[id$="ddlDurumDetay_pwDurumDetay"]');const durum=dd&&dd.selectedIndex>=0?String(dd.options[dd.selectedIndex].text||'').trim():'';const old=m[no]||{};m[no]={t:Date.now(),src:'kapat',name:String(name).trim().slice(0,80),term:v('[id$="inputTerminalNo"]')||v('[id$="inputTerminalNumarasi"]')||v('[id$="input_terminalno"]')||old.term||'',durum:old.durum||'',printed:old.printed||0};localStorage.setItem('ts-closed-mine',JSON.stringify(m));}catch(e){}}
 // Servis formu YENİ SEKMEDE açılır (dokunuşun içinde, gecikmesiz). Engellenirse aynı sekmeye yedek yönlendirme.
 // Az önce dokunuşla açıldıysa sitenin ikinci açma isteği yutulur (çift sekme olmasın).
 (function tsNewTabServiceForm(){
@@ -5738,7 +5746,10 @@ html body #tdk-sla#tdk-sla#tdk-sla .sla .slar small{font:700 11px system-ui!impo
       box.querySelectorAll('button,input[type=button],input[type=submit]').forEach(function(el){
         var t=authFold(el.textContent||el.value);if((t==='evet'||t==='hayir')&&el.dataset.tsAnswer!==t)el.dataset.tsAnswer=t;
       });
+      // Randevu girildi ("Randevu başarıyla eklendi"): iş kapanmadı; kapattığım işlerde gösterilmez, servis formuna yönlendirilmez.
+      if(/randevu/.test(authFold(box.textContent))&&/basari|eklendi|kaydedildi|guncellendi/.test(authFold(box.textContent))){tsMarkNotClosed('randevu');return;}
       if(!/isleminiz basari/.test(authFold(box.textContent)))return;
+      if(appointmentVisible()){tsMarkNotClosed('randevu');return;}
       var buttons=Array.from(box.querySelectorAll('button,input[type=button],input[type=submit],a[role=button]')).filter(function(el){return !el.matches('.swal2-close,.close,.btn-close,.tdk-info-toggle,.tdk-ux')&&getComputedStyle(el).display!=='none';});
       var main=box.querySelector('.swal2-confirm,.confirm,.swal-button--confirm')||(buttons.length===1?buttons[0]:null);
       if(!main||main.dataset.tsServiceGo)return;

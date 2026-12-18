@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612180535
+// @version      5.59.202612180737
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -3888,6 +3888,7 @@ body :is(div,form,table){min-height:0!important}`;
     no=String(no||'').trim();if(!/^\d{6,14}$/.test(no))return;
     var m=read(KEY)||{},old=m[no];
     if(old&&old.src==='kapat'&&src==='kayboldu')return;
+    if(src&&src!=='kayboldu'){var nc=read('ts-not-closed')||{};if(nc[no]){delete nc[no];write('ts-not-closed',nc);}}
     var r={t:Date.now(),src:src||'kapat',name:String(name||(old&&old.name)||'').slice(0,80),term:(old&&old.term)||'',durum:(old&&old.durum)||'',printed:(old&&old.printed)||0};
     if(extra)Object.keys(extra).forEach(function(k){if(extra[k])r[k]=String(extra[k]).slice(0,80);});
     m[no]=r;write(KEY,prune(m));
@@ -3916,7 +3917,12 @@ body :is(div,form,table){min-height:0!important}`;
   function uploaded(no){try{return [no,no.replace(/^0+/,'')].some(function(n){return localStorage.getItem('tdk_service_form_added_559_'+n)==='1';});}catch(e){return false;}}
   // Kapanış türü: Durum Detay metninden. Olumsuz ifade varsa sorunlu; durum bilinmiyorsa (listeden kaybolan) belirsiz.
   function kind(r){var d=String(r.durum||'').toLocaleLowerCase('tr');if(!d)return '';return /iptal|yapılama|yapilama|ulaşılama|ulasilama|olumsuz|başarısız|basarisiz|red|ret\b|eksik|arıza|ariza|kabul etme|istemiyor|bulunama|kapalı|kapali|sorun/.test(d)?'sorunlu':'basarili';}
-  window.tsClosedMineStats=function(){var m=read(KEY)||{},t=new Date().toDateString(),o={today:0,unup:0};Object.keys(m).forEach(function(no){if(new Date(m[no].t).toDateString()===t){o.today++;if(!uploaded(no))o.unup++;}});return o;};
+  // Kapandığı kanıtlı mı? Betikle kapatılan, yazdırılan, servis formu okunan/yüklenen iş kapanmış sayılır.
+  // Yalnız listeden kaybolan iş (randevu girilmiş, başka teknisyene geçmiş olabilir) ayrı tutulur; kullanıcı "Kapattım" derse sayılır.
+  // Randevu girilen işler ('ts-not-closed', 02 yazar) hiç gösterilmez.
+  function notClosed(){var n=read('ts-not-closed')||{};return n;}
+  function isReal(m,no,nc){var r=m[no];if(!r||(nc||notClosed())[no])return false;return r.src!=='kayboldu'||!!r.printed||!!r.fromForm||uploaded(no);}
+  window.tsClosedMineStats=function(){var m=read(KEY)||{},t=new Date().toDateString(),o={today:0,unup:0},nc=notClosed();Object.keys(m).forEach(function(no){if(isReal(m,no,nc)&&new Date(m[no].t).toDateString()===t){o.today++;if(!uploaded(no))o.unup++;}});return o;};
   // Listeden kaybolan işler (yalnız iş listesi sayfasında; liste temizlenirse veya yarım yüklenirse sayılmaz).
   if(/SapIsEmriDownloadAndList\.aspx/i.test(location.pathname)&&preferredModeOn()){
     var check=function(){
@@ -3969,7 +3975,8 @@ body :is(div,form,table){min-height:0!important}`;
   // Liste penceresi
   window.tsShowClosedMine=function(host,sel){if(host)host.replaceChildren();
     document.getElementById('ts-closed-mine')?.remove();
-    var m=prune(read(KEY)||{}),ks=Object.keys(m).sort(function(a,b){return m[b].t-m[a].t;});
+    var m=prune(read(KEY)||{}),nc=notClosed(),all=Object.keys(m).filter(function(no){return !nc[no];}).sort(function(a,b){return m[b].t-m[a].t;});
+    var ks=all.filter(function(no){return isReal(m,no,nc);}),gone=all.filter(function(no){return !isReal(m,no,nc);});
     var light=document.documentElement.getAttribute('data-ts-theme')==='light';
     var C=light?{bg:'#eaf2ee',card:'#fff',ink:'#17332b',mut:'#36574b',line:'#a9c7b9',tag:'#dcebe4'}:{bg:'#141c20',card:'#1d282e',ink:'#eaf5f1',mut:'#9fc3b8',line:'#36484a',tag:'#26333a'};
     var el=function(t,css,txt){var e=document.createElement(t);if(css)e.style.cssText=css;if(txt!=null)e.textContent=txt;return e;};
@@ -4024,6 +4031,20 @@ body :is(div,form,table){min-height:0!important}`;
       a.href=SF(no);a.target='_blank';a.rel='noopener';
       card.append(info,a);w.append(card);
     });
+    // Listeden çıkan ama kapandığı belli olmayan işler: sayılmaz; kullanıcı onaylarsa kapatılanlara geçer.
+    var gd=gone.filter(function(no){return new Date(m[no].t).toDateString()===selD;});
+    if(gd.length){
+      w.append(el('div','margin:18px 14px 4px;color:'+C.mut+';font:800 13px system-ui','Listeden çıkan işler · sayılmadı'));
+      w.append(el('p','margin:0 14px 6px;color:'+C.mut+';font:600 12.5px/1.4 system-ui','Randevu girilmiş ya da başka teknisyene geçmiş olabilir. Sen kapattıysan "Kapattım" de; değilse "Gizle".'));
+      gd.forEach(function(no){var r=m[no];
+        var card=el('div','display:flex;align-items:center;gap:8px;margin:6px 12px;padding:8px 10px;border-radius:12px;border:1px dashed '+C.line+';opacity:.9');
+        var info=el('div','flex:1;min-width:0');info.append(el('div','font:750 14.5px/1.25 system-ui;overflow-wrap:anywhere',r.name||no),el('div','color:'+C.mut+';font:600 12px system-ui',[r.term?'Terminal '+r.term:'',no].filter(Boolean).join(' · ')));
+        var yes=el('button','flex:none;min-height:40px;padding:0 10px;border:0;border-radius:10px;background:#16a34a;color:#fff;font:800 13px system-ui','Kapattım');yes.type='button';
+        yes.onclick=function(){var mm=read(KEY)||{};if(mm[no]){mm[no].src='kapat';write(KEY,mm);}window.tsShowClosedMine(host,sel);};
+        var no2=el('button','flex:none;min-height:40px;padding:0 10px;border:1px solid '+C.line+';border-radius:10px;background:transparent;color:'+C.ink+';font:800 13px system-ui','Gizle');no2.type='button';
+        no2.onclick=function(){var n=notClosed();n[no]={t:Date.now(),why:'gizle'};write('ts-not-closed',n);window.tsShowClosedMine(host,sel);};
+        card.append(info,yes,no2);w.append(card);});
+    }
     if(host){w.id='ts-closed-mine-inline';w.style.position='static';w.style.inset='auto';w.style.overflow='visible';w.style.background='transparent';w.style.zIndex='auto';w.style.paddingBottom='90px';head.remove();host.append(w);}
     else document.body.append(w);
   };
