@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612180831
+// @version      5.59.202612180834
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -6007,7 +6007,10 @@ startDetailSession();
     later();
     // Üst blok (sekmeler, Terminal/Geri/İleri, üye işyeri/terminal kutusu) üst barın altında sabit.
     // Sticky öncelikli; tutmazsa kaydırmaya göre translateY ile yerinde tutulur.
-    const pinIds=['ctl00_ContentPlaceHolder1_RadTabPos','tdk-quick','tdk-job-pins-v535','tdk-ids'];
+    const pinIds=['ctl00_ContentPlaceHolder1_RadTabPos','tdk-quick'];
+    for(const id of ['tdk-job-pins-v535','tdk-ids']){const e=document.getElementById(id);if(e&&/sticky|fixed/.test(e.style.position)){['position','top','transform','left','width','z-index','margin-top','box-sizing'].forEach(k=>e.style.removeProperty(k));}e?.__tsSpacer?.remove();}
+    if(!document.getElementById('ts-pin-style')){const st=document.createElement('style');st.id='ts-pin-style';st.textContent='html body [data-ts-stuck]{background:#122924!important;box-shadow:0 0 0 100vw #122924!important;clip-path:inset(0 -100vw)!important;border-radius:0!important}';(document.head||document.documentElement).append(st);}
+    const stuck=(el,on)=>{if(on!==el.hasAttribute('data-ts-stuck'))el.toggleAttribute('data-ts-stuck',on);};
     let pinQueued=0;
     const pinBar=()=>{
       pinQueued=0;
@@ -6028,7 +6031,7 @@ startDetailSession();
           const r=el.getBoundingClientRect(),par=el.parentElement?.getBoundingClientRect();
           // Sticky tutmuyorsa (kaydıran iç kap vb.) eski translateY yöntemine dön.
           if(r.top<top-2){el.__tsNoFix=1;['position','top','transform'].forEach(k=>el.style.removeProperty(k));}
-          else{top+=r.height;prev=el;continue;}
+          else{stuck(el,(window.scrollY||document.scrollingElement?.scrollTop||0)>0&&Math.abs(r.top-top)<1.5);top+=r.height;prev=el;continue;}
         }
         // Sticky tutmuyorsa: kaydırmayla JS'le kaydırmak (translateY) telefonda geride kalıp titriyordu.
         // Yerine yer tutucu + position:fixed: tarayıcı yerinde tutar, kaydırma sırasında oynamaz.
@@ -6043,11 +6046,11 @@ startDetailSession();
           if(el.style.top!==top+'px')set('top',top+'px');
           if(el.style.left!==Math.round(nat.left)+'px')set('left',Math.round(nat.left)+'px');
           if(el.style.width!==Math.round(nat.width)+'px')set('width',Math.round(nat.width)+'px');
-          set('box-sizing','border-box');
+          set('box-sizing','border-box');stuck(el,true);
           top+=h;
         }else{
           if(fixed){['position','top','left','width','z-index','margin-top','box-sizing'].forEach(k=>el.style.removeProperty(k));}
-          if(sp.style.display!=='none')sp.style.display='none';
+          if(sp.style.display!=='none')sp.style.display='none';stuck(el,false);
           top=Math.max(top,nat.top+h);
         }
         prev=el;
