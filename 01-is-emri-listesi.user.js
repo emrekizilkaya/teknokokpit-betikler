@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612180737
+// @version      5.59.202612180739
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -3917,11 +3917,11 @@ body :is(div,form,table){min-height:0!important}`;
   function uploaded(no){try{return [no,no.replace(/^0+/,'')].some(function(n){return localStorage.getItem('tdk_service_form_added_559_'+n)==='1';});}catch(e){return false;}}
   // Kapanış türü: Durum Detay metninden. Olumsuz ifade varsa sorunlu; durum bilinmiyorsa (listeden kaybolan) belirsiz.
   function kind(r){var d=String(r.durum||'').toLocaleLowerCase('tr');if(!d)return '';return /iptal|yapılama|yapilama|ulaşılama|ulasilama|olumsuz|başarısız|basarisiz|red|ret\b|eksik|arıza|ariza|kabul etme|istemiyor|bulunama|kapalı|kapali|sorun/.test(d)?'sorunlu':'basarili';}
-  // Kapandığı kanıtlı mı? Betikle kapatılan, yazdırılan, servis formu okunan/yüklenen iş kapanmış sayılır.
+  // Kapandığı kanıtlı mı? Betikle kapatılan iş kapanmış sayılır; listeden kaybolan iş ise yalnız servis formu yüklendiyse (çift teyit).
   // Yalnız listeden kaybolan iş (randevu girilmiş, başka teknisyene geçmiş olabilir) ayrı tutulur; kullanıcı "Kapattım" derse sayılır.
   // Randevu girilen işler ('ts-not-closed', 02 yazar) hiç gösterilmez.
   function notClosed(){var n=read('ts-not-closed')||{};return n;}
-  function isReal(m,no,nc){var r=m[no];if(!r||(nc||notClosed())[no])return false;return r.src!=='kayboldu'||!!r.printed||!!r.fromForm||uploaded(no);}
+  function isReal(m,no,nc){var r=m[no];if(!r||(nc||notClosed())[no])return false;return r.src!=='kayboldu'||uploaded(no);}
   window.tsClosedMineStats=function(){var m=read(KEY)||{},t=new Date().toDateString(),o={today:0,unup:0},nc=notClosed();Object.keys(m).forEach(function(no){if(isReal(m,no,nc)&&new Date(m[no].t).toDateString()===t){o.today++;if(!uploaded(no))o.unup++;}});return o;};
   // Listeden kaybolan işler (yalnız iş listesi sayfasında; liste temizlenirse veya yarım yüklenirse sayılmaz).
   if(/SapIsEmriDownloadAndList\.aspx/i.test(location.pathname)&&preferredModeOn()){
