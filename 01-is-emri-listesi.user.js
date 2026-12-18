@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612180514
+// @version      5.59.202612180535
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -3392,6 +3392,8 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       '#ts-map *{box-sizing:border-box}#ts-map .h{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--p);border-bottom:1px solid var(--l)}' +
       '#ts-map .h b{flex:1;font-size:16px}#ts-map button{font:700 13px system-ui;color:var(--t);background:transparent;border:1px solid var(--l);border-radius:10px;min-height:38px;padding:0 12px;cursor:pointer}' +
       '#ts-map .s{padding:5px 10px;color:var(--m);font-size:12px;display:flex;gap:8px;align-items:center}#ts-map .s span{flex:1}#ts-map .s button{min-height:30px;padding:0 9px;font-size:12px}' +
+      '#ts-map#ts-map .s .loc{min-height:38px;padding:0 14px;font:800 13px system-ui;background:#2f8f6a;border-color:#2f8f6a;color:#fff;-webkit-text-fill-color:#fff;opacity:1}#ts-map#ts-map .s .loc:active,#ts-map#ts-map .zm .mybtn:active{filter:brightness(.85)}' +
+      '#ts-map#ts-map .zm .mybtn{background:#2f8f6a;border-color:#2f8f6a;color:#fff;-webkit-text-fill-color:#fff;font-size:17px}' +
       '#ts-map .body{flex:1;overflow-y:auto;padding:0 8px 12px}#ts-map .top{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 8px}' +
       '#ts-map .pick{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:8px;min-width:0}#ts-map .pick small{display:block;color:var(--a);font:800 10.5px system-ui;letter-spacing:.06em;text-transform:uppercase}' +
       '#ts-map .pick .n{font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0}#ts-map .pick .d{color:var(--m);font-size:12px}' +
@@ -3542,8 +3544,8 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     view = { z: null, points: [], sel: null, fitted: false };
     root = document.createElement('div'); root.id = 'ts-map'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'İş haritası');
     root.innerHTML = '<div class="h"><b>İş haritası</b><button type="button" class="x" aria-label="Kapat">Kapat ×</button></div>' +
-      '<div class="s"><span>Konum bekleniyor…</span><button type="button" class="loc">↻ Konum</button></div>' +
-      '<div class="body"><div class="top"></div><div class="map"><div class="layer"></div><div class="zm"><button type="button" data-z="1" aria-label="Yakınlaştır">+</button><button type="button" data-z="-1" aria-label="Uzaklaştır">−</button><button type="button" data-z="0" aria-label="Tümünü göster">⤢</button></div><div class="att">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> katkıcıları © <a href="https://www.esri.com/" target="_blank" rel="noopener">Esri</a></div></div><div class="rows"></div></div>';
+      '<div class="s"><span>Konum bekleniyor…</span><button type="button" class="loc">◎ Konumum</button></div>' +
+      '<div class="body"><div class="top"></div><div class="map"><div class="layer"></div><div class="zm"><button type="button" data-z="1" aria-label="Yakınlaştır">+</button><button type="button" data-z="-1" aria-label="Uzaklaştır">−</button><button type="button" data-z="0" aria-label="Tümünü göster">⤢</button><button type="button" class="mybtn" data-z="me" aria-label="Konumumu göster">◎</button></div><div class="att">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> katkıcıları © <a href="https://www.esri.com/" target="_blank" rel="noopener">Esri</a></div></div><div class="rows"></div></div>';
     document.body.appendChild(root);
     root.querySelector('.x').onclick = close;
     root.querySelector('.loc').onclick = locate;
@@ -3551,6 +3553,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     var box = root.querySelector('.map'), drag = null;
     root.querySelector('.zm').onclick = function (e) {
       var b = e.target.closest('button'); if (!b) return;
+      if (b.getAttribute('data-z') === 'me') { locate(); return; }
       var d = +b.getAttribute('data-z');
       if (!d) { view.follow = false; drawMap(true); return; }
       var z = Math.max(3, Math.min(18, view.z + d)); if (z === view.z) return;
