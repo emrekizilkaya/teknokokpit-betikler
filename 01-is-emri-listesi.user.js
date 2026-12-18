@@ -3366,7 +3366,9 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     for (var i = 0; i < qs.length; i++) { var g = geo[fold(qs[i].q)]; if (g && !g.m) return { lat: g.a, lon: g.o, lv: qs[i].lv }; if (!g || Date.now() - g.t > MISS_TTL) return null; }
     return false;   // hepsi bulunamadı (süre dolana kadar tekrar sorma)
   }
-  var me = null, meErr = '', root = null, aborter = null, view = null;
+  var me = null, meErr = '', root = null, aborter = null, view = null, watchId = null;
+  // Haritayı bir noktaya ortalar (en az z seviyesinde).
+  function centerOn(lat, lon, z) { view.z = Math.max(view.z || 0, z); view.cx = wx(lon, view.z); view.cy = wy(lat, view.z); }
   function km(a, b) {
     var r = Math.PI / 180, d1 = (b.lat - a.lat) * r, d2 = (b.lon - a.lon) * r;
     var h = Math.sin(d1 / 2) * Math.sin(d1 / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(d2 / 2) * Math.sin(d2 / 2);
@@ -3490,9 +3492,17 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   function locate() {
     meErr = '';
     if (!navigator.geolocation) { meErr = 'Tarayıcı konum vermiyor'; render(); return; }
-    navigator.geolocation.getCurrentPosition(function (p) {
-      me = { lat: p.coords.latitude, lon: p.coords.longitude }; meErr = ''; render(); drawMap(true);
-    }, function (e) { meErr = e.code === 1 ? 'Konum izni verilmedi · Firefox’ta adres çubuğundaki kilit simgesi › İzinler › Konum’u açıp Konum’a tekrar basın' : 'Konum alınamadı · GPS açık mı?'; render(); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    // Konum sürekli izlenir; takip açıkken harita konuma ortalanır (yakın başlar).
+    view.follow = true;
+    if (me) { centerOn(me.lat, me.lon, 14); drawMap(false); }
+    if (watchId != null) return;
+    watchId = navigator.geolocation.watchPosition(function (p) {
+      if (!root) return;
+      var first = !me; me = { lat: p.coords.latitude, lon: p.coords.longitude }; meErr = '';
+      if (first) render();
+      if (view.follow) centerOn(me.lat, me.lon, 14);
+      drawMap(false);
+    }, function (e) { if (me) return; watchId != null && navigator.geolocation.clearWatch(watchId); watchId = null; meErr = e.code === 1 ? 'Konum izni verilmedi · Firefox’ta adres çubuğundaki kilit simgesi › İzinler › Konum’u açıp Konum’a tekrar basın' : 'Konum alınamadı · GPS açık mı?'; render(); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
   }
   async function lookupAll(signal) {
     var count = 0;
@@ -3513,7 +3523,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
           var hit = (await res.json())[0];
           geo[key] = hit ? { a: +hit.lat, o: +hit.lon, t: Date.now() } : { m: 1, t: Date.now() };
           saveGeo(); render();
-          if (hit) { if (!view.fitted && me) { view.fitted = true; drawMap(true); } break; }
+          if (hit) { if (!view.fitted && !me) { view.fitted = true; drawMap(true); } else drawMap(false); break; }
         } catch (e) {
           if (signal.aborted) return;
           root && (root.querySelector('.s span').textContent = 'Adres servisine ulaşılamadı. Daha sonra tekrar deneyin.');
@@ -3521,10 +3531,10 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
         } finally { if (!signal.aborted) await new Promise(function (r) { setTimeout(r, 1100); }); }
       }
     }
-    if (root) { render(); drawMap(true); }
+    if (root) { render(); drawMap(!me && !view.fitted); }
   }
-  function onResize() { if (root) requestAnimationFrame(function () { if (root) drawMap(true); }); }
-  function close() { if (aborter) aborter.abort(); aborter = null; if (root) root.remove(); root = null; document.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); }
+  function onResize() { if (root) requestAnimationFrame(function () { if (root) drawMap(false); }); }
+  function close() { if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; } if (aborter) aborter.abort(); aborter = null; if (root) root.remove(); root = null; document.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); }
   function onKey(e) { if (e.key === 'Escape') close(); }
   function open() {
     if (root) return;
@@ -3542,7 +3552,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     root.querySelector('.zm').onclick = function (e) {
       var b = e.target.closest('button'); if (!b) return;
       var d = +b.getAttribute('data-z');
-      if (!d) { drawMap(true); return; }
+      if (!d) { view.follow = false; drawMap(true); return; }
       var z = Math.max(3, Math.min(18, view.z + d)); if (z === view.z) return;
       var f = Math.pow(2, z - view.z); view.z = z; view.cx *= f; view.cy *= f; drawMap(false);
     };
@@ -3574,6 +3584,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       }
       if (!drag) return;
       drag.moved = Math.max(drag.moved, Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y));
+      if (drag.moved > 10) view.follow = false;
       view.cx = drag.cx - (e.clientX - drag.x); view.cy = drag.cy - (e.clientY - drag.y);
       if (!drag.raf) drag.raf = requestAnimationFrame(function () { if (drag) drag.raf = 0; drawMap(false); });
     });
@@ -3583,7 +3594,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
         if (Object.keys(pts).length) return;
         var k = Math.round(Math.log2(pinch.s)), c = pinch;
         pinch = null; layer.style.transform = ''; layer.style.transformOrigin = '';
-        view.cx -= c.tx; view.cy -= c.ty;
+        view.cx -= c.tx; view.cy -= c.ty; if (Math.abs(c.tx) + Math.abs(c.ty) > 20) view.follow = false;
         if (k) zoomAt(k, { x: c.x + c.tx, y: c.y + c.ty, w: c.w, h: c.h }); else drawMap(false);
         lastTap = null; return;
       }
@@ -3594,7 +3605,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       else lastTap = { t: now, x: p.x, y: p.y };
     };
     box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
-    root.querySelector('.rows').onclick = function (e) { var r = e.target.closest('.row'); if (r && !e.target.closest('a')) select(r.getAttribute('data-no')); };
+    root.querySelector('.rows').onclick = function (e) { var r = e.target.closest('.row'); if (r && !e.target.closest('a')) { var no = r.getAttribute('data-no'), o = view.points.find(function (x) { return x.no === no; }); if (o) { view.follow = false; centerOn(o.pos.lat, o.pos.lon, 15); } select(no); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } };
     render(); onResize();
     locate();
     aborter = new AbortController();
