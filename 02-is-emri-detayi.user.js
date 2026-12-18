@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612180737
+// @version      5.59.202612180739
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -5088,6 +5088,15 @@ function decorateInformation(box){
     }
     if(el.dataset.tsAnswer!==label)el.dataset.tsAnswer=label;
   });
+  // Kullanıcı isteği: TEKNOSER BİLGİLENDİRME pencerelerinden yalnız "servis formu yüklemesi bekleyen" görünür.
+  // Diğer salt bilgi pencereleri (ör. çağrı açıklaması) tek Tamam/Kapat ile kendiliğinden kapanır.
+  // Hata, uyarı, onay, başarı/kapanış ve randevu mesajlarına dokunulmaz.
+  var ft=authFold(box.textContent);
+  if(actions.length===1&&!/servis formu yukleme|yuklenmeyen|bekleyen cagri|hata|uyari|secilmemis|emin misiniz|onay|basari|basarisiz|randevu|zorunlu|gecersiz|eksik|kapatil|tamamlan/.test(ft)&&/^(ok|tamam|kapat)$/.test(actions[0].dataset.tsAnswer||'')&&!box.dataset.tsAutoInfo){
+    box.dataset.tsAutoInfo='1';box.style.setProperty('visibility','hidden','important');
+    setTimeout(function(){try{actions[0].click();}catch(e){}},0);
+    return;
+  }
   if(actions.length>1||authFold(box.textContent).length<220||/hata|uyari|secilmemis|emin misiniz/.test(authFold(box.textContent))){
     box.querySelector('.tdk-info-toggle')?.remove();box.querySelector('.tdk-info-preview')?.classList.remove('tdk-info-preview');return;
   }
