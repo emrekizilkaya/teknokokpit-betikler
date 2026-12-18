@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612181726
+// @version      5.59.202612181727
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -13,6 +13,8 @@
 
 (function startTeknoser() {
 'use strict';
+// Döngü koruması: bilgilendirme sayfası kısa sürede tekrar tekrar yüklenirse betik bu sayfada 2 dk çalışmaz, site kendi hâliyle kalır.
+if(/popupposinfirmation\.aspx$/i.test(location.pathname)){try{const K='ts-info-loop-01',now=Date.now();let o=JSON.parse(sessionStorage.getItem(K)||'{}');if(o.off&&now-o.off<120000)return;const h=(o.h||[]).filter(t=>now-t<12000);h.push(now);if(h.length>=3){sessionStorage.setItem(K,JSON.stringify({off:now}));console.warn('[TEKNOSER] bilgilendirme döngüsü, betik bu sayfada durduruldu');return;}sessionStorage.setItem(K,JSON.stringify({h}));}catch(e){}}
 if (!document.documentElement) {
   const waitForRoot = new MutationObserver(() => {
     if (!document.documentElement) return;
