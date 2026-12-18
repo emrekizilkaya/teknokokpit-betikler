@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612182001
+// @version      5.59.202612182008
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -560,7 +560,17 @@ function scheduleLayout(){
       if(key)found.set(key,found.has(key)?null:field);
     }
     if(!questions.every(q=>found.get(q)))return;
-    for(const field of found.values()){
+    for(const [key,field] of found){
+      const index=questions.indexOf(key);
+      const row=field.closest('.controls-panel');
+      if(row&&!row.hasAttribute('data-job-question')&&row.querySelectorAll('select').length===1)row.dataset.jobQuestion=String(index+1);
+      const label=[...(field.labels||[]),field.previousElementSibling,row?.firstElementChild,field.parentElement?.previousElementSibling]
+        .find(node=>node&&normalize(node.textContent)===key&&!node.querySelector('select,input,button,a'));
+      if(label&&!label.hasAttribute('data-job-question-label')){
+        label.dataset.jobQuestionLabel=String(index+1).padStart(2,'0');
+        label.textContent=index===0?'Güncel versiyon bilgisi doğru mu?':'Test işlemi yapıldı mı?';
+      }
+      if(!field.hasAttribute('data-job-answer'))field.setAttribute('data-job-answer','');
       if(touched.has(field))continue;
       const selected=normalize(field.selectedOptions[0]?.label);
       if(!['','seciniz','seciminiz','lutfenseciniz'].includes(selected))continue;
@@ -629,6 +639,8 @@ function startLayout(){
   window.addEventListener('pageshow',finish);
   window.addEventListener('load',connect,{once:true});
   connect();
+  // Uyarı kapandığı karede başlık, özet ve yön düğmelerini birlikte yenile.
+  new MutationObserver(scheduleLayout).observe(root,{attributes:true,attributeFilter:['data-ts-dialog-cover']});
   scheduleLayout();
   // Eski Telerik bileşenleri bazı değişikliklerde olay göndermiyor.
   setInterval(scheduleLayout,4000);
@@ -5036,15 +5048,8 @@ function decorateInformation(box){
     }
     if(el.dataset.tsAnswer!==label)el.dataset.tsAnswer=label;
   });
-  // Kullanıcı isteği: TEKNOSER BİLGİLENDİRME pencerelerinden yalnız "servis formu yüklemesi bekleyen" görünür.
-  // Diğer salt bilgi pencereleri (ör. çağrı açıklaması) tek Tamam/Kapat ile kendiliğinden kapanır.
-  // Hata, uyarı, onay, başarı/kapanış ve randevu mesajlarına dokunulmaz.
-  var ft=authFold(box.textContent);
-  if(actions.length===1&&!/servis formu yukleme|yuklenmeyen|bekleyen cagri|hata|uyari|secilmemis|emin misiniz|onay|basari|basarisiz|randevu|zorunlu|gecersiz|eksik|kapatil|tamamlan/.test(ft)&&/^(ok|tamam|kapat)$/.test(actions[0].dataset.tsAnswer||'')&&!box.dataset.tsAutoInfo){
-    box.dataset.tsAutoInfo='1';box.style.setProperty('visibility','hidden','important');
-    setTimeout(function(){try{actions[0].click();}catch(e){}},0);
-    return;
-  }
+  // Yerel iletişim kutusunu gizleme veya otomatik yanıt verme.
+  // Telerik aynı düğümü bir sonraki doğrulama mesajı için tekrar kullanabiliyor.
   if(actions.length>1||authFold(box.textContent).length<220||/hata|uyari|secilmemis|emin misiniz/.test(authFold(box.textContent))){
     box.querySelector('.tdk-info-toggle')?.remove();box.querySelector('.tdk-info-preview')?.classList.remove('tdk-info-preview');return;
   }
@@ -5673,6 +5678,7 @@ html body #tdk-sla#tdk-sla#tdk-sla .sla .slar small{font:700 11px system-ui!impo
   window.addEventListener('scroll',()=>{if(!noticeFrame&&document.getElementById('ts-detail-notice'))noticeFrame=requestAnimationFrame(()=>{noticeFrame=0;topNotice()});},{passive:true});
   document.head.appendChild(sheet);
   function currentStage(){
+    if(document.querySelector('select[data-job-answer]')?.getClientRects().length)return 'Banka kontrolü';
     const stages={pwGenel:'İşlem bilgileri',pwMalzemeler:'POS ve SIM',pwYrdMalzemeler:'Yardımcı malzeme',pwEksikAriza:'Eksik ve arızalı',pwBankalar:'Bankalar'};
     for(const [id,name] of Object.entries(stages))if(document.getElementById(id)?.getClientRects().length)return name;
     return 'Durum Detay';
@@ -5969,6 +5975,7 @@ startDetailSession();
     style.id='ts-pin-style';
     const scope='html:not([data-job-native])[data-ts-dock] body ';
     const tabs='#ctl00_ContentPlaceHolder1_RadTabPos'.repeat(6);
+    const step=scope+':is(#sap_incident_screen,form)'.repeat(5);
     const info='html[data-tdk-detail-v535]:not([data-job-native]) body '+'#pwDurumDetay'.repeat(6);
     const quick='#tdk-quick'.repeat(6);
     style.textContent=`
@@ -6009,6 +6016,61 @@ startDetailSession();
       ${info} #tdk-top .tdk-mb a{width:100%!important;gap:5px!important;padding:0 4px!important}
       ${info} #tdk-top .tdk-phones-v544{background:transparent!important;border:none!important;border-top:1px solid var(--job-line)!important;border-radius:0!important;margin:12px 0 0!important}
       ${info} #tdk-top .tdk-phones-v544 summary{color:var(--job-text)!important;line-height:44px!important}
+      html[data-ts-dock]{
+        --step-bg:#142129;--step-panel:#1d2e38;--step-line:#395361;--step-ink:#eff6f8;
+        --step-label:#b5ced9;--step-accent:#a4ebcf;--step-tint:#20443d;--step-edge:#568b7c;
+      }
+      html[data-ts-dock][data-ts-theme=light]{
+        --step-bg:#f1f6f5;--step-panel:#fff;--step-line:#c4d7d3;--step-ink:#17332e;
+        --step-label:#42625f;--step-accent:#0b6249;--step-tint:#e1f4ec;--step-edge:#84bbae;
+      }
+      ${step} :is(#pwGenel,#pwBankalar,#pwMalzemeler,#pwYrdMalzemeler,#pwEksikAriza,#pwDosyalar){
+        color:var(--step-ink)!important;background-color:var(--step-bg)!important;box-sizing:border-box!important}
+      ${step} :is([data-job-question],#sapscreenpanel_container_RMPsapscreen,[data-tdk-bank-row],
+        [data-tdk551-material-row],[data-tdk-yrd-row],#tk-complete:not(:empty)){
+        background:var(--step-panel)!important;border:1px solid var(--step-line)!important;border-radius:14px!important;
+        color:var(--step-ink)!important;box-shadow:none!important;box-sizing:border-box!important}
+      ${step} [data-job-question]{padding:13px!important;margin:8px 0!important;min-width:0!important;width:100%!important}
+      ${step} [data-job-question-label]{
+        color:var(--step-ink)!important;-webkit-text-fill-color:currentColor!important;
+        font:650 15px/1.4 system-ui!important;letter-spacing:normal!important;text-transform:none!important;
+        white-space:normal!important;height:auto!important;margin:0 0 8px!important}
+      ${step} [data-job-question-label]::before{content:attr(data-job-question-label);color:var(--step-accent);margin-right:9px}
+      ${step} select[data-job-answer]{
+        display:block!important;background:var(--step-tint)!important;border:1px solid var(--step-edge)!important;
+        color:var(--step-ink)!important;-webkit-text-fill-color:currentColor!important;box-sizing:border-box!important;
+        width:100%!important;min-width:0!important;height:48px!important;margin:0!important;padding:0 12px!important;
+        font:650 16px/1.3 system-ui!important;border-radius:10px!important;appearance:auto!important}
+      ${step} #tdk-hdr{flex-wrap:wrap!important;gap:6px!important;padding:10px!important;
+        color:var(--step-ink)!important;background:var(--step-panel)!important;border:1px solid var(--step-line)!important;
+        border-radius:12px!important;box-sizing:border-box!important}
+      ${step} #tdk-hdr>span:not(:first-child){background:var(--step-bg)!important;color:var(--step-label)!important;border:1px solid var(--step-line)!important;white-space:normal!important;overflow-wrap:anywhere!important}
+      ${step} :is(#pwGenel,#pwBankalar,#pwMalzemeler,#pwYrdMalzemeler,#pwEksikAriza,#pwDosyalar)
+        :is(select:not([multiple]),input[type=text],input[type=number],input[type=time],textarea):not(.rcbInput,.tdk-native-status,[data-tk-original],[data-job-answer],[aria-invalid=true],.riError){
+        background-color:var(--step-bg)!important;color:var(--step-ink)!important;-webkit-text-fill-color:currentColor!important;
+        border:1px solid var(--step-line)!important;box-sizing:border-box!important;border-radius:10px!important;
+        min-height:44px!important;max-width:100%!important;font:600 16px/1.3 system-ui!important}
+      ${step} :is(#pwGenel,#pwBankalar,#pwMalzemeler,#pwYrdMalzemeler,#pwEksikAriza,#pwDosyalar,[data-job-question])
+        :is(input,textarea,select,button,a):focus-visible{outline:2px solid var(--step-edge)!important;outline-offset:2px!important}
+      ${step} :is([data-tdk-bank-cell],[data-tdk551-material-label],[data-tdk-yrd-cell])::before,
+      ${step} #pwGenel .controls-panel>label:not(#Label10){
+        font:650 12px/1.35 system-ui!important;letter-spacing:.01em!important;color:var(--step-label)!important}
+      ${step} :is([data-tdk-bank-cell],[data-tdk551-material-cell],[data-tdk-yrd-cell]){
+        color:var(--step-ink)!important;overflow-wrap:anywhere!important;min-width:0!important}
+      ${step} #pwGenel #tdk-saatgir,${step} #pwBankalar #btn_banka_ekle,${step} #pwDosyalar #tdk-file-button{
+        border:1px solid var(--step-edge)!important;background:var(--step-tint)!important;color:var(--step-accent)!important;
+        min-height:44px!important;border-radius:10px!important;font:700 14px/1.25 system-ui!important}
+      ${step} :is(#pwGenel,#pwMalzemeler,#pwYrdMalzemeler,#pwBankalar) :is(input,select,textarea,button){
+        scroll-margin-top:calc(var(--ts-dock-h,184px) + 12px);scroll-margin-bottom:72px}
+      @media(max-width:600px){
+        ${step} #pwBankalar tr[data-tdk-bank-row]{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;padding:12px!important}
+        ${step} #pwBankalar tr[data-tdk-bank-row]>td[data-tdk-bank-cell]{grid-row:auto!important;grid-column:auto!important;max-width:none!important;padding:0!important}
+        ${step} #pwBankalar tr[data-tdk-bank-row]>td[data-tdk-bank-cell="Sil"]{grid-column:1/-1!important;justify-self:end!important}
+      }
+      html:not([data-job-native]) body [data-ts-current-alert]:is(.sweet-alert,.swal2-popup,.tdk-uyari,.modal-content,.ui-dialog,.jconfirm-box,.swal-modal):not([aria-hidden=true]):not([hidden]){
+        visibility:visible!important;opacity:1!important;pointer-events:auto!important;
+        max-height:85dvh!important;overflow:auto!important;animation:none!important;transition:none!important;
+      }
       html[data-ts-dock]{--ts-dock-bg:#122924}
       html[data-ts-dock][data-ts-theme=light]{--ts-dock-bg:#e3f1ec}
       ${scope}#tdk-topnav#tdk-topnav#tdk-topnav{
