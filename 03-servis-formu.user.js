@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Servis Formu
 // @namespace    teknodesk-aktar
-// @version      5.59.202612172137
+// @version      5.59.202612180528
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @description  Servis formu, dosya yükleme, fiş önizlemesi ve yazdırma.
@@ -238,6 +238,15 @@ html[data-ts-theme=light] #tdk-service-status:empty{background:transparent!impor
 #divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput)) :is(.ruUploadProgress,.ruUploadSuccess,.ruUploadFailure,.ruFileName){flex:1 1 auto!important;min-width:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
 #divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput)) :is([data-tdk-service-remove],.ruRemove,.ruCancel){flex:none!important;margin:0!important;min-width:0!important;min-height:44px!important;width:auto!important;max-width:46%!important;padding:0 14px!important;font-size:14px!important;background-image:none!important;text-indent:0!important}
 #divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput)) :is([data-tdk-service-remove],.ruRemove,.ruCancel)::before{display:none!important}
+/* Dosya satırında tek durum noktası: sitenin ilerleme çubuğu, sprite simgeleri ve boş işaret öğeleri gizlenir. */
+#divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput)) :is(.ruFileProgressWrap,.ruFileProgress,.ruProgress,.ruBar,.ruIcon,.ruFileLI,img){display:none!important}
+#divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput)) .ruFileWrap>span:empty,#divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput))>span:empty{display:none!important}
+#divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput)),#divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput)) :not(button):not(input){background-image:none!important}
+#divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput)),#divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput)) .ruFileWrap{list-style:none!important;background-color:transparent!important}
+#divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput))::before,#divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput))::marker,#divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput)) .ruFileWrap::before{content:none!important;display:none!important}
+#divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput)) :is(.ruUploadProgress,.ruUploadSuccess,.ruUploadFailure)~:is(.ruUploadProgress,.ruUploadSuccess,.ruUploadFailure)::before{display:none!important}
+#divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput)) :is(.ruUploadSuccess,.ruUploadFailure,.ruUploadProgress)::before{flex:none;vertical-align:-2px}
+#divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput)) .ruUploadFailure::before{background:#ef4444}
 }
 `;
   doc.head.appendChild(sheet);doc.documentElement.classList.add('tdk-service');
