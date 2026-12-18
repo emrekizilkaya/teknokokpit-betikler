@@ -247,6 +247,7 @@ html[data-ts-theme=light] #tdk-service-status:empty{background:transparent!impor
 #divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput)) :is(.ruUploadProgress,.ruUploadSuccess,.ruUploadFailure)~:is(.ruUploadProgress,.ruUploadSuccess,.ruUploadFailure)::before{display:none!important}
 #divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput)) :is(.ruUploadSuccess,.ruUploadFailure,.ruUploadProgress)::before{flex:none;vertical-align:-2px}
 #divServisForm #fileUploader .ruInputs>li:not(:has(.ruFileInput)) .ruUploadFailure::before{background:#ef4444}
+#divServisForm #fileUploader [data-tdk-dot-hide]{display:none!important}
 }
 `;
   doc.head.appendChild(sheet);doc.documentElement.classList.add('tdk-service');
@@ -301,6 +302,15 @@ html[data-ts-theme=light] #tdk-service-status:empty{background:transparent!impor
       if(!el.hasAttribute('data-tdk-service-remove'))el.setAttribute('data-tdk-service-remove','');
       labelControl(el,'Bunu kaldır');
     });
+    // Seçilen dosya satırında yalnız tek durum noktası: yazısız işaret/ilerleme öğeleri gizlenir.
+    Array.from(uploader.querySelectorAll('.ruInputs>li')).forEach(function(li){
+      if(li.querySelector('.ruFileInput'))return;
+      var st=li.querySelector('.ruUploadProgress,.ruUploadSuccess,.ruUploadFailure,.ruFileName');
+      Array.from(li.querySelectorAll('*')).forEach(function(el){
+        if(el===st||el.contains(st)||st&&st.contains(el)||el.closest('button,[data-tdk-service-remove],.ruRemove,.ruCancel')||/^(BUTTON|INPUT)$/.test(el.tagName))return;
+        if(!el.textContent.trim())el.setAttribute('data-tdk-dot-hide','');
+      });
+    });
     Array.from(uploader.querySelectorAll('.ruFileName,.ruFileWrap input[type=text]')).forEach(function(el){
       if(!el.getAttribute('aria-label'))el.setAttribute('aria-label','Seçilen dosya adı');
       var name=el.textContent||el.value||'';
@@ -337,6 +347,7 @@ html[data-ts-theme=light] #tdk-service-status:empty{background:transparent!impor
     else if(found){rememberServiceAdded();report(success,'success');offerReturn(box);}
     else report('Sunucu yanıtı doğrulanmadı.');
   }
+  var autoSend=0;
   function bind(controlNow){
     if(controlNow===control)return;
     hooks.forEach(h=>control['remove_'+h[0]](h[1]));hooks=[];control=controlNow;
@@ -348,9 +359,16 @@ html[data-ts-theme=light] #tdk-service-status:empty{background:transparent!impor
       var measured=(typeof v==='number'||typeof v==='string'&&v.trim()!=='')&&Number.isFinite(+v)&&+v>=0&&+v<=100;
       transferring=true;report(measured?'Dosya aktarılıyor · %'+Math.round(+v):'Dosya aktarılıyor…','',measured?+v:null);
     });
-    on('fileUploaded',()=>{transferring=false;if(!locked)report('Dosya aktarıldı. Sunucu kabulü bekleniyor.');});
-    on('fileUploadFailed',()=>{transferring=false;locked=false;report('Dosya aktarımı başarısız.','error');});
-    on('fileUploadRemoved',()=>{transferring=false;if(!locked)report('');});
+    // Aktarım bitince "Dosyayı yükle" bir kez kendiliğinden basılır (unutulmasın). Hata/kilit varsa basılmaz.
+    on('fileUploaded',()=>{transferring=false;if(locked)return;
+      report('Dosya aktarıldı. Yükleme otomatik başlatılıyor…','',null);
+      clearTimeout(autoSend);autoSend=setTimeout(()=>{
+        var b=doc.querySelector('#divServisForm #btnfileupload');
+        if(!b||locked||transferring||!b.getClientRects().length&&!b.closest('.tdk-service-action')){report('Dosya aktarıldı. Dosyayı yükle düğmesine basın.');return;}
+        b.click();
+      },700);});
+    on('fileUploadFailed',()=>{clearTimeout(autoSend);transferring=false;locked=false;report('Dosya aktarımı başarısız.','error');});
+    on('fileUploadRemoved',()=>{clearTimeout(autoSend);transferring=false;if(!locked)report('');});
   }
   function isSend(el){return !!el && el.matches('input[type=image]#btnfileupload') && !!el.closest('#divServisForm');}
   function pending(){locked=true;report('Sunucu yanıtı bekleniyor…','',null);}
