@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612180750
+// @version      5.59.202612180819
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -6027,7 +6027,7 @@ startDetailSession();
           if(el.style.top!==top+'px')set('top',top+'px');
           const r=el.getBoundingClientRect(),par=el.parentElement?.getBoundingClientRect();
           // Sticky tutmuyorsa (kaydıran iç kap vb.) eski translateY yöntemine dön.
-          if(r.top<top-2&&par&&par.bottom>top+r.height+12){el.__tsNoFix=1;['position','top','transform'].forEach(k=>el.style.removeProperty(k));}
+          if(r.top<top-2){el.__tsNoFix=1;['position','top','transform'].forEach(k=>el.style.removeProperty(k));}
           else{top+=r.height;prev=el;continue;}
         }
         // Sticky tutmuyorsa: kaydırmayla JS'le kaydırmak (translateY) telefonda geride kalıp titriyordu.

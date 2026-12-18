@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612180817
+// @version      5.59.202612180819
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -3871,6 +3871,27 @@ html body [data-ts-pi=title][data-ts-pi=title]{display:block!important;font:800 
 html body [data-ts-pi=note][data-ts-pi=note]{display:block!important;background:#fff4e0!important;color:#8a4b00!important;-webkit-text-fill-color:#8a4b00!important;border:1px solid #f3c27a!important;border-radius:12px!important;padding:10px 12px!important;font:700 15px/1.4 system-ui!important;text-align:center!important;margin:0 0 12px!important;width:100%!important}
 html body [data-ts-pi=note] *{color:inherit!important;-webkit-text-fill-color:inherit!important;font:inherit!important;display:inline!important;margin:0!important;padding:0!important;background:none!important;border:0!important}
 body :is(div,form,table){min-height:0!important}`;
+  // Kullanıcı isteği: bu pencerede yalnız "Servis Formu Yüklemesi Bekleyen Çağrılar" görünür.
+  // Çağrı açıklaması, malzeme listesi, ÖKC bilgilendirmesi vb. görünmeden kendiliğinden Tamam'lanır.
+  // Karar verilene kadar sayfa gizli (eski görünüm parlamasın); 2,5 sn içinde karar yoksa gösterilir.
+  const hide=document.createElement('style');hide.id='ts-posinfo-wait';hide.textContent='html{visibility:hidden!important;background:#eef4f1!important}';(document.head||document.documentElement).append(hide);
+  const reveal=()=>hide.remove();setTimeout(reveal,2500);
+  const norm=x=>String(x||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]/g,'');
+  const autoInfo=()=>{
+    if(document.documentElement.dataset.tsAutoInfo)return true;
+    const t=norm(document.body?document.body.textContent:'');
+    if(!t)return false;
+    if(/servisformuyukleme|bekleyencagri/.test(t)){reveal();return true;}
+    if(!/teknoserbilgilendirme/.test(t)){reveal();return true;}
+    const b=[...document.querySelectorAll('input[type=button],input[type=submit],button,a')].find(x=>x.getClientRects().length&&!x.closest('.tdk-info-toggle')&&!x.matches('.tdk-info-toggle')&&/^(tamam|ok|kapat|)$/.test(norm(x.value||x.textContent)));
+    if(!b)return false;
+    document.documentElement.dataset.tsAutoInfo='1';
+    setTimeout(()=>{try{b.click();}catch(e){reveal();}},0);
+    setTimeout(reveal,4000);
+    return true;
+  };
+  const tryAuto=()=>{if(!autoInfo())setTimeout(tryAuto,120);};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tryAuto,{once:true});else tryAuto();
   const st=document.createElement('style');st.id='ts-posinfo';st.textContent=css;(document.head||document.documentElement).append(st);
   // Yazısı boş düğme (site yalnız arka plan resmi koyuyor) "Tamam" yazılı görünsün; ON/OFF düğmesi bu pencerede kaldırılır.
   const fix=()=>{document.querySelectorAll('input[type=button],input[type=submit],button').forEach(b=>{if(!String(b.value||b.textContent||'').trim()){if(b.tagName==='INPUT')b.value='Tamam';else b.textContent='Tamam';b.setAttribute('data-ts-tamam','');b.style.setProperty('background-image','none','important');}});document.querySelectorAll('#tk-mode-fallback').forEach(x=>x.remove());
