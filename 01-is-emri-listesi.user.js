@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612180513
+// @version      5.59.202612180514
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -450,7 +450,7 @@ ${panel} [data-ts-service-go]{border-radius:999px!important;padding:0 22px!impor
 })();
 var detailRoute = /\/popup\/|\/(?:popup)?isemridetaypos(?:bankalar)?\.aspx$|\/[^/]*bankalar[^/]*\.aspx$/i.test(location.pathname);
 // Pages with independent layouts provide their own native-view control.
-if(!listPage&&!/\/(?:popup)?isemridetaypos(?:bankalar)?\.aspx$/i.test(location.pathname)&&!/^\/teknodesk\/login\.aspx$/i.test(location.pathname)){
+if(!listPage&&!/\/(?:popup)?isemridetaypos(?:bankalar)?\.aspx$/i.test(location.pathname)&&!/^\/teknodesk\/login\.aspx$/i.test(location.pathname)&&!/popupposinfirmation\.aspx$/i.test(location.pathname)){
   function fallbackToggle(){
     if(document.querySelector('#tdk-kart-btn,#tk-ops,#tdk-stock,#tk-mode-fallback'))return;
     const toggle=makeModeSwitch();toggle.id='tk-mode-fallback';
@@ -3846,13 +3846,30 @@ body>form,body>div,form>div{max-width:560px!important;margin:0 auto!important;pa
 :is(span,div,p,font)[style*="red" i],font[color]{display:block!important;background:#fff4e0!important;color:#8a4b00!important;border:1px solid #f3c27a!important;border-radius:12px!important;padding:10px 12px!important;font:700 15px/1.4 system-ui!important;text-align:left!important;margin:0 0 12px!important}
 table{width:100%!important;border-collapse:separate!important;border-spacing:0 8px!important;border:0!important;background:transparent!important}
 table th,table tr:first-child>td:not(:has(img,input,a)){background:transparent!important;border:0!important;color:#5b6f68!important;font:800 12px system-ui!important;text-transform:uppercase;text-align:left!important;padding:2px 10px!important}
-table td{background:#fff!important;border:1px solid #d5e3dd!important;border-width:1px 0!important;color:#17302a!important;font:800 16px system-ui!important;padding:12px 10px!important;text-align:left!important}
+table td{background:#fff!important;border:1px solid #d5e3dd!important;border-width:1px 0!important;color:#17302a!important;font:800 16px system-ui!important;padding:12px 10px!important;text-align:left!important;white-space:nowrap!important;font-variant-numeric:tabular-nums}
 table td:first-child{border-left-width:1px!important;border-radius:12px 0 0 12px!important;width:52px!important;text-align:center!important}
 table td:last-child{border-right-width:1px!important;border-radius:0 12px 12px 0!important}
 table td img,table td input[type=image]{width:30px!important;height:30px!important}
-:is(input[type=button],input[type=submit],button,a.btn){display:block!important;width:100%!important;min-height:48px!important;margin:16px 0 0!important;border:0!important;border-radius:12px!important;background:#16a34a!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font:800 16px system-ui!important;opacity:1!important;cursor:pointer}`;
+:is(input[type=button],input[type=submit],button,a.btn){display:block!important;width:100%!important;min-height:48px!important;margin:16px 0 0!important;border:0!important;border-radius:12px!important;background:#16a34a!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font:800 16px system-ui!important;opacity:1!important;cursor:pointer}
+#tk-mode-fallback,#tdk-kart-btn{display:none!important}
+html,body{min-height:100%!important;height:auto!important;overflow-x:hidden!important}
+body *{max-width:100%!important;box-sizing:border-box!important}
+:is(h1,h2,h3,h4,.title,[id*=lblBaslik i],[id*=Baslik i]){font:800 18px/1.3 system-ui!important;text-align:center!important;margin:4px 0 8px!important;padding:0!important;color:#17302a!important;-webkit-text-fill-color:#17302a!important}
+:is(span,div,p,font,h2,h3,h4)[style*="red" i],font[color]{text-align:center!important}
+table td:last-child{text-align:center!important;width:64px!important}
+table th:last-child,table tr:first-child>td:last-child:not(:has(img,input,a)){text-align:center!important;white-space:normal!important}
+input[data-ts-tamam]{font-size:16px!important}
+html body [data-ts-pi=title][data-ts-pi=title]{display:block!important;font:800 19px/1.3 system-ui!important;color:#17302a!important;-webkit-text-fill-color:#17302a!important;text-align:center!important;margin:4px 0 10px!important;padding:0!important;width:100%!important;letter-spacing:.2px!important}
+html body [data-ts-pi=note][data-ts-pi=note]{display:block!important;background:#fff4e0!important;color:#8a4b00!important;-webkit-text-fill-color:#8a4b00!important;border:1px solid #f3c27a!important;border-radius:12px!important;padding:10px 12px!important;font:700 15px/1.4 system-ui!important;text-align:center!important;margin:0 0 12px!important;width:100%!important}
+html body [data-ts-pi=note] *{color:inherit!important;-webkit-text-fill-color:inherit!important;font:inherit!important;display:inline!important;margin:0!important;padding:0!important;background:none!important;border:0!important}
+body :is(div,form,table){min-height:0!important}`;
   const st=document.createElement('style');st.id='ts-posinfo';st.textContent=css;(document.head||document.documentElement).append(st);
-  const fix=()=>{document.querySelectorAll('input[type=button],input[type=submit]').forEach(b=>{if(!String(b.value||'').trim())b.setAttribute('aria-label','Kapat');});};
+  // Yazısı boş düğme (site yalnız arka plan resmi koyuyor) "Tamam" yazılı görünsün; ON/OFF düğmesi bu pencerede kaldırılır.
+  const fix=()=>{document.querySelectorAll('input[type=button],input[type=submit],button').forEach(b=>{if(!String(b.value||b.textContent||'').trim()){if(b.tagName==='INPUT')b.value='Tamam';else b.textContent='Tamam';b.setAttribute('data-ts-tamam','');b.style.setProperty('background-image','none','important');}});document.querySelectorAll('#tk-mode-fallback').forEach(x=>x.remove());
+    // Başlık ve kırmızı açıklama sitede h etiketi/stil özniteliği olmadan gelebilir: metinden bulunur (en içteki öğe).
+    const leaf=re=>[...document.body.querySelectorAll('*')].filter(e=>!/^(SCRIPT|STYLE|TABLE|TBODY|TR|FORM|HTML|BODY)$/.test(e.tagName)&&re.test(e.textContent.replace(/\s+/g,' '))&&e.textContent.length<160).pop();
+    const t=leaf(/TEKNOSER\s*B[İI]LG[İI]LEND[İI]RME/i);if(t&&!t.closest('table'))t.setAttribute('data-ts-pi','title');
+    const n=leaf(/Servis Formu Y[üu]klemesi.*Listesi/i)||leaf(/Servis Formu Y[üu]klemesi/i);if(n&&!n.closest('table'))n.setAttribute('data-ts-pi','note');};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fix,{once:true});else fix();
 })();
 // Kapattığım işler (localStorage 'ts-closed-mine'): 02'de betikle kapatılan işler + iş listesinden kaybolan işler.
