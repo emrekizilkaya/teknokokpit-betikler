@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612182008
+// @version      5.59.202612182012
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -545,7 +545,7 @@ function scheduleLayout(){
   const normalize=s=>authFold(s).replace(/[^a-z]/g,'');
   const questions=['guncelversiyonbilgisidogrumu','testislemiyapildimi'];
   document.addEventListener('change',e=>{
-    if(e.isTrusted&&e.target.matches?.('select'))touched.add(e.target);
+    if(e.isTrusted&&e.target.matches?.('select')){touched.add(e.target);delete e.target.dataset.jobDefault;}
   },true);
   onLayout(()=>{
     const bank=document.querySelector('#tdk-hdr > span:first-child')?.textContent;
@@ -577,10 +577,18 @@ function scheduleLayout(){
       const yes=Array.from(field.options).find(o=>normalize(o.label)==='evet'&&!o.matches(':disabled')&&!o.hidden);
       if(!yes)continue;
       field.selectedIndex=yes.index;
+      field.dataset.jobDefault=yes.value;
       touched.add(field);
     }
   });
 })();
+  function notifyBankSelections(){
+    for(const field of document.querySelectorAll('select[data-job-answer][data-job-default]')){
+      if(!field.getClientRects().length||field.matches(':disabled')||field.value!==field.dataset.jobDefault)continue;
+      delete field.dataset.jobDefault;
+      for(const type of ['input','change','blur'])field.dispatchEvent(new Event(type,{bubbles:true}));
+    }
+  }
   function copyJobText(t,done){
     function fb(){var a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;left:-999px;top:0;opacity:0';document.body.appendChild(a);a.focus({preventScroll:true});a.select();var ok=false;try{ok=document.execCommand('copy');}catch(e){}a.remove();done(ok);}
     try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){done(true);},fb);else fb();}catch(e){fb();}
@@ -1100,7 +1108,11 @@ onLayout(appointmentClocks);
     tb.style.cssText = 'flex:1 1 0;min-width:0;height:46px;padding:4px 8px;border:0;border-radius:12px;background:linear-gradient(135deg,#6f9bf2,#3f6fd8);color:#fff;font:800 13px/1.15 system-ui,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer';
     tb.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); termOpen(); });
     var gb = pill('Geri', '←', 'linear-gradient(135deg,#f9a3a3,#ec7078)', function () { var p = prevEl(); if (p) p.click(); });
-    var nb = pill('İleri', '→', 'linear-gradient(135deg,#8fe0b0,#3dbb78)', function () { var n = nextEl(); if (n) n.click(); }, true);
+    var nb = pill('İleri', '→', 'linear-gradient(135deg,#8fe0b0,#3dbb78)', function () {
+      notifyBankSelections();
+      const n=nextEl();
+      if(actionAvailable(n)&&!window.Sys?.WebForms?.PageRequestManager?.getInstance()?.get_isInAsyncPostBack?.())n.click();
+    }, true);
     gb.id = 'tdk-geri'; nb.id = 'tdk-ileri'; tb.id = 'tdk-term';
     var kb = document.createElement('button');
     kb.type = 'button'; kb.id = 'tdk-kapat';
@@ -2543,6 +2555,7 @@ function slaSt(o,now){
     }
     d = d || t.parentElement; if (!d || d === document.body) return;
     d.classList.add('tdk-uyari'); t.classList.add('tdk-ut');
+    dismissKnownJobNotice(d);
     if (getComputedStyle(d).position === 'static') d.style.position = 'relative';
     if (!d.querySelector('.tdk-ux,.swal2-close,.close')&&Array.from(d.querySelectorAll('button,input[type=button],input[type=submit]')).some(el=>/^(ok|tamam|kapat)$/i.test((el.value||el.textContent).trim()))) {
       var x2 = document.createElement('button'); x2.type = 'button'; x2.className = 'tdk-ux'; x2.textContent = '✕'; x2.title = 'Kapat';
@@ -5022,7 +5035,28 @@ function nativeLabel(el) {
 function noticeWarning(text) {
   return /hata|uyari|error|warning|dogrulanamad|basarisiz|guvenlik|sifre|parola|oturum|onay|emin misiniz|istiyor musunuz|kabul|sozlesme|dogrulama kodu/.test(authFold(text));
 }
+// Sadece tanınan tek düğmeli mesajları kapat. Sonuç alınmazsa pencere görünür kalır.
+const jobNoticeAttempts=new WeakMap();
+function dismissKnownJobNotice(box){
+  if(!detailPopup||!modeOn()||!box.isConnected||!box.getClientRects().length||box.getAttribute('aria-hidden')==='true')return;
+  if(box.querySelector('select,textarea,input:not([type=hidden],[type=button],[type=submit]),[role=checkbox],.alert-danger'))return;
+  const buttons=[...box.querySelectorAll('button,input[type=button],input[type=submit],a[href],[role=button]')]
+    .filter(b=>!b.matches('.tdk-ux,.swal2-close,.close,.btn-close,.tdk-info-toggle')&&b.getClientRects().length);
+  const plain=s=>authFold(s).replace(/[^a-z0-9]/g,'');
+  if(buttons.length!==1||buttons[0].disabled||!['ok','kapat','tamam'].includes(plain(buttons[0].textContent||buttons[0].value)))return;
+  const text=plain(box.textContent).replace(/(ok|kapat|tamam)$/,'');
+  if(!/^teknoseruyariposterminaliicerisindeqnbfinansbankyadaykbterminaliyeralantumcagrilardaaktivasyonislemiyapilmasizorunluduryapilmamasihalindebankatarafindancezaiislemyapilmaktadirkontrolunuzlutfen$/.test(text)&&
+     text!=='teknoserbilgilendirmeversiyonbilgisitoplama')return;
+  if(jobNoticeAttempts.get(box)===text)return;
+  jobNoticeAttempts.set(box,text);
+  const button=buttons[0];
+  setTimeout(()=>{
+    if(button.isConnected&&box.contains(button)&&button.getClientRects().length&&!button.disabled&&modeOn()&&
+       plain(box.textContent).replace(/(ok|kapat|tamam)$/,'')===text)button.click();
+  },60);
+}
 function decorateInformation(box){
+  if(box&&box!==document.body)dismissKnownJobNotice(box);
   if(!box || box.querySelector('input[type=password]'))return;
   var heading=box.querySelector('h1,h2,h3,h4,.swal-title,.rwTitle,.modal-title,.swal2-title');
   if(box!==document.body && !/^teknoser\s+bilgilendirme/.test(authFold(heading?.textContent||box.textContent))){
