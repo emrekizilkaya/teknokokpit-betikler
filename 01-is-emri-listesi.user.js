@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612172247
+// @version      5.59.202612180512
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -3395,6 +3395,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       '#ts-map .pick .n{font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0}#ts-map .pick .d{color:var(--m);font-size:12px}' +
       '#ts-map .y{display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:5px 10px;border-radius:999px;background:#ffd23f;color:#1c1a12!important;font:800 12px system-ui;text-decoration:none;white-space:nowrap}' +
       '#ts-map .map{position:relative;height:42vh;min-height:220px;overflow:hidden;border-radius:12px;border:1px solid var(--l);background:#aac7c0;touch-action:none;cursor:grab}' +
+      '#ts-map .map .layer{position:absolute;inset:0}' +
       '#ts-map .map img{position:absolute;width:256px;height:256px;user-select:none;pointer-events:none;max-width:none}' +
       '#ts-map .map img{filter:none}' +
       '#ts-map .pin{position:absolute;transform:translate(-50%,-100%);min-width:24px;height:24px;padding:0 5px;border-radius:12px 12px 12px 2px;background:#0f7a55;color:#fff;font:800 11px/24px system-ui;text-align:center;border:2px solid #fff;box-shadow:0 2px 4px #0006;cursor:pointer}' +
@@ -3545,17 +3546,53 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       var z = Math.max(3, Math.min(18, view.z + d)); if (z === view.z) return;
       var f = Math.pow(2, z - view.z); view.z = z; view.cx *= f; view.cy *= f; drawMap(false);
     };
+    // Tek parmak kaydırır; iki parmak büyütür/küçültür (bırakınca en yakın seviyeye oturur); çift dokunma yakınlaştırır.
+    var pts = {}, pinch = null, lastTap = null, layer = root.querySelector('.layer');
+    var rel = function (e) { var r = box.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height }; };
+    var zoomAt = function (d, p) {
+      var z = Math.max(3, Math.min(18, view.z + d)); if (z === view.z) return;
+      var f = Math.pow(2, z - view.z), ox = p.x - p.w / 2, oy = p.y - p.h / 2;
+      view.cx = (view.cx + ox) * f - ox; view.cy = (view.cy + oy) * f - oy; view.z = z; drawMap(false);
+    };
+    var two = function () { var k = Object.keys(pts); return k.length >= 2 ? [pts[k[0]], pts[k[1]]] : null; };
+    var geom = function (q) { return { d: Math.hypot(q[0].x - q[1].x, q[0].y - q[1].y) || 1, x: (q[0].x + q[1].x) / 2, y: (q[0].y + q[1].y) / 2, w: q[0].w, h: q[0].h }; };
     box.addEventListener('pointerdown', function (e) {
       if (e.target.closest('.zm,.att')) return;
-      var pin = e.target.closest('.pin'); if (pin) { select(pin.getAttribute('data-no')); return; }
-      drag = { x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy }; box.setPointerCapture(e.pointerId);
+      var pin = e.target.closest('.pin'); if (pin && !Object.keys(pts).length) { select(pin.getAttribute('data-no')); return; }
+      pts[e.pointerId] = rel(e); try { box.setPointerCapture(e.pointerId); } catch (_) {}
+      var q = two();
+      if (q) { drag = null; pinch = geom(q); pinch.s = 1; pinch.tx = 0; pinch.ty = 0; layer.style.transformOrigin = pinch.x + 'px ' + pinch.y + 'px'; return; }
+      drag = { x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy, moved: 0 };
     });
     box.addEventListener('pointermove', function (e) {
+      if (pts[e.pointerId]) pts[e.pointerId] = rel(e);
+      if (pinch) {
+        var q = two(); if (!q) return; var g = geom(q);
+        pinch.s = Math.max(1 / 16, Math.min(16, g.d / pinch.d)); pinch.tx = g.x - pinch.x; pinch.ty = g.y - pinch.y;
+        layer.style.transform = 'translate(' + pinch.tx + 'px,' + pinch.ty + 'px) scale(' + pinch.s + ')';
+        return;
+      }
       if (!drag) return;
+      drag.moved = Math.max(drag.moved, Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y));
       view.cx = drag.cx - (e.clientX - drag.x); view.cy = drag.cy - (e.clientY - drag.y);
       if (!drag.raf) drag.raf = requestAnimationFrame(function () { if (drag) drag.raf = 0; drawMap(false); });
     });
-    var end = function () { drag = null; };
+    var end = function (e) {
+      var p = pts[e.pointerId]; delete pts[e.pointerId];
+      if (pinch) {
+        if (Object.keys(pts).length) return;
+        var k = Math.round(Math.log2(pinch.s)), c = pinch;
+        pinch = null; layer.style.transform = ''; layer.style.transformOrigin = '';
+        view.cx -= c.tx; view.cy -= c.ty;
+        if (k) zoomAt(k, { x: c.x + c.tx, y: c.y + c.ty, w: c.w, h: c.h }); else drawMap(false);
+        lastTap = null; return;
+      }
+      var d = drag; drag = null;
+      if (!d || !p || e.type !== 'pointerup' || d.moved > 10) { lastTap = null; return; }
+      var now = Date.now();
+      if (lastTap && now - lastTap.t < 320 && Math.abs(p.x - lastTap.x) + Math.abs(p.y - lastTap.y) < 40) { lastTap = null; zoomAt(1, p); }
+      else lastTap = { t: now, x: p.x, y: p.y };
+    };
     box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
     root.querySelector('.rows').onclick = function (e) { var r = e.target.closest('.row'); if (r && !e.target.closest('a')) select(r.getAttribute('data-no')); };
     render(); onResize();
