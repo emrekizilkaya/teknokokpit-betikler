@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612181734
+// @version      5.59.202612181954
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -503,63 +503,39 @@ function takeLogin() {
     return stamp > 0 && Date.now() >= stamp && Date.now() - stamp < 90000;
   } catch (e) { return false; }
 }
-// Keep the temporary popup and the detail document on the same visual scale.
-function tkFitJob(doc,layer){
-  const view=doc.defaultView, vv=view.visualViewport;
-  const spec='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no';
-  let meta=doc.querySelector('meta[name="viewport"]');
-  if(!meta){meta=doc.createElement('meta');meta.name='viewport';}
-  meta.content=spec;
-  if(!meta.parentNode)(doc.head||doc.documentElement).prepend(meta);
-  function syncHead(){
-    if(!doc.head)return;
-    if(meta.parentNode!==doc.head)doc.head.prepend(meta);
-    for(const tag of doc.head.querySelectorAll('meta[name="viewport"]')){
-      if(tag.content!==spec)tag.content=spec;
-    }
+// 01 ve 02 bağımsız yüklenir. Geçici pencere ve asıl sayfa aynı göstergeyi kullanır.
+function showJobLoading(doc){
+  const root=doc.documentElement;
+  const host=doc.createElement('div');
+  host.id='ts-job-opening';
+  let dark=document.documentElement.dataset.tsTheme==='dark';
+  try{if(!document.documentElement.dataset.tsTheme)dark=localStorage.getItem('teknoser-theme')==='dark';}catch{}
+  host.style.cssText='position:fixed!important;inset:0!important;display:grid!important;place-items:center!important;visibility:visible!important;z-index:2147483647!important;overflow:auto!important;background:'+(dark?'#181f22':'#edf3f0')+'!important';
+  const panel=host.attachShadow({mode:'open'});
+  panel.innerHTML=`<style>
+    section{font:600 15px/1.5 system-ui;text-align:center;padding:20px;color:${dark?'#e1f7ee':'#17382d'}}
+    strong{display:block;font-size:19px;letter-spacing:1px;margin-bottom:8px}
+    progress{display:block;width:min(200px,70vw);height:6px;accent-color:#2e956f;margin:16px auto}
+    button{background:transparent;color:inherit;border:1px solid currentColor;border-radius:10px;padding:10px 16px;font:inherit}
+  </style><section><strong>TEKNOSER</strong><span role="status">İş emri açılıyor…</span>
+  <progress aria-label="İş emri yükleniyor"></progress><button hidden type="button">Sayfayı göster</button></section>`;
+  const button=panel.querySelector('button');
+  const slow=setTimeout(()=>{
+    panel.querySelector('span').textContent='Sunucudan yanıt bekleniyor…';
+    button.hidden=false;
+  },4500);
+  function close(){
+    clearTimeout(slow);
+    host.remove();
   }
-  const observer=new view.MutationObserver(syncHead);
-  if(doc.readyState==='loading'){
-    observer.observe(doc.documentElement,{childList:true,subtree:true});
-    doc.addEventListener('DOMContentLoaded',()=>{syncHead();observer.disconnect();},{once:true});
-  }
-  const style=layer.style;
-  style.cssText+=';overflow:hidden;transform-origin:0 0;-webkit-text-size-adjust:100%;text-size-adjust:100%;right:auto;bottom:auto';
-  function fit(){
-    const w=vv?.width||view.innerWidth,h=vv?.height||view.innerHeight;
-    if(!w||!h)return;
-    // Firefox can report a desktop layout for the first frame before applying the meta.
-    const screenW=view.screen?.width;
-    const ratio=w>=800&&screenW>0&&screenW<600&&w>1.5*screenW ? w/screenW : 1;
-    style.setProperty('transform',ratio===1?'none':'scale('+ratio+')','important');
-    style.left=(vv?.offsetLeft||0)+'px';
-    style.top=(vv?.offsetTop||0)+'px';
-    style.width=w/ratio+'px';
-    style.height=h/ratio+'px';
-    layer.querySelector('svg').style.height=Math.min(174,h/ratio*.25)+'px';
-  }
-  const clock=Date.now();
-  for(const [selector,period] of [['.tk-waves',1450],['.tk-scan',3200],['.tk-path i',3200]]){
-    layer.querySelector(selector).style.animationDelay=-(clock%period)+'ms';
-  }
-  layer._release=()=>{
-    observer.disconnect();
-    view.removeEventListener('resize',fit);
-    vv?.removeEventListener('resize',fit);
-    vv?.removeEventListener('scroll',fit);
-    view.removeEventListener('pagehide',layer._release);
-  };
-  view.addEventListener('pagehide',layer._release,{once:true});
-  view.addEventListener('resize',fit);
-  vv?.addEventListener('resize',fit);
-  vv?.addEventListener('scroll',fit);
-  fit();
-  doc.documentElement.append(layer);
+  button.onclick=close;
+  root.append(host);
+  return close;
 }
-function tkStart(doc,caption,percent,job=false){
+function tkStart(doc,caption,percent){
   let layer=doc.getElementById('tk-progress');
   if(!layer){
-    layer=doc.createElement('div');layer.id='tk-progress';layer.className=job?'':'tk-intro';layer.setAttribute('role','status');try{if((doc.defaultView.localStorage.getItem('teknoser-theme')||'light')!=='dark')layer.classList.add('tk-light');}catch(_){layer.classList.add('tk-light');}
+    layer=doc.createElement('div');layer.id='tk-progress';layer.className='tk-intro';layer.setAttribute('role','status');try{if((doc.defaultView.localStorage.getItem('teknoser-theme')||'light')!=='dark')layer.classList.add('tk-light');}catch(_){layer.classList.add('tk-light');}
     layer.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#14191f;visibility:visible;display:block;color:#f3f6fb;font:14px system-ui;text-align:center';
     layer.innerHTML=`<style>
       html[data-tk-starting],html[data-tk-starting] body{overflow-x:hidden!important;overscroll-behavior-x:none!important}
@@ -637,14 +613,7 @@ function tkStart(doc,caption,percent,job=false){
       #tk-progress.tk-light button{background:#e6f0ec!important;color:#17332b!important;border-color:#c9d8d2!important}
       #tk-progress.tk-light ellipse{fill:#cfdcd6}      @media(prefers-reduced-motion:reduce){#tk-progress *{animation:none!important;transition:none!important}}
     </style><div class="tk-center"><div class="tk-name">TEKNO<b>SER</b></div><div class="tk-sub">SAHA OPERASYON MERKEZİ</div>
-    ${job?`<svg viewBox="0 0 200 180" aria-hidden="true"><ellipse cx="100" cy="167" rx="61" ry="6" fill="#080e12"/>
-    <g fill="none" stroke="#ff9d4c" stroke-width="2.5" stroke-linecap="round" class="tk-waves"><path d="M40 48q-27 23 0 46M28 37q-40 34 0 68M160 48q27 23 0 46M172 37q40 34 0 68"/></g>
-    <rect x="53" y="10" width="94" height="147" rx="18" fill="#303b49" stroke="#626f80" stroke-width="2.5"/>
-    <rect x="64" y="25" width="72" height="57" rx="7" fill="#101c25"/>
-    <path stroke="#6ddab2" stroke-width="3.5" stroke-linecap="round" d="M94 43h12M87 51h26M80 59h40"/>
-    <path class="tk-scan" stroke="#6de8bc" opacity=".55" stroke-width="2" d="M67 34h66"/>
-    <path stroke="#84909f" stroke-width="9" stroke-dasharray="16 8" d="M68 96h64M68 111h64M68 126h64"/>
-    <path stroke="#f06d6d" stroke-width="9" d="M68 141h16"/><path stroke="#fac154" stroke-width="9" d="M92 141h16"/><path stroke="#51d5a1" stroke-width="9" d="M116 141h16"/></svg>`:`<svg viewBox="0 0 260 230" aria-hidden="true">
+    <svg viewBox="0 0 260 230" aria-hidden="true">
       <ellipse cx="130" cy="215" rx="76" ry="9" fill="#0d1014"/>
       <g class="tk-wave" stroke="#b77942" fill="none" stroke-width="1.5"><path d="M52 62Q4 96 52 130M65 74Q35 96 65 118M208 62Q256 96 208 130M195 74Q225 96 195 118"/></g>
       <g class="tk-device">
@@ -655,9 +624,9 @@ function tkStart(doc,caption,percent,job=false){
       <g fill="#7c8896"><rect x="89" y="122" width="22" height="11" rx="3"/><rect x="119" y="122" width="22" height="11" rx="3"/><rect x="149" y="122" width="22" height="11" rx="3"/>
       <rect x="89" y="140" width="22" height="11" rx="3"/><rect x="119" y="140" width="22" height="11" rx="3"/><rect x="149" y="140" width="22" height="11" rx="3"/>
       <rect x="89" y="158" width="22" height="11" rx="3"/><rect x="119" y="158" width="22" height="11" rx="3"/><rect x="149" y="158" width="22" height="11" rx="3"/></g>
-      <rect x="89" y="177" width="22" height="10" rx="3" fill="#f36a70"/><rect x="119" y="177" width="22" height="10" rx="3" fill="#f8c454"/><rect x="149" y="177" width="22" height="10" rx="3" fill="#48c991"/></g></svg>`}
-    <div class="tk-amount"></div><span class="tk-a"></span><div class="tk-path"><i></i></div><div class="tk-log" hidden></div>${job?'':'<div class="tk-auto"><span>●</span> OTOMASYON SİSTEMİ</div>'}<button type="button" hidden>Sayfayı göster</button></div>`;
-    if(job)tkFitJob(doc,layer);else{
+      <rect x="89" y="177" width="22" height="10" rx="3" fill="#f36a70"/><rect x="119" y="177" width="22" height="10" rx="3" fill="#f8c454"/><rect x="149" y="177" width="22" height="10" rx="3" fill="#48c991"/></g></svg>
+    <div class="tk-amount"></div><span class="tk-a"></span><div class="tk-path"><i></i></div><div class="tk-log" hidden></div><div class="tk-auto"><span>●</span> OTOMASYON SİSTEMİ</div><button type="button" hidden>Sayfayı göster</button></div>`;
+    {
     const view=doc.defaultView, vv=view.visualViewport;
     function fit(){
       const w=Math.floor(vv?.width||view.innerWidth),h=Math.floor(vv?.height||view.innerHeight);
@@ -684,16 +653,12 @@ function tkStart(doc,caption,percent,job=false){
   }
   layer.hidden=false;
   const get=s=>layer.querySelector(s);
-  get('.tk-center').style.top=job?'43%':'50%';
-  get('.tk-name').hidden=job;get('.tk-sub').hidden=job;
+  get('.tk-center').style.top='50%';
+  get('.tk-name').hidden=false;get('.tk-sub').hidden=false;
   clearTimeout(layer._captionTimer);
   const log=get('.tk-log');
-  log.hidden=job;
-  if(job){
-    get('.tk-amount').textContent='';
-    get('i').style.width='38%';get('i').classList.toggle('busy',true);
-    get('.tk-a').textContent=caption;
-  }else{
+  log.hidden=false;
+  {
     // Bu saat yalnızca metni değiştirir. Sayfalar arası geçişte başa sarma.
     if(!layer._captionStart){
       const now=Date.now();
@@ -1165,7 +1130,7 @@ window.__tdkOpenJob = function (no) {
   if (session && !session.active) return false;
   var url = window.__tdkJobUrl(no), w = null;
   try { w = window.open(url, 'tdk_job_' + String(no).replace(/[^a-z0-9]/gi, ''), 'width=1200,height=920,left=60,top=20,resizable=yes,scrollbars=yes'); } catch (e) {}
-  if (w) { try { if(w.location.href==='about:blank')tkStart(w.document,'İş emri açılıyor',0,true);w.focus(); } catch (e) {} return true; }
+  if (w) { try { if(w.location.href==='about:blank')showJobLoading(w.document);w.focus(); } catch (e) {} return true; }
   return false;
 };
 

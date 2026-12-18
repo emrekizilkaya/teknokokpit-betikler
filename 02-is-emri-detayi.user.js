@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612181816
+// @version      5.59.202612181954
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -91,125 +91,34 @@ botStyle.textContent=`
 img[src*="teknobot" i],img[src*="chatbot" i],img[src*="robot" i],iframe[src*="teknobot" i],iframe[src*="chatbot" i]),
 :is(a,button,div[style*="fixed"]):has(>img:is([src*="teknobot" i],[src*="chatbot" i],[src*="robot" i],[alt*="teknobot" i])){display:none!important}`;
 (document.head||document.documentElement).appendChild(botStyle);
-// Keep the temporary popup and the detail document on the same visual scale.
-function tkFitJob(doc,layer){
-  const view=doc.defaultView, vv=view.visualViewport;
-  const spec='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no';
-  let meta=doc.querySelector('meta[name="viewport"]');
-  if(!meta){meta=doc.createElement('meta');meta.name='viewport';}
-  meta.content=spec;
-  if(!meta.parentNode)(doc.head||doc.documentElement).prepend(meta);
-  function syncHead(){
-    if(!doc.head)return;
-    if(meta.parentNode!==doc.head)doc.head.prepend(meta);
-    for(const tag of doc.head.querySelectorAll('meta[name="viewport"]')){
-      if(tag.content!==spec)tag.content=spec;
-    }
+// 01 ve 02 bağımsız yüklenir. Geçici pencere ve asıl sayfa aynı göstergeyi kullanır.
+function showJobLoading(doc){
+  const root=doc.documentElement;
+  const host=doc.createElement('div');
+  host.id='ts-job-opening';
+  let dark=document.documentElement.dataset.tsTheme==='dark';
+  try{if(!document.documentElement.dataset.tsTheme)dark=localStorage.getItem('teknoser-theme')==='dark';}catch{}
+  host.style.cssText='position:fixed!important;inset:0!important;display:grid!important;place-items:center!important;visibility:visible!important;z-index:2147483647!important;overflow:auto!important;background:'+(dark?'#181f22':'#edf3f0')+'!important';
+  const panel=host.attachShadow({mode:'open'});
+  panel.innerHTML=`<style>
+    section{font:600 15px/1.5 system-ui;text-align:center;padding:20px;color:${dark?'#e1f7ee':'#17382d'}}
+    strong{display:block;font-size:19px;letter-spacing:1px;margin-bottom:8px}
+    progress{display:block;width:min(200px,70vw);height:6px;accent-color:#2e956f;margin:16px auto}
+    button{background:transparent;color:inherit;border:1px solid currentColor;border-radius:10px;padding:10px 16px;font:inherit}
+  </style><section><strong>TEKNOSER</strong><span role="status">İş emri açılıyor…</span>
+  <progress aria-label="İş emri yükleniyor"></progress><button hidden type="button">Sayfayı göster</button></section>`;
+  const button=panel.querySelector('button');
+  const slow=setTimeout(()=>{
+    panel.querySelector('span').textContent='Sunucudan yanıt bekleniyor…';
+    button.hidden=false;
+  },4500);
+  function close(){
+    clearTimeout(slow);
+    host.remove();
   }
-  const observer=new view.MutationObserver(syncHead);
-  if(doc.readyState==='loading'){
-    observer.observe(doc.documentElement,{childList:true,subtree:true});
-    doc.addEventListener('DOMContentLoaded',()=>{syncHead();observer.disconnect();},{once:true});
-  }
-  const style=layer.style;
-  style.cssText+=';overflow:hidden;transform-origin:0 0;-webkit-text-size-adjust:100%;text-size-adjust:100%;right:auto;bottom:auto';
-  function fit(){
-    const w=vv?.width||view.innerWidth,h=vv?.height||view.innerHeight;
-    if(!w||!h)return;
-    // Firefox can report a desktop layout for the first frame before applying the meta.
-    const screenW=view.screen?.width;
-    const ratio=w>=800&&screenW>0&&screenW<600&&w>1.5*screenW ? w/screenW : 1;
-    style.setProperty('transform',ratio===1?'none':'scale('+ratio+')','important');
-    style.left=(vv?.offsetLeft||0)+'px';
-    style.top=(vv?.offsetTop||0)+'px';
-    style.width=w/ratio+'px';
-    style.height=h/ratio+'px';
-    layer.querySelector('svg').style.height=Math.min(174,h/ratio*.25)+'px';
-  }
-  const clock=Date.now();
-  for(const [selector,period] of [['.tk-waves',1450],['.tk-scan',3200],['.tk-path i',3200]]){
-    layer.querySelector(selector).style.animationDelay=-(clock%period)+'ms';
-  }
-  layer._release=()=>{
-    observer.disconnect();
-    view.removeEventListener('resize',fit);
-    vv?.removeEventListener('resize',fit);
-    vv?.removeEventListener('scroll',fit);
-    view.removeEventListener('pagehide',layer._release);
-  };
-  view.addEventListener('pagehide',layer._release,{once:true});
-  view.addEventListener('resize',fit);
-  vv?.addEventListener('resize',fit);
-  vv?.addEventListener('scroll',fit);
-  fit();
-  doc.documentElement.append(layer);
-}
-function tkStart(doc,caption,percent,job=false){
-  let layer=doc.getElementById('tk-progress');
-  if(!layer){
-    layer=doc.createElement('div');layer.id='tk-progress';layer.setAttribute('role','status');try{if((doc.defaultView.localStorage.getItem('teknoser-theme')||'light')!=='dark')layer.classList.add('tk-light');}catch(_){layer.classList.add('tk-light');}
-    layer.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#14191f;visibility:visible;display:block;color:#f3f6fb;font:14px system-ui;text-align:center';
-    layer.innerHTML=`<style>
-      #tk-progress,#tk-progress *{box-sizing:border-box!important;min-width:0!important}
-      #tk-progress{position:fixed!important;overflow:hidden!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;transform:none!important;direction:ltr}
-      #tk-progress[hidden]{display:none!important}
-      #tk-progress .tk-center{position:absolute;top:43%;left:50%;transform:translate(-50%,-50%);width:min(88%,350px);max-height:84%;overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere}
-      #tk-progress .tk-name{font:800 clamp(20px,6vw,27px) system-ui;letter-spacing:4px;color:#f5f6f8}
-      #tk-progress .tk-name b{color:#98e6c5}#tk-progress .tk-center{background:#1b252e;border:1px solid #354752;border-radius:20px;padding:18px;box-sizing:border-box;top:50%}#tk-progress .tk-path{background:#30424a}@media(prefers-reduced-motion:reduce){#tk-progress *{animation:none!important;transition:none!important}}
-      #tk-progress .tk-sub{color:#9da7b4;font:600 10px system-ui;letter-spacing:3px;margin-top:7px}
-      #tk-progress svg{display:block;margin:16px auto 5px;width:min(55%,185px);height:min(25dvh,174px)}
-      #tk-progress .tk-waves{animation:tkPulse 1.45s ease-out infinite;transform-origin:center}
-      #tk-progress .tk-scan{animation:tkScan 1.6s ease-in-out infinite alternate}
-      #tk-progress .tk-path{height:5px;border-radius:8px;overflow:hidden;background:#313a44;margin:17px auto 12px}
-      #tk-progress .tk-path i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#56c9ae,#a2edcc);transition:width .28s ease}
-      #tk-progress .tk-path i.busy{animation:tkSweep 1.6s ease-in-out infinite alternate}
-      #tk-progress .tk-amount{font:750 36px system-ui;font-variant-numeric:tabular-nums}
-      #tk-progress .tk-a{display:block;color:#e1e5ed;font:600 15px system-ui;margin-top:5px}
-      #tk-progress .tk-log{font:12px/1.7 monospace;color:#83e2b4;text-align:left;background:#101419;border:1px solid #343c45;padding:8px 12px;border-radius:10px;white-space:pre-line}
-      #tk-progress button{margin-top:12px;color:#fff;background:#303a45;border:1px solid #56606c;border-radius:10px;padding:10px}
-      @keyframes tkPulse{0%{opacity:0;transform:scale(.82)}35%{opacity:1}100%{opacity:0;transform:scale(1.08)}}
-      @keyframes tkScan{to{transform:translateY(35px)}}@keyframes tkSweep{to{transform:translateX(160%)}}
-      #tk-progress.tk-light{background:#edf3f0!important;color:#17332b!important}
-      html[data-tk-starting]:has(#tk-progress.tk-light){background:#edf3f0!important}
-      #tk-progress.tk-light .tk-center{background:#fff!important;border-color:#d3e2dc!important;box-shadow:0 10px 30px #0f3a2a1a}
-      #tk-progress.tk-light .tk-name{color:#17332b!important}#tk-progress.tk-light .tk-name b{color:#0f8a5f!important}
-      #tk-progress.tk-light .tk-sub{color:#5d7a70!important}
-      #tk-progress.tk-light :is(.tk-path){background:#dfe9e5!important}
-      #tk-progress.tk-light :is(.tk-a,.tk-amount){color:#17332b!important}
-      #tk-progress.tk-light .tk-log{background:#f3f7f5!important;color:#0f6e4c!important;border-color:#dfe9e5!important}
-      #tk-progress.tk-light button{background:#e6f0ec!important;color:#17332b!important;border-color:#c9d8d2!important}
-      #tk-progress.tk-light ellipse{fill:#cfdcd6}      @media(prefers-reduced-motion:reduce){#tk-progress *{animation:none!important;transition:none!important}}
-    </style><div class="tk-center"><div class="tk-name">TEKNO<b>SER</b></div><div class="tk-sub">SAHA OPERASYON MERKEZİ</div>
-    <svg viewBox="0 0 200 180" aria-hidden="true"><ellipse cx="100" cy="167" rx="61" ry="6" fill="#080e12"/>
-    <g fill="none" stroke="#ff9d4c" stroke-width="2.5" stroke-linecap="round" class="tk-waves"><path d="M40 48q-27 23 0 46M28 37q-40 34 0 68M160 48q27 23 0 46M172 37q40 34 0 68"/></g>
-    <rect x="53" y="10" width="94" height="147" rx="18" fill="#303b49" stroke="#626f80" stroke-width="2.5"/>
-    <rect x="64" y="25" width="72" height="57" rx="7" fill="#101c25"/>
-    <path stroke="#6ddab2" stroke-width="3.5" stroke-linecap="round" d="M94 43h12M87 51h26M80 59h40"/>
-    <path class="tk-scan" stroke="#6de8bc" opacity=".55" stroke-width="2" d="M67 34h66"/>
-    <path stroke="#84909f" stroke-width="9" stroke-dasharray="16 8" d="M68 96h64M68 111h64M68 126h64"/>
-    <path stroke="#f06d6d" stroke-width="9" d="M68 141h16"/><path stroke="#fac154" stroke-width="9" d="M92 141h16"/><path stroke="#51d5a1" stroke-width="9" d="M116 141h16"/></svg>
-    <div class="tk-amount"></div><span class="tk-a"></span><div class="tk-path"><i></i></div><div class="tk-log" hidden></div><button type="button" hidden>Sayfayı göster</button></div>`;
-    tkFitJob(doc,layer);
-    layer.querySelector('button').onclick=()=>{layer.hidden=true;layer._release();};
-  }
-  layer.hidden=false;
-  const get=s=>layer.querySelector(s);
-  get('.tk-name').hidden=job;get('.tk-sub').hidden=job;
-  get('.tk-amount').textContent=percent?percent+'%':'';
-  get('.tk-a').textContent=caption;
-  get('i').style.width=(percent||38)+'%';get('i').classList.toggle('busy',!percent);
-  if(!job){
-    let history=get('.tk-log');history.hidden=false;
-    history.textContent=[...new Set([...history.textContent.split('\n').filter(Boolean),'› '+caption])].slice(-3).join('\n');
-  }
-  clearTimeout(layer._timer);
-  layer._timer=setTimeout(()=>{
-    if(!layer.isConnected||layer.hidden)return;
-    get('.tk-a').textContent='Yanıt gecikti. Sayfayı kontrol edebilirsin.';
-    get('button').hidden=false;
-    layer._timer=setTimeout(()=>{layer.hidden=true;layer._release();},5000);
-  },12000);
-  return layer;
+  button.onclick=close;
+  root.append(host);
+  return close;
 }
 var detailModeAtOpen = detailPopup ? preferredModeOn() : null;
 var orderModeKey='tdk_order_mode_559:'+location.pathname+location.search;
@@ -354,12 +263,12 @@ function stylePortalNotices(){
   html body #pwGenel#pwGenel [data-ts-clock] .rcTable{table-layout:fixed!important}
   html body #pwGenel#pwGenel [data-ts-clock] :is(label:first-child,div:first-child:not(.controls-items-panel):not(.RadPicker)){font:700 clamp(9px,2.6vw,11px)/1.3 system-ui!important;white-space:nowrap!important;display:block;min-height:16px}
   html body #pwGenel#pwGenel [data-ts-clock=start] #tdk-saatgir{display:block!important;clear:both!important;width:100%!important;box-sizing:border-box!important;min-width:0!important;margin:5px 0 0!important;padding:5px 2px!important;font-size:clamp(11px,3vw,13px)!important;white-space:normal!important}
-  #ts-job-update{position:fixed!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;pointer-events:none!important;z-index:2147483000!important;width:min(232px,85vw)!important;padding:15px 18px!important;background:#1c2826!important;color:#f6fffb!important;border:1px solid #557266!important;border-radius:16px!important;box-shadow:0 6px 24px #0004,0 0 0 150vmax rgba(6,13,16,.24)!important;text-align:center!important;font:650 14px/1.4 system-ui!important;box-sizing:border-box!important}
+  #ts-job-update{position:fixed!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;pointer-events:none!important;z-index:2147483000!important;width:min(232px,85vw)!important;padding:15px 18px!important;background:#1c2826!important;color:#f6fffb!important;border:1px solid #557266!important;border-radius:16px!important;box-shadow:0 6px 24px #0004!important;text-align:center!important;font:650 14px/1.4 system-ui!important;box-sizing:border-box!important}
   #ts-job-update>div{margin-top:11px;height:3px;background:#3b5149;overflow:hidden;border-radius:3px}
   #ts-job-update>div:before{content:"";display:block;background:#93e6bd;height:100%;width:46%;border-radius:3px;animation:tsJobLine .95s ease-in-out infinite alternate}
   @keyframes tsJobLine{from{transform:translateX(0)}to{transform:translateX(117%)}}
   @media(prefers-reduced-motion:reduce){#ts-job-update>div:before{animation:none;width:100%}}
-  html[data-ts-theme=light] body #ts-job-update#ts-job-update{background:#f7fffb!important;color:#143628!important;border-color:#9fcdb6!important;box-shadow:0 6px 24px #1a3a2a26,0 0 0 150vmax rgba(20,40,30,.08)!important}
+  html[data-ts-theme=light] body #ts-job-update#ts-job-update{background:#f7fffb!important;color:#143628!important;border-color:#9fcdb6!important;box-shadow:0 6px 24px #1a3a2a26!important}
   html[data-ts-theme=light] body #ts-job-update>div{background:#cfe6da}
   html[data-ts-theme=light],html[data-ts-theme=light] body,html[data-ts-theme=light] body :is(#wrapper,#form1,#page-wrapper){background:#edf3f0!important;background-image:none!important}
   html[data-ts-theme=light] body #tdk-kart-btn{background:linear-gradient(#fff,#e3efe9)!important;color:#17332b!important;box-shadow:0 3px 12px #1a3a2a33,inset 0 0 0 1px #9fcdb6!important}
@@ -565,57 +474,43 @@ if(detailPopup && /\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pathname) &
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',verifyShell,{once:true});else verifyShell();
 }
-// A server postback may replace the whole document instead of firing PageRequestManager.
+// İlk açılış ve tam postback için tek katman. Site içeriğini gizleme.
 if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pathname)){
-  const root=document.documentElement;
-  const guard=jobStyle();
-  guard.textContent='html[data-ts-repaint]{background:#181f22!important}html[data-ts-repaint]::before{content:"";position:fixed;inset:0;z-index:2147482997;background:#181f22}html[data-ts-repaint]:not(:has(#tk-progress:not([hidden])))::after{content:"İş emri güncelleniyor";position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);padding:16px 22px;border-radius:14px;background:#223531;border-bottom:3px solid #97dfc1;color:#effaf7;white-space:nowrap;font:650 14px system-ui;z-index:2147482999}'+
-    'html[data-ts-theme=light][data-ts-repaint],html[data-ts-theme=light][data-ts-repaint]::before{background:#edf3f0!important}html[data-ts-theme=light][data-ts-repaint]::after{background:#fff!important;color:#143628!important;border:1px solid #9fcdb6;border-bottom:3px solid #2f9e6c;font-weight:750;box-shadow:0 6px 24px #1a3a2a26}';
-  // Tema 01'den önce bilinmezse geçiş perdesi koyu boyanıyordu (İleri/Arıza seçiminde siyah parlama).
-  if(!root.dataset.tsTheme){try{const t=localStorage.getItem('teknoser-theme');if(t==='light'||t==='dark')root.dataset.tsTheme=t;}catch(e){}}
-  (document.head||root).append(guard);
-  root.setAttribute('data-ts-repaint','');
-  let done=false;
-  const release=()=>{done=true;root.removeAttribute('data-ts-repaint');guard.remove()};
-  const limit=setTimeout(release,3500);
-  function readyPaint(){
-    if(done)return;
-    if(document.querySelector('input[type=password],.error-page,[role=alertdialog],.alert-danger,.sweet-alert:not([style*="display: none"]),.swal2-popup,#tdk-quick,#tdk-ids,#tdk-job-pins-v535')||!document.querySelector('[id$=RadTabPos],#pwGenel,#pwDurumDetay')){
-      clearTimeout(limit);release();
-    }else setTimeout(readyPaint,80);
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>requestAnimationFrame(readyPaint),{once:true});else readyPaint();
-}
-// Full-screen intro is only for a new job reached from the POS list.
-function firstJobFromList(){
-  if(!/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pathname))return false;
-  const nav=performance.getEntriesByType?.('navigation')?.[0];
-  if(nav&&nav.type!=='navigate')return false;
-  const isList=url=>{
-    try{
-      const u=new URL(url);
-      return u.origin===location.origin&&/\/SapIsEmriDownloadAndList\.aspx$/i.test(u.pathname)&&
-        /^pos$/i.test(u.searchParams.get('operationtype')||'POS');
-    }catch{return false;}
+  const ensureViewport=()=>{
+    if(!document.head)return;
+    let meta=document.head.querySelector('meta[name="viewport"]');
+    if(!meta){meta=document.createElement('meta');meta.name='viewport';document.head.prepend(meta);}
+    meta.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no';
   };
-  const fromList=isList(document.referrer);
-  if(!fromList&&document.referrer){
-    try{if(new URL(document.referrer).pathname!=='/')return false;}catch{return false;}
+  ensureViewport();
+  const close=showJobLoading(document);
+  let ended=false, frame=0;
+  function finish(){
+    ended=true;
+    clearTimeout(limit);
+    cancelAnimationFrame(frame);
+    window.removeEventListener('pagehide',finish);
+    close();
   }
-  if(!fromList){
-    try{if(!isList(window.opener?.location.href))return false;}catch{return false;}
+  const limit=setTimeout(finish,12000);
+  window.addEventListener('pagehide',finish,{once:true});
+  function ready(){
+    if(ended)return;
+    ensureViewport();
+    const deadline=performance.now()+1200;
+    function paint(){
+      if(ended)return;
+      if(document.querySelector('input[type=password],.error-page,[role=alertdialog],.alert-danger,.sweet-alert:not([style*="display: none"]),.swal2-popup')||
+         !document.querySelector('[id$=RadTabPos],#pwGenel,#pwDurumDetay')||performance.now()>=deadline){
+        finish();return;
+      }
+      frame=requestAnimationFrame(document.documentElement.hasAttribute('data-ts-dock')?finish:paint);
+    }
+    frame=requestAnimationFrame(paint);
   }
-  const key='ts-job-intro-window';
-  let id='';
-  for(const [name,value] of new URLSearchParams(location.search))if(/^bildirimno$/i.test(name))id=value;
-  try{
-    const previous=sessionStorage.getItem(key);
-    if(previous!==null&&(!id||!previous||previous===id))return false;
-    sessionStorage.setItem(key,id);
-  }catch{return false;}
-  return true;
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
 }
-/* Pencere açılırken ilk çizim ve bilgilendirme görünümü. */
+/* Bilgilendirme görünümü. */
 (function () {
   try {
     if (window.top !== window) return;
@@ -627,27 +522,6 @@ function firstJobFromList(){
       if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',info,{once:true});else info();
       return;
     }
-    if(!firstJobFromList())return;
-    var st = jobStyle(); st.id = 'tdk-early';
-    st.textContent='html,body{background:#14191f!important}body{visibility:hidden!important}';
-    var progress=tkStart(document,'İş emri açılıyor',0,true);
-    (document.head || document.documentElement).appendChild(st);
-    var shown = false;
-    function show() { if (shown) return; shown = true; progress.hidden=true;progress._release(); clearTimeout(progress._timer); var e = document.getElementById('tdk-early'); if (e) e.remove(); }
-
-
-
-
-
-
-
-    setTimeout(show,10000);
-    document.addEventListener('DOMContentLoaded',()=>requestAnimationFrame(()=>requestAnimationFrame(show)),{once:true});
-    var n = 0, iv = setInterval(function () {
-      n++;
-      if (document.getElementById('tdk-ui-css')) { clearInterval(iv); requestAnimationFrame(show); }
-      else if (n > 60) clearInterval(iv);
-    }, 30);
   } catch (e) {}
 })();
 // Aynı sayfa güncellemesinde görünüm işlemlerini tek karede topla.
@@ -691,6 +565,8 @@ function startLayout(){
       requestId++;
       if(!document.getElementById('ts-job-update')){
         var card=document.createElement('div');card.id='ts-job-update';card.setAttribute('role','status');
+        card.style.visibility='hidden';
+        setTimeout(()=>{if(card.isConnected)card.style.visibility='visible';},250);
         card.textContent='İş emri güncelleniyor';card.append(document.createElement('div'));document.body.append(card);
       }
       root.setAttribute('data-tdk-loading','');
@@ -1111,7 +987,9 @@ onLayout(appointmentClocks);
   }
   function finishPanel(kb){
     var quick=document.getElementById('tdk-quick'),pins=document.getElementById('tdk-ids');
-    var anchor=pins&&pins.parentNode===quick.parentNode?pins:quick;
+    if(!quick)return;
+    var anchor=quick;
+    while(anchor.nextElementSibling?.matches('#tdk-job-pins-v535,#tdk-job-summary-v535,#tdk-ids'))anchor=anchor.nextElementSibling;
     var box=document.getElementById('tk-complete');
     if(!box){
       box=document.createElement('div');box.id='tk-complete';
@@ -4464,7 +4342,9 @@ setInterval(jobMaterialDefaults,850);
     var quick=id('tdk-quick'), pins=id('tdk-ids');
     if(!quick||!pins||!pins.children.length)return;
     if(moved && moved.ids!==pins)clear();
-    if(quick.parentNode&&!/^(TABLE|TBODY|TR)$/.test(quick.parentNode.tagName)&&quick.nextElementSibling!==pins)quick.after(pins);
+    let anchor=quick;
+    while(anchor.nextElementSibling?.matches('#tdk-job-pins-v535,#tdk-job-summary-v535'))anchor=anchor.nextElementSibling;
+    if(quick.parentNode&&!/^(TABLE|TBODY|TR)$/.test(quick.parentNode.tagName)&&anchor.nextElementSibling!==pins)anchor.after(pins);
     moved={ids:pins,quick:quick};
     pins.setAttribute('data-tdk-genel-pins','1');
     var top=id('tdk-topnav'), height=top?Math.round(top.getBoundingClientRect().height):0;
@@ -6031,7 +5911,6 @@ startDetailSession();
     }).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['style','class']});
     later();
     // Üst blok (sekmeler, Terminal/Geri/İleri, üye işyeri/terminal kutusu) üst barın altında sabit.
-    // Sticky öncelikli; tutmazsa kaydırmaya göre translateY ile yerinde tutulur.
     // Üye işyeri / terminal kutusu yalnız ilk ekranda (Durum Detay); Bankalar, İşlem bilgileri, malzeme ekranlarında gizli (kullanıcı isteği).
     // Ekran adı labelTabs'ın sekmeye yazdığı data-tdk-caption (currentStage); html[data-ts-page] olarak tutulur.
     (()=>{
@@ -6042,89 +5921,71 @@ startDetailSession();
     })();
     // İşlem bilgileri ekranı: iki sütunlu düzen, eşit 44px alanlar, alt çizgi yok, simgeler kutu hizasında;
     // Faaliyet + Ulaşıldı mı yan yana, Yetkili tam satır; açık temada alanlar beyaz (kullanıcı isteği). Sekmeler satırı eşit doldurur, yan çizgi yok.
-    if(!document.getElementById('ts-genel-v2')){const st=document.createElement('style');st.id='ts-genel-v2';st.textContent='html body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos{border-left:0!important;border-right:0!important}html body .content-main:has(#sap_incident_screen){padding-top:0!important}html body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsLink{transition:none!important;border-width:1px!important;border-style:solid!important;border-radius:10px!important}html body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsLink{background:#3b5248!important;border-color:#586159!important;color:#d5f4e3!important}html body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos :is(.rtsSelected .rtsLink,.rtsLink.rtsSelected,.rtsLI:has(.rtsSelected) .rtsLink){background:#98d8b4!important;border-color:#98d8b4!important;color:#153629!important}html[data-ts-theme=light] body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos{background:#f8fbf9!important}html[data-ts-theme=light] body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsUL{background:transparent!important}html[data-ts-theme=light] body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsLink{background:#fff!important;border-color:#c9d8d1!important;color:#17332b!important;-webkit-text-fill-color:#17332b!important}html[data-ts-theme=light] body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos :is(.rtsSelected .rtsLink,.rtsLink.rtsSelected,.rtsLI:has(.rtsSelected) .rtsLink){background:#2f8f6a!important;border-color:#2f8f6a!important;color:#fff!important;-webkit-text-fill-color:#fff!important}html body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsUL{display:flex!important;gap:8px!important;width:100%!important}html body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsUL>.rtsLI{flex:1 1 0!important;min-width:0!important;max-width:none!important;width:auto!important;margin:0!important}html body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsUL>.rtsLI .rtsLink{width:100%!important;box-sizing:border-box!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen{gap:10px 8px!important;row-gap:10px!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen>.controls-panel,html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen>#divissahip{border-bottom:0!important;margin:0!important;padding:0!important;box-shadow:none!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen .controls-items-panel{margin:0 0 5px!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen .controls-items-panel:last-child{margin-bottom:0!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen table.rcTable{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;border-spacing:0!important;margin:0!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen table.rcTable td{vertical-align:middle!important;padding:0!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen table.rcTable [id$="_dateInput_wrapper"]{padding:0!important;margin:0!important;width:100%!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen table.rcTable td.rcInputCell{width:auto!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen table.rcTable td:not(.rcInputCell){width:46px!important;padding-left:6px!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen table.rcTable td:not(.rcInputCell)>a{display:block!important;position:relative!important;box-sizing:border-box!important;width:40px!important;max-width:40px!important;height:44px!important;margin:0!important;border-radius:10px!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen table.rcTable td:not(.rcInputCell)>a:before{position:absolute!important;left:50%!important;top:50%!important;margin:0!important;transform:translate(-50%,-50%)!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen :is(.riTextBox,select,input[type=text]){box-sizing:border-box!important;width:100%!important;max-width:100%!important;height:44px!important;min-height:44px!important;padding:0 12px!important;border-radius:10px!important;font:600 16px/1.2 system-ui!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen [data-ts-clock] input[id$="_dateInput"]{font:600 16px/1.2 system-ui!important;padding-inline:12px!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen textarea{box-sizing:border-box!important;width:100%!important;height:64px!important;min-height:64px!important;border-radius:10px!important;font:500 15px/1.35 system-ui!important;padding:8px 12px!important;resize:none!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen>.controls-panel:has(#ddlPosSector){order:1!important;flex:0 0 100%!important;width:100%!important;min-width:0!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen>#divissahip{order:2!important;align-self:flex-end!important;flex:0 0 calc(50% - 4px)!important;width:calc(50% - 4px)!important;min-width:0!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen>.controls-panel:has(#ddlPosSector)~*:not(#divissahip):not([data-job-pair]){order:3!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen>.controls-panel[data-job-pair]:not(#divissahip):not(:has(#ddlPosSector)){order:2!important;align-self:flex-end!important;flex:0 0 calc(50% - 4px)!important;width:calc(50% - 4px)!important;min-width:0!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen #Div2{display:block!important;width:100%!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen #Div2>.controls-items-panel{display:block!important;width:100%!important;min-height:0!important;margin:0 0 5px!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen #Div2>.controls-items-panel:last-child{margin:0!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen #Label10{font-size:0!important;line-height:0!important;display:block!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen #Label10:after{content:"Ulaşıldı mı?";display:block;font:800 11px/13px system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:inherit}html[data-ts-theme=light] body #pwGenel#pwGenel#pwGenel #Label10:after{color:#6d776e}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen #lbl_PosSector{display:block!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;line-height:13px!important}html[data-ts-theme=light] body #pwGenel#pwGenel#pwGenel :is(.riTextBox,select,textarea,input[type=text]){background:#fff!important;background-image:none!important;color:#17332b!important;-webkit-text-fill-color:#17332b!important;border:1px solid #b9d3c7!important}html[data-ts-theme=light] body #pwGenel#pwGenel#pwGenel :is(.riTextBox,select,textarea,input[type=text]):focus{border-color:#2f8f6a!important;outline:2px solid #2f8f6a33!important}html[data-ts-theme=light] body #pwGenel#pwGenel#pwGenel table.rcTable td:not(.rcInputCell)>a{background-color:#eef6f2!important;border:1px solid #c9dcd3!important}';(document.head||document.documentElement).append(st);}
-    const pinIds=['ctl00_ContentPlaceHolder1_RadTabPos','tdk-quick'];
-    for(const id of ['tdk-job-pins-v535','tdk-ids']){const e=document.getElementById(id);if(e&&/sticky|fixed/.test(e.style.position)){['position','top','transform','left','width','z-index','margin-top','box-sizing'].forEach(k=>e.style.removeProperty(k));}e?.__tsSpacer?.remove();}
-    if(!document.getElementById('ts-pin-style')){const st=document.createElement('style');st.id='ts-pin-style';st.textContent='html body [data-ts-pin-flat]{display:contents!important}html body [data-ts-pin-clip]{overflow:clip!important;overflow-clip-margin:24px!important}html body [data-ts-stuck][data-ts-stuck]:is(#ctl00_ContentPlaceHolder1_RadTabPos,#tdk-quick):is(#ctl00_ContentPlaceHolder1_RadTabPos,#tdk-quick):is(#ctl00_ContentPlaceHolder1_RadTabPos,#tdk-quick){border-color:transparent!important;background:#122924!important;box-shadow:0 0 0 100vw #122924!important;clip-path:inset(0 -100vw calc(0px - var(--ts-gap,0px)) -100vw)!important;border-radius:0!important}html[data-ts-theme=light] body [data-ts-stuck][data-ts-stuck]#tdk-quick#tdk-quick#tdk-quick#tdk-quick{background:#e3f1ec!important;box-shadow:0 0 0 100vw #e3f1ec!important;border-color:transparent!important}';(document.head||document.documentElement).append(st);}
-    const stuck=(el,on)=>{if(on!==el.hasAttribute('data-ts-stuck'))el.toggleAttribute('data-ts-stuck',on);};
-    let pinQueued=0;
-    const flatten=el=>{
-      // Sticky öğe ebeveyninin kutusundan çıkamaz: yalnız sabit öğeyi saran küçük kapları düzleştir (display:contents),
-      // gizli taşmayı clip yap ki kaydırma kabı oluşmasın. Böylece kaydırmayı tarayıcı yürütür, titremez.
-      if(el.__tsFlat)return;el.__tsFlat=1;
-      const vh=innerHeight;let a=el.parentElement;
-      while(a&&a!==document.body&&a!==document.documentElement){
-        if(/^(FORM|TABLE|TBODY|THEAD|TR|TD|TH|UL|OL)$/.test(a.tagName))break;
-        const cs=getComputedStyle(a);
-        if(a.getBoundingClientRect().height<vh*1.2&&!a.querySelector('#ddlDurumDetay_pwDurumDetay')&&a.children.length<=6&&!a.matches('#sap_incident_screen,.RadMultiPage,.rmpView'))a.setAttribute('data-ts-pin-flat','');
-        else{if(cs.overflowY==='hidden'||cs.overflowX==='hidden')a.setAttribute('data-ts-pin-clip','');break;}
-        a=a.parentElement;
+    if(!document.getElementById('ts-genel-v2')){const st=document.createElement('style');st.id='ts-genel-v2';st.textContent='html body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos{border-left:0!important;border-right:0!important}html body .content-main:has(#sap_incident_screen){padding-top:0!important}html body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsLink{transition:none!important;border-width:1px!important;border-style:solid!important;border-radius:10px!important}html body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsLink{background:#3b5248!important;border-color:#586159!important;color:#d5f4e3!important}html body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos :is(.rtsSelected .rtsLink,.rtsLink.rtsSelected,.rtsLI:has(.rtsSelected) .rtsLink){background:#98d8b4!important;border-color:#98d8b4!important;color:#153629!important}html[data-ts-theme=light] body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos{background:#f8fbf9!important}html[data-ts-theme=light] body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsUL{background:transparent!important}html[data-ts-theme=light] body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsLink{background:#fff!important;border-color:#c9d8d1!important;color:#17332b!important;-webkit-text-fill-color:#17332b!important}html[data-ts-theme=light] body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos :is(.rtsSelected .rtsLink,.rtsLink.rtsSelected,.rtsLI:has(.rtsSelected) .rtsLink){background:#2f8f6a!important;border-color:#2f8f6a!important;color:#fff!important;-webkit-text-fill-color:#fff!important}html body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsUL{display:flex!important;gap:8px!important;width:100%!important}html body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsUL>.rtsLI{flex:1 1 0!important;min-width:0!important;max-width:none!important;width:auto!important;margin:0!important}html body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsUL>.rtsLI .rtsLink{width:100%!important;box-sizing:border-box!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen{gap:10px 8px!important;row-gap:10px!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen>.controls-panel,html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen>#divissahip{border-bottom:0!important;margin:0!important;padding:0!important;box-shadow:none!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen .controls-items-panel{margin:0 0 5px!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen .controls-items-panel:last-child{margin-bottom:0!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen table.rcTable{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;border-spacing:0!important;margin:0!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen table.rcTable td{vertical-align:middle!important;padding:0!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen table.rcTable [id$="_dateInput_wrapper"]{padding:0!important;margin:0!important;width:100%!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen table.rcTable td.rcInputCell{width:auto!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen table.rcTable td:not(.rcInputCell){width:46px!important;padding-left:6px!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen table.rcTable td:not(.rcInputCell)>a{display:block!important;position:relative!important;box-sizing:border-box!important;width:40px!important;max-width:40px!important;height:44px!important;margin:0!important;border-radius:10px!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen table.rcTable td:not(.rcInputCell)>a:before{position:absolute!important;left:50%!important;top:50%!important;margin:0!important;transform:translate(-50%,-50%)!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen :is(.riTextBox,select,input[type=text]){box-sizing:border-box!important;width:100%!important;max-width:100%!important;height:44px!important;min-height:44px!important;padding:0 12px!important;border-radius:10px!important;font:600 16px/1.2 system-ui!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen [data-ts-clock] input[id$="_dateInput"]{font:600 16px/1.2 system-ui!important;padding-inline:12px!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen textarea{box-sizing:border-box!important;width:100%!important;height:64px!important;min-height:64px!important;border-radius:10px!important;font:500 15px/1.35 system-ui!important;padding:8px 12px!important;resize:none!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen>.controls-panel:has(#ddlPosSector){order:1!important;flex:0 0 100%!important;width:100%!important;min-width:0!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen>#divissahip{order:2!important;flex:0 0 calc(50% - 4px)!important;width:calc(50% - 4px)!important;min-width:0!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen>.controls-panel:has(#ddlPosSector)~*:not(#divissahip):not([data-job-pair]){order:3!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen>.controls-panel[data-job-pair]:not(#divissahip):not(:has(#ddlPosSector)){order:2!important;flex:0 0 calc(50% - 4px)!important;width:calc(50% - 4px)!important;min-width:0!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen #Div2{display:block!important;width:100%!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen>.controls-panel[data-job-pair]:not(#divissahip):not(:has(#ddlPosSector)){display:block!important;padding-top:6px!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen>.controls-panel[data-job-pair]:not(#divissahip):not(:has(#ddlPosSector))>.controls-items-panel{display:block!important;height:auto!important;min-height:0!important;margin:0 0 5px!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen>.controls-panel[data-job-pair]:not(#divissahip):not(:has(#ddlPosSector))>.controls-items-panel:last-child{margin:0!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen #Div2>.controls-items-panel{display:block!important;width:100%!important;min-height:0!important;margin:0 0 5px!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen #Div2>.controls-items-panel:last-child{margin:0!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen #Label10{font-size:0!important;line-height:0!important;display:block!important}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen #Label10:after{content:"Ulaşıldı mı?";display:block;font:800 11px/13px system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:inherit}html[data-ts-theme=light] body #pwGenel#pwGenel#pwGenel #Label10:after{color:#6d776e}html body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen#sapscreenpanel_container_RMPsapscreen #lbl_PosSector{display:block!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;line-height:13px!important}html[data-ts-theme=light] body #pwGenel#pwGenel#pwGenel :is(.riTextBox,select,textarea,input[type=text]){background:#fff!important;background-image:none!important;color:#17332b!important;-webkit-text-fill-color:#17332b!important;border:1px solid #b9d3c7!important}html[data-ts-theme=light] body #pwGenel#pwGenel#pwGenel :is(.riTextBox,select,textarea,input[type=text]):focus{border-color:#2f8f6a!important;outline:2px solid #2f8f6a33!important}html[data-ts-theme=light] body #pwGenel#pwGenel#pwGenel table.rcTable td:not(.rcInputCell)>a{background-color:#eef6f2!important;border:1px solid #c9dcd3!important}';(document.head||document.documentElement).append(st);}
+    // Tek yer tutucu. Kaydırma ve düğme durumları başlığın geometrisini değiştirmez.
+    const style=document.createElement('style');
+    style.id='ts-pin-style';
+    const scope='html:not([data-job-native])[data-ts-dock] body ';
+    const tabs='#ctl00_ContentPlaceHolder1_RadTabPos'.repeat(6);
+    const quick='#tdk-quick'.repeat(6);
+    style.textContent=`
+      html[data-ts-dock]{--ts-dock-bg:#122924}
+      html[data-ts-dock][data-ts-theme=light]{--ts-dock-bg:#e3f1ec}
+      ${scope}#tdk-topnav#tdk-topnav#tdk-topnav{
+        position:fixed!important;top:0!important;left:0!important;right:0!important;margin:0!important;
+        width:100%!important;max-width:none!important;box-sizing:border-box!important;transition:none!important;
       }
-      for(let b=a&&a.parentElement;b&&b!==document.documentElement;b=b.parentElement){const cs=getComputedStyle(b);if(cs.overflowY==='hidden'||cs.overflowX==='hidden')b.setAttribute('data-ts-pin-clip','');}
-    };
-    const pinBar=()=>{
-      pinQueued=0;
-      const nav=document.getElementById('tdk-topnav');
-      let top=0,prev=null;
-      if(nav&&nav.getClientRects().length){const r=nav.getBoundingClientRect(),ns=getComputedStyle(nav),p=ns.position;if(p==='fixed'||p==='sticky')top=Math.max(0,Math.round((parseFloat(ns.top)||0)+r.height));else if(r.top<=1)top=Math.max(0,Math.round(r.bottom));}
-      for(const id of pinIds){
-        const el=document.getElementById(id);
-        if(!el||!el.getClientRects().length)continue;
-        // Kimlik kutusu yalnız düğmelerin hemen ardındaysa bloğa dahil.
-        let ps=el.previousElementSibling;while(ps&&ps.hasAttribute('data-ts-pin-spacer'))ps=ps.previousElementSibling;
-        if((id==='tdk-job-pins-v535'||id==='tdk-ids')&&(!prev||prev.id!=='tdk-quick'||ps!==prev||!el.children.length))continue;
-        // Önce CSS sticky: kaydırmayı tarayıcı yürütür, JS'e bağlı kalmaz, titremez. Yalnız üst değerleri burada hesaplanır.
-        const set=(k,v)=>el.style.setProperty(k,v,'important');
-        if(!el.__tsNoFix){
-          flatten(el);
-          if(el.style.getPropertyValue('position')!=='sticky'){set('position','sticky');set('transform','none');set('z-index',String(97-pinIds.indexOf(id)));el.__tsPinY=0;}
-          // Önceki sabit parçayla aradaki boşluk üst değere eklenir: ikisi aynı anda yapışır (yoksa ikinci parça boşluk kadar daha kayıp durur, kıpırdama gibi görünür).
-          if(prev){
-            // Boşluk kenar boşluklarından hesaplanır (sayfa kaydırılmış açılsa da doğru): flex/grid içinde toplanır, blokta çakışır.
-            const pd=getComputedStyle(el.parentElement||document.body).display,mb=parseFloat(getComputedStyle(prev).marginBottom)||0,mt=parseFloat(getComputedStyle(el).marginTop)||0;
-            const g=prev.parentElement===el.parentElement?Math.max(0,Math.round(/flex|grid/.test(pd)?mb+mt:Math.max(mb,mt))):0;top+=g;if(prev.style.getPropertyValue('--ts-gap')!==g+'px')prev.style.setProperty('--ts-gap',g+'px');
-          }
-          if(el.style.top!==top+'px')set('top',top+'px');
-          const r=el.getBoundingClientRect(),par=el.parentElement?.getBoundingClientRect();
-          // Sticky tutmuyorsa (kaydıran iç kap vb.) eski translateY yöntemine dön.
-          // Yedek moda yalnız sayfa tam yüklüyken ve üst üste 3 ölçümde tutmazsa geç (kaydırılmış açılan sayfada ilk ölçüm yanıltıyordu, yedek mod kaydırırken atlıyordu).
-          // Kap sonu (ebeveynin altı yukarıda kaldı) gerçek bir hata değildir.
-          // Üstte kendi kaydırma kabı yoksa (sayfanın kendisi kayıyorsa) sticky her zaman tutar: yedek moda hiç geçilmez.
-          if(el.__tsOwnScroll===undefined){el.__tsOwnScroll=false;for(let a=el.parentElement;a&&a!==document.body&&a!==document.documentElement;a=a.parentElement){const c=getComputedStyle(a);if(/(auto|scroll|hidden)/.test(c.overflowX+' '+c.overflowY)){el.__tsOwnScroll=true;break;}}}
-          const fail=el.__tsOwnScroll&&r.top<top-2&&!(par&&par.bottom<top+r.height+2);
-          el.__tsFail=fail?(el.__tsFail||0)+1:0;
-          if(fail&&(el.__tsFail<3||document.readyState!=='complete')){if(!pinQueued)pinQueued=setTimeout(()=>{pinQueued=0;pinBar();},250);top+=r.height;prev=el;continue;}
-          if(fail){el.__tsNoFix=1;['position','top','transform'].forEach(k=>el.style.removeProperty(k));}
-          else{stuck(el,(window.scrollY||document.scrollingElement?.scrollTop||0)>0&&Math.abs(r.top-top)<1.5);top+=r.height;prev=el;continue;}
-        }
-        // Sticky tutmuyorsa: kaydırmayla JS'le kaydırmak (translateY) telefonda geride kalıp titriyordu.
-        // Yerine yer tutucu + position:fixed: tarayıcı yerinde tutar, kaydırma sırasında oynamaz.
-        let sp=el.__tsSpacer;
-        if(!sp){sp=document.createElement('div');sp.setAttribute('aria-hidden','true');sp.setAttribute('data-ts-pin-spacer','');sp.style.cssText='display:none;margin:0;padding:0;border:0';el.__tsSpacer=sp;}
-        if(sp.parentNode!==el.parentNode||sp.nextElementSibling!==el)el.before(sp);
-        if(el.style.transform&&el.style.transform!=='none')set('transform','none');
-        const fixed=el.style.position==='fixed',nat=(fixed?sp:el).getBoundingClientRect(),h=el.offsetHeight;
-        if(nat.top<top-0.5){
-          if(sp.style.display!=='block'||sp.style.height!==h+'px'){sp.style.display='block';sp.style.height=h+'px';}
-          if(!fixed){set('position','fixed');set('z-index',String(97-pinIds.indexOf(id)));set('margin-top','0');}
-          if(el.style.top!==top+'px')set('top',top+'px');
-          if(el.style.left!==Math.round(nat.left)+'px')set('left',Math.round(nat.left)+'px');
-          if(el.style.width!==Math.round(nat.width)+'px')set('width',Math.round(nat.width)+'px');
-          set('box-sizing','border-box');stuck(el,true);
-          top+=h;
-        }else{
-          if(fixed){['position','top','left','width','z-index','margin-top','box-sizing'].forEach(k=>el.style.removeProperty(k));}
-          if(sp.style.display!=='none')sp.style.display='none';stuck(el,false);
-          top=Math.max(top,nat.top+h);
-        }
-        prev=el;
+      ${scope}:is(${tabs},${quick}){
+        position:fixed!important;left:0!important;right:0!important;width:100%!important;max-width:none!important;
+        box-sizing:border-box!important;margin:0!important;border:0!important;border-radius:0!important;
+        background:var(--ts-dock-bg)!important;box-shadow:none!important;transform:none!important;
+        transition:none!important;animation:none!important;overflow-anchor:none;
       }
-    };
-    const pinLater=()=>{if(!pinQueued)pinQueued=requestAnimationFrame(pinBar);};
-    document.addEventListener('scroll',pinLater,{capture:true,passive:true});
-    window.addEventListener('resize',pinLater,{passive:true});
-    document.addEventListener('touchmove',pinLater,{capture:true,passive:true});
-    setInterval(pinBar,400);pinBar();
+      ${scope}${tabs}{top:var(--ts-nav-h)!important;z-index:97!important;padding:0 12px!important}
+      ${scope}${quick}{top:var(--ts-actions-y)!important;z-index:96!important;padding:19px 12px 8px!important;gap:0!important}
+      ${scope}${quick}>div:has(>#tdk-term){display:grid!important;grid-template-columns:1.25fr 1fr 1fr!important;gap:clamp(5px,2vw,10px)!important}
+      ${scope}${quick} :is(#tdk-term,#tdk-geri,#tdk-ileri){
+        height:48px!important;min-height:48px!important;width:100%!important;box-sizing:border-box!important;
+        padding:0 4px!important;transition:none!important;transform:none!important;animation:none!important}
+      #ts-dock-space{display:none!important}
+      ${scope}#ts-dock-space{display:block!important;height:var(--ts-dock-h)!important;flex:none!important;
+        padding:0!important;margin:0!important;border:0!important;pointer-events:none;overflow-anchor:none}
+    `;
+    (document.head||document.documentElement).append(style);
+    const root=document.documentElement;
+    const space=document.createElement('div');
+    space.id='ts-dock-space';space.setAttribute('aria-hidden','true');
+    let watched=[];
+    const resize=new ResizeObserver(measure);
+    function measure(){
+      const [nav,tab,bar]=watched;
+      const active=!!(nav?.isConnected&&tab?.isConnected&&bar?.isConnected&&
+        !root.hasAttribute('data-job-native')&&nav.getClientRects().length&&tab.getClientRects().length&&bar.getClientRects().length);
+      root.toggleAttribute('data-ts-dock',active);
+      if(!active)return;
+      const px=(name,value)=>{
+        const v=Math.ceil(value)+'px';
+        if(root.style.getPropertyValue(name)!==v)root.style.setProperty(name,v);
+      };
+      const h=nav.getBoundingClientRect().height;
+      px('--ts-nav-h',h);
+      const t=tab.getBoundingClientRect().height;
+      px('--ts-actions-y',h+t);
+      px('--ts-dock-h',h+t+bar.getBoundingClientRect().height);
+    }
+    function bindDock(){
+      const nodes=['tdk-topnav','ctl00_ContentPlaceHolder1_RadTabPos','tdk-quick'].map(id=>document.getElementById(id));
+      const tab=nodes[1];
+      if(nodes.every((el,i)=>el===watched[i])&&(!tab||space.nextElementSibling===tab))return;
+      resize.disconnect();watched=nodes;
+      if(tab)tab.before(space);else space.remove();
+      nodes.forEach(el=>{if(el)resize.observe(el);});
+      measure();
+    }
+    new MutationObserver(bindDock).observe(document.body,{subtree:true,childList:true});
+    new MutationObserver(measure).observe(root,{attributes:true,attributeFilter:['data-job-native']});
+    bindDock();
+
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
