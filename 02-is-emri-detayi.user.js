@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612181954
+// @version      5.59.202612182001
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -539,6 +539,42 @@ function scheduleLayout(){
     });
   });
 }
+// Yalnızca İş Bankası'nın iki kontrolü. Değerler form gönderilene kadar yereldir.
+(function bankDefaults(){
+  const touched=new WeakSet();
+  const normalize=s=>authFold(s).replace(/[^a-z]/g,'');
+  const questions=['guncelversiyonbilgisidogrumu','testislemiyapildimi'];
+  document.addEventListener('change',e=>{
+    if(e.isTrusted&&e.target.matches?.('select'))touched.add(e.target);
+  },true);
+  onLayout(()=>{
+    const bank=document.querySelector('#tdk-hdr > span:first-child')?.textContent;
+    if(!['isbankasi','isb','turkiyeisbankasi'].includes(normalize(bank)))return;
+    const found=new Map();
+    for(const field of document.querySelectorAll('select')){
+      if(!field.getClientRects().length||field.multiple||field.matches(':disabled,[readonly],[aria-disabled=true]'))continue;
+      const row=field.closest('.controls-panel,tr');
+      const labels=[...(field.labels||[])].map(l=>l.textContent);
+      labels.push(field.getAttribute('aria-label'),field.previousElementSibling?.textContent,row?.firstElementChild?.textContent,field.parentElement?.previousElementSibling?.textContent);
+      const key=questions.find(q=>labels.some(t=>normalize(t)===q));
+      if(key)found.set(key,found.has(key)?null:field);
+    }
+    if(!questions.every(q=>found.get(q)))return;
+    for(const field of found.values()){
+      if(touched.has(field))continue;
+      const selected=normalize(field.selectedOptions[0]?.label);
+      if(!['','seciniz','seciminiz','lutfenseciniz'].includes(selected))continue;
+      const yes=Array.from(field.options).find(o=>normalize(o.label)==='evet'&&!o.matches(':disabled')&&!o.hidden);
+      if(!yes)continue;
+      field.selectedIndex=yes.index;
+      touched.add(field);
+    }
+  });
+})();
+  function copyJobText(t,done){
+    function fb(){var a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;left:-999px;top:0;opacity:0';document.body.appendChild(a);a.focus({preventScroll:true});a.select();var ok=false;try{ok=document.execCommand('copy');}catch(e){}a.remove();done(ok);}
+    try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){done(true);},fb);else fb();}catch(e){fb();}
+  }
 function startLayout(){
   var root=document.documentElement, timeout, manager, requestId=0;
   function clearUpdate(){
@@ -1066,6 +1102,7 @@ onLayout(appointmentClocks);
     try { console.log('[TDK] üst butonlar eklendi; geri=' + (prevEl() ? (prevEl().id || prevEl().className) : 'yok') + ' ileri=' + (nextEl() ? 'var' : 'yok')); } catch (e) {}
   }
   function refresh() {
+    if(document.querySelector('#tdk-status-dialog[open]'))return;
     var nx = nextEl();
     var nxVis = actionAvailable(nx);
     var g = document.getElementById('tdk-geri'), n = document.getElementById('tdk-ileri');
@@ -2384,7 +2421,7 @@ function slaSt(o,now){
     if (box) box.remove();
     var q = /istanbul/i.test(adr) ? adr : adr + ' İstanbul', h = '';
     if (adr) {
-      h += '<div class="tdk-l">📍 ADRES</div><div class="tdk-ad">' + esc(adr) + '</div>' +
+      h += '<div class="ts-address-head"><div class="tdk-l">Servis adresi</div><button class="ts-copy-address" type="button" aria-label="Adresi kopyala">Kopyala</button></div><div class="tdk-ad">' + esc(adr) + '</div>' +
         '<div class="tdk-mb"><a class="tdk-yx" target="_blank" rel="noopener" href="https://yandex.com.tr/maps/?text=' + encodeURIComponent(q) + '"><img alt="" src="' + YX + '">Yandex</a>' +
         '<a class="tdk-gg" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) + '"><img alt="" src="' + GM + '">Google Haritalar</a></div>';
     }
@@ -2397,6 +2434,14 @@ function slaSt(o,now){
       h += '</details>';
     }
     box = document.createElement('div'); box.id = 'tdk-top'; box.setAttribute('data-k', key); box.innerHTML = h;
+    const copyAddress=box.querySelector('.ts-copy-address');
+    if(copyAddress)copyAddress.addEventListener('click',()=>{
+      copyJobText(adr,ok=>{
+        copyAddress.textContent=ok?'Kopyalandı ✓':'Tekrar dene';
+        clearTimeout(copyAddress._reset);
+        copyAddress._reset=setTimeout(()=>copyAddress.textContent='Kopyala',1500);
+      });
+    });
     anchor.parentNode.insertBefore(box, anchor.nextSibling);
     if (ra && adr) ra.classList.add('tdk-gone');
     if (rt && (nums.length || tx.trim())) rt.classList.add('tdk-gone');
@@ -2560,7 +2605,7 @@ function slaSt(o,now){
       yt.setAttribute('data-tdk-w', nm ? 's' : 'h');
       sty(yt, { 'font': '600 13px system-ui,sans-serif', 'color': '#cfcdc4', '-webkit-text-fill-color': '#cfcdc4' });
     }
-    if (bn) {
+    if (bn && !bn.classList.contains('tdk39-bnrow')) {
       bn.setAttribute('data-tdk-w', 'f'); bn.classList.add('tdk-cprow');
       sty(bn, { 'padding-right': '112px' });
       if (!bn.querySelector('.tdk-cp')) {
@@ -3952,10 +3997,6 @@ setInterval(jobMaterialDefaults,850);
     detailUpdateTimer=setTimeout(function(){detailUpdatePending=false;detailUpdateTimer=0;safePaint();},12000);
   }
   function finishDetailUpdate(){detailUpdatePending=false;clearTimeout(detailUpdateTimer);detailUpdateTimer=0;safePaint();}
-  function copyText(t,done){
-    function fb(){var a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;left:-999px;top:0;opacity:0';document.body.appendChild(a);a.select();var ok=false;try{ok=document.execCommand('copy');}catch(e){}a.remove();done(ok);}
-    try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){done(true);},fb);else fb();}catch(e){fb();}
-  }
   function bnRowOf(pane){
     var rows=pane.querySelectorAll('.controls-panel');
     var fieldNo=field(pane,['inputBildirimNo']);
@@ -4162,15 +4203,16 @@ setInterval(jobMaterialDefaults,850);
     setHidden(duplicates);
     var bnRow=bnRowOf(pane);
     if(bnRow){
+      bnRow.querySelector(':scope>.tdk-cp')?.remove();
       var bnField=bnRow.querySelector('input:not([type=hidden]),textarea'),no=value(bnField)||key;
       bnRow.classList.add('tdk39-bnrow');
       var nr=bnRow.querySelector(':scope>.tdk39-notice');
       if(!nr){nr=node('div','tdk39-notice');bnRow.appendChild(nr);}
       fill(nr,no,function(){
         var left=node('div'),b=node('button','','Kopyala');
-        left.append(node('small','','BİLDİRİM NO'),node('p','',no));
+        left.append(node('small','','Bildirim no'),node('p','',no));
         b.type='button';b.setAttribute('aria-label','Bildirim numarasını kopyala');
-        b.addEventListener('click',function(){copyText(no,function(ok){b.textContent=ok?'Kopyalandı ✓':'Kopyalanamadı';setTimeout(function(){b.textContent='Kopyala';},1500);});});
+        b.addEventListener('click',function(){copyJobText(no,function(ok){b.textContent=ok?'Kopyalandı ✓':'Kopyalanamadı';setTimeout(function(){b.textContent='Kopyala';},1500);});});
         return [left,b];
       });
     }else cleanNotice();
@@ -5122,7 +5164,7 @@ function choicePicker(field,buttonId,title){
       dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
       dialog.addEventListener('close',()=>{if(trigger.isConnected)trigger.focus({preventScroll:true})},{once:true});
       dialog.appendChild(cancel);
-      dialog.addEventListener('close',function(){dialog.remove();},{once:true});
+      dialog.addEventListener('close',function(){dialog.remove();scheduleLayout();},{once:true});
       document.body.appendChild(dialog);
       dialog.showModal();
     });
@@ -5927,8 +5969,46 @@ startDetailSession();
     style.id='ts-pin-style';
     const scope='html:not([data-job-native])[data-ts-dock] body ';
     const tabs='#ctl00_ContentPlaceHolder1_RadTabPos'.repeat(6);
+    const info='html[data-tdk-detail-v535]:not([data-job-native]) body '+'#pwDurumDetay'.repeat(6);
     const quick='#tdk-quick'.repeat(6);
     style.textContent=`
+      html[data-tdk-detail-v535]:not([data-job-native]){
+        --job-surface:#182831;--job-line:#354b56;--job-text:#edf6f8;--job-muted:#acc5d1;
+        --job-action:#20433c;--job-accent:#aaf0d4;--job-edge:#3f7264;
+      }
+      html[data-tdk-detail-v535][data-ts-theme=light]{
+        --job-surface:#fff;--job-line:#ccdeda;--job-text:#152f33;--job-muted:#49676a;
+        --job-action:#e3f5ee;--job-accent:#096044;--job-edge:#9acdb9;
+      }
+      ${info} .tdk39-bnrow:has(>.tdk39-notice)>:not(.tdk39-notice){display:none!important}
+      ${info} .tdk39-bnrow:has(>.tdk39-notice),${info} #tdk-top,${info} #tdk-cihaz{
+        background:var(--job-surface)!important;border:1px solid var(--job-line)!important;
+        border-radius:13px!important;padding:11px 12px!important;box-sizing:border-box!important;
+        width:100%!important;flex:0 0 100%!important;min-width:0!important;margin:4px 0!important;
+        box-shadow:none!important;color:var(--job-text)!important}
+      ${info} .tdk39-notice,${info} #tdk-top .ts-address-head{
+        display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important}
+      ${info} .tdk39-notice small,${info} #tdk-top .tdk-l{
+        font:700 12px/1.3 system-ui!important;color:var(--job-muted)!important;letter-spacing:.02em!important;
+        text-transform:none!important;margin:0!important;padding:0!important}
+      ${info} .tdk39-notice p{
+        font:700 16px/1.4 system-ui!important;font-variant-numeric:tabular-nums!important;margin:2px 0 0!important;
+        color:var(--job-text)!important;-webkit-text-fill-color:currentColor!important}
+      ${info} .tdk39-notice button,${info} #tdk-top .ts-copy-address,${info} #tdk-cihaz #tdk-cz-copy,
+      ${info} #tdk-top .tdk-mb a,${info} #tdk-top .tdk-phone-v544 a{
+        display:inline-flex!important;justify-content:center!important;align-items:center!important;
+        box-sizing:border-box!important;min-height:44px!important;min-width:0!important;padding:0 10px!important;
+        background:var(--job-action)!important;color:var(--job-accent)!important;-webkit-text-fill-color:currentColor!important;
+        border:1px solid var(--job-edge)!important;border-radius:10px!important;box-shadow:none!important;
+        font:700 13px/1.2 system-ui!important;text-decoration:none!important;cursor:pointer!important}
+      ${info} .tdk39-notice button,${info} #tdk-top .ts-copy-address{flex:0 0 104px!important}
+      ${info} #tdk-top .tdk-ad{
+        padding:6px 0 12px!important;background:none!important;border:0!important;
+        font:550 15px/1.5 system-ui!important;color:var(--job-text)!important;overflow-wrap:anywhere!important}
+      ${info} #tdk-top .tdk-mb{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;margin:0!important}
+      ${info} #tdk-top .tdk-mb a{width:100%!important;gap:5px!important;padding:0 4px!important}
+      ${info} #tdk-top .tdk-phones-v544{background:transparent!important;border:none!important;border-top:1px solid var(--job-line)!important;border-radius:0!important;margin:12px 0 0!important}
+      ${info} #tdk-top .tdk-phones-v544 summary{color:var(--job-text)!important;line-height:44px!important}
       html[data-ts-dock]{--ts-dock-bg:#122924}
       html[data-ts-dock][data-ts-theme=light]{--ts-dock-bg:#e3f1ec}
       ${scope}#tdk-topnav#tdk-topnav#tdk-topnav{
