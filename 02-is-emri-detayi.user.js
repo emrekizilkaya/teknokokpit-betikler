@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612180834
+// @version      5.59.202612180835
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -6009,7 +6009,7 @@ startDetailSession();
     // Sticky öncelikli; tutmazsa kaydırmaya göre translateY ile yerinde tutulur.
     const pinIds=['ctl00_ContentPlaceHolder1_RadTabPos','tdk-quick'];
     for(const id of ['tdk-job-pins-v535','tdk-ids']){const e=document.getElementById(id);if(e&&/sticky|fixed/.test(e.style.position)){['position','top','transform','left','width','z-index','margin-top','box-sizing'].forEach(k=>e.style.removeProperty(k));}e?.__tsSpacer?.remove();}
-    if(!document.getElementById('ts-pin-style')){const st=document.createElement('style');st.id='ts-pin-style';st.textContent='html body [data-ts-stuck]{background:#122924!important;box-shadow:0 0 0 100vw #122924!important;clip-path:inset(0 -100vw)!important;border-radius:0!important}';(document.head||document.documentElement).append(st);}
+    if(!document.getElementById('ts-pin-style')){const st=document.createElement('style');st.id='ts-pin-style';st.textContent='html body [data-ts-stuck][data-ts-stuck]:is(#ctl00_ContentPlaceHolder1_RadTabPos,#tdk-quick):is(#ctl00_ContentPlaceHolder1_RadTabPos,#tdk-quick):is(#ctl00_ContentPlaceHolder1_RadTabPos,#tdk-quick){border-color:transparent!important;background:#122924!important;box-shadow:0 0 0 100vw #122924!important;clip-path:inset(0 -100vw)!important;border-radius:0!important}';(document.head||document.documentElement).append(st);}
     const stuck=(el,on)=>{if(on!==el.hasAttribute('data-ts-stuck'))el.toggleAttribute('data-ts-stuck',on);};
     let pinQueued=0;
     const pinBar=()=>{
