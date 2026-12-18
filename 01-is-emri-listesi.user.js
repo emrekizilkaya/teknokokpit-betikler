@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612180747
+// @version      5.59.202612180817
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1913,11 +1913,16 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
     function failure(message){
       failed=true;waiting=null;stable=null;valid=false;lastError=message;
       dismissEntry();
-      stage(message,'Listeyi yeniden getir',()=>{
+      const retry=()=>{
         clearAttempts();assignmentFloor=0;failed=false;started=Date.now();lastError='';receivedAll=false;progress();
         const choice=selectAllPlanning(null,false,true);
         if(choice)requestAll(choice,extract());else location.assign(location.href.split('#')[0]);
-      });
+      };
+      stage(message,'Listeyi yeniden getir',retry);
+      // Yavaş bağlantıda ara sıra olur: dakikada bir kez kendiliğinden yeniden dener (sonsuz döngü yok).
+      try{const k='ts-list-autoretry',t=+(sessionStorage.getItem(k)||0);
+        if(Date.now()-t>60000&&!/hata|bulunamadi|bulunamadı|baslatilamadi|başlatılamadı/i.test(message)){sessionStorage.setItem(k,String(Date.now()));session.timeout(()=>{if(failed&&session.active&&!signedOut())retry();},1200);}
+      }catch{}
     }
     function requestAll(choice,d){
       if(!session.active||waiting||signedOut())return;
