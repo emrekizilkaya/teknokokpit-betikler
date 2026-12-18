@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Servis Formu
 // @namespace    teknodesk-aktar
-// @version      5.59.202612180800
+// @version      5.59.202612180940
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @description  Servis formu, dosya yükleme, fiş önizlemesi ve yazdırma.
@@ -31,56 +31,15 @@ function preferredModeOn() {
 }
 if (window.top !== window) return;
 if (!serviceFormPath(location.pathname) || !preferredModeOn()) return;
-// Yazdırma: ilk açılışta bir kez kendiliğinden; sayfa yenilenince (site yazdırmayı yeniden gönderse de) yazdırmaz.
-// Kullanıcı Yazdır'a bastıysa (20 sn içinde) yazdırma serbest.
-(function tsPrintOnce(){
-  if(!/\/popupPrintServiceForm\.aspx$/i.test(location.pathname))return;
-  var no=(new URLSearchParams(location.search).get('bildirimno')||'').replace(/^0+/,'');
-  var K='tdk-sf-printed:'+no,U='tdk-sf-userprint',A='tdk-sf-autoprint';
-  var nav=null;try{nav=performance.getEntriesByType('navigation')[0];}catch(e){}
-  var type=nav?nav.type:'navigate';
-  var get=function(k){try{return +(sessionStorage.getItem(k)||0);}catch(e){return 0;}};
-  var put=function(k){try{sessionStorage.setItem(k,String(Date.now()));}catch(e){}};
-  var userRecent=function(){return Date.now()-get(U)<20000;};
-  var autoRecent=function(){return Date.now()-get(A)<20000;};
-  // Yenilemede yalnız elle basılan Yazdır geçerli; geri gönderimde (navigate) otomatik basış da geçerli.
-  var allowed=(type==='reload'||type==='back_forward')?userRecent:function(){return userRecent()||autoRecent();};
-  var done=Date.now()-get(K)<2*3600000;
-  document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#btnformprint'))put(e.isTrusted?U:A);},true);
-  if((type==='reload'||type==='back_forward'||done)&&!allowed()){
-    var nativePrint=window.print;
-    window.print=function(){if(userRecent())return nativePrint.apply(this,arguments);};
-    document.documentElement.dataset.tdkPrintRequested='1';
-    return;
-  }
-  if(type!=='navigate'||done)return;
-  var deadline=Date.now()+15000;
-  var ready=function(){
-    var b=document.querySelector('#divServisForm input#btnformprint,#divServisForm #btnformprint');
-    if(!b||b.disabled||!b.getClientRects().length||document.readyState!=='complete')return null;
-    var g=[].slice.call(document.querySelectorAll('#divServisForm #printerGenerator :is(img,canvas)'));
-    if(!g.some(function(el){return el.tagName==='CANVAS'?el.width>0:(el.complete&&el.naturalWidth>0);}))return null;
-    return b;
-  };
-  (function wait(){
-    if(Date.now()>deadline)return;
-    var b=ready();if(!b){setTimeout(wait,200);return;}
-    put(K);
-    if(document.documentElement.dataset.tdkPrintRequested)return; // 02 zaten bastı
-    document.documentElement.dataset.tdkPrintRequested='1';
-    setTimeout(function(){b.click();},300);
-  })();
-})();
 const serviceListUrl='/TEKNODESK/SAPCONTENT/Forms/SapIsEmriDownloadAndList.aspx?operationtype=POS';
 function returnFromServiceForm(){
   let parent;
   try{parent=window.opener;
-    // Yeni sekmede açıldıysa (açan TeknoDesk sayfası duruyorsa) sekme kapanır, açan sekmeye dönülür.
-    if(parent && !parent.closed && parent.location.origin===location.origin){
+    if(parent && !parent.closed && parent.location.origin===location.origin &&
+       /\/SapIsEmriDownloadAndList\.aspx$/i.test(parent.location.pathname)){
       parent.focus();window.close();if(window.closed)return;
     }
   }catch{}
-  try{if(window.opener||history.length<=1){window.close();if(window.closed)return;}}catch{}
   location.assign(serviceListUrl);
 }
 // Bir detay penceresi formu açtıysa, yalnız o belge hâlâ açıkken kapanışı izle.
@@ -370,8 +329,7 @@ html[data-ts-theme=light] #tdk-service-status:empty{background:transparent!impor
     clearReturnButton();nativeButton=buttons[0];
     returnButton=doc.createElement('button');returnButton.type='button';returnButton.textContent='İş Emrine Dön';
     nativeButton.after(returnButton);nativeButton.hidden=true;
-    // "İş Emrine Dön" = "Servis Formunu Kapat": yeni sekmede açıldıysa sekme kapanır.
-    returnButton.onclick=e=>{e.preventDefault();e.stopPropagation();if(/(başarısız|hata|error)/i.test(box.innerText))return;try{nativeButton&&nativeButton.click();}catch{}returnFromServiceForm();};
+    returnButton.onclick=()=>{if(box.innerText.includes(success)&&!/(başarısız|hata|error)/i.test(box.innerText))returnFromServiceForm();};
     returnButton.focus();
   }
   function notice(){
