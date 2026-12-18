@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612182012
+// @version      5.59.202612182016
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -582,11 +582,38 @@ function scheduleLayout(){
     }
   });
 })();
-  function notifyBankSelections(){
-    for(const field of document.querySelectorAll('select[data-job-answer][data-job-default]')){
-      if(!field.getClientRects().length||field.matches(':disabled')||field.value!==field.dataset.jobDefault)continue;
-      delete field.dataset.jobDefault;
-      for(const type of ['input','change','blur'])field.dispatchEvent(new Event(type,{bubbles:true}));
+  // WebForms her yanıtı ayrı işleyebilir. Bir çağrı sürerken ikinci isteği başlatma.
+  let answering=false;
+  async function continueBankStep(button,advance){
+    if(answering)return;
+    const fields=()=>Array.from(document.querySelectorAll('select[data-job-answer]')).filter(f=>f.getClientRects().length);
+    const initial=fields();
+    if(initial.length!==2||!initial.some(f=>f.hasAttribute('data-job-default'))){advance();return;}
+    const expected=initial.map(f=>f.value);
+    const manager=window.Sys?.WebForms?.PageRequestManager?.getInstance?.();
+    const busy=()=>manager?.get_isInAsyncPostBack?.();
+    const pause=ms=>new Promise(resolve=>window.setTimeout(resolve,ms));
+    const valid=()=>button.isConnected&&modeOn()&&!document.documentElement.hasAttribute('data-ts-dialog-cover')&&
+      fields().length===2&&fields().every((f,i)=>f.value===expected[i]);
+    answering=true;
+    button.setAttribute('aria-busy','true');
+    try{
+      for(let i=0;i<2;i++){
+        if(!valid()||busy())return;
+        const field=fields()[i];
+        if(!field.hasAttribute('data-job-default')||field.matches(':disabled')||field.value!==field.dataset.jobDefault)continue;
+        delete field.dataset.jobDefault;
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+        field.dispatchEvent(new Event('change',{bubbles:true}));
+        await pause(350);
+        const deadline=Date.now()+10000;
+        while(busy()&&Date.now()<deadline)await pause(80);
+        if(busy())return;
+        await pause(100);
+      }
+      if(valid())advance();
+    }finally{
+      answering=false;button.removeAttribute('aria-busy');
     }
   }
   function copyJobText(t,done){
@@ -1109,9 +1136,10 @@ onLayout(appointmentClocks);
     tb.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); termOpen(); });
     var gb = pill('Geri', '←', 'linear-gradient(135deg,#f9a3a3,#ec7078)', function () { var p = prevEl(); if (p) p.click(); });
     var nb = pill('İleri', '→', 'linear-gradient(135deg,#8fe0b0,#3dbb78)', function () {
-      notifyBankSelections();
-      const n=nextEl();
-      if(actionAvailable(n)&&!window.Sys?.WebForms?.PageRequestManager?.getInstance()?.get_isInAsyncPostBack?.())n.click();
+      continueBankStep(nb,()=>{
+        const n=nextEl();
+        if(actionAvailable(n))n.click();
+      });
     }, true);
     gb.id = 'tdk-geri'; nb.id = 'tdk-ileri'; tb.id = 'tdk-term';
     var kb = document.createElement('button');
@@ -5039,12 +5067,13 @@ function noticeWarning(text) {
 const jobNoticeAttempts=new WeakMap();
 function dismissKnownJobNotice(box){
   if(!detailPopup||!modeOn()||!box.isConnected||!box.getClientRects().length||box.getAttribute('aria-hidden')==='true')return;
-  if(box.querySelector('select,textarea,input:not([type=hidden],[type=button],[type=submit]),[role=checkbox],.alert-danger'))return;
+  if([...box.querySelectorAll('select,textarea,input:not([type=hidden],[type=button],[type=submit]),[role=checkbox],.alert-danger')].some(e=>e.getClientRects().length&&getComputedStyle(e).visibility==='visible'))return;
   const buttons=[...box.querySelectorAll('button,input[type=button],input[type=submit],a[href],[role=button]')]
     .filter(b=>!b.matches('.tdk-ux,.swal2-close,.close,.btn-close,.tdk-info-toggle')&&b.getClientRects().length);
   const plain=s=>authFold(s).replace(/[^a-z0-9]/g,'');
   if(buttons.length!==1||buttons[0].disabled||!['ok','kapat','tamam'].includes(plain(buttons[0].textContent||buttons[0].value)))return;
-  const text=plain(box.textContent).replace(/(ok|kapat|tamam)$/,'');
+  const visibleMessage=()=>plain(box.innerText).replace(/(ok|kapat|tamam)$/,'');
+  const text=visibleMessage();
   if(!/^teknoseruyariposterminaliicerisindeqnbfinansbankyadaykbterminaliyeralantumcagrilardaaktivasyonislemiyapilmasizorunluduryapilmamasihalindebankatarafindancezaiislemyapilmaktadirkontrolunuzlutfen$/.test(text)&&
      text!=='teknoserbilgilendirmeversiyonbilgisitoplama')return;
   if(jobNoticeAttempts.get(box)===text)return;
@@ -5052,8 +5081,13 @@ function dismissKnownJobNotice(box){
   const button=buttons[0];
   setTimeout(()=>{
     if(button.isConnected&&box.contains(button)&&button.getClientRects().length&&!button.disabled&&modeOn()&&
-       plain(box.textContent).replace(/(ok|kapat|tamam)$/,'')===text)button.click();
-  },60);
+       visibleMessage()===text)button.click();
+  },30);
+}
+if(detailPopup&&modeOn()){
+  const checkNotice=()=>document.querySelectorAll('[data-ts-current-alert],.sweet-alert,.swal2-popup,.tdk-uyari').forEach(dismissKnownJobNotice);
+  new MutationObserver(checkNotice).observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['data-ts-current-alert']});
+  onLayout(checkNotice);
 }
 function decorateInformation(box){
   if(box&&box!==document.body)dismissKnownJobNotice(box);
@@ -6105,6 +6139,7 @@ startDetailSession();
         visibility:visible!important;opacity:1!important;pointer-events:auto!important;
         max-height:85dvh!important;overflow:auto!important;animation:none!important;transition:none!important;
       }
+      ${scope}${quick} #tdk-ileri[aria-busy=true]{cursor:progress!important;box-shadow:inset 0 -3px #acebd3!important}
       html[data-ts-dock]{--ts-dock-bg:#122924}
       html[data-ts-dock][data-ts-theme=light]{--ts-dock-bg:#e3f1ec}
       ${scope}#tdk-topnav#tdk-topnav#tdk-topnav{
