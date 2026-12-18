@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612181731
+// @version      5.59.202612181734
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -3889,7 +3889,9 @@ body :is(div,form,table){min-height:0!important}`;
     const b=cands.find(x=>/^(tamam|ok|kapat)$/.test(norm(x.value||x.textContent)))||cands.find(x=>x.matches('input[type=button],input[type=submit],button')&&!norm(x.value||x.textContent));
     if(!b)return false;
     document.documentElement.dataset.tsAutoInfo='1';
-    setTimeout(()=>{try{b.click();}catch(e){reveal();}},0);
+    // Site Tamam'da iş emrini açıp pencereyi kapatıyor; sayfa tam yüklenmeden basılırsa yalnız kapanabiliyor.
+    const go=()=>setTimeout(()=>{try{b.click();}catch(e){reveal();}},500);
+    if(document.readyState==='complete')go();else window.addEventListener('load',go,{once:true});
     setTimeout(reveal,4000);
     return true;
   };
