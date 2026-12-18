@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612180827
+// @version      5.59.202612180828
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -542,6 +542,7 @@ if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySel
         else if(/^(malzemekodu|malzeme)$/.test(k))role='code';
         else if(/^(gonderilendepo|adet|miktar|gonderendepo|belgeno|tarih|islemsonucu|depoadi)$/.test(k))role='info';
         cell.dataset.tsRole=role;
+        if(k==='islemsonucu'){const t=norm(v),r=!t?'':/hata|basarisiz|yapilamadi|bulunamadi|gecersiz|error/.test(t)?'bad':/basari|tamamlandi|kaydedildi|-->/.test(t)?'ok':'wait';if(cell.dataset.tsResult!==r){if(r)cell.dataset.tsResult=r;else delete cell.dataset.tsResult;}}
       }
       if(material){
         const ser=row.querySelector('[data-ts-role=serial]');
@@ -770,6 +771,11 @@ html.tk-ops.tdk-dispatch form .tdk-dispatch-title{display:none!important}
     html.ts-turdeg.tk-ops,html.ts-turdeg.tk-ops body{height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;position:static!important;touch-action:auto!important;overscroll-behavior:auto!important}
     html.ts-turdeg.tk-ops body form:not(#_t):not(#_u),html.ts-turdeg.tk-ops form :is(.page-container,.page-content,.RadGrid,.rgDataDiv,.rgMasterTable,[data-tk-grid],[data-tk-grid]>tbody){height:auto!important;max-height:none!important;overflow:visible!important;touch-action:auto!important}
     html.ts-turdeg.tk-ops body form:not(#_t):not(#_u){position:static!important;padding-bottom:calc(150px + env(safe-area-inset-bottom))!important}
+    html.tk-ops.ts-cards form:not(#_t):not(#_u) tr[data-ts-card] td[data-ts-result]{grid-column:1/-1!important;order:5!important;display:block!important;margin-top:4px!important;padding:8px 10px!important;border-radius:9px!important;font:700 14px/1.4 system-ui!important;overflow-wrap:anywhere!important;white-space:normal!important}
+    html.tk-ops.ts-cards form:not(#_t):not(#_u) tr[data-ts-card] td[data-ts-result=ok]{background:#173d2f!important;color:#8ff0c4!important;border:1px solid #2f8f68!important}
+    html.tk-ops.ts-cards form:not(#_t):not(#_u) tr[data-ts-card] td[data-ts-result=bad]{background:#4a1f24!important;color:#ffc2c7!important;border:1px solid #b5464f!important}
+    html.tk-ops.ts-cards form:not(#_t):not(#_u) tr[data-ts-card] td[data-ts-result=wait]{background:#3f3520!important;color:#ffe2a3!important;border:1px solid #a7832f!important}
+    html.tk-ops.ts-cards form:not(#_t):not(#_u) tr[data-ts-card] td[data-ts-result] *{color:inherit!important}
     html.ts-turdeg.tk-ops form:not(#_t) tr td[data-tk-col]:has(select){grid-column:1/-1!important;display:block!important;width:auto!important}
     html.ts-turdeg.tk-ops form:not(#_t):not(#_u) tr td[data-tk-col] select,html.ts-turdeg.tk-ops form:not(#_t):not(#_u) tr td[data-tk-col] select option{display:block!important;visibility:visible!important;opacity:1!important;position:static!important;width:100%!important;max-width:100%!important;min-height:46px!important;height:46px!important;margin:4px 0 0!important;padding:0 12px!important;box-sizing:border-box!important;font:700 16px system-ui!important;background:#e7faf3!important;color:#10261f!important;-webkit-text-fill-color:#10261f!important;border:2px solid #5fd3ac!important;border-radius:10px!important;appearance:auto!important;-webkit-appearance:menulist!important;pointer-events:auto!important}
     html.ts-turdeg.tk-ops form:not(#_t):not(#_u) tr td[data-tk-col] select:focus{outline:3px solid #9be6c6!important;outline-offset:1px}
