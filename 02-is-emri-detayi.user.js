@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612181752
+// @version      5.59.202612181755
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -1477,6 +1477,9 @@ function tsDay(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanb
     P + '.RadAsyncUpload,' + P + '.ruInputs,' + P + '.ruInputs li,' + P + '.ruFileWrap{width:100%!important;display:block!important;position:relative}' +
     P + '.RadAsyncUpload .ruButton,' + P + '.RadAsyncUpload input[type=button]{width:100%!important;min-height:60px!important;font:800 18px system-ui,sans-serif!important;letter-spacing:.06em!important;text-transform:uppercase!important;color:#e6f8fc!important;-webkit-text-fill-color:#e6f8fc!important;background:#24505c!important;border:2px dashed #6cc4d4!important;border-radius:16px!important;cursor:pointer;display:flex!important;align-items:center;justify-content:center;gap:10px}' +
     P + '.RadAsyncUpload .ruButton:before{content:"";display:inline-block;width:26px;height:26px;background:url(' + CLIP + ') center/contain no-repeat}' +
+    // Açık tema: SEÇ düğmesi açık mint, ataç simgesi koyu yeşil.
+    'html[data-ts-theme=light] body ' + P + '.RadAsyncUpload .ruButton{color:#17332b!important;-webkit-text-fill-color:#17332b!important;background:#e3f4ec!important;border-color:#5fae8e!important}' +
+    'html[data-ts-theme=light] body ' + P + '.RadAsyncUpload .ruButton:before{background-image:url(' + String(CLIP).replace(/bfeaf2/gi, '2f7d61') + ')}' +
     P + '.ruFileInput{position:absolute!important;left:0!important;top:0!important;width:100%!important;height:100%!important;cursor:pointer}' +
     P + '.ruFakeInput{display:none!important}' +
     P + 'input#btnfileupload{min-height:44px!important;max-width:100%;cursor:pointer}';
@@ -1586,26 +1589,31 @@ function tsDay(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanb
 #pwDosyalar#pwDosyalar .RadAsyncUpload .ruButton{border-radius:11px!important;font:700 15px system-ui!important;letter-spacing:0!important;min-height:48px!important}
 `;
   var fileChoiceAttempted=false;
-  // Slip düğmeleri: YKB/Finans işlerinde banka aktivasyon slibi (önce, banka renginde) + Test slibi. Dokununca tip seçilir ve fotoğraf seçimi açılır.
+  // Slip düğmeleri: Test slibi + YKB Aktv. + FNS Aktv. yan yana. Dokununca tip seçilir ve fotoğraf seçimi açılır.
   function slipButtons(sel,c){
     var pane=document.getElementById('pwDosyalar');if(!pane||!sel.options.length)return;
     var code=String((document.getElementById('tdk-hdr')||{}).dataset?.raw||'').split(/\s\/\s/)[0].trim().toUpperCase();
-    var bank=code==='YKB'?{n:'Yapı Kredi',k:'yapikredi',bg:'#1c2f8c',fg:'#fff',ac:'#f5a800'}:code==='FNS'?{n:'Finans',k:'finans',bg:'#5b1f72',fg:'#fff',ac:'#e3c6ef'}:null;
+    // Üç düğme yan yana: Test slibi, YKB Aktv. (Yapı Kredi renkleri), FNS Aktv. (QNB Finansbank rengi). İşin bankası YKB/FNS ise o slip önceden seçilir.
     var opts=Array.from(sel.options),find=function(re){return opts.find(function(o){return re.test(clean(o.textContent))&&!o.disabled;});};
     var test=find(/^testsl[ıi][bp][ıi]?$/)||find(/testsl/);
-    var act=bank&&(find(new RegExp(bank.k+'.*aktivasyon'))||find(new RegExp('aktivasyon.*'+bank.k))||find(/aktivasyon/));
-    var list=[];if(act)list.push({o:act,t:bank.n+' aktivasyon slibi',bg:bank.bg,fg:bank.fg,ac:bank.ac,main:1});if(test)list.push({o:test,t:'Test slibi',bg:'#0f766e',fg:'#fff',ac:'#99f6e4'});
+    var ykb=find(/(ykb|yapikredi).*akt/)||find(/akt.*(ykb|yapikredi)/);
+    var fns=find(/(finans|fns|qnb).*akt/)||find(/akt.*(finans|fns|qnb)/);
+    var list=[];
+    if(test)list.push({o:test,t:'Test slibi',bg:'#0f766e',fg:'#fff',ac:'#99f6e4'});
+    if(ykb)list.push({o:ykb,t:'YKB Aktv.',bg:'#1c2f8c',fg:'#fff',ac:'#f5a800',main:code==='YKB'});
+    if(fns)list.push({o:fns,t:'FNS Aktv.',bg:'#7b2d8b',fg:'#fff',ac:'#e3c6ef',main:code==='FNS'});
+    var first=list.find(function(x){return x.main;});
     var box=document.getElementById('tk-slips');
     if(!list.length){box&&box.remove();return;}
     var sig=list.map(function(x){return x.o.value;}).join('|');
-    if(!box){box=document.createElement('div');box.id='tk-slips';box.style.cssText='display:grid;gap:8px;margin:0 0 10px';}
+    if(!box){box=document.createElement('div');box.id='tk-slips';}box.style.cssText='display:grid;grid-template-columns:repeat('+list.length+',minmax(0,1fr));gap:8px;margin:0 0 10px';
     var anchor=sel.closest('.controls-panel')||sel.parentNode;if(box.nextElementSibling!==anchor)anchor.before(box);
     var no=new URLSearchParams(location.search).get('bildirimno')||'',done=function(v){try{return sessionStorage.getItem('tk-slip:'+no+':'+v)==='1';}catch(e){return false;}};
     if(box.dataset.sig!==sig){
       box.dataset.sig=sig;box.replaceChildren();
       list.forEach(function(x){
         var b=document.createElement('button');b.type='button';b.dataset.v=x.o.value;b.dataset.t=x.t;
-        b.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px;min-height:'+(x.main?60:50)+'px;border:0;border-radius:14px;background:'+x.bg+';color:'+x.fg+';border-left:6px solid '+x.ac+';font:800 '+(x.main?17:15)+'px system-ui;box-shadow:0 3px 10px #0003;cursor:pointer';
+        b.style.cssText='display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:50px;padding:4px 6px;border:0;border-radius:12px;background:'+x.bg+';color:'+x.fg+';border-bottom:4px solid '+x.ac+';font:800 14px/1.2 system-ui;text-align:center;box-shadow:0 2px 8px #0002;cursor:pointer';
         b.addEventListener('click',function(e){
           e.preventDefault();e.stopPropagation();fileChoiceAttempted=true;sel.dataset.initialized='1';
           var item=c.findItemByValue(x.o.value);if(item&&(!item.get_enabled||item.get_enabled()))item.select();sel.value=x.o.value;
@@ -1614,10 +1622,10 @@ function tsDay(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanb
         });
         box.append(b);
       });
-      if(!sel.dataset.slipInit&&list[0].main&&!done(list[0].o.value)){sel.dataset.slipInit='1';var it=c.findItemByValue(list[0].o.value);if(it&&String(c.get_value())!==list[0].o.value){fileChoiceAttempted=true;sel.dataset.initialized='1';it.select();sel.value=list[0].o.value;}}
+      if(!sel.dataset.slipInit&&first&&!done(first.o.value)){sel.dataset.slipInit='1';var it=c.findItemByValue(first.o.value);if(it&&String(c.get_value())!==first.o.value){fileChoiceAttempted=true;sel.dataset.initialized='1';it.select();sel.value=first.o.value;}}
     }
     if(box.dataset.pending&&pane.querySelector('.ruUploadSuccess')){try{sessionStorage.setItem('tk-slip:'+no+':'+box.dataset.pending,'1');}catch(e){}box.dataset.pending='';}
-    box.querySelectorAll('button').forEach(function(b){var ok=done(b.dataset.v),txt=(ok?'✓ ':'')+b.dataset.t+(ok?' · yüklendi':'');if(b.textContent!==txt)b.textContent=txt;b.style.outline=ok?'3px solid #22c55e':'';});
+    box.querySelectorAll('button').forEach(function(b){var ok=done(b.dataset.v),txt=(ok?'✓ ':'')+b.dataset.t;if(b.textContent!==txt)b.textContent=txt;b.style.outline=ok?'3px solid #22c55e':'';});
   }  function ftype() {
     var c = combo(), orig = document.getElementById(CID);
     if (!c || !orig || !c.get_items().get_count())return;
