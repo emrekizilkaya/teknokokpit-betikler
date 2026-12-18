@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612172226
+// @version      5.59.202612180507
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -1330,6 +1330,7 @@ html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-tone]::after{content:attr(data-ts-tone-text);display:inline-block;padding:4px 12px;border-radius:10px;font:800 13.5px/1.3 system-ui;letter-spacing:.02em;background:#b45309;color:#fff;-webkit-text-fill-color:#fff}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-tone=bad]::after{background:#dc2626}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-tone=good]::after{background:#16a34a}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-tone=open]::after{background:#2563eb}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-date]{color:#ef4444!important;-webkit-text-fill-color:#ef4444!important;font-weight:800!important}
 html[data-ts-theme=light].ts-term.tk-ops body #tk-ops#tk-ops{background:#eef5f2!important;border-color:#c6dbd2!important}
 html[data-ts-theme=light].ts-term.tk-ops body #tk-ops#tk-ops :is(strong,output,div){color:#17332b!important;-webkit-text-fill-color:#17332b!important}
@@ -1460,8 +1461,13 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
         // Küçük kartta yalnız genel bilgiler; diğerleri dokununca açılır.
         td.toggleAttribute('data-ts-more',!key&&!/^(uyeisyeriadi|isyeriadi|durum|bildirimtarihi|terminalno|terminalnumarasi)$/.test(k));
         td.toggleAttribute('data-ts-wide',txt.length>22||/musteri|adres|aciklama|unvan/.test(k));
-        // Durum rozet gibi: sorunlu kırmızı, başarılı yeşil, diğerleri (açık vb.) amber.
-        if(k==='durum'&&txt){const f=fold(txt);td.dataset.tsTone=/iptal|ulasilamadi|olumsuz|basarisiz|sorun|hata|yapilamadi|bulunamadi|eksik|\bret\b|\bred\b|reddedil/.test(f)?'bad':/basarili|tamam|kapandi|kapatildi|kuruldu|yapildi|onay|cozuldu/.test(f)?'good':'open';td.dataset.tsToneText=txt;}
+                // BŞRL = başarılı (yeşil, yanında kapatan teknisyen), SRNL = sorunlu (kırmızı), açık çağrı = güncel açık (mavi), diğerleri amber.
+        if(k==='durum'&&txt){const f=fold(txt);
+          const tone=/^srnl|iptal|ulasilamadi|olumsuz|basarisiz|sorun|hata|yapilamadi|bulunamadi|eksik|\bret\b|\bred\b|reddedil/.test(f)?'bad':/^bsrl|basarili|tamam|kapandi|kapatildi|kuruldu|yapildi|onay|cozuldu/.test(f)?'good':/^acik|acik(cagri)?$|guncel/.test(f)?'open':'wait';
+          let show=tone==='good'?'Başarılı':tone==='bad'&&/^srnl|sorunlu/.test(f)?'Sorunlu':tone==='open'?'Güncel açık':txt;
+          if(tone==='good'){const ti=heads.findIndex(x=>{const y=fold(x);return /teknisyen|kapatan|personel|calisan|sorumlu|atanan|kullanici/.test(y)&&!/depo|kod|no$/.test(y);});
+            const tn=ti>=0&&ti!==i?(row.cells[ti]?.textContent||'').replace(/\s+/g,' ').trim():'';if(tn)show+=' · '+tn;}
+          td.dataset.tsTone=tone;td.dataset.tsToneText=show;}
         else{td.removeAttribute('data-ts-tone');td.removeAttribute('data-ts-tone-text');}
         td.toggleAttribute('data-ts-date',/tarih/.test(k));
         if(key){const no=(txt.match(/\d{6,14}/)||[''])[0];if(no)row.dataset.tsNo=no;}
