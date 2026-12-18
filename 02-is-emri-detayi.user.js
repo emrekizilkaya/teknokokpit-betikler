@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612180739
+// @version      5.59.202612180750
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -805,6 +805,8 @@ window.__tdkOpenJob = function (no) {
 
 // Randevu tarihi, randevu saati ve müdahale saati farklı alanlar.
 const editedClocks=new WeakSet(),filledClocks=new WeakSet();
+// Otomatik doldurma her alan için en çok iki kez (geri gönderimde yeniden oluşan öğeler sonsuz döngü kurmasın).
+function autoFillSpent(el,kind){try{const no=(document.querySelector('[id$="inputBildirimNo"]')||{}).value||location.search;const k='tdk-af:'+no+':'+(el.id||el.name||kind);const n=+(sessionStorage.getItem(k)||0);if(n>=2)return true;sessionStorage.setItem(k,String(n+1));return false;}catch(e){return false;}}
 function appointmentVisible(){
   const type=document.querySelector('select[id$="ddlDurumDetay_pwDurumDetay"]');
   if(/randevu/.test(authFold(type?.selectedOptions[0]?.textContent)))return true;
@@ -828,6 +830,7 @@ function defaultClock(el,value){
   if(!value)return;
   if(!el||!el.isConnected||el.matches(':disabled,[readonly],[aria-disabled=true]')||document.activeElement===el||
     filledClocks.has(el)||editedClocks.has(el)||!el.getClientRects().length||getComputedStyle(el).visibility!=='visible')return;
+  if(autoFillSpent(el,clockName(el)||'clock'))return;
   if(el.tagName==='SELECT'){
     const opt=el.selectedOptions[0];
     if(opt&&opt.value&&!/^seciniz/.test(authFold(opt.text)))return;
@@ -870,6 +873,7 @@ function appointmentTexts(){
   const pick=re=>{const r=rows.find(x=>re.test(authFold(x.querySelector('label')?.textContent||x.firstElementChild?.textContent||'')));return r&&r.querySelector('input[type=text]:not([readonly]):not(:disabled),input:not([type]):not([readonly]):not(:disabled),textarea:not([readonly]):not(:disabled)');};
   for(const [el,value,kind] of [[pick(/^randevu veren/),'.','appointmentGiver'],[pick(/^teknisyen not/)||document.querySelector('form [id$="input_teknisyennotu" i]'),' ','technicianNote']]){
     if(!el||filledTexts.has(el)||editedClocks.has(el)||document.activeElement===el||el.value!=='')continue;
+    if(autoFillSpent(el,kind))continue;
     if(detailEdits.has(editKey(kind)))continue;
     filledTexts.add(el);el.value=value;
     for(const name of ['input','change'])el.dispatchEvent(new Event(name,{bubbles:true}));
@@ -906,11 +910,13 @@ function appointmentTexts(){
     const day=new Date(now.getFullYear(),now.getMonth(),now.getDate()+3,12);
     const saved=detailEdits.get(editKey('appointmentDate'));
     if(saved!==undefined){
-      if(saved){date.value=saved;date.dispatchEvent(new Event('change',{bubbles:true}));}
+      // Her çizimde yeniden yazıp change göndermek ekranı titretiyordu: yalnız farklıysa ve bir kez.
+      if(saved&&date.value!==saved&&!autoFillSpent(date,'appointmentDate')){filledClocks.add(date);date.value=saved;date.dispatchEvent(new Event('change',{bubbles:true}));}
       return;
     }
     const widget=date.id&&window.$find?.(date.id.replace(/_dateInput$/i,''));
     if(widget?.get_selectedDate?.()&&!siteToday)return;
+    if(autoFillSpent(date,'appointmentDateDefault'))return;
     if(widget?.set_selectedDate){filledClocks.add(date);widget.set_selectedDate(day);return;}
     const dd=String(day.getDate()).padStart(2,'0'),mm=String(day.getMonth()+1).padStart(2,'0'),yy=day.getFullYear();
     const format=(date.placeholder||date.getAttribute('data-date-format')||'').toLowerCase();
@@ -6007,12 +6013,13 @@ startDetailSession();
       pinQueued=0;
       const nav=document.getElementById('tdk-topnav');
       let top=0,prev=null;
-      if(nav&&nav.getClientRects().length){const r=nav.getBoundingClientRect(),p=getComputedStyle(nav).position;if(p==='fixed'||p==='sticky'||r.top<=1)top=Math.max(0,r.bottom);}
+      if(nav&&nav.getClientRects().length){const r=nav.getBoundingClientRect(),p=getComputedStyle(nav).position;if(p==='fixed'||p==='sticky'||r.top<=1)top=Math.max(0,Math.round(r.bottom));}
       for(const id of pinIds){
         const el=document.getElementById(id);
         if(!el||!el.getClientRects().length)continue;
         // Kimlik kutusu yalnız düğmelerin hemen ardındaysa bloğa dahil.
-        if((id==='tdk-job-pins-v535'||id==='tdk-ids')&&(!prev||prev.id!=='tdk-quick'||el.previousElementSibling!==prev||!el.children.length))continue;
+        let ps=el.previousElementSibling;while(ps&&ps.hasAttribute('data-ts-pin-spacer'))ps=ps.previousElementSibling;
+        if((id==='tdk-job-pins-v535'||id==='tdk-ids')&&(!prev||prev.id!=='tdk-quick'||ps!==prev||!el.children.length))continue;
         // Önce CSS sticky: kaydırmayı tarayıcı yürütür, JS'e bağlı kalmaz, titremez. Yalnız üst değerleri burada hesaplanır.
         const set=(k,v)=>el.style.setProperty(k,v,'important');
         if(!el.__tsNoFix){
@@ -6023,11 +6030,27 @@ startDetailSession();
           if(r.top<top-2&&par&&par.bottom>top+r.height+12){el.__tsNoFix=1;['position','top','transform'].forEach(k=>el.style.removeProperty(k));}
           else{top+=r.height;prev=el;continue;}
         }
-        if(el.style.getPropertyPriority('position')!=='important'){set('position','relative');set('top','auto');set('z-index',String(97-pinIds.indexOf(id)));}
-        const y=el.__tsPinY||0,r=el.getBoundingClientRect(),natural=r.top-y;
-        const d=Math.max(0,Math.round(top-natural));
-        if(d!==y){set('transform',d?'translateY('+d+'px)':'none');el.__tsPinY=d;}
-        top=natural+d+r.height;prev=el;
+        // Sticky tutmuyorsa: kaydırmayla JS'le kaydırmak (translateY) telefonda geride kalıp titriyordu.
+        // Yerine yer tutucu + position:fixed: tarayıcı yerinde tutar, kaydırma sırasında oynamaz.
+        let sp=el.__tsSpacer;
+        if(!sp){sp=document.createElement('div');sp.setAttribute('aria-hidden','true');sp.setAttribute('data-ts-pin-spacer','');sp.style.cssText='display:none;margin:0;padding:0;border:0';el.__tsSpacer=sp;}
+        if(sp.parentNode!==el.parentNode||sp.nextElementSibling!==el)el.before(sp);
+        if(el.style.transform&&el.style.transform!=='none')set('transform','none');
+        const fixed=el.style.position==='fixed',nat=(fixed?sp:el).getBoundingClientRect(),h=el.offsetHeight;
+        if(nat.top<top-0.5){
+          if(sp.style.display!=='block'||sp.style.height!==h+'px'){sp.style.display='block';sp.style.height=h+'px';}
+          if(!fixed){set('position','fixed');set('z-index',String(97-pinIds.indexOf(id)));set('margin-top','0');}
+          if(el.style.top!==top+'px')set('top',top+'px');
+          if(el.style.left!==Math.round(nat.left)+'px')set('left',Math.round(nat.left)+'px');
+          if(el.style.width!==Math.round(nat.width)+'px')set('width',Math.round(nat.width)+'px');
+          set('box-sizing','border-box');
+          top+=h;
+        }else{
+          if(fixed){['position','top','left','width','z-index','margin-top','box-sizing'].forEach(k=>el.style.removeProperty(k));}
+          if(sp.style.display!=='none')sp.style.display='none';
+          top=Math.max(top,nat.top+h);
+        }
+        prev=el;
       }
     };
     const pinLater=()=>{if(!pinQueued)pinQueued=requestAnimationFrame(pinBar);};
