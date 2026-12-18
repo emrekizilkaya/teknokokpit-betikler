@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612181806
+// @version      5.59.202612181809
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -6064,7 +6064,7 @@ startDetailSession();
       pinQueued=0;
       const nav=document.getElementById('tdk-topnav');
       let top=0,prev=null;
-      if(nav&&nav.getClientRects().length){const r=nav.getBoundingClientRect(),p=getComputedStyle(nav).position;if(p==='fixed'||p==='sticky'||r.top<=1)top=Math.max(0,Math.round(r.bottom));}
+      if(nav&&nav.getClientRects().length){const r=nav.getBoundingClientRect(),ns=getComputedStyle(nav),p=ns.position;if(p==='fixed'||p==='sticky')top=Math.max(0,Math.round((parseFloat(ns.top)||0)+r.height));else if(r.top<=1)top=Math.max(0,Math.round(r.bottom));}
       for(const id of pinIds){
         const el=document.getElementById(id);
         if(!el||!el.getClientRects().length)continue;
@@ -6078,13 +6078,21 @@ startDetailSession();
           if(el.style.getPropertyValue('position')!=='sticky'){set('position','sticky');set('transform','none');set('z-index',String(97-pinIds.indexOf(id)));el.__tsPinY=0;}
           // Önceki sabit parçayla aradaki boşluk üst değere eklenir: ikisi aynı anda yapışır (yoksa ikinci parça boşluk kadar daha kayıp durur, kıpırdama gibi görünür).
           if(prev){
-            if(el.__tsGap===undefined&&!prev.hasAttribute('data-ts-stuck')&&!(window.scrollY||document.scrollingElement?.scrollTop))el.__tsGap=Math.max(0,Math.round(el.getBoundingClientRect().top-prev.getBoundingClientRect().bottom));
-            const g=el.__tsGap||0;top+=g;if(prev.style.getPropertyValue('--ts-gap')!==g+'px')prev.style.setProperty('--ts-gap',g+'px');
+            // Boşluk kenar boşluklarından hesaplanır (sayfa kaydırılmış açılsa da doğru): flex/grid içinde toplanır, blokta çakışır.
+            const pd=getComputedStyle(el.parentElement||document.body).display,mb=parseFloat(getComputedStyle(prev).marginBottom)||0,mt=parseFloat(getComputedStyle(el).marginTop)||0;
+            const g=prev.parentElement===el.parentElement?Math.max(0,Math.round(/flex|grid/.test(pd)?mb+mt:Math.max(mb,mt))):0;top+=g;if(prev.style.getPropertyValue('--ts-gap')!==g+'px')prev.style.setProperty('--ts-gap',g+'px');
           }
           if(el.style.top!==top+'px')set('top',top+'px');
           const r=el.getBoundingClientRect(),par=el.parentElement?.getBoundingClientRect();
           // Sticky tutmuyorsa (kaydıran iç kap vb.) eski translateY yöntemine dön.
-          if(r.top<top-2){el.__tsNoFix=1;['position','top','transform'].forEach(k=>el.style.removeProperty(k));}
+          // Yedek moda yalnız sayfa tam yüklüyken ve üst üste 3 ölçümde tutmazsa geç (kaydırılmış açılan sayfada ilk ölçüm yanıltıyordu, yedek mod kaydırırken atlıyordu).
+          // Kap sonu (ebeveynin altı yukarıda kaldı) gerçek bir hata değildir.
+          // Üstte kendi kaydırma kabı yoksa (sayfanın kendisi kayıyorsa) sticky her zaman tutar: yedek moda hiç geçilmez.
+          if(el.__tsOwnScroll===undefined){el.__tsOwnScroll=false;for(let a=el.parentElement;a&&a!==document.body&&a!==document.documentElement;a=a.parentElement){const c=getComputedStyle(a);if(/(auto|scroll|hidden)/.test(c.overflowX+' '+c.overflowY)){el.__tsOwnScroll=true;break;}}}
+          const fail=el.__tsOwnScroll&&r.top<top-2&&!(par&&par.bottom<top+r.height+2);
+          el.__tsFail=fail?(el.__tsFail||0)+1:0;
+          if(fail&&(el.__tsFail<3||document.readyState!=='complete')){if(!pinQueued)pinQueued=setTimeout(()=>{pinQueued=0;pinBar();},250);top+=r.height;prev=el;continue;}
+          if(fail){el.__tsNoFix=1;['position','top','transform'].forEach(k=>el.style.removeProperty(k));}
           else{stuck(el,(window.scrollY||document.scrollingElement?.scrollTop||0)>0&&Math.abs(r.top-top)<1.5);top+=r.height;prev=el;continue;}
         }
         // Sticky tutmuyorsa: kaydırmayla JS'le kaydırmak (translateY) telefonda geride kalıp titriyordu.
