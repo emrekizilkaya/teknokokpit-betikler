@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612181727
+// @version      5.59.202612181731
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -4168,11 +4168,12 @@ setInterval(jobMaterialDefaults,850);
     if(key&&!chips.some(function(x){return x.v===key;}))chips.push({v:key,c:''});
     if(typeColor)chips.push({v:type,c:typeColor});
     var summaryAnchor=tab && tab.parentNode && !/^(TABLE|TBODY|TR)$/.test(tab.parentElement.tagName)?tab:(pane.firstElementChild||pane);
-    // Sıra: sekmeler, Terminal/Geri/İleri (sabit), sonra iş emri özeti, sonra üye işyeri/terminal no.
+    // Sıra: sekmeler, Terminal/Geri/İleri (sabit), üye işyeri/terminal no, iş emri özeti (Durum Detay seçiminin üstünde).
     var q0=document.getElementById('tdk-quick'),box;
-    if(q0&&tab&&q0.parentNode===tab.parentNode&&!/^(TABLE|TBODY|TR)$/.test(q0.parentElement.tagName)){
+    if(q0&&q0.isConnected&&q0.parentElement&&!/^(TABLE|TBODY|TR)$/.test(q0.parentElement.tagName)){
       box=document.getElementById(BOX);if(!box){box=node('section');box.id=BOX;box.setAttribute('aria-label','İş emri özeti');}
-      if(q0.nextElementSibling!==box)q0.after(box);
+      var pa=document.getElementById(PINS);if(!pa||pa.previousElementSibling!==q0)pa=q0;
+      if(pa.nextElementSibling!==box)pa.after(box);
     }else box=mount(BOX,summaryAnchor,'İş emri özeti');
     fill(box,JSON.stringify([firm,owner,chips]),function(){
       var out=[], line=node('div','tdk35-chips');
@@ -4195,8 +4196,7 @@ setInterval(jobMaterialDefaults,850);
       var quick=document.getElementById('tdk-quick'),pins=document.getElementById(PINS);
       if(quick && quick.parentElement && !/^(TABLE|TBODY|TR)$/.test(quick.parentElement.tagName)){
         if(!pins){pins=node('section');pins.id=PINS;pins.setAttribute('aria-label','Sabit iş emri bilgileri');}
-        var pref=document.getElementById(BOX);if(!pref||pref.previousElementSibling!==quick)pref=quick;
-        if(pref.nextElementSibling!==pins)pref.after(pins);
+        if(quick.nextElementSibling!==pins)quick.after(pins);
       }else pins=mount(PINS,pinAnchor,'Sabit iş emri bilgileri');
       fill(pins,JSON.stringify([u,t]),function(){
         return [['Üye işyeri no',u,'tdk35-member'],['Terminal no',t,'tdk35-terminal']].filter(function(x){return x[1];}).map(function(x){
@@ -6017,9 +6017,23 @@ startDetailSession();
     // Sticky öncelikli; tutmazsa kaydırmaya göre translateY ile yerinde tutulur.
     const pinIds=['ctl00_ContentPlaceHolder1_RadTabPos','tdk-quick'];
     for(const id of ['tdk-job-pins-v535','tdk-ids']){const e=document.getElementById(id);if(e&&/sticky|fixed/.test(e.style.position)){['position','top','transform','left','width','z-index','margin-top','box-sizing'].forEach(k=>e.style.removeProperty(k));}e?.__tsSpacer?.remove();}
-    if(!document.getElementById('ts-pin-style')){const st=document.createElement('style');st.id='ts-pin-style';st.textContent='html body [data-ts-stuck][data-ts-stuck]:is(#ctl00_ContentPlaceHolder1_RadTabPos,#tdk-quick):is(#ctl00_ContentPlaceHolder1_RadTabPos,#tdk-quick):is(#ctl00_ContentPlaceHolder1_RadTabPos,#tdk-quick){border-color:transparent!important;background:#122924!important;box-shadow:0 0 0 100vw #122924!important;clip-path:inset(0 -100vw)!important;border-radius:0!important}';(document.head||document.documentElement).append(st);}
+    if(!document.getElementById('ts-pin-style')){const st=document.createElement('style');st.id='ts-pin-style';st.textContent='html body [data-ts-pin-flat]{display:contents!important}html body [data-ts-pin-clip]{overflow:clip!important;overflow-clip-margin:24px!important}html body [data-ts-stuck][data-ts-stuck]:is(#ctl00_ContentPlaceHolder1_RadTabPos,#tdk-quick):is(#ctl00_ContentPlaceHolder1_RadTabPos,#tdk-quick):is(#ctl00_ContentPlaceHolder1_RadTabPos,#tdk-quick){border-color:transparent!important;background:#122924!important;box-shadow:0 0 0 100vw #122924!important;clip-path:inset(0 -100vw)!important;border-radius:0!important}';(document.head||document.documentElement).append(st);}
     const stuck=(el,on)=>{if(on!==el.hasAttribute('data-ts-stuck'))el.toggleAttribute('data-ts-stuck',on);};
     let pinQueued=0;
+    const flatten=el=>{
+      // Sticky öğe ebeveyninin kutusundan çıkamaz: yalnız sabit öğeyi saran küçük kapları düzleştir (display:contents),
+      // gizli taşmayı clip yap ki kaydırma kabı oluşmasın. Böylece kaydırmayı tarayıcı yürütür, titremez.
+      if(el.__tsFlat)return;el.__tsFlat=1;
+      const vh=innerHeight;let a=el.parentElement;
+      while(a&&a!==document.body&&a!==document.documentElement){
+        if(/^(FORM|TABLE|TBODY|THEAD|TR|TD|TH|UL|OL)$/.test(a.tagName))break;
+        const cs=getComputedStyle(a);
+        if(a.getBoundingClientRect().height<vh*1.2&&!a.querySelector('#ddlDurumDetay_pwDurumDetay')&&a.children.length<=6&&!a.matches('#sap_incident_screen,.RadMultiPage,.rmpView'))a.setAttribute('data-ts-pin-flat','');
+        else{if(cs.overflowY==='hidden'||cs.overflowX==='hidden')a.setAttribute('data-ts-pin-clip','');break;}
+        a=a.parentElement;
+      }
+      for(let b=a&&a.parentElement;b&&b!==document.documentElement;b=b.parentElement){const cs=getComputedStyle(b);if(cs.overflowY==='hidden'||cs.overflowX==='hidden')b.setAttribute('data-ts-pin-clip','');}
+    };
     const pinBar=()=>{
       pinQueued=0;
       const nav=document.getElementById('tdk-topnav');
@@ -6034,6 +6048,7 @@ startDetailSession();
         // Önce CSS sticky: kaydırmayı tarayıcı yürütür, JS'e bağlı kalmaz, titremez. Yalnız üst değerleri burada hesaplanır.
         const set=(k,v)=>el.style.setProperty(k,v,'important');
         if(!el.__tsNoFix){
+          flatten(el);
           if(el.style.getPropertyValue('position')!=='sticky'){set('position','sticky');set('transform','none');set('z-index',String(97-pinIds.indexOf(id)));el.__tsPinY=0;}
           if(el.style.top!==top+'px')set('top',top+'px');
           const r=el.getBoundingClientRect(),par=el.parentElement?.getBoundingClientRect();
@@ -6065,7 +6080,7 @@ startDetailSession();
       }
     };
     const pinLater=()=>{if(!pinQueued)pinQueued=requestAnimationFrame(pinBar);};
-    document.addEventListener('scroll',pinBar,{capture:true,passive:true});
+    document.addEventListener('scroll',pinLater,{capture:true,passive:true});
     window.addEventListener('resize',pinLater,{passive:true});
     document.addEventListener('touchmove',pinLater,{capture:true,passive:true});
     setInterval(pinBar,400);pinBar();
