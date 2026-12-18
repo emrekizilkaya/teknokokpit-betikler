@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612180507
+// @version      5.59.202612180827
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -652,6 +652,7 @@ listing.onclick=()=>{if(!pending&&lastList?.isConnected&&!listing.disabled)lastL
   root.classList.add('ts-stock-ui');
   if(outgoing)root.classList.add('ts-outgoing');else document.dispatchEvent(new Event('tk-ops-ready'));
   if(outgoing||file==='stockturdegistir')root.classList.add('tk-assign');
+  if(file==='stockturdegistir'||/stokturdegistir/i.test(location.search))root.classList.add('ts-turdeg');
   if(scoped){
     root.classList.add('ts-ops-page');
     document.getElementById('tk-mode-fallback')?.remove();
@@ -766,6 +767,12 @@ html.tk-ops.tdk-dispatch form .tdk-dispatch-title{display:none!important}
     html.tk-ops.ts-ops-page #tk-ops .tk-transfer{min-width:0;flex-wrap:wrap}
     html.tk-ops.ts-ops-page #tk-ops .tk-transfer input{min-height:44px;font-size:16px;flex:1 1 160px;width:100%;box-sizing:border-box}
     html.tk-ops.ts-ops-page #tk-ops .tk-transfer button{min-height:44px;flex:1 0 96px}
+    html.ts-turdeg.tk-ops,html.ts-turdeg.tk-ops body{height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;position:static!important;touch-action:auto!important;overscroll-behavior:auto!important}
+    html.ts-turdeg.tk-ops body form:not(#_t):not(#_u),html.ts-turdeg.tk-ops form :is(.page-container,.page-content,.RadGrid,.rgDataDiv,.rgMasterTable,[data-tk-grid],[data-tk-grid]>tbody){height:auto!important;max-height:none!important;overflow:visible!important;touch-action:auto!important}
+    html.ts-turdeg.tk-ops body form:not(#_t):not(#_u){position:static!important;padding-bottom:calc(150px + env(safe-area-inset-bottom))!important}
+    html.ts-turdeg.tk-ops form:not(#_t) tr td[data-tk-col]:has(select){grid-column:1/-1!important;display:block!important;width:auto!important}
+    html.ts-turdeg.tk-ops form:not(#_t):not(#_u) tr td[data-tk-col] select,html.ts-turdeg.tk-ops form:not(#_t):not(#_u) tr td[data-tk-col] select option{display:block!important;visibility:visible!important;opacity:1!important;position:static!important;width:100%!important;max-width:100%!important;min-height:46px!important;height:46px!important;margin:4px 0 0!important;padding:0 12px!important;box-sizing:border-box!important;font:700 16px system-ui!important;background:#e7faf3!important;color:#10261f!important;-webkit-text-fill-color:#10261f!important;border:2px solid #5fd3ac!important;border-radius:10px!important;appearance:auto!important;-webkit-appearance:menulist!important;pointer-events:auto!important}
+    html.ts-turdeg.tk-ops form:not(#_t):not(#_u) tr td[data-tk-col] select:focus{outline:3px solid #9be6c6!important;outline-offset:1px}
     html.tk-ops.ts-ops-page form :is(.page-container,.page-content-wrapper,.page-content,.container,.container-fluid,.main-content,.content-wrapper,.row,.panel,.portlet,.portlet-body,.panel-body,[data-ts-shell]):not([data-tk-box],[data-tk-grid]){
       margin:0!important;padding:0!important;float:none!important;min-width:0!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;background:#17191d!important;color:#e3ecf6!important;border:0!important;min-height:0!important;height:auto!important}
     html.tk-ops.ts-ops-page form [data-tk-box]{background:#232b33!important;max-width:100%!important;box-sizing:border-box!important}
