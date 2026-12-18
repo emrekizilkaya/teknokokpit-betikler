@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612181731
+// @version      5.59.202612181752
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -2168,7 +2168,9 @@ function attachClosePrint(manager) {
     }
     t = (src.textContent || '').replace(/\s+/g, ' ').trim();
     var box = document.getElementById('tdk-hdr');
-    if (box && box.getAttribute('data-raw') === t && box.nextSibling === src) { if (src.style.display !== 'none') jobHide(src); return; }
+    // Şerit (banka / bildirim no / iş türü / durum) sayfanın en altında durur (kullanıcı isteği).
+    var dest = document.getElementById('sap_incident_screen') || src.parentNode;
+    if (box && box.getAttribute('data-raw') === t && box.parentNode === dest) { if (box !== dest.lastElementChild) dest.appendChild(box); if (src.style.display !== 'none') jobHide(src); return; }
     if (box) box.remove();
     box = document.createElement('div'); box.id = 'tdk-hdr'; box.setAttribute('data-raw', t);
     t.split(/\s\/\s/).forEach(function (x, k) {
@@ -2177,7 +2179,7 @@ function attachClosePrint(manager) {
       if (k === 0) { var BKX = { 'İŞB': ['İş Bankası', '#0b5cad'], 'ISB': ['İş Bankası', '#0b5cad'], 'GAR': ['Garanti BBVA', '#00a65a'], 'DEN': ['DenizBank', '#00a3e0'], 'ZKB': ['Ziraat Katılım', '#0e8a8a'], 'FNS': ['QNB Finansbank', '#7b2d8b'], 'ZRT': ['Ziraat Bankası', '#e30613'], 'YKB': ['Yapı Kredi', '#2b3990'], 'AKB': ['Akbank', '#e31e24'], 'VAK': ['VakıfBank', '#9c6b00'], 'HALK': ['Halkbank', '#d71920'], 'TEB': ['TEB', '#006b63'] }, bk = BKX[x.trim().toLocaleUpperCase('tr')]; if (bk) { c.textContent = bk[0]; c.style.setProperty('--bk', bk[1]); } }
       box.appendChild(c);
     });
-    src.parentNode.insertBefore(box, src); jobHide(src);
+    dest.appendChild(box); jobHide(src);
   }
   function paint() {
     var els = document.body.querySelectorAll('div,table,td,tr,th,form,section,header,nav,ul,li,span,p,center');
@@ -5250,6 +5252,7 @@ function choicePicker(field,buttonId,title){
 function appointmentLayoutStyle(){if(document.getElementById('tdk-appointment-v1'))return;const st=document.createElement('style');st.id='tdk-appointment-v1';st.textContent=`html body #pwGenel#pwGenel [data-job-pair]{flex:0 0 calc(50% - 4px)!important;width:calc(50% - 4px)!important;min-width:0!important;box-sizing:border-box!important;margin:0!important;align-self:stretch!important}html body #pwGenel#pwGenel [data-job-pair]:not(.controls-panel){padding:0!important;border:0!important;background:none!important;box-shadow:none!important}html body #pwGenel#pwGenel [data-job-pair]:not(.controls-panel) .controls-panel{width:100%!important;margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important}html body #pwGenel#pwGenel [data-ts-clock]>:first-child{min-height:30px!important;display:flex!important;align-items:flex-end!important;white-space:normal!important;line-height:1.2!important}html body #pwGenel#pwGenel [data-ts-clock]{align-self:flex-start!important}html[data-ts-theme=light] body select#ddl_randevunedeni{background:#16241f!important;color:#f2fff9!important;border:2px solid #5fb896!important;opacity:1!important;-webkit-text-fill-color:#f2fff9!important}
 html[data-ts-theme=light] body :is(#tdk-status-button,#tdk-fault-button,#tdk-reason-button):is(#tdk-status-button,#tdk-fault-button,#tdk-reason-button):is(#tdk-status-button,#tdk-fault-button,#tdk-reason-button):is(#tdk-status-button,#tdk-fault-button,#tdk-reason-button){background:#e2f4eb!important;color:#173c2b!important;border:2px solid #5fb896!important;opacity:1!important;-webkit-text-fill-color:#173c2b!important}
 html[data-ts-theme=light] body #sap_incident_screen :is(#tdk-status-button,#tdk-fault-button,#tdk-reason-button){filter:invert(1) hue-rotate(180deg)!important}
+/* Açık tema: iş emri ekranında hiçbir parça ters çevrilmez (üst kap artık filtresiz; geri çevirme kuralları açık renkli düğmeleri siyaha döndürüyordu). */html[data-ts-theme=light] body #sap_incident_screen#sap_incident_screen#sap_incident_screen#sap_incident_screen#sap_incident_screen,html[data-ts-theme=light] body #sap_incident_screen#sap_incident_screen#sap_incident_screen#sap_incident_screen#sap_incident_screen *{filter:none!important}
 html[data-ts-theme=light] body #tdk-status-dialog#tdk-status-dialog#tdk-status-dialog#tdk-status-dialog{background:#edf8f2!important;color:#143628!important;border:1px solid #9fcdb6!important}
 html[data-ts-theme=light] body #tdk-status-dialog#tdk-status-dialog#tdk-status-dialog#tdk-status-dialog :is(h2,h3,p,label,span,div){color:#143628!important}
 html[data-ts-theme=light] body #tdk-status-dialog#tdk-status-dialog#tdk-status-dialog#tdk-status-dialog button{background:#f7fffb!important;color:#173c2b!important;border:1px solid #bfdbcd!important}
@@ -5292,6 +5295,10 @@ function installDetailLayout(){
     border-radius:7px!important;font:700 11px/1.3 system-ui!important;padding:3px 7px!important;overflow-wrap:anywhere;white-space:normal!important
   }
   html body #tdk-hdr#tdk-hdr#tdk-hdr span:first-child{background:var(--bk,#3c6453)!important}
+  html body #sap_incident_screen>#tdk-hdr#tdk-hdr#tdk-hdr{border-radius:14px!important;margin:12px 4px 16px!important;border:1px solid #46453f!important}
+  html[data-ts-theme=light] body #sap_incident_screen>#tdk-hdr#tdk-hdr#tdk-hdr{background:#fff!important;border-color:#c9d8d1!important}
+  html[data-ts-theme=light] body #sap_incident_screen>#tdk-hdr#tdk-hdr#tdk-hdr span{background:#eef5f2!important;color:#17332b!important;-webkit-text-fill-color:#17332b!important;border-color:#c6dbd2!important}
+  html[data-ts-theme=light] body #sap_incident_screen>#tdk-hdr#tdk-hdr#tdk-hdr span:first-child{background:var(--bk,#3c6453)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:transparent!important}
   html body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos{
     background:#30332e!important;border:0!important;border-radius:0!important;box-sizing:border-box!important;
     padding:0 8px 6px!important;margin:0 4px!important;width:auto!important
@@ -6015,9 +6022,17 @@ startDetailSession();
     later();
     // Üst blok (sekmeler, Terminal/Geri/İleri, üye işyeri/terminal kutusu) üst barın altında sabit.
     // Sticky öncelikli; tutmazsa kaydırmaya göre translateY ile yerinde tutulur.
+    // Üye işyeri / terminal kutusu yalnız ilk ekranda (Durum Detay); Bankalar, İşlem bilgileri, malzeme ekranlarında gizli (kullanıcı isteği).
+    // Ekran adı labelTabs'ın sekmeye yazdığı data-tdk-caption (currentStage); html[data-ts-page] olarak tutulur.
+    (()=>{
+      if(!document.getElementById('ts-page-style')){const st=document.createElement('style');st.id='ts-page-style';st.textContent='html[data-ts-page]:not([data-ts-page="durum detay"]) body :is(#tdk-job-pins-v535#tdk-job-pins-v535#tdk-job-pins-v535#tdk-job-pins-v535#tdk-job-pins-v535#tdk-job-pins-v535,#tdk-ids#tdk-ids#tdk-ids#tdk-ids#tdk-ids#tdk-ids){display:none!important}';(document.head||document.documentElement).append(st);}
+      let q=0;
+      const read=()=>{q=0;const c=[...document.querySelectorAll('#ctl00_ContentPlaceHolder1_RadTabPos .rtsLink[data-tdk-caption]')].map(x=>x.dataset.tdkCaption).find(x=>x&&x!=='Dosyalar');const v=c?c.toLocaleLowerCase('tr'):'';if(v&&document.documentElement.dataset.tsPage!==v)document.documentElement.dataset.tsPage=v;};
+      read();new MutationObserver(()=>{if(!q)q=requestAnimationFrame(read);}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-tdk-caption']});
+    })();
     const pinIds=['ctl00_ContentPlaceHolder1_RadTabPos','tdk-quick'];
     for(const id of ['tdk-job-pins-v535','tdk-ids']){const e=document.getElementById(id);if(e&&/sticky|fixed/.test(e.style.position)){['position','top','transform','left','width','z-index','margin-top','box-sizing'].forEach(k=>e.style.removeProperty(k));}e?.__tsSpacer?.remove();}
-    if(!document.getElementById('ts-pin-style')){const st=document.createElement('style');st.id='ts-pin-style';st.textContent='html body [data-ts-pin-flat]{display:contents!important}html body [data-ts-pin-clip]{overflow:clip!important;overflow-clip-margin:24px!important}html body [data-ts-stuck][data-ts-stuck]:is(#ctl00_ContentPlaceHolder1_RadTabPos,#tdk-quick):is(#ctl00_ContentPlaceHolder1_RadTabPos,#tdk-quick):is(#ctl00_ContentPlaceHolder1_RadTabPos,#tdk-quick){border-color:transparent!important;background:#122924!important;box-shadow:0 0 0 100vw #122924!important;clip-path:inset(0 -100vw)!important;border-radius:0!important}';(document.head||document.documentElement).append(st);}
+    if(!document.getElementById('ts-pin-style')){const st=document.createElement('style');st.id='ts-pin-style';st.textContent='html body [data-ts-pin-flat]{display:contents!important}html body [data-ts-pin-clip]{overflow:clip!important;overflow-clip-margin:24px!important}html body [data-ts-stuck][data-ts-stuck]:is(#ctl00_ContentPlaceHolder1_RadTabPos,#tdk-quick):is(#ctl00_ContentPlaceHolder1_RadTabPos,#tdk-quick):is(#ctl00_ContentPlaceHolder1_RadTabPos,#tdk-quick){border-color:transparent!important;background:#122924!important;box-shadow:0 0 0 100vw #122924!important;clip-path:inset(0 -100vw calc(0px - var(--ts-gap,0px)) -100vw)!important;border-radius:0!important}html[data-ts-theme=light] body [data-ts-stuck][data-ts-stuck]#tdk-quick#tdk-quick#tdk-quick#tdk-quick{background:#e3f1ec!important;box-shadow:0 0 0 100vw #e3f1ec!important;border-color:transparent!important}';(document.head||document.documentElement).append(st);}
     const stuck=(el,on)=>{if(on!==el.hasAttribute('data-ts-stuck'))el.toggleAttribute('data-ts-stuck',on);};
     let pinQueued=0;
     const flatten=el=>{
@@ -6050,6 +6065,11 @@ startDetailSession();
         if(!el.__tsNoFix){
           flatten(el);
           if(el.style.getPropertyValue('position')!=='sticky'){set('position','sticky');set('transform','none');set('z-index',String(97-pinIds.indexOf(id)));el.__tsPinY=0;}
+          // Önceki sabit parçayla aradaki boşluk üst değere eklenir: ikisi aynı anda yapışır (yoksa ikinci parça boşluk kadar daha kayıp durur, kıpırdama gibi görünür).
+          if(prev){
+            if(el.__tsGap===undefined&&!prev.hasAttribute('data-ts-stuck')&&!(window.scrollY||document.scrollingElement?.scrollTop))el.__tsGap=Math.max(0,Math.round(el.getBoundingClientRect().top-prev.getBoundingClientRect().bottom));
+            const g=el.__tsGap||0;top+=g;if(prev.style.getPropertyValue('--ts-gap')!==g+'px')prev.style.setProperty('--ts-gap',g+'px');
+          }
           if(el.style.top!==top+'px')set('top',top+'px');
           const r=el.getBoundingClientRect(),par=el.parentElement?.getBoundingClientRect();
           // Sticky tutmuyorsa (kaydıran iç kap vb.) eski translateY yöntemine dön.
