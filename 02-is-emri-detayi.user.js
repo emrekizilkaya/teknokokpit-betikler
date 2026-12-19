@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612191918
+// @version      5.59.202612191933
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -1890,6 +1890,109 @@ function attachClosePrint(manager) {
   observer.observe(document.body,{childList:true,subtree:true});
 })();
 
+/* Bölüm 8b: Banka IP bilgileri (iş emri cihaz kartı ve banka terminalleri sayfası) */
+(function () {
+  'use strict';
+  const TS_BANK_IP=[
+    ['turkiyefinans','Türkiye Finans',{m:'192.168.1.3:7777',s:'77.72.184.61:8888',x:['NII 997']}],
+    ['ziraatkatilim|zktl','Ziraat Katılım',{m:'172.17.1.200:7557',s:'185.188.39.26:7777'}],
+    ['vakifkatilim|vaktl','Vakıf Katılım',{m:'185.152.21.249:2324',s:'185.188.39.26:7777'}],
+    ['garanti|^gar','Garanti BBVA',{m:'10.24.160.151:8351',s:'194.29.211.40:8501'}],
+    ['isbank|^is$|^isb','İş Bankası',{m:'10.200.40.75:7000',s:'213.161.144.89:7000'}],
+    ['deniz|^dnz|^den','DenizBank',{m:'10.0.2.192:25252',s:'93.94.192.82:33270'}],
+    ['yapikredi|^ykb|^yapi','Yapı Kredi',{m:'192.168.202.199:4153',s:'193.254.228.149:4153'}],
+    ['akbank|^akb','Akbank',{m:'10.129.0.24:26002',s:'217.169.192.99:26090'}],
+    ['seker|^sek','Şekerbank',{m:'10.1.3.16:16000',s:'91.235.105.100:16000',x:['NII 0003']}],
+    ['qnb|finansbank|^fns','QNB Finansbank',{m:'10.81.60.154:25252',s:'62.108.64.138:23232'}],
+    ['ziraat|^zrt','Ziraat Bankası',{m:'2.71.51.66:25252',s:'195.177.206.34:42007',x:['Firma kodu 11111']}],
+    ['enpara|^enp','Enpara',{m:'10.144.58.98:25252',s:'62.108.90.118:23232'}],
+    ['halk|^hlb','Halkbank',{m:'192.168.48.247:25252',s:'193.108.213.169:12345',x:['Firma kodu 88889']}],
+    ['vakif|^vkf|^vak','VakıfBank',{m:'172.31.40.20:25252',s:'195.142.246.30:23232'}],
+    ['^ing','ING',{m:'10.110.105.206:9998',s:'85.158.100.253:9999',x:['NII 0444']}],
+    ['kuveyt|^kvt','Kuveyt Türk',{m:'192.168.255.240-241:25252',s:'91.208.199.83:12345',x:['Banka kodu 9999']}],
+    ['^teb','TEB',{t:[['Turkcell','172.19.2.11:25252'],['Avea','172.19.2.12:25252'],['Vodafone','172.19.2.15:25252']],x:['Hugin cihazda port 5003']}]
+  ];
+  const TS_DEV_TYPE={DX4000:'s',DESK3500:'s',DESK:'s',ICT250:'s',ICT2:'s',V400C:'s',VX520:'s',VX820:'s',MOVE3500:'m',MOVE5000:'m',MOVE:'m',IWL:'m',V240M:'m',T650P:'m',V660P:'m',VX675:'m',VX680:'m',N910:'m',N86:'m',PAXD230:'m',D230:'m',PAXS920:'m',S920:'m',A910:'m',A920:'m',SUNMIP3:'m'};
+  function fold(t){return String(t||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]/g,'');}
+  function css(){
+    if(document.getElementById('tdk-ip-css'))return;
+    var st=document.createElement('style');st.id='tdk-ip-css';
+    st.textContent='#tdk-cihaz button.tdk-ip{min-width:48px;min-height:44px;padding:0 10px;border:1px solid #4c8f78;border-radius:12px;background:#1f5d4c;color:#c9f5e4;font:800 15px system-ui;cursor:pointer;-webkit-user-select:none;user-select:none}'+
+      'html[data-ts-theme=light] #tdk-cihaz button.tdk-ip{background:#e3f4ec;color:#0b6249;border-color:#5fae8e}'+
+      '#tdk-ip-dlg{margin:7vh auto auto;width:min(360px,92vw);border:1px solid #3c5a52;border-radius:16px;padding:14px;background:#1c2826;color:#eef6f2;font:14px/1.4 system-ui;box-shadow:0 10px 32px #0006}'+
+      '#tdk-ip-dlg::backdrop{background:rgba(6,13,16,.6)}#tdk-ip-dlg h3{margin:0 0 8px;font:800 15px system-ui;color:#9ff0d2}'+
+      '#tdk-ip-dlg .r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #2e413b}#tdk-ip-dlg .r small{opacity:.75;font-weight:700}'+
+      '#tdk-ip-dlg .r b{font:800 15px ui-monospace,monospace;cursor:copy;overflow-wrap:anywhere;text-align:right}#tdk-ip-dlg .ip b{color:#ffb4ab}'+
+      '#tdk-ip-dlg .note{font-size:12px;opacity:.75;margin-top:6px}#tdk-ip-dlg button.x{margin-top:10px;width:100%;min-height:44px;border:0;border-radius:11px;background:#98e4c5;color:#112b24;font:800 14px system-ui}'+
+      'html[data-ts-theme=light] #tdk-ip-dlg{background:#f7fffb;color:#17332b;border-color:#9fcdb6;box-shadow:0 10px 32px #1a3a2a33}html[data-ts-theme=light] #tdk-ip-dlg::backdrop{background:rgba(20,40,30,.45)}'+
+      'html[data-ts-theme=light] #tdk-ip-dlg h3{color:#2f7d61}html[data-ts-theme=light] #tdk-ip-dlg .r{border-color:#d3e2dc}html[data-ts-theme=light] #tdk-ip-dlg .ip b{color:#b3261e}html[data-ts-theme=light] #tdk-ip-dlg button.x{background:#2f8f6a;color:#fff}';
+    st.textContent+='#tdk-ip-dlg h4{margin:12px 0 2px;font:800 14px system-ui;color:#c9f5e4;border-left:4px solid var(--bk,#5fae8e);padding-left:7px}#tdk-ip-dlg h4 small{font-weight:600;opacity:.7;margin-left:6px}'+
+      '#tdk-ip-dlg{max-height:86vh;overflow:auto}html[data-ts-theme=light] #tdk-ip-dlg h4{color:#17332b}'+
+      'button.tdk-ip-bank{min-width:48px;min-height:40px;padding:0 10px;border:1px solid #4c8f78;border-radius:10px;background:#1f5d4c;color:#c9f5e4;font:800 14px system-ui;cursor:pointer;-webkit-user-select:none;user-select:none}'+
+      '#tdk-ip-all{display:block;width:calc(100% - 16px);margin:6px 8px 10px;min-height:46px;border:1px solid #4c8f78;border-radius:12px;background:#1f5d4c;color:#c9f5e4;font:800 15px system-ui;cursor:pointer}'+
+      'html[data-ts-theme=light] :is(button.tdk-ip-bank,#tdk-ip-all){background:#e3f4ec;color:#0b6249;border-color:#5fae8e}';
+    document.head.appendChild(st);
+  }
+  function bankOf(keys){keys=keys.map(fold).filter(Boolean);return TS_BANK_IP.find(function(b){var re=new RegExp(b[0]);return keys.some(function(k){return re.test(k);});})||null;}
+  function devType(model,con){
+    var c=fold(con),t=fold(model).toUpperCase();
+    if(/gprs|gsm|3g|4g|lte|mobil|sim/.test(c))return 'm';if(/eth|lan|dial|pstn|sabit|kablo|wifi/.test(c))return 's';
+    var hit=Object.keys(TS_DEV_TYPE).sort(function(a,b){return b.length-a.length;}).find(function(k){return t.indexOf(k)>=0;});return hit?TS_DEV_TYPE[hit]:'';
+  }
+  function dialog(title){
+    var old=document.getElementById('tdk-ip-dlg');if(old)old.remove();css();
+    var d=document.createElement('dialog');d.id='tdk-ip-dlg';var h=document.createElement('h3');h.textContent=title;d.append(h);return d;
+  }
+  function one(d,label,val,cls){var r=document.createElement('div');r.className='r'+(cls?' '+cls:'');var sm=document.createElement('small');sm.textContent=label;var bb=document.createElement('b');bb.textContent=val||'—';bb.title='Kopyalamak için dokun';
+    bb.addEventListener('click',function(){if(!val)return;try{navigator.clipboard.writeText(val).then(function(){bb.textContent='Kopyalandı ✓';setTimeout(function(){bb.textContent=val;},1200);});}catch(e){}});r.append(sm,bb);d.append(r);}
+  function add(d,label,val,cls){var m=cls==='ip'&&String(val||'').trim().match(/^([\d.-]+):(\d+)$/);if(!m)return one(d,label,val,cls);var base=label.replace(/\s*IP:Port$/,'');one(d,(base?base+' ':'')+'IP',m[1],cls);one(d,(base?base+' ':'')+'Port',m[2]);}
+  function ips(d,bank,type){
+    if(!bank){var n=document.createElement('div');n.className='note';n.textContent='Bu banka için IP bilgisi yok.';d.append(n);return;}
+    if(bank[2].t)bank[2].t.forEach(function(x){add(d,x[0],x[1],'ip');});
+    else{if(type!=='s')add(d,type?'Mobil IP:Port':'Mobil',bank[2].m,'ip');if(type!=='m')add(d,type?'Sabit IP:Port':'Sabit',bank[2].s,'ip');}
+    (bank[2].x||[]).forEach(function(x){var i=x.lastIndexOf(' ');add(d,x.slice(0,i),x.slice(i+1));});
+  }
+  function show(d){
+    var x=document.createElement('button');x.type='button';x.className='x';x.textContent='Kapat';x.onclick=function(){d.close();};d.append(x);
+    d.addEventListener('click',function(e){if(e.target===d)d.close();});d.addEventListener('close',function(){d.remove();});
+    document.body.append(d);d.showModal();try{if(d.contains(document.activeElement))document.activeElement.blur();}catch(e){}
+  }
+  function no(ids){for(var i=0;i<ids.length;i++){var e=document.querySelector('[id$="'+ids[i]+'"]');var v=e&&String(e.value==null?e.textContent:e.value).trim();if(v)return v;}return '';}
+  // İş emri cihaz kartındaki IP düğmesi.
+  function job(dev){
+    var hdr=document.getElementById('tdk-hdr')||document.querySelector('[data-tdk-hdr="1"]');
+    var hraw=String(hdr&&(hdr.getAttribute('data-raw')||hdr.textContent)||'');
+    var chip=hdr?Array.from(hdr.children).find(function(e){return e.style&&e.style.getPropertyValue('--bk');}):null;
+    var bank=bankOf([chip&&chip.textContent,String(dev.model||'').split(/[_ -]/).pop()].concat(hraw.split(/\s\/\s|[_ -]/)));
+    var type=devType(dev.model,dev.con);
+    var d=dialog((bank?bank[1]:'Banka')+(dev.model?' · '+dev.model:''));
+    add(d,'Üye işyeri',no(['inputUyeIsYeriNo','input_uyeisyeri_no']));add(d,'Terminal',no(['inputTerminalNo','inputTerminalNumarasi','input_terminalno','inputTerminal']));
+    ips(d,bank,type);
+    if(bank&&!bank[2].t&&!type){var n=document.createElement('div');n.className='note';n.textContent='Cihaz tipi bulunamadı; mobil ve sabit birlikte gösterildi.';d.append(n);}
+    show(d);
+  }
+  // Banka terminalleri sayfası: iş emri penceresindeki cihaz bilgisi okunabiliyorsa tip ondan bulunur.
+  function openerDev(){
+    try{var w=window.opener&&!window.opener.closed?window.opener:(window.top!==window?window.top:null);var c=w&&w.document.getElementById('tdk-cihaz');
+      var p=String(c&&c.getAttribute('data-raw')||'').split('/').map(function(x){return x.trim();});return {model:p[0]||'',con:p[2]||''};}catch(e){return {model:'',con:''};}
+  }
+  function card(code,name,uno,trm){
+    var dev=openerDev(),bank=bankOf([code,name]),type=devType(dev.model,dev.con);
+    var d=dialog((bank?bank[1]:name||code||'Banka')+(dev.model?' · '+dev.model:''));
+    add(d,'Üye işyeri',uno);add(d,'Terminal',trm);ips(d,bank,type);
+    if(bank&&!bank[2].t&&!type){var n=document.createElement('div');n.className='note';n.textContent='Cihaz tipi bulunamadı; mobil ve sabit birlikte gösterildi.';d.append(n);}
+    show(d);
+  }
+  // Tüm bankalar: kayıtlı bütün bankaların IP bilgileri tek pencerede.
+  function all(){
+    var dev=openerDev(),type=devType(dev.model,dev.con);
+    var d=dialog('Tüm bankaların IP bilgileri'+(type?(type==='m'?' · Mobil':' · Sabit'):''));
+    TS_BANK_IP.forEach(function(b){var h=document.createElement('h4');h.textContent=b[1];d.append(h);ips(d,b,type);});
+    show(d);
+  }
+  window.__tdkIp={css:css,job:job,card:card,all:all};
+})();
+
 /* Bölüm 9 */
 (function () {
   'use strict';
@@ -2077,6 +2180,7 @@ function attachClosePrint(manager) {
       card.lastElementChild.style.cssText='display:grid;grid-template-columns:1.4fr 1fr;gap:5px';
     }
     row.after(card);
+    ipButton(card, b);
     var cp = card.querySelector('#tdk-cz-copy');
     if (cp) cp.addEventListener('click', async function (e) {
       e.preventDefault();
@@ -2085,6 +2189,15 @@ function attachClosePrint(manager) {
       setTimeout(function(){cp.textContent='Kopyala';},1500);
     });
     console.log('[TDK] cihaz kartı:', raw);
+  }
+  function ipButton(card,dev){
+    if(!window.__tdkIp)return;window.__tdkIp.css();
+    var grid=card.lastElementChild;if(!grid)return;
+    var btn=document.createElement('button');btn.type='button';btn.className='tdk-ip';btn.textContent='IP';btn.setAttribute('aria-label','Banka IP bilgileri');
+    btn.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();window.__tdkIp&&window.__tdkIp.job(dev);});
+    if(dev.ser&&grid.style.display==='grid'){grid.style.gridTemplateColumns='1.4fr 1fr auto';btn.style.alignSelf='stretch';}
+    else{grid.style.flexDirection='row';grid.style.alignItems='stretch';Array.from(grid.children).forEach(function(c){c.style.flex='1 1 0';c.style.minWidth='0';});}
+    grid.append(btn);
   }
   window.__tdkOpenBc = function (o) { if (session && !session.active) return; openBc(o || {}); };
   window.__tdkScanSvg = SCAN;
@@ -6037,8 +6150,21 @@ function bankEditor(){
         bankTd.dataset.bankCell=bk?bk[0]:'Banka';
         var type=typeTd?(typeTd.textContent||'').replace(/\s+/g,' ').trim():'';
         if(type)bankTd.dataset.bankType=type;else bankTd.removeAttribute('data-bank-type');
+        // IP düğmesi: bu bankanın IP bilgileri, üye işyeri ve terminal ile.
+        if(window.__tdkIp&&!row.querySelector('.tdk-ip-bank')){
+          var cellOf=function(r){var c=Array.from(row.cells).find(function(td){return td.dataset.bankRole===r;});return c?(c.textContent||'').replace(/\s+/g,' ').trim():'';};
+          var ib=document.createElement('button');ib.type='button';ib.className='tdk-ip-bank';ib.textContent='IP';ib.setAttribute('aria-label',(bk?bk[0]:code)+' IP bilgileri');
+          ib.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();window.__tdkIp.card(code,bk?bk[0]:'',cellOf('isyeri'),cellOf('terminal'));});
+          var last=row.cells[row.cells.length-1];if(last)last.append(ib);
+        }
       });
     });
+    if(window.__tdkIp&&document.querySelector('tr[data-bank-card]')&&!document.getElementById('tdk-ip-all')){
+      window.__tdkIp.css();
+      var allBtn=document.createElement('button');allBtn.type='button';allBtn.id='tdk-ip-all';allBtn.textContent='Tüm bankaların IP bilgileri';
+      allBtn.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();window.__tdkIp.all();});
+      var t=document.getElementById('tdk-bank-title');if(t)t.after(allBtn);else document.body.prepend(allBtn);
+    }
   }
   onLayout(draw);draw();
 }
