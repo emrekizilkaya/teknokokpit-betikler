@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612191831
+// @version      5.59.202612191850
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -5973,7 +5973,16 @@ function bankEditor(){
   html body form .rgMasterTable tr[data-bank-card]>td:not([data-bank-role]){grid-column:1/-1!important}
   html body form .rgMasterTable tr[data-bank-card]>td:not([data-bank-role]):has(a,button,input,select):before{display:none!important}
   html body form .rgMasterTable tr[data-bank-card]>td:not([data-bank-role]):not(:has(a,button,input,select))[data-bank-cell]{font:600 13px system-ui!important}
-  }`;
+  }
+  /* Banka kartı hücreleri üzerine gelince veya genel tablo kurallarıyla renk değiştirmesin. */
+  html body form .rgMasterTable:not(#tdk-a):not(#tdk-b):not(#tdk-c) tr[data-bank-card]>td,html body form .rgMasterTable:not(#tdk-a):not(#tdk-b):not(#tdk-c) tr[data-bank-card]:hover>td{background:transparent!important}
+  /* Açık tema: kart açık zeminde, bankanın renginde ince vurguyla. */
+  html[data-ts-theme=light] body form .rgMasterTable:not(#tdk-a):not(#tdk-b):not(#tdk-c) tr[data-bank-card]{background:#fff!important;background:color-mix(in srgb,var(--bk) 9%,#ffffff)!important;border-color:#d5e3dc!important;border-left-color:var(--bk)!important}
+  html[data-ts-theme=light] body form .rgMasterTable:not(#tdk-a):not(#tdk-b):not(#tdk-c) tr[data-bank-card]>td,html[data-ts-theme=light] body form .rgMasterTable:not(#tdk-a):not(#tdk-b):not(#tdk-c) tr[data-bank-card]:hover>td{background:transparent!important;color:#17332b!important;-webkit-text-fill-color:#17332b!important}
+  html[data-ts-theme=light] body form .rgMasterTable:not(#tdk-a):not(#tdk-b):not(#tdk-c) tr[data-bank-card]>td[data-bank-cell]:before{color:#5e6f68!important;-webkit-text-fill-color:#5e6f68!important}
+  html[data-ts-theme=light] body form .rgMasterTable:not(#tdk-a):not(#tdk-b):not(#tdk-c) tr[data-bank-card]>td[data-bank-role=bank]{color:#17332b!important;-webkit-text-fill-color:#17332b!important}
+  html[data-ts-theme=light] body form .rgMasterTable:not(#tdk-a):not(#tdk-b):not(#tdk-c) tr[data-bank-card]>td[data-bank-role=bank]:before{color:color-mix(in srgb,var(--bk) 70%,#000000)!important;-webkit-text-fill-color:currentColor!important}
+  `;
   document.head.append(style);
   function draw(){
     var top=document.getElementById('tdk-topnav');
