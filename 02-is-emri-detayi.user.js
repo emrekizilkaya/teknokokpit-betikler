@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612191850
+// @version      5.59.202612191916
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -4071,7 +4071,7 @@ setInterval(jobMaterialDefaults,850);
   }
   function cleanDetailBody(){
     setHidden([]);remove(CALLS);cleanNotice();remove('tdk-description');restoreExtraRows();
-    remove('tdk-status-label-v544');remove('tdk-client-more-v544');
+    remove('tdk-status-label-v544');remove('tdk-client-more-v544');remove('tdk-info-more-v560');
   }
   function off(){
     document.documentElement.removeAttribute(ATTR);remove(BOX);remove(PINS);cleanDetailBody();
@@ -4316,8 +4316,17 @@ setInterval(jobMaterialDefaults,850);
       if(descAnchor && descAnchor!==pane && pane.contains(descAnchor)){
         if(descAnchor.nextElementSibling!==box)descAnchor.after(box);
       }else if(pane.firstElementChild!==box)pane.prepend(box);
-      descAnchor=box;
-    }
+      // Durum, cihaz ve firma açık kalır; kalan bilgiler tek açılır bölümün altında toplanır.
+      var infoMore=document.getElementById('tdk-info-more-v560');
+      if(!infoMore){
+        infoMore=node('details');infoMore.id='tdk-info-more-v560';
+        infoMore.append(node('summary','','İş emri bilgileri'));
+        infoMore.open=document.documentElement.hasAttribute('data-ts-info-open');
+        infoMore.addEventListener('toggle',function(){document.documentElement.toggleAttribute('data-ts-info-open',infoMore.open);});
+      }
+      if(box.nextElementSibling!==infoMore)box.after(infoMore);
+      descAnchor=infoMore;
+    }else remove('tdk-info-more-v560');
     var view={text:''},nums=phoneList(message,view);
     var descRow=renderDescription(pane,descAnchor,message,!nativeText && !!message,view);
     if(nums.length){
@@ -6218,6 +6227,16 @@ startDetailSession();
       ${info} #tdk-top .tdk-phones-v544>summary>svg{flex:none}
       ${info} #tdk-top .tdk-phones-v544>summary::after{content:"";margin-left:auto;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:4px}
       ${info} #tdk-top .tdk-phones-v544[open]>summary::after{transform:rotate(225deg)}
+      @media(max-width:768px){
+        ${info} #tdk-info-more-v560{display:block!important;box-sizing:border-box!important;width:100%!important;margin:4px 0!important;padding:0!important;
+          border:1px solid var(--job-line)!important;border-radius:13px!important;background:var(--job-surface)!important}
+        ${info} #tdk-info-more-v560>summary{display:flex!important;align-items:center!important;justify-content:space-between!important;list-style:none!important;
+          min-height:46px!important;padding:0 14px!important;cursor:pointer;color:var(--job-accent)!important;-webkit-text-fill-color:currentColor!important;font:700 15px/1.3 system-ui!important}
+        ${info} #tdk-info-more-v560>summary::-webkit-details-marker{display:none}
+        ${info} #tdk-info-more-v560>summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 3px 3px 8px}
+        ${info} #tdk-info-more-v560[open]>summary::after{transform:rotate(225deg);margin-block:4px 0}
+        html[data-tdk-detail-v535]:not([data-job-native]):not([data-ts-info-open]) body:has(#tdk-info-more-v560) ${'#pwDurumDetay'.repeat(6)} :is(#tdk-description,.controls-panel.tdk-desc,#tdk-sla,.tdk39-bnrow,#tdk-top,#tdk-job-calls-v535){display:none!important}
+      }
       html[data-ts-dock]{
         --step-bg:#142129;--step-panel:#1d2e38;--step-line:#395361;--step-ink:#eff6f8;
         --step-label:#b5ced9;--step-accent:#a4ebcf;--step-tint:#20443d;--step-edge:#568b7c;
@@ -6314,7 +6333,7 @@ startDetailSession();
       }
       ${scope}${quick} #tdk-ileri[aria-busy=true]{cursor:progress!important;box-shadow:inset 0 -3px #acebd3!important}
       ${light}${tabs},${light}${tabs} :is(.rtsLevel,.rtsLevel1,.rtsUL,.rtsLI){
-        filter:none!important;background:var(--ts-dock-bg,#d9ede6)!important;border-color:transparent!important;box-shadow:none!important}
+        filter:none!important;background:var(--ts-dock-bg,#c8e1d7)!important;border-color:transparent!important;box-shadow:none!important}
       ${light}${quick}{
         background:var(--ts-dock-bg,#e3f1ec)!important}
       ${light}:is(#sap_incident_screen,#pwGenel,#pwMalzemeler,#pwDosyalar,#pwBankalar,#pwYrdMalzemeler){
@@ -6358,7 +6377,9 @@ startDetailSession();
       html[data-tdk-genel-v543]:has(#pwGenel [data-job-bank-pair]):not([data-job-native]) body ${quick} :is(#tdk-term,#tdk-geri,#tdk-ileri){
         height:42px!important;min-height:42px!important}
       html[data-ts-dock]{--ts-dock-bg:#153632;--ts-dock-line:#40766b}
-      html[data-ts-dock][data-ts-theme=light]{--ts-dock-bg:#d9ede6;--ts-dock-line:#94bfb2}
+      html[data-ts-dock][data-ts-theme=light]{--ts-dock-bg:#c8e1d7;--ts-dock-line:#86b5a7}
+      /* Açık tema: üst çubuk orta petrol yeşili, altındaki sabit sekme alanından belirgin ayrılır. */
+      html[data-ts-theme=light]:not([data-job-native]) body ${'#tdk-topnav'.repeat(7)}{background:#2f6656!important;border-bottom-color:transparent!important}
       ${scope}${tabs} :is(.rtsLevel,.rtsLevel1,.rtsUL,.rtsLI){
         background:var(--ts-dock-bg)!important;border-color:transparent!important;box-shadow:none!important;filter:none!important}
       ${scope}${tabs} .rtsLevel .rtsUL{padding-block:0!important;margin-block:0!important}
