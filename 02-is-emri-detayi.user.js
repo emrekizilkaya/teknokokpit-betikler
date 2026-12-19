@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612191916
+// @version      5.59.202612191918
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -291,6 +291,12 @@ function stylePortalNotices(){
     :is(#sap_incident_screen,#pwGenel,#pwDurumDetay,#pwMalzemeler,#pwYrdMalzemeler,#pwBankalar,#pwDosyalar){
     background:#f1f6f5!important;transition:none!important}
   html[data-ts-theme=light] body #ts-job-update>div{background:#cfe6da}
+  /* Koyu tema: sitenin yükleme perdeleri siyah parlamasın; sekme/adım geçişinde zemin koyu yeşil kalsın. */
+  html:not([data-ts-theme=light]):not([data-job-native]) body :is(.raDiv,.blockOverlay,.RadAjax .raColor){
+    background-color:rgba(18,41,36,.22)!important;opacity:1!important}
+  html:not([data-ts-theme=light]):not([data-job-native]):is([data-tdk-nav],[data-tdk-loading],[data-ts-job-shell]) body
+    :is(#sap_incident_screen,#pwGenel,#pwDurumDetay,#pwMalzemeler,#pwYrdMalzemeler,#pwBankalar,#pwDosyalar){
+    background:var(--step-bg,#142129)!important;transition:none!important}
   html[data-ts-theme=light],html[data-ts-theme=light] body,html[data-ts-theme=light] body :is(#wrapper,#form1,#page-wrapper){background:#edf3f0!important;background-image:none!important}
   html[data-ts-theme=light] body #tdk-kart-btn{background:linear-gradient(#fff,#e3efe9)!important;color:#17332b!important;box-shadow:0 3px 12px #1a3a2a33,inset 0 0 0 1px #9fcdb6!important}
   html[data-ts-theme=light] body #ts-job-update>div:before{background:#2f9e6c}
