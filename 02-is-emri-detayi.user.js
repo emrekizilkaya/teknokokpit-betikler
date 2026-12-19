@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612191821
+// @version      5.59.202612191831
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -2499,7 +2499,7 @@ function slaSt(o,now){
         '<a class="tdk-gg" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) + '"><img alt="" src="' + GM + '">Google Haritalar</a></div>';
     }
     if (nums.length || tx.trim()) {
-      h += '<details class="tdk-phones-v544"><summary>Telefonlar</summary>';
+      h += '<details class="tdk-phones-v544"><summary><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span>Telefonlar' + (nums.length ? ' (' + nums.length + ')' : '') + '</span></summary>';
       if (nums.length) h += nums.map(function (n) {
         return '<div class="tdk-phone-v544"><strong>' + n.replace(/^(\d{4})(\d{3})(\d{2})(\d{2})$/, '$1 $2 $3 $4') + '</strong><a href="tel:' + n + '">Ara</a></div>';
       }).join('');
@@ -4069,28 +4069,7 @@ setInterval(jobMaterialDefaults,850);
       });
     });
   }
-  // İçeriği taşımadan aç/kapat. Kartların komşulukları ve mevcut olayları korunur.
-  function foldInfo(target,title){
-    if(!target || !target.children.length || target.closest('#tdk-client-more-v544'))return;
-    if(target.querySelector(':scope > .ts-fold-title'))return;
-    const head=node('section','ts-fold-title'),toggle=node('button','',title);
-    toggle.type='button';
-    function expand(open){
-      target.dataset.tsFold=open?'open':'closed';
-      toggle.setAttribute('aria-expanded',String(open));
-    }
-    expand(target.dataset.tsFold==='open');
-    toggle.addEventListener('click',()=>expand(target.dataset.tsFold!=='open'));
-    head.append(toggle);target.prepend(head);
-  }
-  function clearInfoFolds(){
-    document.querySelectorAll('[data-ts-fold]').forEach(target=>{
-      target.querySelector(':scope > .ts-fold-title')?.remove();
-      delete target.dataset.tsFold;
-    });
-  }
   function cleanDetailBody(){
-    clearInfoFolds();
     setHidden([]);remove(CALLS);cleanNotice();remove('tdk-description');restoreExtraRows();
     remove('tdk-status-label-v544');remove('tdk-client-more-v544');
   }
@@ -4352,14 +4331,6 @@ setInterval(jobMaterialDefaults,850);
     }else remove(CALLS);
 
     renderMore(pane,extras,extraRows);
-    if(mobileSummary){
-      foldInfo(document.getElementById(PINS),'Üye işyeri ve terminal');
-      foldInfo(devCard?.lastElementChild,'Model ve bağlantı');
-      foldInfo(box,'Firma ve iş emri');
-      foldInfo(nr,'Bildirim numarası');
-      foldInfo(pane.querySelector('#tdk-sla'),'Süre ve SLA');
-      foldInfo(pane.querySelector('#tdk-top'),'Servis adresi ve telefonlar');
-    }else clearInfoFolds();
   }
   function safePaint(){try{paint();}catch(e){off();}}
   function queueDetailPaint(){
@@ -6167,8 +6138,6 @@ startDetailSession();
     const step='html:not([data-job-native]):is([data-ts-dock],[data-ts-theme=light]) body '+':is(#sap_incident_screen,form)'.repeat(5);
     const info='html[data-tdk-detail-v535]:not([data-job-native]) body '+'#pwDurumDetay'.repeat(6);
     const quick='#tdk-quick'.repeat(6);
-    const folds='html[data-tdk-detail-v535]:not([data-job-native]) body :is('+
-      '#tdk-job-pins-v535'.repeat(8)+','+'#pwDurumDetay'.repeat(8)+' [data-ts-fold])';
     // Kısmi güncellemede başlık geçici olarak ayrılırsa da tema geçerli kalır.
     const light='html[data-ts-theme=light]:not([data-job-native]) body ';
     const bankRow='html:not([data-job-native]) body '+'#pwBankalar'.repeat(7)+' tr:is([data-tdk-bank-row],[data-bank-card])';
@@ -6193,23 +6162,6 @@ startDetailSession();
         width:100%!important;flex:0 0 100%!important;min-width:0!important;margin:4px 0!important;
         box-shadow:none!important;color:var(--job-text)!important}
       @media(max-width:768px){
-        ${folds}[data-ts-fold=closed]>:not(.ts-fold-title),${info} #tdk-description>summary span{display:none!important}
-        ${folds}>.ts-fold-title{
-          display:block!important;width:100%!important;min-width:0!important;grid-column:1/-1;flex:0 0 100%;margin:0!important}
-        ${folds}>.ts-fold-title>button{
-          display:flex!important;align-items:center!important;justify-content:space-between!important;
-          box-sizing:border-box!important;width:100%!important;min-height:44px!important;min-width:0!important;
-          padding:8px 12px!important;margin:0!important;border:1px solid var(--job-line)!important;border-radius:12px!important;
-          background:var(--job-surface)!important;color:var(--job-accent)!important;-webkit-text-fill-color:currentColor!important;
-          font:700 14px/1.3 system-ui!important;text-align:left!important;cursor:pointer}
-        ${folds}>.ts-fold-title>button::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 3px 3px 8px}
-        ${folds}[data-ts-fold=open]>.ts-fold-title>button::after{transform:rotate(225deg);margin-block:4px 0}
-        ${folds}[data-ts-fold=closed]:not(#tdk-cihaz>div),${info} .tdk39-bnrow:has(.tdk39-notice[data-ts-fold=closed]){
-          padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
-        ${info} .tdk39-notice[data-ts-fold]{flex-wrap:wrap!important}
-        ${info} #tdk-cihaz:has([data-ts-fold]){grid-template-rows:auto!important}
-        ${info} #tdk-cihaz:has([data-ts-fold]) #tdk-cz-copy{grid-row:1!important}
-        ${info} #tdk-cihaz>div[data-ts-fold]>span{grid-column:1/-1!important}
         ${info} #tdk-cihaz{width:calc(100% - 8px)!important;flex-basis:calc(100% - 8px)!important}
         ${info} #tdk-cihaz>div:only-child{grid-template-columns:minmax(0,1fr)!important;margin:0!important}
         ${info} #tdk-cihaz:has(#tdk-cz-copy){
@@ -6251,6 +6203,12 @@ startDetailSession();
       ${info} #tdk-top .tdk-mb a{width:100%!important;gap:5px!important;padding:0 4px!important}
       ${info} #tdk-top .tdk-phones-v544{background:transparent!important;border:none!important;border-top:1px solid var(--job-line)!important;border-radius:0!important;margin:12px 0 0!important}
       ${info} #tdk-top .tdk-phones-v544 summary{color:var(--job-text)!important;line-height:44px!important}
+      ${info} #tdk-top .tdk-phones-v544>summary{display:flex!important;align-items:center!important;gap:8px!important;list-style:none!important;
+        min-height:44px!important;color:var(--job-accent)!important;-webkit-text-fill-color:currentColor!important;font:700 15px/1.3 system-ui!important}
+      ${info} #tdk-top .tdk-phones-v544>summary::-webkit-details-marker{display:none}
+      ${info} #tdk-top .tdk-phones-v544>summary>svg{flex:none}
+      ${info} #tdk-top .tdk-phones-v544>summary::after{content:"";margin-left:auto;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:4px}
+      ${info} #tdk-top .tdk-phones-v544[open]>summary::after{transform:rotate(225deg)}
       html[data-ts-dock]{
         --step-bg:#142129;--step-panel:#1d2e38;--step-line:#395361;--step-ink:#eff6f8;
         --step-label:#b5ced9;--step-accent:#a4ebcf;--step-tint:#20443d;--step-edge:#568b7c;
