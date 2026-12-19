@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612181954
+// @version      5.59.202612190954
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1134,6 +1134,13 @@ window.__tdkOpenJob = function (no) {
   return false;
 };
 
+function openCardJob(no) {
+  if ((session && !session.active) || !modeOn()) return;
+  if (signedOut()) return alert('Oturum kapalı. Önce giriş yapın.');
+  if (!/^\d+$/.test(String(no))) return alert('İş emri numarası geçersiz.');
+  if (!window.__tdkOpenJob(no)) alert('İş detayı açılamadı. Firefox açılır pencere iznini kontrol edin.');
+}
+
 /* Bölüm 1 */
 
 (function () {
@@ -1804,15 +1811,7 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
       try { SAVEDY = f.contentWindow.scrollY || 0; } catch (e) {}
       if (session && !session.active) return;
       if (!session) { box.remove(); meta.remove(); boxMeta = null; }
-      // Sitenin kendi akışı: önce TEKNOSER BİLGİLENDİRME (servis formu yüklemesi bekleyen çağrılar), sonra iş emri.
-      var hit = null, list = document.querySelectorAll('a,img,input,[onclick]');
-      for (var i = 0; i < list.length && !hit; i++) {
-        var el = list[i], s = (el.getAttribute('href') || '') + ' ' + (el.getAttribute('onclick') || '');
-        if (s.indexOf(no) >= 0 && /ShowDetail/i.test(s)) hit = el;
-      }
-      if (hit) { hit.click(); return; }
-      if (typeof window.ShowDetailisemrilistesiByReturnValue === 'function') { window.ShowDetailisemrilistesiByReturnValue(no, 'popupposinfirmation.aspx'); return; }
-      alert('İş emri satırı bulunamadı: ' + no);
+      openCardJob(no);
     };
     window.__tdkBanks = function (no) {
       try { SAVEDY = f.contentWindow.scrollY || 0; } catch (e) {}
@@ -2278,8 +2277,7 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
       alert('Butonu bulunamadı: ' + no);
     }
     window.__tdkOpen = function (no) {
-      // Sitenin kendi akışı: önce TEKNOSER BİLGİLENDİRME (servis formu yüklemesi bekleyen çağrılar), sonra iş emri.
-      press(no, /ShowDetail/i, 'ShowDetailisemrilistesiByReturnValue', [no, 'popupposinfirmation.aspx']);
+      openCardJob(no);
     };
     window.__tdkBanks = function (no) {
       press(no, /popupisemridetayposbankalar/i, 'ShowPopupByReturnValue', [no, 'Y', 'popupisemridetayposbankalar.aspx']);
@@ -3860,7 +3858,11 @@ body :is(div,form,table){min-height:0!important}`;
     setTimeout(reveal,4000);
     return true;
   };
-  const tryAuto=()=>{if(!autoInfo())setTimeout(tryAuto,120);};
+  let attempts=0;
+  const tryAuto=()=>{
+    if(!preferredModeOn() || ++attempts>16)return reveal();
+    if(!autoInfo())setTimeout(tryAuto,120);
+  };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tryAuto,{once:true});else tryAuto();
   const st=document.createElement('style');st.id='ts-posinfo';st.textContent=css;(document.head||document.documentElement).append(st);
   // Yazısı boş düğme (site yalnız arka plan resmi koyuyor) "Tamam" yazılı görünsün; ON/OFF düğmesi bu pencerede kaldırılır.
