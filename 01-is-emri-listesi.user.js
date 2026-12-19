@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612191827
+// @version      5.59.202612191830
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1155,11 +1155,7 @@ window.__tdkJobUrl = function (no) {
 window.__tdkOpenJob = function (no) {
   if (session && !session.active) return false;
   var url = window.__tdkJobUrl(no), w = null;
-  // Dar (telefon boyutu) listede detay da aynı boyut ve konumda açılır.
-  var size = matchMedia('(max-width: 768px)').matches
-    ? 'width=' + innerWidth + ',height=' + innerHeight + ',left=' + screenX + ',top=' + screenY
-    : 'width=1200,height=920,left=60,top=20';
-  try { w = window.open(url, 'tdk_job_' + String(no).replace(/[^a-z0-9]/gi, ''), size + ',resizable=yes,scrollbars=yes'); } catch (e) {}
+  try { w = window.open(url, 'tdk_job_' + String(no).replace(/[^a-z0-9]/gi, ''), 'width=1200,height=920,left=60,top=20,resizable=yes,scrollbars=yes'); } catch (e) {}
   if (w) { try { if(w.location.href==='about:blank')showJobLoading(w.document);w.focus(); } catch (e) {} return true; }
   return false;
 };
