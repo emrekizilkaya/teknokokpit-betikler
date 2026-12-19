@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612191754
+// @version      5.59.202612191821
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -538,6 +538,11 @@ function showJobLoading(doc){
     strong{display:block;font-size:clamp(32px,10vw,46px);letter-spacing:1px;margin-bottom:14px}
     progress{display:block;width:min(420px,84vw);height:20px;accent-color:#2e956f;margin:22px auto}
     button{background:transparent;color:inherit;border:1px solid currentColor;border-radius:10px;padding:10px 16px;font:600 17px system-ui}
+    @media(max-width:768px){
+      section{font-size:17px}
+      strong{font-size:26px;margin-bottom:8px}
+      progress{width:min(260px,66vw);height:12px;margin:14px auto}
+    }
   </style><section><strong>TEKNOSER</strong><span role="status">İş emri açılıyor…</span>
   <progress aria-label="İş emri yükleniyor"></progress><button hidden type="button">Sayfayı göster</button></section>`;
   const button=panel.querySelector('button');

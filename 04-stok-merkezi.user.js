@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Stok Merkezi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612172137
+// @version      5.59.202612191821
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @description  Stok Merkezi için mobil görünüm.
@@ -735,7 +735,7 @@ function sfBank(){
   document.head.append(style);document.body.append(panel,resume);
   const $=id=>panel.querySelector('#tk-'+id), bank=$('bank'),type=$('type'),search=$('find'),cards=$('cards');
   const states=['Sağlam','Şüpheli','Arızalı'];
-  let rows=[],kind='SIM',state=-1,limit=12,list=[],busy=false,timer,wait;
+  let rows=[],kind='Tümü',state=-1,limit=12,list=[],busy=false,timer,wait;
   const sum=(items,index=-1)=>items.reduce((n,r)=>n+(index<0?r.total:r.count[index]),0);
   function add(parent,tag,label,cls){
     const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=label;parent.append(el);return el;
@@ -902,6 +902,7 @@ function sfBank(){
   }
   function requestList(action){
     if(!action||!action.isConnected||busy||action.matches(':disabled,[aria-disabled=true],.rbDisabled,.aspNetDisabled'))return;
+    kind='Tümü';type.value='';
     lastGrid=null;busy=true;$('list').disabled=true;$('msg').textContent='Stok sorgulanıyor…';
     wait=setTimeout(()=>{if(busy){busy=false;$('list').disabled=false;$('msg').textContent='Güncelleme doğrulanamadı. Orijinal ekranı kontrol et.';}},15000);
     action.click();

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612191754
+// @version      5.59.202612191821
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -84,6 +84,9 @@ function takeLogin() {
 }
 var fromLoginSubmission = takeLogin();
 var detailPopup = /\/(?:popup)?isemridetaypos(?:bankalar)?\.aspx$/i.test(location.pathname);
+if(detailPopup && !document.documentElement.dataset.tsTheme){
+  try{document.documentElement.dataset.tsTheme=localStorage.getItem('teknoser-theme')==='dark'?'dark':'light';}catch{}
+}
 var botStyle=document.createElement('style');
 botStyle.textContent=`
 :is([id*="teknobot" i],[class*="teknobot" i],[id*="chatbot" i],[class*="chatbot" i],
@@ -105,6 +108,11 @@ function showJobLoading(doc){
     strong{display:block;font-size:clamp(32px,10vw,46px);letter-spacing:1px;margin-bottom:14px}
     progress{display:block;width:min(420px,84vw);height:20px;accent-color:#2e956f;margin:22px auto}
     button{background:transparent;color:inherit;border:1px solid currentColor;border-radius:10px;padding:10px 16px;font:600 17px system-ui}
+    @media(max-width:768px){
+      section{font-size:17px}
+      strong{font-size:26px;margin-bottom:8px}
+      progress{width:min(260px,66vw);height:12px;margin:14px auto}
+    }
   </style><section><strong>TEKNOSER</strong><span role="status">İş emri açılıyor…</span>
   <progress aria-label="İş emri yükleniyor"></progress><button hidden type="button">Sayfayı göster</button></section>`;
   const button=panel.querySelector('button');
@@ -271,7 +279,17 @@ function stylePortalNotices(){
   #ts-job-update>div:before{content:"";display:block;background:#93e6bd;height:100%;width:46%;border-radius:3px;animation:tsJobLine .95s ease-in-out infinite alternate}
   @keyframes tsJobLine{from{transform:translateX(0)}to{transform:translateX(117%)}}
   @media(prefers-reduced-motion:reduce){#ts-job-update>div:before{animation:none;width:100%}}
-  html[data-ts-theme=light] body #ts-job-update#ts-job-update{background:#f7fffb!important;color:#143628!important;border-color:#9fcdb6!important;box-shadow:0 6px 24px #1a3a2a26!important}
+  html[data-ts-theme=light]:not([data-job-native]) body [data-ts-light-loader] :not(progress,[role=progressbar],[class*=bar i]){
+    color:#143628!important;-webkit-text-fill-color:currentColor!important}
+  html[data-ts-theme=light]:not([data-job-native]) body [data-ts-light-loader],
+  html[data-ts-theme=light]:not([data-job-native]) body #ts-job-update#ts-job-update{
+    background:#fff!important;color:#143628!important;border-color:#9fcdb6!important;-webkit-text-fill-color:currentColor!important;filter:none!important;
+    box-shadow:0 4px 16px #1436281a!important}
+  html[data-ts-theme=light]:not([data-job-native]) body :is(.raDiv,.blockOverlay,.modalBackground,.RadAjax .raColor,[data-ts-light-veil]){
+    background-color:rgba(228,241,236,.55)!important;opacity:1!important}
+  html[data-ts-theme=light]:not([data-job-native]):is([data-tdk-nav],[data-tdk-loading],[data-ts-job-shell]) body
+    :is(#sap_incident_screen,#pwGenel,#pwDurumDetay,#pwMalzemeler,#pwYrdMalzemeler,#pwBankalar,#pwDosyalar){
+    background:#f1f6f5!important;transition:none!important}
   html[data-ts-theme=light] body #ts-job-update>div{background:#cfe6da}
   html[data-ts-theme=light],html[data-ts-theme=light] body,html[data-ts-theme=light] body :is(#wrapper,#form1,#page-wrapper){background:#edf3f0!important;background-image:none!important}
   html[data-ts-theme=light] body #tdk-kart-btn{background:linear-gradient(#fff,#e3efe9)!important;color:#17332b!important;box-shadow:0 3px 12px #1a3a2a33,inset 0 0 0 1px #9fcdb6!important}
@@ -2401,7 +2419,7 @@ function slaSt(o,now){
   function slaTickD() {
     var b = document.getElementById('tdk-sla'); if (!b || !b._o || !b.firstChild) return;
     var st = slaSt(b._o, Date.now()); if (!st) return;
-    var s = b.firstChild, cn = 'sla ' + st.c; if (s.className !== cn) s.className = cn;
+    var s = b.querySelector('.sla'), cn = 'sla ' + st.c; if (!s) return; if (s.className !== cn) s.className = cn;
     var bb = s.querySelector('.slar b'), sm = s.querySelector('.slar small');
     if (bb && bb.textContent !== st.v) bb.textContent = st.v;
     if (sm && sm.textContent !== st.l) sm.textContent = st.l;
@@ -3466,9 +3484,6 @@ function jobMaterialDefaults(){
       n.textContent='Seri No: '+deviceSerial;n.style.cssText='display:block;font:700 15px ui-monospace,monospace;color:inherit';
       reference.replaceChildren(t,m,n);
     }
-    // Açık temada #sap_incident_screen ters çevrilir; içindeyse koyu renk verilir ki ekranda açık ve net görünsün.
-    if(!document.documentElement.matches('[data-ts-theme=light]')||reference.closest('#sap_incident_screen')){reference.style.background='#1f2c2a';reference.style.color='#eef6f2';reference.style.borderColor='#3c5a52';reference.style.borderLeftColor='#97dfc1';}
-    else{reference.style.background='#fff';reference.style.color='#14302a';reference.style.borderColor='#9fcdb6';reference.style.borderLeftColor='#2f8f6a';}
   }else reference?.remove();
   const models=[deviceModel,record.mc,record.md].filter(Boolean).map(s=>s.trim().toUpperCase()).filter(s=>s.length>2&&!/^(-+|SEÇİNİZ)$/.test(s));
   function current(field){
@@ -4054,7 +4069,28 @@ setInterval(jobMaterialDefaults,850);
       });
     });
   }
+  // İçeriği taşımadan aç/kapat. Kartların komşulukları ve mevcut olayları korunur.
+  function foldInfo(target,title){
+    if(!target || !target.children.length || target.closest('#tdk-client-more-v544'))return;
+    if(target.querySelector(':scope > .ts-fold-title'))return;
+    const head=node('section','ts-fold-title'),toggle=node('button','',title);
+    toggle.type='button';
+    function expand(open){
+      target.dataset.tsFold=open?'open':'closed';
+      toggle.setAttribute('aria-expanded',String(open));
+    }
+    expand(target.dataset.tsFold==='open');
+    toggle.addEventListener('click',()=>expand(target.dataset.tsFold!=='open'));
+    head.append(toggle);target.prepend(head);
+  }
+  function clearInfoFolds(){
+    document.querySelectorAll('[data-ts-fold]').forEach(target=>{
+      target.querySelector(':scope > .ts-fold-title')?.remove();
+      delete target.dataset.tsFold;
+    });
+  }
   function cleanDetailBody(){
+    clearInfoFolds();
     setHidden([]);remove(CALLS);cleanNotice();remove('tdk-description');restoreExtraRows();
     remove('tdk-status-label-v544');remove('tdk-client-more-v544');
   }
@@ -4316,6 +4352,14 @@ setInterval(jobMaterialDefaults,850);
     }else remove(CALLS);
 
     renderMore(pane,extras,extraRows);
+    if(mobileSummary){
+      foldInfo(document.getElementById(PINS),'Üye işyeri ve terminal');
+      foldInfo(devCard?.lastElementChild,'Model ve bağlantı');
+      foldInfo(box,'Firma ve iş emri');
+      foldInfo(nr,'Bildirim numarası');
+      foldInfo(pane.querySelector('#tdk-sla'),'Süre ve SLA');
+      foldInfo(pane.querySelector('#tdk-top'),'Servis adresi ve telefonlar');
+    }else clearInfoFolds();
   }
   function safePaint(){try{paint();}catch(e){off();}}
   function queueDetailPaint(){
@@ -4803,16 +4847,21 @@ setInterval(jobMaterialDefaults,850);
     var row=Array.from(heads).find(function(r){return r.cells.length>=3 && !Array.from(r.cells).some(function(c){return c.colSpan!==1;});});
     return row ? Array.from(row.cells).map(function(c){return folded(c.textContent);}) : [];
   }
-  // Yalnız boş ve henüz düzenlenmemiş alınan adaptör adedi.
+  // Yalnız boş ve henüz düzenlenmemiş adaptör adedi.
   const touchedAmounts=new Set();
   function defaultAdapter(row){
     const field=row.querySelector('[data-tdk-yrd-cell=quantity] input:is([type=text],[type=number])');
     if(!field||field.matches(':disabled,[readonly]')||!field.getClientRects().length)return;
-    const key=field.name||field.id||row.rowIndex;
+    const key=field.name||field.id||row.closest('table').id+':'+row.rowIndex;
+    if(!field.dataset.tsAmountWatch){
+      field.dataset.tsAmountWatch='1';
+      for(const type of ['input','change','tk-amount'])field.addEventListener(type,()=>touchedAmounts.add(key));
+    }
     if(touchedAmounts.has(key))return;
     const api=field.id?window.$find?.(field.id.replace(/_text$/,'')):null;
     const value=api?.get_value?.();
-    if(field.value.trim()||field.defaultValue.trim()||(value!=null&&value!=='')){
+    const nonzero=v=>v!=null&&String(v).trim()!==''&&!/^0+([.,]0+)?$/.test(String(v).trim());
+    if(field.defaultValue.trim()||nonzero(field.value)||nonzero(value)){
       touchedAmounts.add(key);return;
     }
     const quick=row.querySelector('[data-tdk-qty-one]');
@@ -4998,7 +5047,7 @@ setInterval(jobMaterialDefaults,850);
       mark(grid,'data-tdk-yrd-grid',kind);
       mark(grid,'data-tdk-yrd-cards','');
       mark(table,'data-tk-material','');
-      if(kind==='alinan')rows.filter(r=>r.hasAttribute('data-tdk-adapter')).forEach(defaultAdapter);
+      rows.filter(r=>r.hasAttribute('data-tdk-adapter')).forEach(defaultAdapter);
       groupExtras(table,grid,rows);
     });
   }
@@ -5743,7 +5792,7 @@ html body #pwDosyalar#pwDosyalar .controls-panel{background:#212e37!important;bo
 html body #pwDosyalar#pwDosyalar .ruInputs{display:grid!important;gap:10px!important}html body #pwDosyalar#pwDosyalar [data-ts-answer]{min-height:44px!important}html body #pwDosyalar#pwDosyalar .ruFileWrap{border-radius:11px!important;background:#15232b!important}
 html[data-ts-job-shell]:not([data-job-native]) body :is(.breadcrumb,.page-bar,.page-breadcrumb):not(:has(input,button,select,[role=alert])){display:none!important}
 html body #pwGenel#pwGenel [data-job-pair] :is(input,select){width:100%!important;min-width:0!important;box-sizing:border-box!important}
-html body #pwGenel#pwGenel [data-job-pair]>:first-child{height:28px!important;display:flex!important;align-items:end!important;font:650 11px/1.2 system-ui!important;white-space:normal!important}
+html body #pwGenel#pwGenel .controls-panel[data-job-pair]>:first-child{height:28px!important;display:flex!important;align-items:end!important;font:650 11px/1.2 system-ui!important;white-space:normal!important}
 html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid]:not([data-extra-open]) tr[data-ts-extra]{display:none!important}
 html body #pwMalzemeler .ts-extra-btn,html body #pwYrdMalzemeler#pwYrdMalzemeler button.ts-rare{width:100%!important;min-height:44px!important;background:#21333c!important;color:#c2e7ed!important;border:1px solid #435e66!important;border-radius:10px!important;font:700 14px system-ui!important;margin:4px 0!important}
 html body #pwYrdMalzemeler#pwYrdMalzemeler [data-tdk-yrd-heading=alinan]{margin-top:16px!important;border-top:2px solid #936e57!important}
@@ -5887,8 +5936,6 @@ html body #tdk-sla#tdk-sla#tdk-sla .sla .slar small{font:700 11px system-ui!impo
       var box=el,hops=0;while(box&&box!==document.body&&hops<6&&!dark(box)){box=box.parentElement;hops++;}
       if(!box||box===document.body||!dark(box))continue;
       box.setAttribute('data-ts-light-loader','');
-      box.style.setProperty('background','#ffffff','important');box.style.setProperty('color','#143628','important');box.style.setProperty('border-color','#9fcdb6','important');
-      box.querySelectorAll('*').forEach(function(c){if(!c.matches('progress,[role=progressbar],[class*=progress i] *,[class*=bar i]')){c.style.setProperty('color','#143628','important');c.style.setProperty('-webkit-text-fill-color','#143628','important');}});
     }
     var veils=[].slice.call(document.body.children).concat([].slice.call(document.querySelectorAll('.modalBackground,.raDiv,.RadAjax,.blockOverlay,.blockUI,[id*=progress i],[class*=overlay i],[class*=loading i]')));
     veils.forEach(function(el){
@@ -5896,11 +5943,11 @@ html body #tdk-sla#tdk-sla#tdk-sla .sla .slar small{font:700 11px system-ui!impo
       var cs=getComputedStyle(el);if(cs.position!=='fixed'&&cs.position!=='absolute')return;
       var r=el.getBoundingClientRect();if(r.width<innerWidth*0.9||r.height<innerHeight*0.9||el.textContent.trim().length>200)return;
       var m=cs.backgroundColor.match(/[\d.]+/g);if(!m||(0.299*m[0]+0.587*m[1]+0.114*m[2])>90||(m[3]!==undefined&&+m[3]<0.2))return;
-      el.setAttribute('data-ts-light-veil','');el.style.setProperty('background-color','rgba(20,40,30,.18)','important');el.style.setProperty('opacity','1','important');
+      el.setAttribute('data-ts-light-veil','');
     });
   }
   var loaderQueued=false;
-  new MutationObserver(function(){if(loaderQueued)return;loaderQueued=true;setTimeout(function(){loaderQueued=false;try{lightLoaders();}catch(e){}},120);})
+  new MutationObserver(function(){if(loaderQueued||document.documentElement.dataset.tsTheme!=='light')return;loaderQueued=true;requestAnimationFrame(function(){loaderQueued=false;try{lightLoaders();}catch(e){}});})
     .observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class','hidden']});
   onLayout(inspectDialogs);onLayout(successButton);
   var queued=false;
@@ -6120,10 +6167,13 @@ startDetailSession();
     const step='html:not([data-job-native]):is([data-ts-dock],[data-ts-theme=light]) body '+':is(#sap_incident_screen,form)'.repeat(5);
     const info='html[data-tdk-detail-v535]:not([data-job-native]) body '+'#pwDurumDetay'.repeat(6);
     const quick='#tdk-quick'.repeat(6);
+    const folds='html[data-tdk-detail-v535]:not([data-job-native]) body :is('+
+      '#tdk-job-pins-v535'.repeat(8)+','+'#pwDurumDetay'.repeat(8)+' [data-ts-fold])';
     // Kısmi güncellemede başlık geçici olarak ayrılırsa da tema geçerli kalır.
     const light='html[data-ts-theme=light]:not([data-job-native]) body ';
     const bankRow='html:not([data-job-native]) body '+'#pwBankalar'.repeat(7)+' tr:is([data-tdk-bank-row],[data-bank-card])';
     const files='html:not([data-job-native]) body '+'#pwDosyalar'.repeat(7);
+    const lightMaterials=light+'#pwMalzemeler'.repeat(7);
     const materials='html:not([data-job-native]) body '+'#pwMalzemeler'.repeat(7);
     const compact='html[data-tdk-genel-v543]:not([data-job-native]) body '+'#pwGenel'.repeat(8)+' #sapscreenpanel_container_RMPsapscreen';
     const general=light+'#pwGenel'.repeat(6);
@@ -6142,6 +6192,42 @@ startDetailSession();
         border-radius:13px!important;padding:11px 12px!important;box-sizing:border-box!important;
         width:100%!important;flex:0 0 100%!important;min-width:0!important;margin:4px 0!important;
         box-shadow:none!important;color:var(--job-text)!important}
+      @media(max-width:768px){
+        ${folds}[data-ts-fold=closed]>:not(.ts-fold-title),${info} #tdk-description>summary span{display:none!important}
+        ${folds}>.ts-fold-title{
+          display:block!important;width:100%!important;min-width:0!important;grid-column:1/-1;flex:0 0 100%;margin:0!important}
+        ${folds}>.ts-fold-title>button{
+          display:flex!important;align-items:center!important;justify-content:space-between!important;
+          box-sizing:border-box!important;width:100%!important;min-height:44px!important;min-width:0!important;
+          padding:8px 12px!important;margin:0!important;border:1px solid var(--job-line)!important;border-radius:12px!important;
+          background:var(--job-surface)!important;color:var(--job-accent)!important;-webkit-text-fill-color:currentColor!important;
+          font:700 14px/1.3 system-ui!important;text-align:left!important;cursor:pointer}
+        ${folds}>.ts-fold-title>button::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 3px 3px 8px}
+        ${folds}[data-ts-fold=open]>.ts-fold-title>button::after{transform:rotate(225deg);margin-block:4px 0}
+        ${folds}[data-ts-fold=closed]:not(#tdk-cihaz>div),${info} .tdk39-bnrow:has(.tdk39-notice[data-ts-fold=closed]){
+          padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+        ${info} .tdk39-notice[data-ts-fold]{flex-wrap:wrap!important}
+        ${info} #tdk-cihaz:has([data-ts-fold]){grid-template-rows:auto!important}
+        ${info} #tdk-cihaz:has([data-ts-fold]) #tdk-cz-copy{grid-row:1!important}
+        ${info} #tdk-cihaz>div[data-ts-fold]>span{grid-column:1/-1!important}
+        ${info} #tdk-cihaz{width:calc(100% - 8px)!important;flex-basis:calc(100% - 8px)!important}
+        ${info} #tdk-cihaz>div:only-child{grid-template-columns:minmax(0,1fr)!important;margin:0!important}
+        ${info} #tdk-cihaz:has(#tdk-cz-copy){
+          display:grid!important;grid-template-columns:minmax(0,1fr) 84px;grid-template-rows:1fr 1fr;gap:6px}
+        ${info} #tdk-cihaz:has(#tdk-cz-copy)>div{display:contents!important}
+        ${info} #tdk-cihaz>div>:is(div,span){
+          display:grid!important;grid-template-columns:minmax(0,1fr);gap:3px!important;align-content:center;
+          min-width:0!important;min-height:52px!important;height:auto!important;padding:8px!important;border-radius:12px!important}
+        ${info} #tdk-cihaz>div>:is(div,span)>span{
+          font:700 14px/1.3 monospace!important;white-space:normal!important;overflow-wrap:anywhere!important;min-width:0!important}
+        ${info} #tdk-cihaz>div>span+span{grid-column:1/-1}
+        ${info} #tdk-cihaz #tdk-cz-copy{
+          grid-column:2;grid-row:1/3;align-self:center;width:100%!important;max-width:none!important;
+          padding:4px!important;white-space:normal!important;overflow-wrap:anywhere}
+        ${info} #tdk-job-summary-v535{
+          border-bottom-width:1px!important;border-bottom-style:solid!important;border-radius:14px!important;
+          min-width:0;max-width:100%;overflow-wrap:anywhere}
+      }
       ${info} .tdk39-notice,${info} #tdk-top .ts-address-head{
         display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important}
       ${info} .tdk39-notice small,${info} #tdk-top .tdk-l{
@@ -6238,6 +6324,21 @@ startDetailSession();
         border:0!important;padding:0!important;font:700 15px system-ui!important}
       ${files} .ruFileWrap .ruButton::before{content:none!important}
       ${materials} :is(#div_verilen_malzeme,#div_alinan_malzeme){min-height:34px!important;margin:8px 0 4px!important;padding:6px 9px!important}
+      ${materials} [data-ts-order-device]{
+        background:#1f2c2a!important;color:#eef6f2!important;border-color:#3c5a52!important;border-left-color:#97dfc1!important;
+        box-sizing:border-box;overflow-wrap:anywhere;-webkit-text-fill-color:currentColor!important}
+      ${lightMaterials} [data-ts-order-device]{
+        background:#f1f8ff!important;color:#102e43!important;border-color:#a7c7df!important;border-left-color:#3075a4!important}
+      ${materials} [data-ts-order-device] :is(small,b,span){
+        color:inherit!important;-webkit-text-fill-color:currentColor!important;opacity:1!important}
+      ${lightMaterials} :is(#div_alinan_malzeme,#div_verilen_malzeme){
+        font:800 15px/1.3 system-ui!important;-webkit-text-fill-color:currentColor!important;min-height:42px!important;margin:16px 0 8px!important;
+        padding:9px 12px!important;border-radius:10px!important;box-sizing:border-box!important;
+        background:#d8f4e8!important;color:#104c39!important;border-left:5px solid #187453!important}
+      ${lightMaterials} #div_alinan_malzeme{
+        background:#ffebd9!important;color:#733307!important;border-left-color:#b95614!important}
+      ${lightMaterials} :is(#div_verilen_malzeme,#div_alinan_malzeme) *{
+        color:inherit!important;-webkit-text-fill-color:currentColor!important}
       ${materials} tr[data-tdk551-material-row]{padding:6px!important;margin-bottom:5px!important;gap:5px!important}
       ${materials} tr[data-tdk551-material-row] :is(input[type=text],select){height:40px!important;min-height:40px!important}
       html:not([data-job-native]) body [data-ts-current-alert]:is(.sweet-alert,.swal2-popup,.tdk-uyari,.modal-content,.ui-dialog,.jconfirm-box,.swal-modal):not([aria-hidden=true]):not([hidden]){
@@ -6252,7 +6353,7 @@ startDetailSession();
       ${light}:is(#sap_incident_screen,#pwGenel,#pwMalzemeler,#pwDosyalar,#pwBankalar,#pwYrdMalzemeler){
         background:#f1f6f5!important;color:#17332e!important}
       ${general} :is(.controls-panel,.RadPicker,.RadInput,.rcTable,.rcInputCell,.riTextBox,input[id*=dateInput]),
-      ${light}#tk-complete#tk-complete :is(button[role=switch]),${light}#ts-job-update#ts-job-update{
+      ${light}#tk-complete#tk-complete :is(button[role=switch]){
         background:#fff!important;color:#143628!important;-webkit-text-fill-color:currentColor!important;
         border-color:#9fcdb6!important}
       ${light}#tk-complete#tk-complete button[role=switch][aria-checked=true]{background:#e1f4ec!important}
@@ -6275,6 +6376,15 @@ startDetailSession();
         height:auto!important;min-height:18px!important;margin:0!important;padding:0!important;overflow:visible!important;font:650 12px/1.25 system-ui!important}
       ${compact} :is(input[type=text]:not(.rdfd_),select,.RadPicker,.riSingle,#tdk-saatgir){
         height:40px!important;min-height:40px!important;box-sizing:border-box!important}
+      ${compact}>#divissahip[data-job-pair]>.controls-panel{
+        display:block!important;flex:0 0 100%!important;width:100%!important;height:auto!important;min-width:0!important}
+      ${compact}>[data-job-pair].controls-panel,${compact}>#divissahip[data-job-pair]>.controls-panel{
+        align-self:flex-start!important;margin:0!important;padding:0!important;box-sizing:border-box!important}
+      ${compact} [data-job-pair] .controls-items-panel{
+        display:block!important;float:none!important;width:100%!important;height:auto!important;
+        min-height:0!important;padding:0!important;margin:0!important;box-sizing:border-box!important}
+      ${compact} [data-job-pair] .controls-items-panel:first-child:not(:only-child){
+        min-height:18px!important;margin:0 0 5px!important;font:650 12px/1.25 system-ui!important}
       ${compact} #input_teknisyennotu{height:56px!important;min-height:56px!important;box-sizing:border-box!important}
       html[data-tdk-genel-v543]:has(#pwGenel [data-job-bank-pair]):not([data-job-native]) body ${quick}{
         padding:4px 10px!important}
@@ -6297,6 +6407,10 @@ startDetailSession();
         transition:none!important;animation:none!important;overflow-anchor:none;
       }
       ${scope}${tabs}{top:var(--ts-nav-h)!important;z-index:97!important;padding:0 12px!important}
+      @media(max-width:768px){
+        html[data-ts-theme=light][data-ts-dock]:not([data-job-native]) body ${tabs}{
+          padding-top:${/\/popupisemridetaypos\.aspx$/i.test(location.pathname)?3:0}px!important}
+      }
       ${scope}${quick}{top:var(--ts-actions-y)!important;z-index:96!important;padding:5px 12px 8px!important;gap:0!important;box-shadow:inset 0 -1px var(--ts-dock-line)!important}
       ${scope}${quick}>div:has(>#tdk-term){display:grid!important;grid-template-columns:1.25fr 1fr 1fr!important;gap:clamp(5px,2vw,10px)!important}
       ${scope}${quick} :is(#tdk-term,#tdk-geri,#tdk-ileri){
