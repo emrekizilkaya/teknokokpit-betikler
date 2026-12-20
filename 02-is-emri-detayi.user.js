@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202213
+// @version      5.59.202612202217
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -567,7 +567,17 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
   ensureViewport();
   // Adım geçişi / Durum Detay seçimi sonrası tam yenilemede perde üst alanın altından başlar; Durum Detay'da yazı gösterilmez.
   let stepNav=null;try{const v=JSON.parse(sessionStorage.getItem('ts-step-nav')||'null');sessionStorage.removeItem('ts-step-nav');if(v&&Date.now()-v.t<15000)stepNav=v;}catch{}
-  const close=stepNav?showJobLoading(document,'İş emri güncelleniyor…',{top:stepNav.top,silent:stepNav.dd}):showJobLoading(document);
+  const close0=stepNav?showJobLoading(document,'İş emri güncelleniyor…',{top:stepNav.top,silent:stepNav.dd}):showJobLoading(document);
+  // Tam yenilemede perdenin üstündeki boşlukta sitenin eski başlığı/sekmeleri görünmesin: bizim üst bar gelene kadar aynı renkte kapak.
+  let cap=null;
+  if(stepNav&&stepNav.top>0){try{
+    cap=document.createElement('div');cap.id='ts-job-cap';
+    const pb=stepNav.pbg&&!/rgba\(0, 0, 0, 0\)|transparent/.test(stepNav.pbg)?stepNav.pbg:'#eef3f1',nb=Math.min(stepNav.nb||0,stepNav.top);
+    cap.style.cssText='position:fixed!important;inset:0 0 auto 0!important;height:'+Math.round(stepNav.top)+'px!important;z-index:2147483646!important;pointer-events:none!important;display:block!important;visibility:visible!important;background:'+(nb&&stepNav.nbg?'linear-gradient('+stepNav.nbg+' 0 '+nb+'px,'+pb+' '+nb+'px)':pb)+'!important';
+    document.documentElement.append(cap);
+  }catch(_){cap=null;}}
+  const dropCap=()=>{if(cap){cap.remove();cap=null;}};
+  const close=()=>{dropCap();close0();};
   let ended=false, frame=0;
   function finish(){
     ended=true;
@@ -594,6 +604,7 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
         done();return;
       }
       const root=document.documentElement;
+      if(cap&&root.hasAttribute('data-ts-dock')&&document.getElementById('tdk-topnav'))dropCap();
       const laid=root.hasAttribute('data-ts-dock')&&(!tsNeedSummary()||!!document.getElementById('tdk-job-summary-v535'));
       if(laid&&performance.now()-quietSince>=150){requestAnimationFrame(done);return;}
       frame=requestAnimationFrame(paint);
@@ -609,7 +620,8 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
   window.addEventListener('beforeunload',()=>{
     if(!modeOn()||Date.now()-externalTap<1500)return;
     const dd=Date.now()-(window.__tsDdAt||0)<4000,top=tsDockBottom();
-    try{sessionStorage.setItem('ts-step-nav',JSON.stringify({t:Date.now(),top,dd}));}catch{}
+    let nb=0,nbg='',pbg='';try{const n=document.getElementById('tdk-topnav');if(n){const r=n.getBoundingClientRect();nb=Math.round(r.bottom);nbg=getComputedStyle(n).backgroundColor;}pbg=getComputedStyle(document.body).backgroundColor;}catch{}
+    try{sessionStorage.setItem('ts-step-nav',JSON.stringify({t:Date.now(),top,dd,nb,nbg,pbg}));}catch{}
     if(leaveClose||document.getElementById('ts-job-opening'))return;
     try{leaveClose=showJobLoading(document,'İş emri güncelleniyor…',{top,silent:dd});}catch(_){return;}
     leaveTimer=setTimeout(dropLeave,7000);
