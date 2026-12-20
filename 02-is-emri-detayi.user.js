@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202210
+// @version      5.59.202612202213
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -6259,7 +6259,9 @@ function bankEditor(){
   /* Banka kartları: her banka ayrı blok, kendi renginde; banka+tip | işyeri no | terminal tek satırda */
   html body form .rgMasterTable:has(tr[data-bank-card]) :is(thead,colgroup){display:none!important}
   html body form .rgMasterTable:has(tr[data-bank-card]),html body form .rgMasterTable:has(tr[data-bank-card])>tbody{display:block!important;background:transparent!important;border:0!important}
-  html body form .rgMasterTable tr[data-bank-card]{display:grid!important;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr)!important;align-items:center;gap:4px 8px;margin:0 0 8px!important;padding:8px 10px!important;border:1px solid #3c4b45!important;border-left:6px solid var(--bk)!important;border-radius:12px!important;background:#24302b!important;background:color-mix(in srgb,var(--bk) 16%,#222c28)!important;height:auto!important}
+  html body form .rgMasterTable tr[data-bank-card]>td[data-bank-role=ip]{grid-column:auto!important;justify-self:end!important;align-self:center!important}
+  html body form .rgMasterTable tr[data-bank-card]>td[data-bank-role=ip]:before{display:none!important}
+  html body form .rgMasterTable tr[data-bank-card]{display:grid!important;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr) auto!important;align-items:center;gap:4px 8px;margin:0 0 8px!important;padding:8px 10px!important;border:1px solid #3c4b45!important;border-left:6px solid var(--bk)!important;border-radius:12px!important;background:#24302b!important;background:color-mix(in srgb,var(--bk) 16%,#222c28)!important;height:auto!important}
   html body form .rgMasterTable tr[data-bank-card]>td{display:block!important;width:auto!important;min-width:0!important;padding:0!important;border:0!important;background:transparent!important;color:#eef7f2!important;font:700 14px/1.25 ui-monospace,monospace!important;overflow-wrap:anywhere!important;white-space:normal!important}
   html body form .rgMasterTable tr[data-bank-card]>td[data-bank-cell]:before{content:attr(data-bank-cell);display:block;color:#a9c9bc;font:700 10.5px/1.2 system-ui;margin-bottom:3px;letter-spacing:.02em}
   html body form .rgMasterTable tr[data-bank-card]>td[data-bank-role=bank]{font:900 16px/1.2 system-ui!important;color:#fff!important}
@@ -6323,7 +6325,10 @@ function bankEditor(){
           var cellOf=function(r){var c=Array.from(row.cells).find(function(td){return td.dataset.bankRole===r;});return c?(c.textContent||'').replace(/\s+/g,' ').trim():'';};
           var ib=document.createElement('button');ib.type='button';ib.className='tdk-ip-bank';ib.textContent='IP';ib.setAttribute('aria-label',(bk?bk[0]:code)+' IP bilgileri');
           ib.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();window.__tdkIp.card(code,bk?bk[0]:'',cellOf('isyeri'),cellOf('terminal'));});
-          var last=row.cells[row.cells.length-1];if(last)last.append(ib);
+          // IP terminalin altına değil, kendi sütununa (sağda) konur.
+          var ipTd=document.createElement('td');ipTd.dataset.bankRole='ip';ipTd.append(ib);
+          var termTd=Array.from(row.cells).find(function(td){return td.dataset.bankRole==='terminal';});
+          if(termTd)termTd.after(ipTd);else row.append(ipTd);
         }
       });
     });
