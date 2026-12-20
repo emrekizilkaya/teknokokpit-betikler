@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612201149
+// @version      5.59.202612201254
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1447,7 +1447,7 @@ function openCardJob(no) {
   APP=APP.replace('function yl(q)',()=>tsPosYandexStreet.toString()+'\nfunction yl(q)')
     .replaceAll('esc(yl(q))','esc(yl(tsPosYandexStreet(label||q,q)))');
 
-  // DENEME: açık iş kartı için yeni görünüm. Filtreler panelindeki düğmeyle açılır/kapanır (localStorage 'ts-card2').
+  // Açık iş kartı için yeni görünüm (varsayılan). Filtreler panelindeki düğmeyle eskiye dönülür (localStorage 'ts-card2'='0').
   // Kapalıyken hiçbir kural uygulanmaz: eski görünüm aynen kalır.
   (function(){
     var P='html.ts-card2 body #list#list#list .card:not(.cmp)';
@@ -1498,10 +1498,10 @@ function openCardJob(no) {
       ':root:is([data-theme=light],[data-ts-theme=light]) #flt #ts-card2{background:#eef6f2;color:#17382d;border-color:#b9d6cb}',
       ':root:is([data-theme=light],[data-ts-theme=light]) #flt #ts-card2[aria-pressed=true]{background:#d4efe3;border-color:#2f7d61;color:#0d3d2d}'
     ].join('\n');
-    var js='(function(){var b=document.getElementById("ts-card2");function set(on){document.documentElement.classList.toggle("ts-card2",on);if(b){b.setAttribute("aria-pressed",String(on));b.textContent=on?"Yeni açık kart: açık (eskiye dön)":"Yeni açık kart görünümünü dene";}}'+
-      'var on=false;try{on=localStorage.getItem("ts-card2")==="1"}catch(e){}set(on);'+
+    var js='(function(){var b=document.getElementById("ts-card2");function set(on){document.documentElement.classList.toggle("ts-card2",on);if(b){b.setAttribute("aria-pressed",String(on));b.textContent=on?"Açık kart: eski görünüme dön":"Açık kart: yeni görünüme geç";}}'+
+      'var on=true;try{on=localStorage.getItem("ts-card2")!=="0"}catch(e){}set(on);'+
       'if(b)b.onclick=function(){var n=!document.documentElement.classList.contains("ts-card2");set(n);try{localStorage.setItem("ts-card2",n?"1":"0")}catch(e){}};})();';
-    APP=APP.replace('<button type="button" id="ts-design">Önceki kart görünümü</button>',function(m){return m+'<button type="button" id="ts-card2" aria-pressed="false">Yeni açık kart görünümünü dene</button>';})
+    APP=APP.replace('<button type="button" id="ts-design">Önceki kart görünümü</button>',function(m){return m+'<button type="button" id="ts-card2" aria-pressed="true">Açık kart: eski görünüme dön</button>';})
       .replace('</body>',function(){return '<style id="ts-card2-css">'+css+'</style><script>'+js+'<\/script></body>';});
   })();
 
