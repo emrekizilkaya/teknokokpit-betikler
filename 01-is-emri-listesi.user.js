@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612200927
+// @version      5.59.202612200934
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -895,7 +895,7 @@ ${P} .page-header{margin:0!important;padding:0!important;border:0!important}
 ${P} .page-header h1{margin:0!important;line-height:1!important}
 ${P} .page-header img{display:none!important}
 ${P} #lblEnvironment:not(:empty){display:inline-block!important;margin:0 0 10px!important;padding:4px 10px!important;border-radius:999px!important;background:#b3261e!important;color:#fff!important;font:800 12px system-ui!important;letter-spacing:.5px}
-${P} #form{float:none!important;width:100%!important;max-width:400px!important;padding:0!important}
+${P} #form{float:none!important;width:100%!important;max-width:400px!important;margin:0 auto!important;padding:0!important}
 ${P} #tblLogin,${P} #tblLogin>tbody,${P} #tblLogin tr,${P} #tblLogin td{display:block!important;width:100%!important;box-sizing:border-box!important;text-align:left!important;padding:0!important;border:0!important}
 ${P} #tblLogin{background:var(--lg-card)!important;border:1px solid var(--lg-line)!important;border-radius:22px!important;padding:26px 22px 22px!important;box-shadow:0 1px 2px rgba(15,40,30,.06),0 18px 48px rgba(15,40,30,.12)!important;animation:ts-lg-in .32s ease-out both}
 ${P}[data-ts-theme=dark] #tblLogin{box-shadow:0 18px 48px rgba(0,0,0,.45)!important}
@@ -908,7 +908,7 @@ ${P} #ts-login-brand small{display:block;margin-top:4px;font:600 13px/1.3 system
 ${P} #tblLogin tr:first-child td>div:not(#ts-login-brand){display:none!important}
 ${P} #tblLogin tr:first-child td>div.ts-keep-note{max-width:none!important;min-width:0!important;margin:0 0 18px!important;padding:10px 12px 10px 38px!important;position:relative;border-radius:12px!important;background:var(--lg-note)!important;border:1px solid var(--lg-noteline)!important;color:var(--lg-noteink)!important;font:600 12.5px/1.45 system-ui!important}
 ${P} #tblLogin tr:first-child td>div:not(#ts-login-brand)::before{content:"i";position:absolute;left:12px;top:10px;display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--lg-noteline);color:var(--lg-note);font:900 11px/1 Georgia,serif}
-${P} #tblLogin .form-group{position:relative!important;margin:0 0 14px!important;text-align:left!important}
+${P} #tblLogin .form-group{position:relative!important;width:100%!important;max-width:none!important;margin:0 0 14px!important;text-align:left!important}
 ${P} #tblLogin .form-group:not(:has(input)){display:none!important}
 ${P} #tblLogin td>br{display:none!important}
 ${P} #tblLogin .nbMessageText{display:block!important;margin:0 0 6px 2px!important;color:var(--lg-ink)!important;font:700 13.5px system-ui!important}
