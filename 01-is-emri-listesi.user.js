@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612201406
+// @version      5.59.202612201411
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1467,8 +1467,8 @@ function openCardJob(no) {
       P+'>.sla{order:4;display:grid!important;grid-template-columns:auto minmax(0,1fr)!important;align-items:center!important;gap:12px!important;padding:12px 14px!important;border-radius:14px!important;background:color-mix(in srgb,var(--sc,var(--c2-acc)) 15%,var(--c2-tile))!important;border:1px solid color-mix(in srgb,var(--sc,var(--c2-acc)) 45%,transparent)!important}',
       P+' .sla .tk-sla-side{order:-1!important;display:block!important}',
       P+' .sla .slar{display:flex!important;flex-direction:column!important;align-items:flex-start!important;background:none!important;padding:0!important}',
-      P+' .sla .slar small{font:700 11px/1.3 system-ui!important;letter-spacing:.06em!important;text-transform:uppercase!important;color:var(--c2-mut)!important;opacity:1!important}',
-      P+' .sla .slar b{font:800 clamp(22px,7vw,28px)/1.1 system-ui!important;font-variant-numeric:tabular-nums!important;color:var(--sc,var(--c2-ink))!important}',
+      P+' .sla .slar small{font:700 10px/1.3 system-ui!important;letter-spacing:.06em!important;text-transform:uppercase!important;color:var(--c2-mut)!important;opacity:1!important}',
+      P+' .sla .slar b{font:800 17px/1.35 system-ui!important;font-variant-numeric:tabular-nums!important;color:var(--sc,var(--c2-ink))!important}',
       P+' .sla .slag{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:5px!important;justify-self:end!important;width:100%!important;max-width:220px!important;flex:none!important}',
       P+' .sla .slr{display:flex!important;justify-content:space-between!important;align-items:baseline!important;gap:8px!important;min-width:0!important;font:600 11.5px/1.35 system-ui!important;white-space:nowrap!important}',
       P+' .sla .slr :is(.lb,.ts-sla-stamp){font:inherit!important;font-weight:650!important}',
