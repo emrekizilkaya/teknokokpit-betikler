@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202356
+// @version      5.59.202612202358
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -31,14 +31,14 @@
   }
   function revert(){for(const [st,[v,pr,mine]] of done)if(st.getPropertyValue('font-size')===mine)st.setProperty('font-size',v,pr);done.clear()}
   function run(){
-    queued=false;const want=on()&&!printing;
+    queued=false;tsLast=performance.now();const want=on()&&!printing;
     if(!want){if(active){revert();active=false}return}
     if(!active){active=true;for(const d of [document])sheetsReset(d)}
     try{scan(document)}catch(e){}
     for(const f of document.querySelectorAll('iframe,frame')){try{const d=f.contentDocument;if(d&&d.documentElement)scan(d)}catch(e){}}
   }
   function sheetsReset(){/* OFF→ON dönüşünde tüm kurallar baştan işlenir */for(const sh of document.styleSheets)sheets.delete(sh);for(const f of document.querySelectorAll('iframe,frame')){try{for(const sh of f.contentDocument.styleSheets)sheets.delete(sh)}catch(e){}}}
-  const kick=()=>{if(!queued){queued=true;requestAnimationFrame(run)}};
+  let tsLast=0;const kick=()=>{if(queued)return;queued=true;const w=performance.now()<4000?0:tsLast+150-performance.now();if(w>0)setTimeout(()=>requestAnimationFrame(run),w);else requestAnimationFrame(run)};
   function hook(doc){if(docs.has(doc))return;docs.add(doc);new MutationObserver(kick).observe(doc,{childList:true,subtree:true,attributes:true,attributeFilter:['style']});doc.addEventListener('load',kick,true);const w=doc.defaultView;if(w){w.addEventListener('beforeprint',()=>{printing=true;run()});w.addEventListener('afterprint',()=>{printing=false;kick()})}}
   hook(document);addEventListener('tdk-mode-557',kick);addEventListener('pageshow',kick);addEventListener('focus',kick);kick();
 })();
@@ -499,8 +499,9 @@ ${panel} [data-ts-service-go]{border-radius:999px!important;padding:0 22px!impor
     if(dialog||!hold)holdUntil=0;
     root.toggleAttribute('data-ts-dialog-cover',(!!dialog||hold)&&(listPage||homePage||/isemridetaypos/i.test(location.pathname))&&!document.querySelector('input[type=password],.error-page'));
   }
+  let tsChkF=0;const tsChkQ=()=>{if(!tsChkF)tsChkF=requestAnimationFrame(()=>{tsChkF=0;check()})};
   const watch=new MutationObserver(records=>{
-    if(records.some(c=>c.target===root||c.target.closest?.('.tdk-uyari,.sweet-alert,.swal2-popup,.swal-modal,.modal,[role=alertdialog],.ui-dialog,.rwWindowContent')||c.type==='childList'&&[...c.addedNodes,...c.removedNodes].some(n=>n.nodeType===1)))check();
+    if(records.some(c=>c.target===root||c.target.closest?.('.tdk-uyari,.sweet-alert,.swal2-popup,.swal-modal,.modal,[role=alertdialog],.ui-dialog,.rwWindowContent')||c.type==='childList'&&[...c.addedNodes,...c.removedNodes].some(n=>n.nodeType===1)))tsChkQ();
   });
   watch.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['data-ts-notices','class','style','aria-hidden','open','hidden']});
   check();
