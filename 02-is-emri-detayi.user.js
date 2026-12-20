@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612201139
+// @version      5.59.202612201244
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -611,8 +611,8 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
   };
   // Seçim postback başlatmazsa (istek yok, sayfa gitmiyor) perde 700 ms sonra düzen oturunca kalkar.
   const ddStart=()=>{const t=Date.now();ddOn();setTimeout(()=>{if(ddClose&&!ddLeaving&&ddBegun<t)ddSettle();},700);};
-  // Durum Detay seçiminde perde yok (yalnız zaman damgası: tam yenilemede yazısız perde için).
-  document.addEventListener('change',e=>{if(e.target&&e.target.id==='ddlDurumDetay_pwDurumDetay')window.__tsDdAt=Date.now();},true);
+  // Durum Detay seçiminde (Başarılı, Sorunlu...) de aynı yükleniyor perdesi üst alanın altında gösterilir.
+  document.addEventListener('change',e=>{if(e.target&&e.target.id==='ddlDurumDetay_pwDurumDetay')ddStart();},true);
   // İleri / Geri (betiğin ve sitenin düğmeleri): adım değişimi de aynı perdeyle gizlenir. Pasif düğmede perde açılmaz.
   const NAV='#tdk-ileri,#tdk-geri,#pw_gonext,#pw_goback,.Navigations :is(a,button,input[type=submit],input[type=button]),#ctl00_ContentPlaceHolder1_RadTabPos .rtsLink:not(.rtsSelected,.rtsSelected *)';
   document.addEventListener('click',e=>{
@@ -627,7 +627,7 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
   const hookPrm=()=>{
     if(prmHooked)return;let prm=null;try{prm=window.Sys&&Sys.WebForms&&Sys.WebForms.PageRequestManager&&Sys.WebForms.PageRequestManager.getInstance();}catch(_){}
     if(!prm||typeof prm.add_endRequest!=='function')return;prmHooked=true;
-    prm.add_beginRequest((_,a)=>{let el=null;try{el=a.get_postBackElement();}catch(_){}if(el&&el.closest&&el.closest(NAV)){ddBegun=Date.now();ddOn();}else if(ddClose)ddBegun=Date.now();});
+    prm.add_beginRequest((_,a)=>{let el=null;try{el=a.get_postBackElement();}catch(_){}if(el&&el.closest&&el.closest('#ddlDurumDetay_pwDurumDetay,'+NAV)){ddBegun=Date.now();ddOn();}else if(ddClose)ddBegun=Date.now();});
     prm.add_endRequest(()=>{if(ddClose)setTimeout(ddSettle,0);});
   };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hookPrm,{once:true});else hookPrm();
