@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612201422
+// @version      5.59.202612202210
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -1667,6 +1667,8 @@ function tsDay(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanb
 #pwDosyalar .ruUploadFailure::before{content:"Aktarım başarısız";color:#ffafa0}
 #pwDosyalar#pwDosyalar .RadAsyncUpload .tk-remove{position:static!important;float:none!important;min-height:46px!important;height:auto!important;margin:10px 0!important;background:#492e29!important;color:#ffcdc4!important;-webkit-text-fill-color:#ffcdc4!important;border:1px solid #b97463!important;font:700 16px system-ui!important;text-indent:0!important;text-transform:none!important}
 #pwDosyalar .RadAsyncUpload .tk-remove:before{content:none!important}
+/* Sitenin İngilizce "Remove" düğmesi, betik onu "Kaldır"a çevirene kadar görünmez (önce REMOVE parlamasın). */
+#pwDosyalar#pwDosyalar .RadAsyncUpload :is(.ruRemove,.ruRemoveItem,[title="Remove" i],[value="Remove" i]):not(.tk-remove){visibility:hidden!important}
 #pwDosyalar#pwDosyalar :is(table.tk-files,.tk-files>tbody,.tk-file,.tk-file>td){display:block!important;float:none!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;height:auto!important;white-space:normal!important;overflow-wrap:anywhere!important}
 #pwDosyalar .tk-files .tk-head{position:absolute!important;clip-path:inset(100%)!important;width:1px!important;height:1px!important;overflow:hidden!important}
 #pwDosyalar#pwDosyalar .tk-files .tk-file{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));background:#213638!important;border:1px solid #486769!important;padding:14px!important;border-radius:14px;margin:12px 0!important;gap:12px}
