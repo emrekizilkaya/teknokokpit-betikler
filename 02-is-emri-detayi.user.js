@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202222
+// @version      5.59.202612202229
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -5566,6 +5566,13 @@ onLayout(()=>{
   }
   choicePicker(field,'tdk-fault-button','Arıza Tipi');
 });
+// Sorunlu kapama: "Sorun nedeni" seçimi de kısa listeli açılır pencereyle seçilir (sık kullanılanlar önde, gerisi "Diğer"de).
+const problemOrder=['sureklikapali','adrestelefonhatali','firmanintalebiyok','sehirdisinda','yetkiliolmadigindan','ulasilamadi'];
+onLayout(()=>{
+  const isProblem=el=>/sorunnedeni/.test(faultKey(el.id+' '+el.name))||[...(el.labels||[])].some(l=>faultKey(l.textContent)==='sorunnedeni')||faultKey(el.closest('.controls-panel')?.querySelector('label')?.textContent)==='sorunnedeni';
+  const matches=[...document.querySelectorAll('form select')].filter(el=>el.id!=='ddl_randevunedeni'&&isProblem(el));
+  if(matches.length===1)choicePicker(matches[0],'tdk-problem-button','Sorun Nedeni');
+});
 function statusPicker(){
   choicePicker(document.querySelector('#pwDurumDetay select#ddlDurumDetay_pwDurumDetay'),'tdk-status-button','Durum Detay');
   const reason=document.getElementById('ddl_randevunedeni');
@@ -5623,6 +5630,22 @@ function choicePicker(field,buttonId,title){
           more.onclick=()=>{dialog.replaceChildren();fill(extra);dialog.append(cancel);dialog.querySelector('button')?.focus();};
           dialog.append(more);
         }
+      }else if(buttonId==='tdk-problem-button'){
+        const primary=[],extra=[],seen=new Set();
+        for(const opt of options){
+          const key=faultKey(opt.label);
+          if(!opt.value.trim()||!key||/^(seciniz|seciminiz|secim|lutfen.*seciniz)$/.test(key)||opt.hidden||seen.has(opt.value))continue;
+          seen.add(opt.value);
+          const index=problemOrder.findIndex(k=>key.includes(k));
+          if(index<0)extra.push(opt);else if(!primary[index])primary[index]=opt;else extra.push(opt);
+        }
+        const first=primary.filter(Boolean);
+        fill(first.length?first:extra);
+        if(first.length&&extra.length){
+          const more=document.createElement('button');more.type='button';more.textContent='Diğer';
+          more.onclick=()=>{dialog.replaceChildren();fill(extra);dialog.append(cancel);dialog.querySelector('button')?.focus();};
+          dialog.append(more);
+        }
       }else if(buttonId==='tdk-reason-button'){
         const keep=['yetkilidahasonramudahaleistiyor','uyeisyeriacikdegil','sureklikapali','yetkiliolmadigindanislemyapilamadi','firmayaulasilamaditekrararanacak','adrestelefonhatalieksik','mukellefeulasmamis'];
         const short=[];
@@ -5654,8 +5677,8 @@ function choicePicker(field,buttonId,title){
   trigger.disabled=field.matches(':disabled,[readonly],[aria-disabled=true]');
 }
 function appointmentLayoutStyle(){if(document.getElementById('tdk-appointment-v1'))return;const st=document.createElement('style');st.id='tdk-appointment-v1';st.textContent=`html body #pwGenel#pwGenel [data-job-pair]{flex:0 0 calc(50% - 4px)!important;width:calc(50% - 4px)!important;min-width:0!important;box-sizing:border-box!important;margin:0!important;align-self:stretch!important}html body #pwGenel#pwGenel [data-job-pair]:not(.controls-panel){padding:0!important;border:0!important;background:none!important;box-shadow:none!important}html body #pwGenel#pwGenel [data-job-pair]:not(.controls-panel) .controls-panel{width:100%!important;margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important}html body #pwGenel#pwGenel [data-ts-clock]>:first-child{min-height:30px!important;display:flex!important;align-items:flex-end!important;white-space:normal!important;line-height:1.2!important}html body #pwGenel#pwGenel [data-ts-clock]{align-self:flex-start!important}html[data-ts-theme=light] body select#ddl_randevunedeni{background:#16241f!important;color:#f2fff9!important;border:2px solid #5fb896!important;opacity:1!important;-webkit-text-fill-color:#f2fff9!important}
-html[data-ts-theme=light] body :is(#tdk-status-button,#tdk-fault-button,#tdk-reason-button):is(#tdk-status-button,#tdk-fault-button,#tdk-reason-button):is(#tdk-status-button,#tdk-fault-button,#tdk-reason-button):is(#tdk-status-button,#tdk-fault-button,#tdk-reason-button){background:#e2f4eb!important;color:#173c2b!important;border:2px solid #5fb896!important;opacity:1!important;-webkit-text-fill-color:#173c2b!important}
-html[data-ts-theme=light] body #sap_incident_screen :is(#tdk-status-button,#tdk-fault-button,#tdk-reason-button){filter:invert(1) hue-rotate(180deg)!important}
+html[data-ts-theme=light] body :is(#tdk-status-button,#tdk-fault-button,#tdk-reason-button,#tdk-problem-button):is(#tdk-status-button,#tdk-fault-button,#tdk-reason-button,#tdk-problem-button):is(#tdk-status-button,#tdk-fault-button,#tdk-reason-button,#tdk-problem-button):is(#tdk-status-button,#tdk-fault-button,#tdk-reason-button,#tdk-problem-button){background:#e2f4eb!important;color:#173c2b!important;border:2px solid #5fb896!important;opacity:1!important;-webkit-text-fill-color:#173c2b!important}
+html[data-ts-theme=light] body #sap_incident_screen :is(#tdk-status-button,#tdk-fault-button,#tdk-reason-button,#tdk-problem-button){filter:invert(1) hue-rotate(180deg)!important}
 /* Açık tema: iş emri ekranında hiçbir parça ters çevrilmez (üst kap artık filtresiz; geri çevirme kuralları açık renkli düğmeleri siyaha döndürüyordu). */html[data-ts-theme=light] body #sap_incident_screen#sap_incident_screen#sap_incident_screen#sap_incident_screen#sap_incident_screen,html[data-ts-theme=light] body #sap_incident_screen#sap_incident_screen#sap_incident_screen#sap_incident_screen#sap_incident_screen *{filter:none!important}
 html[data-ts-theme=light] body #tdk-status-dialog#tdk-status-dialog#tdk-status-dialog#tdk-status-dialog{background:#edf8f2!important;color:#143628!important;border:1px solid #9fcdb6!important}
 html[data-ts-theme=light] body #tdk-status-dialog#tdk-status-dialog#tdk-status-dialog#tdk-status-dialog :is(h2,h3,p,label,span,div){color:#143628!important}
@@ -5840,6 +5863,7 @@ function installDetailLayout(){
   html body #pwGenel #tdk-saatgir{background:#82cba7!important;color:#163026!important;border-radius:10px!important;min-height:44px!important;box-shadow:none!important}
   html body #pwDurumDetay #ddlDurumDetay_pwDurumDetay[data-tdk-st="none"]{background:#e2f4eb!important;color:#173c2b!important;border:1px solid #83bd9f!important}
   html body #tdk-fault-button + select.tdk-native-status{display:none!important}
+  html body #tdk-problem-button + select.tdk-native-status{display:none!important}
   html body #pwDosyalar #tdk-ftype.tdk-native-status{display:none!important}
   html body #pwDurumDetay #ddlDurumDetay_pwDurumDetay.tdk-native-status{
     position:absolute!important;clip-path:inset(50%)!important;pointer-events:none!important;width:1px!important
