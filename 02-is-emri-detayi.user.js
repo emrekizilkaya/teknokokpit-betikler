@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202231
+// @version      5.59.202612202232
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -4877,8 +4877,24 @@ setInterval(jobMaterialDefaults,850);
     '#pwBankalar [data-tdk-bank-cell="Sil"] :is(a,button,input:not([type=hidden])){min-height:44px!important;min-width:49px!important;display:inline-flex!important;justify-content:center;align-items:center;padding:0 8px!important;color:#fff!important;background:#a95048!important;border:1px solid #c16c62!important;border-radius:9px!important;box-sizing:border-box;text-decoration:none}',
     '#pwBankalar [data-tdk-bank-cell]:not([data-tdk-bank-cell="Sil"]) :is(.RadComboBox,.RadInput,input[type=text],select){width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box}',
     '#pwBankalar [data-tdk-bank-cell] :is(input[type=text],select){min-height:44px!important}',
-    '#pwBankalar :is(#btn_banka_ekle,input,select,button,a):focus-visible{outline:2px solid #b3e2ff!important;outline-offset:2px}'
+    '#pwBankalar :is(#btn_banka_ekle,input,select,button,a):focus-visible{outline:2px solid #b3e2ff!important;outline-offset:2px}',
+    // Banka renkleri (Banka ekle penceresindeki kartlarla aynı): sol şerit, hafif renkli zemin, üstte bankanın tam adı.
+    'html body #pwBankalar#pwBankalar#pwBankalar tr[data-tdk-bank-row][data-tdk-bk]{border-left:6px solid var(--bk)!important;background:color-mix(in srgb,var(--bk) 14%,#2f2f2b)!important}',
+    'html[data-ts-theme=light] body #pwBankalar#pwBankalar#pwBankalar tr[data-tdk-bank-row][data-tdk-bk]{background:color-mix(in srgb,var(--bk) 9%,#ffffff)!important;border-left-color:var(--bk)!important}',
+    'html body #pwBankalar#pwBankalar#pwBankalar tr[data-tdk-bk]>[data-tdk-bank-cell="Banka"]::before{content:attr(data-tdk-bk-name)!important;color:color-mix(in srgb,var(--bk) 55%,#ffffff)!important;-webkit-text-fill-color:currentColor!important}',
+    'html[data-ts-theme=light] body #pwBankalar#pwBankalar#pwBankalar tr[data-tdk-bk]>[data-tdk-bank-cell="Banka"]::before{color:color-mix(in srgb,var(--bk) 75%,#000000)!important}',
+    'html body #pwBankalar#pwBankalar#pwBankalar tr[data-tdk-bk]>[data-tdk-bank-cell="Banka"]{font-weight:900!important}'
   ].join('\n');
+  var TDK_BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#c8102e'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'YK':['Yapı Kredi','#2b3990'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#b08400'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
+  function bankColor(row){
+    var cell=row.querySelector('[data-tdk-bank-cell="Banka"]');if(!cell)return;
+    var inp=cell.querySelector('input[type=text],select');
+    var code=((inp&&inp.value)||cell.textContent||'').replace(/\s+/g,'').toLocaleUpperCase('tr');
+    var bk=TDK_BK[code]||TDK_BK[code.slice(0,3)]||null;
+    if(!bk){row.removeAttribute('data-tdk-bk');return;}
+    set(row,'data-tdk-bk',code);set(cell,'data-tdk-bk-name',bk[0]);
+    if(row.style.getPropertyValue('--bk')!==bk[1])row.style.setProperty('--bk',bk[1]);
+  }
   function set(el,k,v){if(el.getAttribute(k)!==v)el.setAttribute(k,v);}
   function refresh(){
     var pane=document.getElementById('pwBankalar');if(!pane)return;
@@ -4902,6 +4918,7 @@ setInterval(jobMaterialDefaults,850);
       rowsToShow.forEach(function(pair){
         set(pair[0],'data-tdk-bank-row',item[1]);
         pair[1].forEach(function(c,i){set(c,'data-tdk-bank-cell',item[2][i]);});
+        try{bankColor(pair[0]);}catch(e){}
       });
     });
   }
