@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612201052
+// @version      5.59.202612201053
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -287,9 +287,11 @@ function stylePortalNotices(){
     box-shadow:0 4px 16px #1436281a!important}
   html[data-ts-theme=light]:not([data-job-native]) body :is(.raDiv,.blockOverlay,.modalBackground,.RadAjax .raColor,[data-ts-light-veil]){
     background-color:rgba(228,241,236,.55)!important;opacity:1!important}
+  /* Açık tema ters çevirme filtresiyle çalışır: geçişte panellere açık zemin vermek filtre altında siyaha dönüyordu.
+     Geçiş sırasında zemin değiştirilmez (normal hâli korunur), yalnız geçiş efekti kapatılır. */
   html[data-ts-theme=light]:not([data-job-native]):is([data-tdk-nav],[data-tdk-loading],[data-ts-job-shell]) body
     :is(#sap_incident_screen,#pwGenel,#pwDurumDetay,#pwMalzemeler,#pwYrdMalzemeler,#pwBankalar,#pwDosyalar){
-    background:#f1f6f5!important;transition:none!important}
+    transition:none!important}
   html[data-ts-theme=light] body #ts-job-update>div{background:#cfe6da}
   /* Koyu tema: sitenin yükleme perdeleri siyah parlamasın; sekme/adım geçişinde zemin koyu yeşil kalsın. */
   html:not([data-ts-theme=light]):not([data-job-native]) body :is(.raDiv,.blockOverlay,.RadAjax .raColor){
