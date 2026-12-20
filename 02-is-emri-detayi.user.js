@@ -1680,6 +1680,13 @@ function tsDay(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanb
       if(b.tagName==='INPUT'){if(b.value!=='Kaldır')b.value='Kaldır';}
       else for(const n of [b,...b.querySelectorAll('span')])for(const t of n.childNodes)if(t.nodeType===3&&clean(t.data)==='remove')t.data='Kaldır';
     });
+    // Yükleme sırasındaki İngilizce "Cancel" düğmesi "İptal" olur.
+    p.querySelectorAll('.RadAsyncUpload :is(button,input[type=button],a,.ruCancel)').forEach(b=>{
+      if(!b.matches('.ruCancel')&&clean(b.value||b.textContent||b.title)!=='cancel')return;
+      b.classList.add('tk-cancel');b.title='İptal';b.setAttribute('aria-label','İptal');
+      if(b.tagName==='INPUT'){if(b.value!=='İptal')b.value='İptal';}
+      else for(const n of [b,...b.querySelectorAll('span')])for(const t of n.childNodes)if(t.nodeType===3&&clean(t.data)==='cancel')t.data='İptal';
+    });
     for(const table of p.querySelectorAll('table')){
       const rows=Array.from(table.rows),head=rows.find(r=>{
         const a=Array.from(r.cells,x=>clean(x.textContent));
@@ -1722,6 +1729,7 @@ function tsDay(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanb
 #pwDosyalar .RadAsyncUpload .tk-remove:before{content:none!important}
 /* Sitenin İngilizce "Remove" düğmesi, betik onu "Kaldır"a çevirene kadar görünmez (önce REMOVE parlamasın). */
 #pwDosyalar#pwDosyalar .RadAsyncUpload :is(.ruRemove,.ruRemoveItem,[title="Remove" i],[value="Remove" i]):not(.tk-remove){visibility:hidden!important}
+#pwDosyalar#pwDosyalar .RadAsyncUpload :is(.ruCancel,[title="Cancel" i],[value="Cancel" i]):not(.tk-cancel){visibility:hidden!important}
 #pwDosyalar#pwDosyalar :is(table.tk-files,.tk-files>tbody,.tk-file,.tk-file>td){display:block!important;float:none!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;height:auto!important;white-space:normal!important;overflow-wrap:anywhere!important}
 #pwDosyalar .tk-files .tk-head{position:absolute!important;clip-path:inset(100%)!important;width:1px!important;height:1px!important;overflow:hidden!important}
 #pwDosyalar#pwDosyalar .tk-files .tk-file{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));background:#213638!important;border:1px solid #486769!important;padding:14px!important;border-radius:14px;margin:12px 0!important;gap:12px}
