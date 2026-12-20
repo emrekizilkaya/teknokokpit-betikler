@@ -1032,7 +1032,7 @@ function appointmentTexts(){
     const earlier=hhmm(((match?Number(match[1])*60+Number(match[2]):current)+1438)%1440);
     defaultClock(only('start'),earlier);defaultClock(only('service'),earlier);
   }
-  defaultClock(only('appointment'),'22:00');
+  defaultClock(only('appointment'),'20:00');
   appointmentTexts();
   const dates=[...document.querySelectorAll('form input')].filter(el=>
     (el.type==='text'||el.type==='date') && el.getClientRects().length && !el.matches('.rdfd_') &&
@@ -5650,7 +5650,14 @@ function choicePicker(field,buttonId,title){
         const keep=['yetkilidahasonramudahaleistiyor','uyeisyeriacikdegil','sureklikapali','yetkiliolmadigindanislemyapilamadi','firmayaulasilamaditekrararanacak','adrestelefonhatalieksik','mukellefeulasmamis'];
         const short=[];
         keep.forEach(k=>{const o=options.find(opt=>!opt.hidden&&opt.value.trim()&&faultKey(opt.label).includes(k));if(o&&!short.includes(o))short.push(o);});
+        // Listede olmayan randevu nedenleri "Diğer"de.
+        const rest=options.filter(opt=>!opt.hidden&&opt.value.trim()&&!short.includes(opt)&&!/^(seciniz|seciminiz|secim)$/.test(faultKey(opt.label)));
         fill(short.length?short:options);
+        if(short.length&&rest.length){
+          const more=document.createElement('button');more.type='button';more.textContent='Diğer';
+          more.onclick=()=>{dialog.replaceChildren();fill(rest);dialog.append(cancel);dialog.querySelector('button')?.focus();};
+          dialog.append(more);
+        }
       }else fill(options);
       var cancel=document.createElement('button');
       cancel.type='button';
