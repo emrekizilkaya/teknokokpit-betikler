@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202239
+// @version      5.59.202612202246
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -4901,7 +4901,16 @@ setInterval(jobMaterialDefaults,850);
     'html[data-ts-theme=light] body #pwBankalar#pwBankalar#pwBankalar tr[data-tdk-bank-row][data-tdk-bk]{background:color-mix(in srgb,var(--bk) 9%,#ffffff)!important;border-left-color:var(--bk)!important}',
     'html body #pwBankalar#pwBankalar#pwBankalar tr[data-tdk-bk]>[data-tdk-bank-cell="Banka"]::before{content:attr(data-tdk-bk-name)!important;color:color-mix(in srgb,var(--bk) 55%,#ffffff)!important;-webkit-text-fill-color:currentColor!important}',
     'html[data-ts-theme=light] body #pwBankalar#pwBankalar#pwBankalar tr[data-tdk-bk]>[data-tdk-bank-cell="Banka"]::before{color:color-mix(in srgb,var(--bk) 75%,#000000)!important}',
-    'html body #pwBankalar#pwBankalar#pwBankalar tr[data-tdk-bk]>[data-tdk-bank-cell="Banka"]{font-weight:900!important}'
+    'html body #pwBankalar#pwBankalar#pwBankalar tr[data-tdk-bk]>[data-tdk-bank-cell="Banka"]{font-weight:900!important}',
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar tr[data-tdk-bank-row]>td[data-tdk-bank-cell="Banka tipi"] :is(.RadComboBox,.rcbInner,table,tbody,tr,td,div,span){background:transparent!important;border-color:transparent!important;box-shadow:none!important}',
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar tr[data-tdk-bank-row]>td[data-tdk-bank-cell="Banka tipi"] :is(select,input[type=text]){width:100%!important;max-width:none!important;height:44px!important;min-height:44px!important;box-sizing:border-box!important;border:1px solid #466070!important;border-radius:10px!important;background-color:#141f26!important;color:#eaf5fb!important;font:700 15px system-ui!important;padding:0 8px!important}',
+    'html[data-ts-theme=light] body #pwBankalar#pwBankalar#pwBankalar#pwBankalar tr[data-tdk-bank-row]>td[data-tdk-bank-cell="Banka tipi"] :is(select,input[type=text]){background-color:#fff!important;color:#17332e!important;border-color:#9fcdb6!important}',
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar tr[data-tdk-bank-row]>td[data-tdk-bank-cell="Banka tipi"]{max-width:none!important}',
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]{cursor:pointer!important;display:flex!important;align-items:center;justify-content:space-between;min-height:44px!important;box-sizing:border-box!important}',
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]::after{content:attr(data-ts-count) "  ▾";font:700 12px system-ui;opacity:.85;white-space:pre}',
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title][data-ts-open]::after{content:attr(data-ts-count) "  ▴"}',
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]:not([data-ts-open])+[data-tdk-bank-grid]{display:none!important}',
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]:not([data-ts-open])+[data-tdk-bank-grid]+hr,html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]:not([data-ts-open])+hr{display:none!important}'
   ].join('\n');
   var TDK_BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#c8102e'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'YK':['Yapı Kredi','#2b3990'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#b08400'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
   function bankColor(row){
@@ -4931,7 +4940,17 @@ setInterval(jobMaterialDefaults,850);
     [[old,'old',['Banka','Banka tipi','Üye işyeri no','Terminal no']],[fresh,'new',['Sil','Banka','Banka tipi','Üye işyeri no','Terminal no']]].forEach(function(item){
       var root=item[0];if(!root)return;
       var title=root.previousElementSibling;
-      if(title&&title.matches('.header-pos'))set(title,'data-tdk-bank-title',item[1]);
+      if(title&&title.matches('.header-pos')){
+        set(title,'data-tdk-bank-title',item[1]);
+        // Bölüm varsayılan kapalı; başlığa dokununca açılır. Durum sekme boyunca hatırlanır.
+        var st={};try{st=JSON.parse(sessionStorage.getItem('ts-bk-open')||'{}');}catch(e){}
+        title.toggleAttribute('data-ts-open',!!st[item[1]]);
+        if(!title.dataset.tsBkToggle){title.dataset.tsBkToggle='1';title.setAttribute('role','button');title.tabIndex=0;
+          var flip=function(){var o={};try{o=JSON.parse(sessionStorage.getItem('ts-bk-open')||'{}');}catch(e){}o[item[1]]=!o[item[1]];try{sessionStorage.setItem('ts-bk-open',JSON.stringify(o));}catch(e){}title.toggleAttribute('data-ts-open',o[item[1]]);};
+          title.addEventListener('click',flip);title.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();flip();}});}
+        var cnt=root.querySelectorAll('table.rgMasterTable > tbody > tr:is(.rgRow,.rgAltRow)').length;
+        set(title,'data-ts-count',cnt?String(cnt)+' banka':'');
+      }
       var rows=Array.from(root.querySelectorAll('table.rgMasterTable > tbody > tr:is(.rgRow,.rgAltRow)'));
       var rowsToShow=rows.map(function(r){
         return [r,Array.from(r.cells).filter(function(c){return !c.hidden&&c.style.display!=='none';})];
@@ -4949,6 +4968,8 @@ setInterval(jobMaterialDefaults,850);
       });
     });
   }
+  // Ekle'ye basınca yeni eklenen bankanın görünmesi için Yeni banka bölümü açık gelir.
+  document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#btn_banka_ekle')){var o={};try{o=JSON.parse(sessionStorage.getItem('ts-bk-open')||'{}');}catch(_){}o['new']=true;try{sessionStorage.setItem('ts-bk-open',JSON.stringify(o));}catch(_){}}},true);
   function boot(){
     var style=jobStyle();style.id='tdk-bank-cards-v551';style.textContent=css;document.head.appendChild(style);
     refresh();
