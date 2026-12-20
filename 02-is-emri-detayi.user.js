@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202333
+// @version      5.59.202612202347
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -168,26 +168,25 @@ function showJobLoading(doc,message,opts){
   if(part)host.dataset.part='1';
   const panel=host.attachShadow({mode:'open'});
   panel.innerHTML=`<style>
-    section{box-sizing:border-box;width:94vw;overflow-wrap:anywhere;font:650 clamp(20px,6vw,28px)/1.4 system-ui;text-align:center;padding:12px 0;color:${dark?'#e1f7ee':'#17382d'}}
-    strong{display:block;font-size:clamp(32px,10vw,46px);letter-spacing:1px;margin-bottom:14px}
-    progress{display:block;width:min(420px,84vw);height:20px;accent-color:#2e956f;margin:22px auto}
-    button{background:transparent;color:inherit;border:1px solid currentColor;border-radius:10px;padding:10px 16px;font:600 17px system-ui}
-    @media(max-width:768px){
-      section{font-size:17px}
-      strong{font-size:26px;margin-bottom:8px}
-      progress{width:min(260px,66vw);height:12px;margin:14px auto}
-    }
+    section{box-sizing:border-box;width:94vw;max-width:420px;overflow-wrap:anywhere;font:650 17px/1.4 system-ui;text-align:center;padding:12px 0;color:${dark?'#e1f7ee':'#17382d'}}
+    strong{display:block;font-size:26px;letter-spacing:1px;margin-bottom:8px}
+    progress{display:block;width:260px;max-width:70vw;height:10px;accent-color:#2e956f;margin:14px auto 6px}
+    b{display:block;font:700 14px system-ui;opacity:.8}
+    button{background:transparent;color:inherit;border:1px solid currentColor;border-radius:10px;padding:10px 16px;font:600 16px system-ui;margin-top:10px}
     ${part?'strong{display:none} section{font-size:16px} progress{width:min(200px,56vw);height:8px;margin:12px auto}':''}
     ${silent?'section{visibility:hidden}':''}
   </style><section><strong>TEKNOSER</strong><span role="status">${message||'İş emri açılıyor…'}</span>
-  <progress aria-label="İş emri yükleniyor"></progress><button hidden type="button">Sayfayı göster</button></section>`;
+  <progress max="100" value="0" aria-label="İş emri yükleniyor"></progress><b></b><button hidden type="button">Sayfayı göster</button></section>`;
   const button=panel.querySelector('button');
-  const slow=setTimeout(()=>{
-    panel.querySelector('span').textContent='Sunucudan yanıt bekleniyor…';
-    button.hidden=false;
-  },4500);
+  // Yüzde: açılış başlangıcından (liste penceresinde başlar, iş emri sayfasında devam eder) geçen süreye göre ilerler, %95'te bekler.
+  const win=doc.defaultView||window;let t0=Date.now();
+  try{const v=+win.sessionStorage.getItem('ts-open-t0');if(v&&Date.now()-v<30000)t0=v;else win.sessionStorage.setItem('ts-open-t0',String(t0));}catch(_){}
+  const bar=panel.querySelector('progress'),pct=panel.querySelector('b');
+  const tick=()=>{const p=Math.min(95,Math.round(95*(1-Math.exp(-(Date.now()-t0)/2500))));bar.value=p;pct.textContent='%'+p;};
+  tick();const iv=setInterval(tick,120);
+  const slow=setTimeout(()=>{button.hidden=false;},8000);
   function close(){
-    clearTimeout(slow);
+    clearTimeout(slow);clearInterval(iv);
     host.remove();
   }
   button.onclick=close;
@@ -603,10 +602,11 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
   ensureViewport();
   // Adım geçişi / Durum Detay seçimi sonrası tam yenilemede perde üst alanın altından başlar; Durum Detay'da yazı gösterilmez.
   let stepNav=null;try{const v=JSON.parse(sessionStorage.getItem('ts-step-nav')||'null');sessionStorage.removeItem('ts-step-nav');if(v&&Date.now()-v.t<15000)stepNav=v;}catch{}
-  const close0=stepNav?showJobLoading(document,'',{top:stepNav.top,silent:true}):showJobLoading(document);
+  // Durum Detay / İleri-Geri sonrası yenilemede boş perde yok (kullanıcı isteği): sayfa doğrudan görünür.
+  const close0=stepNav?()=>{}:showJobLoading(document);
   // Tam yenilemede perdenin üstündeki boşlukta sitenin eski başlığı/sekmeleri görünmesin: bizim üst bar gelene kadar aynı renkte kapak.
   let cap=null;
-  if(stepNav&&stepNav.top>0){try{
+  if(false&&stepNav&&stepNav.top>0){try{
     cap=document.createElement('div');cap.id='ts-job-cap';
     const pb=stepNav.pbg&&!/rgba\(0, 0, 0, 0\)|transparent/.test(stepNav.pbg)?stepNav.pbg:'#eef3f1',nb=Math.min(stepNav.nb||0,stepNav.top);
     cap.style.cssText='position:fixed!important;inset:0 0 auto 0!important;height:'+Math.round(stepNav.top)+'px!important;z-index:2147483646!important;pointer-events:none!important;display:block!important;visibility:visible!important;background:'+(nb&&stepNav.nbg?'linear-gradient('+stepNav.nbg+' 0 '+nb+'px,'+pb+' '+nb+'px)':pb)+'!important';
@@ -616,7 +616,7 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
   const close=()=>{dropCap();close0();};
   let ended=false, frame=0;
   function finish(){
-    ended=true;
+    ended=true;try{sessionStorage.removeItem('ts-open-t0');}catch(_){}
     clearTimeout(limit);
     cancelAnimationFrame(frame);
     window.removeEventListener('pagehide',finish);
@@ -629,7 +629,7 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
     ensureViewport();
     // Perde, düzen yerine oturana kadar kalır: sabit alan hazır + (mobilde) özet kartı çizildi + 150 ms DOM değişmedi.
     // Böylece kartların koyu/açık ara hâli ve düğmelerin yer değiştirmesi görünmez. Üst sınır 2,5 sn.
-    const deadline=performance.now()+(stepNav?1200:2500);let quietSince=performance.now(),laidAt=0;
+    const deadline=performance.now()+(stepNav?1200:1800);let quietSince=performance.now(),laidAt=0;
     const mo=new MutationObserver(muts=>{if(muts.some(m=>m.type==='childList'||m.type==='attributes'))quietSince=performance.now();});
     try{mo.observe(document.body||document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','open']});}catch(_){}
     const done=()=>{mo.disconnect();finish();};
@@ -643,7 +643,7 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
       if(cap&&root.hasAttribute('data-ts-dock')&&document.getElementById('tdk-topnav'))dropCap();
       const laid=root.hasAttribute('data-ts-dock')&&(!tsNeedSummary()||!!document.getElementById('tdk-job-summary-v535'));
       if(laid&&!laidAt)laidAt=performance.now();
-      if(laid&&(performance.now()-quietSince>=(stepNav?40:150)||(stepNav&&performance.now()-laidAt>=250))){requestAnimationFrame(done);return;}
+      if(laid&&(performance.now()-quietSince>=60||performance.now()-laidAt>=300)){requestAnimationFrame(done);return;}
       frame=requestAnimationFrame(paint);
     }
     frame=requestAnimationFrame(paint);

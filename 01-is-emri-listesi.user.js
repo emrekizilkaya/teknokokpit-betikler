@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202328
+// @version      5.59.202612202347
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -560,6 +560,7 @@ function takeLogin() {
 }
 // 01 ve 02 bağımsız yüklenir. Geçici pencere ve asıl sayfa aynı göstergeyi kullanır.
 function showJobLoading(doc){
+  try{(doc.defaultView||window).sessionStorage.setItem('ts-open-t0',String(Date.now()));}catch(_){}
   if(doc.location.href==='about:blank'&&doc.head&&!doc.querySelector('meta[name="viewport"]')){
     const meta=doc.createElement('meta');meta.name='viewport';meta.content='width=device-width, initial-scale=1';doc.head.append(meta);
   }
@@ -571,24 +572,23 @@ function showJobLoading(doc){
   host.style.cssText='position:fixed!important;inset:0!important;display:grid!important;place-items:center!important;visibility:visible!important;z-index:2147483647!important;overflow:auto!important;background:'+(dark?'#181f22':'#edf3f0')+'!important';
   const panel=host.attachShadow({mode:'open'});
   panel.innerHTML=`<style>
-    section{box-sizing:border-box;width:94vw;overflow-wrap:anywhere;font:650 clamp(20px,6vw,28px)/1.4 system-ui;text-align:center;padding:12px 0;color:${dark?'#e1f7ee':'#17382d'}}
-    strong{display:block;font-size:clamp(32px,10vw,46px);letter-spacing:1px;margin-bottom:14px}
-    progress{display:block;width:min(420px,84vw);height:20px;accent-color:#2e956f;margin:22px auto}
-    button{background:transparent;color:inherit;border:1px solid currentColor;border-radius:10px;padding:10px 16px;font:600 17px system-ui}
-    @media(max-width:768px){
-      section{font-size:17px}
-      strong{font-size:26px;margin-bottom:8px}
-      progress{width:min(260px,66vw);height:12px;margin:14px auto}
-    }
+    section{box-sizing:border-box;width:94vw;max-width:420px;overflow-wrap:anywhere;font:650 17px/1.4 system-ui;text-align:center;padding:12px 0;color:${dark?'#e1f7ee':'#17382d'}}
+    strong{display:block;font-size:26px;letter-spacing:1px;margin-bottom:8px}
+    progress{display:block;width:260px;max-width:70vw;height:10px;accent-color:#2e956f;margin:14px auto 6px}
+    b{display:block;font:700 14px system-ui;opacity:.8}
+    button{background:transparent;color:inherit;border:1px solid currentColor;border-radius:10px;padding:10px 16px;font:600 16px system-ui;margin-top:10px}
   </style><section><strong>TEKNOSER</strong><span role="status">İş emri açılıyor…</span>
-  <progress aria-label="İş emri yükleniyor"></progress><button hidden type="button">Sayfayı göster</button></section>`;
+  <progress max="100" value="0" aria-label="İş emri yükleniyor"></progress><b></b><button hidden type="button">Sayfayı göster</button></section>`;
   const button=panel.querySelector('button');
-  const slow=setTimeout(()=>{
-    panel.querySelector('span').textContent='Sunucudan yanıt bekleniyor…';
-    button.hidden=false;
-  },4500);
+  // Yüzde: açılış başlangıcından (liste penceresinde başlar, iş emri sayfasında devam eder) geçen süreye göre ilerler, %95'te bekler.
+  const win=doc.defaultView||window;let t0=Date.now();
+  try{const v=+win.sessionStorage.getItem('ts-open-t0');if(v&&Date.now()-v<30000)t0=v;else win.sessionStorage.setItem('ts-open-t0',String(t0));}catch(_){}
+  const bar=panel.querySelector('progress'),pct=panel.querySelector('b');
+  const tick=()=>{const p=Math.min(95,Math.round(95*(1-Math.exp(-(Date.now()-t0)/2500))));bar.value=p;pct.textContent='%'+p;};
+  tick();const iv=setInterval(tick,120);
+  const slow=setTimeout(()=>{button.hidden=false;},8000);
   function close(){
-    clearTimeout(slow);
+    clearTimeout(slow);clearInterval(iv);
     host.remove();
   }
   button.onclick=close;
