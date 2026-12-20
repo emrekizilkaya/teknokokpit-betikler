@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Stok Merkezi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612201422
+// @version      5.59.202612202231
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @description  Stok Merkezi için mobil görünüm.
