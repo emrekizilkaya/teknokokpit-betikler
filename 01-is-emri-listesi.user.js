@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612201254
+// @version      5.59.202612201406
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1485,7 +1485,8 @@ function openCardJob(no) {
       // Adres ve harita düğmeleri.
       P+'>.map-section{order:6;background:var(--c2-tile)!important;border:1px solid var(--c2-line)!important;border-radius:14px!important;padding:10px!important}',
       P+' .map-address{font:600 14px/1.45 system-ui!important;color:var(--c2-ink)!important;margin:0 0 8px!important}',
-      P+' .map-section .arow{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin:0!important}',
+      'html body #list#list#list .card:not(.cmp) .map-section .arow{display:none!important}',
+      P+' .map-section .addr,'+P+' .map-section>*:last-child{margin-bottom:0!important}',
       P+' .map-section .arow>a{height:48px!important;min-height:48px!important;border-radius:12px!important;font:700 14px system-ui!important}',
       // Numaralar: üç eşit kutu.
       P+'>.job-refs{order:7;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;padding:0!important;border:0!important}',
