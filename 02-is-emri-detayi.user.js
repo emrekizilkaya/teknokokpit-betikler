@@ -6300,6 +6300,10 @@ function bankEditor(){
   html body{background:#202724!important;padding-bottom:72px!important}
   html body #tdk-bank-title{margin:10px 6px 6px;padding:14px 16px;background:#173d32;color:#aff2ce;border:1px solid #366950;border-radius:14px;font:800 18px system-ui}
   html body #tdk-bank-title small{display:block;font:600 11px system-ui;color:#b1cebf;margin-top:5px}
+  html body #tdk-bank-title.tdk-dev{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:10px;padding:10px 14px}
+  html body #tdk-bank-title.tdk-dev[hidden]{display:none!important}
+  html body #tdk-bank-title.tdk-dev small{margin:0 0 3px}
+  html body #tdk-bank-title.tdk-dev b{display:block;font:700 15px/1.25 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
   html body form :is(.controls-panel,.controls-items-panel,fieldset,[data-tdk-btbl],.rgMasterTable){max-width:100%!important;min-width:0!important;box-sizing:border-box!important;float:none!important;width:100%!important;height:auto!important;background:#29332f!important;border:1px solid #41574d!important;border-radius:12px!important;box-shadow:none!important}
   html body form :is(.controls-panel,fieldset){padding:9px!important;margin:5px 0!important}
   html body form :is(label,legend,.riLabel){color:#b2e1cb!important;font:700 12px system-ui!important}
@@ -6350,9 +6354,13 @@ function bankEditor(){
   function draw(){
     var top=document.getElementById('tdk-topnav');
     if(!document.getElementById('tdk-bank-title')){
-      var title=document.createElement('div');title.id='tdk-bank-title';
-      title.textContent=new URLSearchParams(location.search).get('opentype')==='new'?'Banka ekle':'Banka bilgileri';
-      var desc=document.createElement('small');desc.textContent='İş emri  /  Terminal bilgileri';title.append(desc);
+      // "Banka ekle" başlığı yerine: iş emri penceresindeki cihazın seri no ve modeli (okunamazsa kutu gizli kalır).
+      var title=document.createElement('div');title.id='tdk-bank-title';title.className='tdk-dev';
+      var dev={ser:'',model:''};
+      try{var w=window.opener&&!window.opener.closed?window.opener:null;var c=w&&w.document.getElementById('tdk-cihaz');
+        var p=String(c&&c.getAttribute('data-raw')||'').split('/').map(function(x){return x.trim();});dev={model:p[0]||'',ser:p[1]||''};}catch(e){}
+      [['Seri no',dev.ser],['Model',dev.model]].forEach(function(x){if(!x[1])return;var b=document.createElement('div');var l=document.createElement('small');l.textContent=x[0];var v=document.createElement('b');v.textContent=x[1];b.append(l,v);title.append(b);});
+      if(!title.children.length)title.hidden=true;
       if(top)top.after(title);else document.body.prepend(title);
     }
     document.querySelectorAll('form button,form input[type=submit],form input[type=button]').forEach(function(b){
