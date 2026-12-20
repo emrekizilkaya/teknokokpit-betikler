@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612201050
+// @version      5.59.202612201052
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -574,13 +574,23 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
       if(!ddClose||ddPending)return;
       const now=performance.now(),narrow=matchMedia('(max-width: 768px)').matches;
       const laid=!document.documentElement.hasAttribute('data-tdk-loading')&&(!narrow||!document.getElementById('pwDurumDetay')||!!document.getElementById('tdk-job-summary-v535'));
+      // Bir uyarı/onay penceresi açıldıysa (ör. banka adımı kontrolü) perde hemen kalkar; pencere örtülmez.
+      if(document.querySelector('dialog[open],[role=alertdialog],.tdk-uyari,.swal2-popup,.sweet-alert[style*="block"],.rwWindowContent')){ddOff();return;}
       if((laid&&now-quiet>=150)||now-t0>3000){requestAnimationFrame(ddOff);return;}
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
   };
   // Seçim postback başlatmazsa (istek yok, sayfa gitmiyor) perde 700 ms sonra düzen oturunca kalkar.
-  document.addEventListener('change',e=>{if(e.target&&e.target.id==='ddlDurumDetay_pwDurumDetay'){const t=Date.now();ddOn();setTimeout(()=>{if(ddClose&&!ddLeaving&&ddBegun<t)ddSettle();},700);}},true);
+  const ddStart=()=>{const t=Date.now();ddOn();setTimeout(()=>{if(ddClose&&!ddLeaving&&ddBegun<t)ddSettle();},700);};
+  document.addEventListener('change',e=>{if(e.target&&e.target.id==='ddlDurumDetay_pwDurumDetay')ddStart();},true);
+  // İleri / Geri (betiğin ve sitenin düğmeleri): adım değişimi de aynı perdeyle gizlenir. Pasif düğmede perde açılmaz.
+  const NAV='#tdk-ileri,#tdk-geri,#pw_gonext,#pw_goback,.Navigations :is(a,button,input[type=submit],input[type=button])';
+  document.addEventListener('click',e=>{
+    if(!e.isTrusted)return;const b=e.target&&e.target.closest&&e.target.closest(NAV);
+    if(!b||b.disabled||b.getAttribute('aria-disabled')==='true'||b.classList.contains('aspNetDisabled'))return;
+    ddStart();
+  },true);
   window.addEventListener('beforeunload',()=>{ddLeaving=true;});
   window.addEventListener('pageshow',()=>{ddLeaving=false;});
   window.addEventListener('pagehide',()=>{clearTimeout(ddTimer);});
@@ -588,7 +598,7 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
   const hookPrm=()=>{
     if(prmHooked)return;let prm=null;try{prm=window.Sys&&Sys.WebForms&&Sys.WebForms.PageRequestManager&&Sys.WebForms.PageRequestManager.getInstance();}catch(_){}
     if(!prm||typeof prm.add_endRequest!=='function')return;prmHooked=true;
-    prm.add_beginRequest((_,a)=>{let el=null;try{el=a.get_postBackElement();}catch(_){}if(el&&(el.id==='ddlDurumDetay_pwDurumDetay'||el.closest&&el.closest('#ddlDurumDetay_pwDurumDetay'))){ddBegun=Date.now();ddOn();}else if(ddClose)ddBegun=Date.now();});
+    prm.add_beginRequest((_,a)=>{let el=null;try{el=a.get_postBackElement();}catch(_){}if(el&&(el.id==='ddlDurumDetay_pwDurumDetay'||el.closest&&el.closest('#ddlDurumDetay_pwDurumDetay,'+NAV))){ddBegun=Date.now();ddOn();}else if(ddClose)ddBegun=Date.now();});
     prm.add_endRequest(()=>{if(ddClose)setTimeout(ddSettle,0);});
   };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hookPrm,{once:true});else hookPrm();
