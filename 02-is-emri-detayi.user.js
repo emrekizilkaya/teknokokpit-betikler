@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202347
+// @version      5.59.202612202356
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -2179,7 +2179,7 @@ function attachClosePrint(manager) {
     var chip=hdr?Array.from(hdr.children).find(function(e){return e.style&&e.style.getPropertyValue('--bk');}):null;
     var bank=bankOf([chip&&chip.textContent,String(dev.model||'').split(/[_ -]/).pop()].concat(hraw.split(/\s\/\s|[_ -]/)));
     var type=devType(dev.model,dev.con);
-    var d=dialog((bank?bank[1]:'Banka')+(dev.model?' · '+dev.model:''));
+    var d=dialog(bank?bank[1]:'Banka');
     add(d,'Üye işyeri',no(['inputUyeIsYeriNo','input_uyeisyeri_no']));add(d,'Terminal',no(['inputTerminalNo','inputTerminalNumarasi','input_terminalno','inputTerminal'])||pinVal('terminal'));
     ips(d,bank,type);
     if(bank&&!bank[2].t&&!type){var n=document.createElement('div');n.className='note';n.textContent='Cihaz tipi bulunamadı; mobil ve sabit birlikte gösterildi.';d.append(n);}
@@ -2192,7 +2192,7 @@ function attachClosePrint(manager) {
   }
   function card(code,name,uno,trm){
     var dev=openerDev(),bank=bankOf([code,name]),type=devType(dev.model,dev.con);
-    var d=dialog((bank?bank[1]:name||code||'Banka')+(dev.model?' · '+dev.model:''));
+    var d=dialog(bank?bank[1]:name||code||'Banka');
     add(d,'Üye işyeri',uno);add(d,'Terminal',trm);ips(d,bank,type);
     if(bank&&!bank[2].t&&!type){var n=document.createElement('div');n.className='note';n.textContent='Cihaz tipi bulunamadı; mobil ve sabit birlikte gösterildi.';d.append(n);}
     show(d);
@@ -6542,6 +6542,25 @@ html body #tdk-sla#tdk-sla#tdk-sla .sla .slar small{font:700 11px system-ui!impo
     requestAnimationFrame(function(){queued=false;inspectDialogs();successButton();});
   }).observe(document.body,{childList:true,subtree:true});
 }
+function tsBankToks(doc,no){
+  var parts=[],own=String(no||'').replace(/^0+/,'');
+  doc.querySelectorAll('td,span,label,div').forEach(function(e){if(!e.children.length)parts.push(e.textContent)});
+  doc.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=image]),textarea').forEach(function(e){parts.push(e.value||e.getAttribute('value')||'')});
+  doc.querySelectorAll('select').forEach(function(e){var o=e.options[e.selectedIndex]||e.querySelector('option[selected]');if(o)parts.push(o.text)});
+  var seen={},out=[];
+  (parts.join(' ').match(/[A-Za-z0-9]{5,}/g)||[]).forEach(function(t){if(!/\d/.test(t)||t.length>20||seen[t]||t.replace(/^0+/,'')===own)return;seen[t]=1;out.push(t)});
+  return out.slice(0,40).join(' ');
+}
+// Bankalar sayfası açıldığında terminal/üye no'larını listenin aramasına kaydet (01 ile ortak anahtar).
+function tsBankRecord(){
+  try{
+    var bn='';new URLSearchParams(location.search).forEach(function(v,k){if(k.toLowerCase()==='bildirimno')bn=v});
+    var no=String(bn).replace(/^0+/,'');if(!no)return;
+    var v=tsBankToks(document,no);if(!v)return;
+    var idx=JSON.parse(localStorage.getItem('ts-bank-idx')||'{}')||{};idx[no]={t:Date.now(),v:v};localStorage.setItem('ts-bank-idx',JSON.stringify(idx));
+  }catch(_){}
+}
+if(/posbankalar\.aspx$/i.test(location.pathname)){var tsBkRec=function(){setTimeout(tsBankRecord,900)};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tsBkRec,{once:true});else tsBkRec();}
 function bankEditor(){
   var style=jobStyle();
   style.textContent=`@media screen{
