@@ -2152,6 +2152,13 @@ function attachClosePrint(manager) {
   }
   function no(ids){for(var i=0;i<ids.length;i++){var e=document.querySelector('[id$="'+ids[i]+'"]');var v=e&&String(e.value==null?e.textContent:e.value).trim();if(v)return v;}return '';}
   // İş emri cihaz kartındaki IP düğmesi.
+  // Alan bulunamazsa üstteki Üye/Terminal düğmesinden ya da id'sinde "terminal" geçen alandan okunur.
+  function pinVal(kind){
+    var b=document.querySelector('[data-tdk-pin-type="'+kind+'"]');
+    if(b){var v=b.getAttribute('data-c')||b.dataset.value||'';if(!v){var c=b.cloneNode(true);c.querySelectorAll('span').forEach(function(x){x.remove();});v=c.textContent;}v=String(v).replace(/\s+/g,'').trim();if(v)return v;}
+    var f=Array.from(document.querySelectorAll('input[id*="terminal" i],span[id*="terminal" i]')).find(function(e){var v=String(e.value==null?e.textContent:e.value).trim();return v&&/^[A-Z0-9]{4,}$/i.test(v);});
+    return f?String(f.value==null?f.textContent:f.value).trim():'';
+  }
   function job(dev){
     var hdr=document.getElementById('tdk-hdr')||document.querySelector('[data-tdk-hdr="1"]');
     var hraw=String(hdr&&(hdr.getAttribute('data-raw')||hdr.textContent)||'');
@@ -2159,7 +2166,7 @@ function attachClosePrint(manager) {
     var bank=bankOf([chip&&chip.textContent,String(dev.model||'').split(/[_ -]/).pop()].concat(hraw.split(/\s\/\s|[_ -]/)));
     var type=devType(dev.model,dev.con);
     var d=dialog((bank?bank[1]:'Banka')+(dev.model?' · '+dev.model:''));
-    add(d,'Üye işyeri',no(['inputUyeIsYeriNo','input_uyeisyeri_no']));add(d,'Terminal',no(['inputTerminalNo','inputTerminalNumarasi','input_terminalno','inputTerminal']));
+    add(d,'Üye işyeri',no(['inputUyeIsYeriNo','input_uyeisyeri_no']));add(d,'Terminal',no(['inputTerminalNo','inputTerminalNumarasi','input_terminalno','inputTerminal'])||pinVal('terminal'));
     ips(d,bank,type);
     if(bank&&!bank[2].t&&!type){var n=document.createElement('div');n.className='note';n.textContent='Cihaz tipi bulunamadı; mobil ve sabit birlikte gösterildi.';d.append(n);}
     show(d);
