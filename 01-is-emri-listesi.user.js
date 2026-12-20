@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612191850
+// @version      5.59.202612200848
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1880,7 +1880,8 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
     try{const hint=JSON.parse(sessionStorage.getItem('ts-job-hint'));if(hint&&Date.now()-hint.at<30000)assignmentFloor=hint.count;}catch{}
     let waiting=null,stable=null,failed=false,lastError='',valid=false,started=Date.now(),tries=0;
     try{const prev=JSON.parse(sessionStorage.getItem(planKey)||'null');if(prev&&started-prev.last<30000)tries=Number(prev.attempts)||0;}catch{}
-    const record=d=>d&&d.rows.length?[d.head,...d.rows].map(r=>r.join('\t')).join('\n'):'';
+    // Ekrana verilen metinle aynı olmalı (Ortak POS sütunu dahil); yoksa liste her kontrolde yeniden çizilir ve titrer.
+    const record=d=>{if(!d||!d.rows.length)return '';const op=d.ortak&&d.ortak.some(Boolean);return [d.head.join('\t')+(op?'\tOrtak POS':'')].concat(d.rows.map((r,i)=>r.join('\t')+(op?'\t'+(d.ortak[i]?'Evet':''):''))).join('\n');};
     const manager=()=>window.Sys?.WebForms?.PageRequestManager?.getInstance?.();
     const allLabel=v=>/^(tum kayitlar|tum isler)$/.test(nf(v));
     const retryWait=[2500,4500,8000,12000];
