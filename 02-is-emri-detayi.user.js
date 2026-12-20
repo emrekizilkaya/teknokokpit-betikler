@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202315
+// @version      5.59.202612202327
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -2113,7 +2113,7 @@ function attachClosePrint(manager) {
       '#tdk-ip-dlg .r b{font:800 15px ui-monospace,monospace;cursor:copy;overflow-wrap:anywhere;text-align:right}#tdk-ip-dlg .ip b{color:#ffb4ab}'+
       '#tdk-ip-dlg .note{font-size:12px;opacity:.75;margin-top:6px}#tdk-ip-dlg button.x{margin-top:10px;width:100%;min-height:44px;border:0;border-radius:11px;background:#98e4c5;color:#112b24;font:800 14px system-ui}'+
       'html[data-ts-theme=light] #tdk-ip-dlg{background:#f7fffb;color:#17332b;border-color:#9fcdb6;box-shadow:0 10px 32px #1a3a2a33}html[data-ts-theme=light] #tdk-ip-dlg::backdrop{background:rgba(20,40,30,.45)}'+
-      'html[data-ts-theme=light] #tdk-ip-dlg h3{color:#2f7d61}html[data-ts-theme=light] #tdk-ip-dlg .r{border-color:#d3e2dc}html[data-ts-theme=light] #tdk-ip-dlg .ip b{color:#b3261e}html[data-ts-theme=light] #tdk-ip-dlg button.x{background:#2f8f6a;color:#fff}';
+      '#tdk-ip-dlg .dv{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:-2px 0 8px;padding:6px 9px;border-radius:9px;background:#ffffff12;font:700 12px/1.3 ui-monospace,Consolas,monospace}#tdk-ip-dlg .dv span{opacity:.75;overflow-wrap:anywhere;text-align:right}#tdk-ip-dlg .dv b i{font-style:normal;color:#ff7a45}html[data-ts-theme=light] #tdk-ip-dlg .dv{background:#0b62490f}html[data-ts-theme=light] #tdk-ip-dlg .dv b i{color:#c2410c}html[data-ts-theme=light] #tdk-ip-dlg h3{color:#2f7d61}html[data-ts-theme=light] #tdk-ip-dlg .r{border-color:#d3e2dc}html[data-ts-theme=light] #tdk-ip-dlg .ip b{color:#b3261e}html[data-ts-theme=light] #tdk-ip-dlg button.x{background:#2f8f6a;color:#fff}';
     st.textContent+='#tdk-ip-dlg h4{margin:12px 0 2px;font:800 14px system-ui;color:#c9f5e4;border-left:4px solid var(--bk,#5fae8e);padding-left:7px}#tdk-ip-dlg h4 small{font-weight:600;opacity:.7;margin-left:6px}'+
       '#tdk-ip-dlg{max-height:86vh;overflow:auto}html[data-ts-theme=light] #tdk-ip-dlg h4{color:#17332b}'+
       'button.tdk-ip-bank{min-width:48px;min-height:40px;padding:0 10px;border:1px solid #4c8f78;border-radius:10px;background:#1f5d4c;color:#c9f5e4;font:800 14px system-ui;cursor:pointer;-webkit-user-select:none;user-select:none}'+
@@ -2129,7 +2129,12 @@ function attachClosePrint(manager) {
   }
   function dialog(title){
     var old=document.getElementById('tdk-ip-dlg');if(old)old.remove();css();
-    var d=document.createElement('dialog');d.id='tdk-ip-dlg';var h=document.createElement('h3');h.textContent=title;d.append(h);return d;
+    var d=document.createElement('dialog');d.id='tdk-ip-dlg';var h=document.createElement('h3');h.textContent=title;d.append(h);
+    // Üstte küçük seri no (son 3 hane renkli) ve model.
+    var raw='';try{var c=document.getElementById('tdk-cihaz');raw=c&&c.dataset.raw||'';if(!raw&&window.opener&&window.opener.location.origin===location.origin){var oc=window.opener.document.getElementById('tdk-cihaz');raw=oc&&oc.dataset.raw||'';}}catch(e){}
+    var pp=String(raw).split('/').map(function(x){return x.trim();}),md=pp[0]||'',sn=pp[1]||'';
+    if(sn||md){var v=document.createElement('div');v.className='dv';var b=document.createElement('b');if(sn){b.append('SN '+sn.slice(0,-3));var i=document.createElement('i');i.textContent=sn.slice(-3);b.append(i);}var m=document.createElement('span');m.textContent=md;v.append(b,m);d.append(v);}
+    return d;
   }
   function one(d,label,val,cls){var r=document.createElement('div');r.className='r'+(cls?' '+cls:'');var sm=document.createElement('small');sm.textContent=label;var bb=document.createElement('b');bb.textContent=val||'—';bb.title='Kopyalamak için dokun';
     bb.addEventListener('click',function(){if(!val)return;try{navigator.clipboard.writeText(val).then(function(){bb.textContent='Kopyalandı ✓';setTimeout(function(){bb.textContent=val;},1200);});}catch(e){}});r.append(sm,bb);d.append(r);}

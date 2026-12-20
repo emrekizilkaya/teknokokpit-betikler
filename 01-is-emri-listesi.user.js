@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202325
+// @version      5.59.202612202327
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -346,7 +346,7 @@ function tsIpButtons(doc){
     '#tk-ip-dlg .note{font-size:12px;opacity:.7;margin-top:6px}#tk-ip-dlg button.x{margin-top:10px;width:100%;min-height:42px;border:0;border-radius:11px;background:#98e4c5;color:#112b24;font:800 14px system-ui}'+
     'html[data-ts-theme=light] #tk-ip-dlg{background:#f7fffb;color:#17332b;border-color:#9fcdb6;box-shadow:0 10px 32px #1a3a2a33}html[data-ts-theme=light] #tk-ip-dlg::backdrop{background:rgba(20,40,30,.45)}'+
     'html[data-ts-theme=light] #tk-ip-dlg h3{color:#2f7d61}html[data-ts-theme=light] #tk-ip-dlg .r{border-color:#d3e2dc}html[data-ts-theme=light] #tk-ip-dlg .ip b{color:#b3261e}'+
-    'html[data-ts-theme=light] #tk-ip-dlg input{background:#fff;border-color:#9fcdb6}html[data-ts-theme=light] #tk-ip-dlg button.x{background:#2f8f6a;color:#fff}';
+    '#tk-ip-dlg .dv{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:-2px 0 8px;padding:6px 9px;border-radius:9px;background:#ffffff12;font:700 12px/1.3 ui-monospace,Consolas,monospace}#tk-ip-dlg .dv span{opacity:.75;overflow-wrap:anywhere;text-align:right}#tk-ip-dlg .dv b i{font-style:normal;color:#ff7a45}html[data-ts-theme=light] #tk-ip-dlg .dv{background:#0b62490f}html[data-ts-theme=light] #tk-ip-dlg .dv b i{color:#c2410c}html[data-ts-theme=light] #tk-ip-dlg input{background:#fff;border-color:#9fcdb6}html[data-ts-theme=light] #tk-ip-dlg button.x{background:#2f8f6a;color:#fff}';
   doc.head.appendChild(st);
   const fold=s=>String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]/g,'');
   const order=card=>{const k=card.getAttribute('data-k'),all=Object.values(win.tkJobs?.()||{});return all.find(o=>o.no===k)||all.find(o=>{try{return win.tkKey(o)===k}catch{return false}});};
@@ -362,6 +362,7 @@ function tsIpButtons(doc){
     const add=(label,value,cls)=>{const m=cls==='ip'&&String(value||'').trim().match(/^([\d.]+):(\d+)$/);if(!m)return addOne(label,value,cls);const base=label.replace(/\s*IP:Port$/,'');addOne((base?base+' ':'')+'IP',m[1],cls);addOne('Port',m[2],cls);};
     const bank=bankOf(o),type=devType(o),brand=brandOf(o);
     const h=doc.createElement('h3');h.textContent=(bank?bank[1]:(o.mus||'Banka'))+' · '+[o.mk,o.md].filter(Boolean).join(' ');d.append(h);
+    {const sn=String(o.sn||o.rs||'').trim(),md=o.mc||[o.mk,o.md].filter(Boolean).join(' ');if(sn||md){const v=doc.createElement('div');v.className='dv';const b=doc.createElement('b');if(sn){b.append('SN '+sn.slice(0,-3));const i=doc.createElement('i');i.textContent=sn.slice(-3);b.append(i);}const m=doc.createElement('span');m.textContent=md||'';v.append(b,m);d.append(v);}}
     add('Üye işyeri',o.uno);add('Terminal',o.trm);
     if(!bank){const n=doc.createElement('div');n.className='note';n.textContent='Bu banka için IP bilgisi yok.';d.append(n);}
     else if(bank[2].t)bank[2].t.forEach(([op,ip])=>add(op,ip,'ip'));
