@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612200919
+// @version      5.59.202612200924
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -787,6 +787,8 @@ if(!tsTransferOff()&&preferredModeOn()&&/^\/TEKNODESK\/SAPCONTENT\/Forms\/(?:Sto
   document.addEventListener('DOMContentLoaded',()=>{if(!document.querySelector('#tdk-stock,#tk-ops'))setTimeout(release,1500)},{once:true});
 }
 // Kullanıcının açık çıkış tercihi giriş sayfasındaki otomatik denemeden önce okunur.
+// Otomatik giriş anahtarı (localStorage 'ts-auto-login'): giriş/çıkış ve yenilemede değişmez; varsayılan açık.
+function tsAutoLoginOn(){try{return localStorage.getItem('ts-auto-login')!=='0';}catch{return true;}}
 function signedOut(){
   try{if(localStorage.getItem('ts-signed-out'))return true;}catch{}
   try{return Date.now()-Number(sessionStorage.getItem('tdkLogout'))<120000;}catch{return false;}
@@ -888,7 +890,8 @@ ${P} #ts-login-brand{display:flex;align-items:center;gap:12px;margin:0 0 18px}
 ${P} #ts-login-brand i{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:linear-gradient(145deg,var(--lg-acc),var(--lg-acc2));color:var(--lg-on);font:900 24px/1 system-ui;font-style:normal;box-shadow:0 6px 16px var(--lg-ring)}
 ${P} #ts-login-brand b{display:block;font:850 21px/1.1 system-ui;letter-spacing:2px;color:var(--lg-ink)}
 ${P} #ts-login-brand small{display:block;margin-top:4px;font:600 13px/1.3 system-ui;color:var(--lg-mut)}
-${P} #tblLogin tr:first-child td>div:not(#ts-login-brand){max-width:none!important;min-width:0!important;margin:0 0 18px!important;padding:10px 12px 10px 38px!important;position:relative;border-radius:12px!important;background:var(--lg-note)!important;border:1px solid var(--lg-noteline)!important;color:var(--lg-noteink)!important;font:600 12.5px/1.45 system-ui!important}
+${P} #tblLogin tr:first-child td>div:not(#ts-login-brand){display:none!important}
+${P} #tblLogin tr:first-child td>div.ts-keep-note{max-width:none!important;min-width:0!important;margin:0 0 18px!important;padding:10px 12px 10px 38px!important;position:relative;border-radius:12px!important;background:var(--lg-note)!important;border:1px solid var(--lg-noteline)!important;color:var(--lg-noteink)!important;font:600 12.5px/1.45 system-ui!important}
 ${P} #tblLogin tr:first-child td>div:not(#ts-login-brand)::before{content:"i";position:absolute;left:12px;top:10px;display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--lg-noteline);color:var(--lg-note);font:900 11px/1 Georgia,serif}
 ${P} #tblLogin .form-group{position:relative!important;margin:0 0 14px!important;text-align:left!important}
 ${P} #tblLogin .form-group:not(:has(input)){display:none!important}
@@ -914,6 +917,15 @@ ${P} #tblLogin tr:last-child td>div:last-child{margin-top:18px!important;padding
 ${P} #tblLogin tr:last-child td>div:last-child p{margin:0!important;height:auto!important}
 ${P} #tblLogin tr:last-child td>div:last-child p:not(:has(span)){display:none!important}
 ${P} #tblLogin tr:last-child td>div:last-child a{display:none!important}
+${P} #ts-login-auto{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;margin:12px 0 0;padding:6px 4px 6px 2px;border:0;background:transparent;color:var(--lg-ink);font:700 15px system-ui;text-align:left;cursor:pointer}
+${P} #ts-login-auto small{display:block;margin-top:2px;color:var(--lg-mut);font:600 12px/1.3 system-ui}
+${P} #ts-login-auto i{flex:none;position:relative;width:50px;height:30px;border-radius:999px;background:var(--lg-fline);transition:background .15s}
+${P} #ts-login-auto i::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+${P} #ts-login-auto[aria-checked=true] i{background:var(--lg-acc)}
+${P} #ts-login-auto[aria-checked=true] i::after{transform:translateX(20px)}
+${P}[data-ts-theme=dark] #ts-login-auto[aria-checked=true] i::after{background:#112b24}
+${P} #ts-login-auto:focus-visible{outline:3px solid var(--lg-ring);outline-offset:2px;border-radius:12px}
+@media (prefers-reduced-motion:reduce){${P} #ts-login-auto i,${P} #ts-login-auto i::after{transition:none}}
 ${P} #Label6{color:var(--lg-mut)!important;font:600 12px/1.4 system-ui!important}
 }`;
   (document.head||root).append(css);
@@ -941,7 +953,16 @@ ${P} #Label6{color:var(--lg-mut)!important;font:600 12px/1.4 system-ui!important
     p.addEventListener('keyup',capsCheck);p.addEventListener('keydown',capsCheck);p.addEventListener('blur',()=>caps.removeAttribute('data-on'));
     const hide=()=>{if(p.type!=='password'){p.type='password';eye.setAttribute('aria-pressed','false');eye.setAttribute('aria-label','Şifreyi göster');}};
     (p.form||document).addEventListener('submit',hide,true);
-    document.getElementById('btnOk')?.addEventListener('click',hide,true);
+    const ok=document.getElementById('btnOk');ok?.addEventListener('click',hide,true);
+    // Otomatik giriş anahtarı: tarayıcı kayıtlı kullanıcı adı/şifreyi doldurunca doğrudan giriş yapar.
+    if(ok&&!document.getElementById('ts-login-auto')){
+      const sw=document.createElement('button');sw.type='button';sw.id='ts-login-auto';sw.setAttribute('role','switch');
+      sw.innerHTML='<span>Otomatik giriş<small>Kayıtlı bilgiler dolunca doğrudan girer</small></span><i aria-hidden="true"></i>';
+      const paint=()=>sw.setAttribute('aria-checked',String(tsAutoLoginOn()));paint();
+      sw.addEventListener('click',()=>{try{localStorage.setItem('ts-auto-login',tsAutoLoginOn()?'0':'1');}catch(_){}paint();});
+      window.addEventListener('storage',e=>{if(e.key==='ts-auto-login')paint();});
+      ok.parentNode.after(sw);
+    }
   };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build,{once:true});else build();
 }
@@ -1110,8 +1131,8 @@ function startEntryLogin(signal) {
     finally { if(!wasRequired)el.required=false; }
   }
   function trySavedLogin() {
-    if (signedOut() || signal.aborted || (!loginPage && !modeOn())) { stopLoginPoll(); return; }
-    if (document.visibilityState === 'hidden' || manuallyEditing) return;
+    if (signal.aborted || (!loginPage && !modeOn()) || (signedOut() && !(loginPage && tsAutoLoginOn()))) { stopLoginPoll(); return; }
+    if (document.visibilityState === 'hidden' || manuallyEditing || !tsAutoLoginOn()) return;
     var u=loginField('txtUsername'), p=loginField('txtPassword'), b=loginButton(), form=b&&b.form;
     if (!u || !p || p.type!=='password' || !form || u.form!==form || p.form!==form ||
         u.disabled || p.disabled || !nativeUsable(b) ||
