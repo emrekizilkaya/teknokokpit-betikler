@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202236
+// @version      5.59.202612202239
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -4912,6 +4912,15 @@ setInterval(jobMaterialDefaults,850);
     if(!bk){row.removeAttribute('data-tdk-bk');return;}
     set(row,'data-tdk-bk',code);set(cell,'data-tdk-bk-name',bk[0]);
     if(row.style.getPropertyValue('--bk')!==bk[1])row.style.setProperty('--bk',bk[1]);
+    // Renk satırın kendi stiline yazılır: sayfadaki diğer kurallar bastıramasın.
+    var light=document.documentElement.dataset.tsTheme==='light';
+    var bg='color-mix(in srgb,'+bk[1]+' '+(light?'10%,#ffffff':'16%,#232a2e')+')';
+    if(row.dataset.tsBkApplied!==bg||row.style.getPropertyPriority('background')!=='important'){
+      row.dataset.tsBkApplied=bg;
+      row.style.setProperty('background',bg,'important');
+      row.style.setProperty('border-left','6px solid '+bk[1],'important');
+      Array.from(row.cells).forEach(function(td){td.style.setProperty('background','transparent','important');});
+    }
   }
   function set(el,k,v){if(el.getAttribute(k)!==v)el.setAttribute(k,v);}
   function refresh(){
@@ -5623,6 +5632,26 @@ onLayout(()=>{
     const open=pane.hasAttribute('data-ts-ek-open'),t=open?'Diğer malzemeleri gizle ‹':'Diğer malzemeler ('+n+') ›';
     if(b.textContent!==t)b.textContent=t;b.setAttribute('aria-expanded',String(open));
   }
+});
+// İşlem bilgileri: "Müdahale edilen banka" boşsa iş emrinin bankası kendiliğinden seçilir (elle seçim korunur).
+const tsBankTokens=[['ziraatkatilim','ziraatkatilim'],['vakifkatilim','vakifkatilim'],['emlakkatilim','emlakkatilim'],['kuveyt','kuveyt'],['albaraka','albaraka'],['turkiyefinans','turkiyefinans'],['garanti','garanti'],['deniz','deniz'],['ziraat','ziraat'],['isbank','is(bank|bankasi)'],['yapikredi','(yapikredi|ykb)'],['ykb','(yapikredi|ykb)'],['akbank','akbank'],['vakif','vakif'],['halk','halk'],['qnb','(qnb|finans)'],['finans','(qnb|finans)'],['teb','teb'],['ing','^ing'],['hsbc','hsbc'],['seker','seker'],['fiba','fiba'],['odea','odea']];
+const tsBankCodes={gar:'garanti',den:'deniz',zrt:'ziraat',zkb:'ziraatkatilim',isb:'isbank',ykb:'yapikredi',yk:'yapikredi',akb:'akbank',vak:'vakif',vkf:'vakif',hlk:'halk',halk:'halk',fns:'finans',qnb:'qnb',teb:'teb',kvt:'kuveyt',kuv:'kuveyt',alb:'albaraka',sek:'seker',fib:'fiba',ode:'odea',vkt:'vakifkatilim',emk:'emlakkatilim',tfk:'turkiyefinans'};
+document.addEventListener('change',e=>{if(e.isTrusted&&e.target?.id?.endsWith?.('ddl_mudahale_edilen_banka'))e.target.dataset.tsBankUser='1';},true);
+onLayout(()=>{
+  const sel=document.querySelector('#pwGenel select[id$="ddl_mudahale_edilen_banka"]');
+  if(!sel||sel.dataset.tsBankUser||sel.dataset.tsBankAuto||!sel.getClientRects().length||sel.matches(':disabled,[readonly],[aria-disabled=true]'))return;
+  const cur=faultKey(sel.selectedOptions[0]?.text);
+  if(sel.value&&cur&&!/^(seciniz|seciminiz|secim)/.test(cur))return;
+  const hdr=document.getElementById('tdk-hdr');
+  const code=String(hdr?.getAttribute('data-raw')||'').split(/\s\/\s/)[0];
+  let k=faultKey(code);k=tsBankCodes[k]||faultKey(hdr?.querySelector('span')?.textContent)||k;
+  if(tsBankCodes[k])k=tsBankCodes[k];
+  const tok=tsBankTokens.find(t=>k.includes(t[0]));if(!tok)return;
+  const re=new RegExp(tok[1]),kat=/katilim/.test(tok[0]);
+  const hits=[...sel.options].filter(o=>{const t=faultKey(o.text);return o.value&&!o.disabled&&re.test(t)&&(kat||!/katilim/.test(t));});
+  if(hits.length!==1)return;
+  sel.dataset.tsBankAuto='1';sel.selectedIndex=hits[0].index;
+  sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));
 });
 function statusPicker(){
   choicePicker(document.querySelector('#pwDurumDetay select#ddlDurumDetay_pwDurumDetay'),'tdk-status-button','Durum Detay');
