@@ -1526,7 +1526,10 @@ function openCardJob(no) {
       P+' .map-section .addr,'+P+' .map-section>*:last-child{margin-bottom:0!important}',
       P+' .map-section .arow>a{height:48px!important;min-height:48px!important;border-radius:12px!important;font:700 14px system-ui!important}',
       // Numaralar: üç eşit kutu.
-      P+'>.job-refs{order:7;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;padding:0!important;border:0!important}',
+      // Numaralar içeriğe göre genişler: uzun üye no geniş, kısa iş emri dar; sığmazsa alt satıra geçer.
+      P+'>.job-refs{order:7;display:flex!important;flex-wrap:wrap!important;gap:6px!important;padding:0!important;border:0!important}',
+      P+' .job-refs>*{flex:1 1 auto!important;width:auto!important;min-width:0!important;max-width:none!important;margin:0!important}',
+      P+' .job-refs>* :is(b,strong,span,div){white-space:nowrap!important}',
       P+' .job-refs>*{background:var(--c2-tile)!important;border:1px solid var(--c2-line)!important;border-radius:11px!important;padding:8px 9px!important;min-height:50px!important;color:var(--c2-ink)!important}',
       P+' .job-refs small{color:var(--c2-mut)!important}',
       P+'>.dev{order:8;background:var(--c2-tile)!important;border:1px solid var(--c2-line)!important;border-radius:11px!important;padding:8px 10px!important}',
