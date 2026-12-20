@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202258
+// @version      5.59.202612202259
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -6478,6 +6478,8 @@ function bankEditor(){
   html body #tdk-bank-title.tdk-dev{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:10px;padding:10px 14px}
   html body #tdk-bank-title.tdk-dev[hidden]{display:none!important}
   html body #tdk-bank-title.tdk-dev small{margin:0 0 3px}
+  html body #tdk-bank-title.tdk-dev b.tdk-ser{font:800 19px/1.2 ui-monospace,Consolas,monospace!important;letter-spacing:.3px}
+  html body #tdk-bank-title.tdk-dev .tdk-ser-end{color:#ff7a45;background:#ff7a4524;border-radius:5px;padding:0 2px}
   html body #tdk-bank-title.tdk-dev b{display:block;font:700 15px/1.25 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
   html body form :is(.controls-panel,.controls-items-panel,fieldset,[data-tdk-btbl],.rgMasterTable){max-width:100%!important;min-width:0!important;box-sizing:border-box!important;float:none!important;width:100%!important;height:auto!important;background:#29332f!important;border:1px solid #41574d!important;border-radius:12px!important;box-shadow:none!important}
   html body form :is(.controls-panel,fieldset){padding:9px!important;margin:5px 0!important}
@@ -6534,7 +6536,7 @@ function bankEditor(){
       var dev={ser:'',model:''};
       try{var w=window.opener&&!window.opener.closed?window.opener:null;var c=w&&w.document.getElementById('tdk-cihaz');
         var p=String(c&&c.getAttribute('data-raw')||'').split('/').map(function(x){return x.trim();});dev={model:p[0]||'',ser:p[1]||''};}catch(e){}
-      [['Seri no',dev.ser],['Model',dev.model]].forEach(function(x){if(!x[1])return;var b=document.createElement('div');var l=document.createElement('small');l.textContent=x[0];var v=document.createElement('b');v.textContent=x[1];b.append(l,v);title.append(b);});
+      [['Seri no',dev.ser],['Model',dev.model]].forEach(function(x){if(!x[1])return;var b=document.createElement('div');var l=document.createElement('small');l.textContent=x[0];var v=document.createElement('b');if(x[0]==='Seri no'&&x[1].length>3){v.className='tdk-ser';v.append(x[1].slice(0,-3));var e=document.createElement('span');e.className='tdk-ser-end';e.textContent=x[1].slice(-3);v.append(e);}else v.textContent=x[1];b.append(l,v);title.append(b);});
       if(!title.children.length)title.hidden=true;
       if(top)top.after(title);else document.body.prepend(title);
     }
