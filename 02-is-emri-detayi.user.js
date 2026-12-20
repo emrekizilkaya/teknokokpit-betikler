@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202255
+// @version      5.59.202612202258
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -4952,6 +4952,16 @@ setInterval(jobMaterialDefaults,850);
     'html[data-ts-theme=light] body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title][data-ts-open]+[data-tdk-bank-grid]{background:#f4f8f6!important;box-shadow:0 18px 40px #0e1a1455!important}',
     'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.ts-bk-shade{display:none}',
     'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar:has(>[data-ts-open])>.ts-bk-shade{display:block!important;position:fixed!important;inset:0!important;z-index:2147483000!important;background:#0e1a14aa!important}'
+,
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]{min-height:52px!important;padding:0 10px 0 14px!important;border-radius:12px!important;font:800 15px system-ui!important;letter-spacing:.3px;box-shadow:0 2px 6px #0004!important}',
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title][data-tdk-bank-title=old]{background:#5a2f2c!important;color:#ffe1db!important;border:1px solid #d97869!important;border-left:6px solid #d97869!important}',
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title][data-tdk-bank-title=new]{background:#1f5240!important;color:#dffbee!important;border:1px solid #7fe3b4!important;border-left:6px solid #7fe3b4!important}',
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]::after{content:attr(data-ts-count) "   Göster ›"!important;padding:8px 12px!important;border-radius:999px!important;background:#ffffff22!important;border:1px solid currentColor!important;font:800 13px system-ui!important;opacity:1!important}',
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title][data-ts-open]::after{content:attr(data-ts-count) "   Kapat ✕"!important}',
+    'html[data-ts-theme=light] body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title][data-tdk-bank-title=old]{background:#fde8e4!important;color:#8a2c20!important;border-color:#e3a197!important;border-left-color:#c8503f!important;box-shadow:0 2px 6px #8a2c2022!important}',
+    'html[data-ts-theme=light] body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title][data-tdk-bank-title=new]{background:#dff3e8!important;color:#0b5d40!important;border-color:#8fd0b0!important;border-left-color:#1f8a5c!important;box-shadow:0 2px 6px #0b5d4022!important}',
+    'html[data-ts-theme=light] body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]::after{background:#ffffffcc!important}',
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]:active{transform:scale(.985)}'
   ].join('\n');
   var TDK_BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#c8102e'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'YK':['Yapı Kredi','#2b3990'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#b08400'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
   function bankColor(row){
