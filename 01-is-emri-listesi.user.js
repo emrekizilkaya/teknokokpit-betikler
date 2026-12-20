@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202324
+// @version      5.59.202612202325
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -376,7 +376,10 @@ function tsIpButtons(doc){
     doc.querySelectorAll('.card .dev').forEach(dev=>{
       if(dev.querySelector('.tk-ip'))return;const card=dev.closest('.card');if(!card||card.classList.contains('cmp'))return;
       const b=doc.createElement('button');b.type='button';b.className='tk-ip';b.textContent='IP';b.setAttribute('aria-label','Banka IP bilgileri');
-      b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const o=order(card);if(o)open(o);});
+      b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const o0=order(card);if(!o0)return;
+        // Kartta görünen Üye/Terminal no kayıtta yoksa karttan alınır (kart başka kaynaktan tamamlanmış olabilir).
+        const ref=re=>{const x=[...card.querySelectorAll('.job-refs [data-c]')].find(n=>re.test(n.querySelector('small')?.textContent||''));return x?x.getAttribute('data-c'):'';};
+        open(Object.assign({},o0,{uno:o0.uno||ref(/^\s*ÜYE/i),trm:o0.trm||ref(/^\s*TRM/i)}));});
       dev.append(b);
     });
   }
