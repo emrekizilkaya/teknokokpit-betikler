@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202246
+// @version      5.59.202612202249
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -696,7 +696,25 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
     if(!prm||typeof prm.add_endRequest!=='function')return;prmHooked=true;
     prm.add_beginRequest((_,a)=>{let el=null;try{el=a.get_postBackElement();}catch(_){}if(el&&el.closest&&el.closest('#ddlDurumDetay_pwDurumDetay,'+NAV)){ddBegun=Date.now();ddOn();}else if(ddClose)ddBegun=Date.now();});
     prm.add_endRequest(()=>{if(ddClose)setTimeout(ddSettle,0);});
+    // Açık tema koruması: içerik açık temada ters çevrilerek gösteriliyorsa, kısmi yenilemede yerleşim toparlanana
+    // kadar (ters çevirme yeniden tutana kadar) içerik görünmez kalır; koyu hâli bir an bile görünmez. En çok 2 sn.
+    const paneNow=()=>[...document.querySelectorAll('#sap_incident_screen [id^=pw]:not([id^=pw_])')].find(p=>p.getClientRects().length);
+    const oddInvert=el=>{let n=0;for(let e=el;e&&e.nodeType===1;e=e.parentElement){const f=getComputedStyle(e).filter;if(f&&/invert\(1\)/.test(f))n++;}return n%2===1;};
+    let guardOn=false,guardEnd=0;
+    const guardOff=()=>{guardOn=false;document.documentElement.removeAttribute('data-ts-theme-guard');};
+    prm.add_pageLoading(()=>{
+      try{if(document.documentElement.dataset.tsTheme!=='light'||!modeOn())return;const p=paneNow();if(!p||!oddInvert(p))return;
+        guardOn=true;guardEnd=performance.now()+2000;setTimeout(()=>{if(performance.now()>=guardEnd-50)guardOff();},2100);document.documentElement.setAttribute('data-ts-theme-guard','');}catch(_){}
+    });
+    prm.add_pageLoaded(()=>{
+      if(!guardOn)return;
+      const check=()=>{if(!guardOn)return;let ok=true;try{const p=paneNow();ok=!p||oddInvert(p);}catch(_){}
+        if(ok||performance.now()>guardEnd)requestAnimationFrame(guardOff);else requestAnimationFrame(check);};
+      requestAnimationFrame(check);
+    });
   };
+  // Koruma sırasında yalnız sekme içerikleri gizlenir; üst bar ve düğmeler yerinde kalır.
+  {const st=document.createElement('style');st.textContent='html[data-ts-theme-guard] body #sap_incident_screen [id^=pw]:not([id^=pw_]){visibility:hidden!important}';(document.head||document.documentElement).appendChild(st);}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hookPrm,{once:true});else hookPrm();
   window.addEventListener('load',hookPrm,{once:true});setTimeout(hookPrm,3000);
 }
