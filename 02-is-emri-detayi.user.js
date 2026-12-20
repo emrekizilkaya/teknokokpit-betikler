@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612191933
+// @version      5.59.202612200841
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -6508,7 +6508,9 @@ startDetailSession();
         padding:4px 10px!important}
       html[data-tdk-genel-v543]:has(#pwGenel [data-job-bank-pair]):not([data-job-native]) body ${quick} :is(#tdk-term,#tdk-geri,#tdk-ileri){
         height:42px!important;min-height:42px!important}
-      html[data-ts-dock]{--ts-dock-bg:#153632;--ts-dock-line:#40766b}
+      html[data-ts-dock]{--ts-dock-bg:#0f2622;--ts-dock-line:#2f5c52}
+      /* Koyu tema: üst çubuk bir ton açık, altındaki sabit sekme alanı bir ton koyu; ikisi belirgin ayrılır. */
+      html:not([data-ts-theme=light]):not([data-job-native]) body ${'#tdk-topnav'.repeat(7)}{background:#24574a!important;border-bottom-color:transparent!important}
       html[data-ts-dock][data-ts-theme=light]{--ts-dock-bg:#c8e1d7;--ts-dock-line:#86b5a7}
       /* Açık tema: üst çubuk orta petrol yeşili, altındaki sabit sekme alanından belirgin ayrılır. */
       html[data-ts-theme=light]:not([data-job-native]) body ${'#tdk-topnav'.repeat(7)}{background:#2f6656!important;border-bottom-color:transparent!important}
