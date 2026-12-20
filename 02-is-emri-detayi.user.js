@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612200841
+// @version      5.59.202612200913
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -1209,13 +1209,12 @@ onLayout(appointmentClocks);
         else if(!slot.isConnected)document.getElementById('tk-complete').after(slot);
         if(kb.parentNode!==slot)slot.append(kb);
       }else if(slot){document.getElementById('tk-complete').append(kb);slot.remove();}
-      // Servis formu yazdır: kapanış adımında (iş kapatılsa da kapatılmasa da) İşi Kapat'ın altında hep görünür.
+      // Servis formu yazdır: yalnız İşi Kapat düğmesinin göründüğü kapanış adımında, onun hemen altında. Diğer adımlarda gizli.
       // Gerçek <a target=_blank>: dokununca açılır pencere engeline takılmadan yeni sekmede açılır.
       (function(){
         var no=String((document.querySelector('[id$="inputBildirimNo"]')||{}).value||new URLSearchParams(location.search).get('bildirimno')||'').trim();
         var sf=document.getElementById('ts-sf-print');
-        var closed=false;try{closed=!!(JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')||{})[no];}catch(e){}
-        if(!/^\d{6,14}$/.test(no)||!(atEnd||closed)){if(sf)sf.style.display='none';return;}
+        if(!/^\d{6,14}$/.test(no)||!atEnd){if(sf)sf.style.display='none';return;}
         var href='https://teknodesk.teknosergroup.com/TEKNODESK/SAPCONTENT/popup/pages/popupPrintServiceForm.aspx?bildirimno='+encodeURIComponent(no);
         if(!sf){
           sf=document.createElement('a');sf.id='ts-sf-print';sf.target='_blank';sf.rel='opener';
@@ -1224,9 +1223,7 @@ onLayout(appointmentClocks);
           sf.addEventListener('click',function(){window.__tsSfOpened={t:Date.now(),href:sf.href};},true);
         }
         if(sf.href!==href)sf.href=href;
-        var host=atEnd?kb:document.getElementById('tdk-quick');
-        if(atEnd){if(kb.nextElementSibling!==sf)kb.after(sf);}
-        else if(host&&sf.parentNode!==host)host.append(sf);
+        if(kb.nextElementSibling!==sf)kb.after(sf);
         sf.style.display='flex';
       })();
       var label=quickFinish?' İŞ EMRİNİ BİTİR':' İşi Kapat';
@@ -2181,13 +2178,26 @@ function attachClosePrint(manager) {
     }
     row.after(card);
     ipButton(card, b);
+    // Kopyala düğmesi yok: seri no kutusuna dokununca kopyalanır, kutuda kısa süre "Kopyalandı ✓" yazar.
     var cp = card.querySelector('#tdk-cz-copy');
-    if (cp) cp.addEventListener('click', async function (e) {
-      e.preventDefault();
-      try { await navigator.clipboard.writeText(b.ser); cp.textContent='Kopyalandı'; }
-      catch (error) { cp.textContent='Kopyalanamadı'; }
-      setTimeout(function(){cp.textContent='Kopyala';},1500);
-    });
+    if (cp) {
+      var serRow = cp.parentNode, serBox = serRow.querySelector('div'), serTxt = serBox && serBox.querySelector('span:last-child');
+      cp.remove();
+      serRow.style.setProperty('display','block','important'); serRow.style.setProperty('margin','0 0 6px','important');
+      if (serBox) { serBox.style.setProperty('width','100%','important'); serBox.style.setProperty('box-sizing','border-box','important'); }
+      if (serBox && serTxt) {
+        serBox.setAttribute('role','button'); serBox.tabIndex = 0; serBox.title = 'Dokun: seri numarasını kopyala';
+        serBox.style.setProperty('cursor','pointer'); serBox.style.setProperty('user-select','none'); serBox.style.setProperty('-webkit-user-select','none');
+        var doCopy = async function (e) {
+          e.preventDefault();
+          var ok = true; try { await navigator.clipboard.writeText(b.ser); } catch (error) { ok = false; }
+          serTxt.textContent = ok ? 'Kopyalandı ✓' : 'Kopyalanamadı';
+          clearTimeout(serBox._t); serBox._t = setTimeout(function(){ serTxt.textContent = b.ser; }, 1200);
+        };
+        serBox.addEventListener('click', doCopy);
+        serBox.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') doCopy(e); });
+      }
+    }
     console.log('[TDK] cihaz kartı:', raw);
   }
   function ipButton(card,dev){
@@ -2293,7 +2303,7 @@ function attachClosePrint(manager) {
     t.split(/\s\/\s/).forEach(function (x, k) {
       var c = document.createElement('span'); c.textContent = x.trim();
       c.style.cssText = 'flex:none;white-space:nowrap;font:700 11px system-ui,sans-serif;padding:3px 9px;border-radius:999px;border:1px solid ' + (k === 0 ? '#d97757' : '#46453f') + ';background:' + (k === 0 ? '#d97757' : '#30302e') + ';color:' + (k === 0 ? '#fff' : '#f0eee6');
-      if (k === 0) { var BKX = { 'İŞB': ['İş Bankası', '#0b5cad'], 'ISB': ['İş Bankası', '#0b5cad'], 'GAR': ['Garanti BBVA', '#00a65a'], 'DEN': ['DenizBank', '#00a3e0'], 'ZKB': ['Ziraat Katılım', '#0e8a8a'], 'FNS': ['QNB Finansbank', '#7b2d8b'], 'ZRT': ['Ziraat Bankası', '#e30613'], 'YKB': ['Yapı Kredi', '#2b3990'], 'AKB': ['Akbank', '#e31e24'], 'VAK': ['VakıfBank', '#9c6b00'], 'HALK': ['Halkbank', '#d71920'], 'TEB': ['TEB', '#006b63'] }, bk = BKX[x.trim().toLocaleUpperCase('tr')]; if (bk) { c.textContent = bk[0]; c.style.setProperty('--bk', bk[1]); } }
+      if (k === 0) { var BKX = { 'İŞB': ['İş Bankası', '#0b5cad'], 'ISB': ['İş Bankası', '#0b5cad'], 'GAR': ['Garanti BBVA', '#00a65a'], 'DEN': ['DenizBank', '#00a3e0'], 'ZKB': ['Ziraat Katılım', '#c8102e'], 'FNS': ['QNB Finansbank', '#7b2d8b'], 'ZRT': ['Ziraat Bankası', '#e30613'], 'YKB': ['Yapı Kredi', '#2b3990'], 'AKB': ['Akbank', '#e31e24'], 'VAK': ['VakıfBank', '#9c6b00'], 'HALK': ['Halkbank', '#d71920'], 'TEB': ['TEB', '#006b63'] }, bk = BKX[x.trim().toLocaleUpperCase('tr')]; if (bk) { c.textContent = bk[0]; c.style.setProperty('--bk', bk[1]); } }
       box.appendChild(c);
     });
     dest.appendChild(box); jobHide(src);
@@ -2524,7 +2534,17 @@ function slaSt(o,now){
       if(k.toLowerCase()==='bildirimno')bn=v;
     });
     var i = null; try { i = (JSON.parse(localStorage.getItem('tdk_ids') || '{}'))[bn]; } catch (e) {}
-    return i && (i.se || i.ss) ? i : null;
+    if (i && (i.se || i.ss)) return i;
+    // Liste kaydı yoksa: sayfadaki SLA başlangıç/bitiş alanlarından oku (gg.aa.yyyy ss:dd[:ss]).
+    var o = { ss: 0, se: 0, hs: 0, he: 0 };
+    [].forEach.call(document.querySelectorAll('#pwDurumDetay .controls-panel'), function (r) {
+      var l = lab(r); if (!/(^|\s)sla(\s|$)/.test(l)) return;
+      var f = field(r), v = String((f && f.value) || r.textContent || '');
+      var m = v.match(/(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/); if (!m) return;
+      var t = new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)).getTime();
+      if (/bitis|son|end/.test(l)) { o.se = t; o.he = m[4] ? 1 : 0; } else if (/basla|start/.test(l)) { o.ss = t; o.hs = m[4] ? 1 : 0; }
+    });
+    return o.se || o.ss ? o : null;
   }
   function slaHtml(o) {
     var st = slaSt(o, Date.now());
@@ -4443,8 +4463,11 @@ setInterval(jobMaterialDefaults,850);
         infoMore.open=document.documentElement.hasAttribute('data-ts-info-open');
         infoMore.addEventListener('toggle',function(){document.documentElement.toggleAttribute('data-ts-info-open',infoMore.open);});
       }
-      if(box.nextElementSibling!==infoMore)box.after(infoMore);
-      descAnchor=infoMore;
+      // Açıklama dışarıda, firma kutusunun altında ve kapalı (iki satır önizleme); "İş emri bilgileri" onun altında.
+      descAnchor=box;
+      var dEl=document.getElementById('tdk-description');
+      var afterDesc=dEl&&dEl.previousElementSibling===box?dEl:box;
+      if(afterDesc.nextElementSibling!==infoMore)afterDesc.after(infoMore);
     }else remove('tdk-info-more-v560');
     var view={text:''},nums=phoneList(message,view);
     var descRow=renderDescription(pane,descAnchor,message,!nativeText && !!message,view);
@@ -5526,6 +5549,10 @@ function installDetailLayout(){
   html[data-ts-theme=light] body #sap_incident_screen>#tdk-hdr#tdk-hdr#tdk-hdr{background:#fff!important;border-color:#c9d8d1!important}
   html[data-ts-theme=light] body #sap_incident_screen>#tdk-hdr#tdk-hdr#tdk-hdr span{background:#eef5f2!important;color:#17332b!important;-webkit-text-fill-color:#17332b!important;border-color:#c6dbd2!important}
   html[data-ts-theme=light] body #sap_incident_screen>#tdk-hdr#tdk-hdr#tdk-hdr span:first-child{background:var(--bk,#3c6453)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:transparent!important}
+  /* Açık tema: firma kartındaki rozetler (banka, bildirim no, iş tipi) açık zeminde koyu, okunur yazı. */
+  html[data-ts-theme=light] body #tdk-job-summary-v535#tdk-job-summary-v535 .tdk35-chip{background:#eef5f2!important;background:color-mix(in srgb,var(--tone,#5b7d70) 14%,#ffffff)!important;border:1px solid var(--tone,#9fbfb2)!important;color:#17332b!important;color:color-mix(in srgb,var(--tone,#17332b) 62%,#000000)!important;-webkit-text-fill-color:currentColor!important;opacity:1!important}
+  html[data-ts-theme=light] body #tdk-job-summary-v535#tdk-job-summary-v535 h2.tdk35-name{color:#1d5e48!important;-webkit-text-fill-color:#1d5e48!important}
+  html[data-ts-theme=light] body #tdk-job-summary-v535#tdk-job-summary-v535 .tdk35-auth{color:#2c4a40!important;-webkit-text-fill-color:#2c4a40!important}
   html body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos{
     background:#30332e!important;border:0!important;border-radius:0!important;box-sizing:border-box!important;
     padding:0 8px 6px!important;margin:0 4px!important;width:auto!important
@@ -5571,6 +5598,10 @@ function installDetailLayout(){
     transform:rotate(45deg);margin:4px 3px 0 8px
   }
   :is(#tdk-description,#tdk-client-more-v544)[open]>summary::after{transform:rotate(225deg);margin-top:8px}
+  /* Açıklama açılır/kapanır olduğu belli olsun: kapalıyken "Tamamını göster", açıkken "Kapat". */
+  html body #tdk-description>summary strong::after{content:"Tamamını göster";float:right;margin-right:4px;font:700 12px/1.6 system-ui;opacity:.85;text-decoration:underline;text-underline-offset:3px}
+  html body #tdk-description[open]>summary strong::after{content:"Kapat"}
+  html body #tdk-description:not(:has(>p))>summary strong::after{content:none}
   html body #tdk-description>summary strong{font:750 14px system-ui;color:#a7e6c4}
   html body #tdk-description>summary span{
     display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
@@ -6143,7 +6174,7 @@ function bankEditor(){
         });
         if(!bankTd)return;
         var code=(bankTd.textContent||'').replace(/\s+/g,' ').trim(),key=code.toLocaleUpperCase('tr').replace(/\s/g,'');
-        var BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#0e8a8a'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'YK':['Yapı Kredi','#2b3990'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#b08400'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
+        var BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#c8102e'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'YK':['Yapı Kredi','#2b3990'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#b08400'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
         var bk=BK[key]||BK[key.slice(0,3)]||null;
         row.dataset.bankCard='1';
         row.style.setProperty('--bk',bk?bk[1]:'#6b7d86');
@@ -6367,7 +6398,7 @@ startDetailSession();
         ${info} #tdk-info-more-v560>summary::-webkit-details-marker{display:none}
         ${info} #tdk-info-more-v560>summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 3px 3px 8px}
         ${info} #tdk-info-more-v560[open]>summary::after{transform:rotate(225deg);margin-block:4px 0}
-        html[data-tdk-detail-v535]:not([data-job-native]):not([data-ts-info-open]) body:has(#tdk-info-more-v560) ${'#pwDurumDetay'.repeat(6)} :is(#tdk-description,.controls-panel.tdk-desc,#tdk-sla,.tdk39-bnrow,#tdk-top,#tdk-job-calls-v535){display:none!important}
+        html[data-tdk-detail-v535]:not([data-job-native]):not([data-ts-info-open]) body:has(#tdk-info-more-v560) ${'#pwDurumDetay'.repeat(6)} :is(#tdk-sla,.tdk39-bnrow,#tdk-top,#tdk-job-calls-v535){display:none!important}
       }
       html[data-ts-dock]{
         --step-bg:#142129;--step-panel:#1d2e38;--step-line:#395361;--step-ink:#eff6f8;

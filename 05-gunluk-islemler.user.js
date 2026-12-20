@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612181726
+// @version      5.59.202612200913
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -403,7 +403,9 @@ let serialPath='';try{serialPath=localStorage.getItem('ts-serial-route')?.split(
 const serialRoute=serialPath.toLowerCase()===location.pathname.toLowerCase()||/^(?:sap)?sto(?:ck|k)(?:report)?seri(?:al)?(?:no)?(?:sorgu(?:lama)?|search|query|list)?$/.test(file);
 if(document.readyState==='loading'&&(pages[file]||serialRoute)&&/\/SAPCONTENT\/(?:Forms|popup)\//i.test(location.pathname)){
   try{if(sessionStorage.getItem('ts-native-view:'+file)!=='1'&&!(file==='sapincidenttechinicanclose'&&sessionStorage.getItem('ts-native-view:'+file)!=='0')&&sessionStorage.getItem('tdk_tab_mode_557')!=='off'){
-    const hold=document.createElement('style');hold.textContent='html{background:#17191d!important}body{visibility:hidden!important}';document.documentElement.append(hold);
+    let holdBg='#17191d';try{const th=document.documentElement.dataset.tsTheme||localStorage.getItem('teknoser-theme');if(th!=='dark')holdBg='#edf3f0';}catch{}
+    // Açık temada bekleme zemini açık olmalı; aksi halde sayfa geçişinde bir an siyah görünür.
+    const hold=document.createElement('style');hold.textContent='html{background:'+holdBg+'!important}body{visibility:hidden!important}';document.documentElement.append(hold);
     document.addEventListener('DOMContentLoaded',()=>hold.remove(),{once:true});setTimeout(()=>hold.remove(),2100);
   }}catch{}
 }
@@ -574,7 +576,7 @@ if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySel
         if(nameCell&&!nameCell.querySelector('.ts-bank-tag')){
           const src=[...row.querySelectorAll('[data-ts-role=name],[data-ts-role=code]')].map(c=>c.textContent).join(' ');
           const toks=src.toLocaleUpperCase('tr').split(/[^A-ZÇĞİÖŞÜ0-9]+/).filter(Boolean);
-          const BKC={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#0e8a8a'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'KVT':['Kuveyt Türk','#00843d'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#b08400'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
+          const BKC={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#c8102e'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'KVT':['Kuveyt Türk','#00843d'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#b08400'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
           const hit=toks.slice().reverse().find(t=>BKC[t]);
           if(hit){const t=document.createElement('span');t.className='ts-bank-tag';t.textContent=BKC[hit][0];t.style.setProperty('--bk',BKC[hit][1]);nameCell.append(t);}
         }
@@ -1354,7 +1356,7 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
   const fold=s=>norm(s);
   // Banka seçimi: renkli düğmeler. Bilinen bankalar + INGENICO-OKC + HUGIN otomatik, kalanı "Diğer"de.
   // Klavye yalnız 🔍 ile açılır. Seçim sitenin kendi kutusuna (RadComboBox veya select) aktarılır.
-  const BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#0e8a8a'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#b08400'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
+  const BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#c8102e'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#b08400'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
   const bankInfo=t=>{const k=String(t||'').trim().toLocaleUpperCase('tr').replace(/\s+/g,'');if(BK[k])return BK[k];const f=norm(t);if(/^ingenicookc$/.test(f))return['INGENICO-OKC','#4b5563'];if(/^hugin/.test(f))return['HUGIN','#475569'];return null;};
   function bankSource(form){
     // Banka kutusu: kimliğinde ya da hemen yanındaki etikette "banka" geçen select / RadComboBox (sonuç tablosu dışında).
