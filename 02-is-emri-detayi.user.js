@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202302
+// @version      5.59.202612202310
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -3798,23 +3798,16 @@ function jobMaterialDefaults(){
   const raw=document.querySelector('[id$="inputCihaz"]')?.value||document.getElementById('tdk-cihaz')?.dataset.raw||'';
   const [deviceModel, deviceSerial]=raw.split('/').map(part=>part.trim());
   const heading=pane.querySelector('#div_alinan_malzeme');
-  let reference=pane.querySelector('[data-ts-order-device]');
-  if(heading && deviceModel && deviceSerial){
-    if(!reference){
-      reference=document.createElement('p');
-      reference.setAttribute('data-ts-order-device','');
-      reference.style.cssText='margin:12px 0 6px;padding:10px 12px;border:1px solid #9fcdb6;border-left:4px solid #2f8f6a;border-radius:12px;background:#fff;color:#14302a;font:600 14px/1.35 system-ui;white-space:normal;overflow-wrap:anywhere';
+  // İş emrindeki cihaz (model + seri no) ayrı kutu yerine "Alınan malzeme" başlığının sağında yazar.
+  pane.querySelector('[data-ts-order-device]')?.remove();
+  let devTag=heading?.querySelector(':scope>[data-ts-alinan-dev]');
+  if(heading&&deviceModel&&deviceSerial){
+    if(!devTag){devTag=document.createElement('span');devTag.setAttribute('data-ts-alinan-dev','');heading.append(devTag);}
+    if(devTag.dataset.v!==deviceModel+'|'+deviceSerial){
+      devTag.dataset.v=deviceModel+'|'+deviceSerial;
+      const m=document.createElement('b'),n=document.createElement('span');m.textContent=deviceModel;n.textContent=deviceSerial;devTag.replaceChildren(m,n);
     }
-    if(reference.nextElementSibling!==heading)heading.before(reference);
-    const caption='İş emrindeki cihaz'+deviceModel+'Seri No: '+deviceSerial;
-    if(reference.textContent!==caption){
-      const t=document.createElement('small'),m=document.createElement('b'),n=document.createElement('span');
-      t.textContent='İş emrindeki cihaz';t.style.cssText='display:block;font:700 11px system-ui;letter-spacing:.03em;text-transform:uppercase;color:inherit;opacity:.75';
-      m.textContent=deviceModel;m.style.cssText='display:block;font:800 16px system-ui;color:inherit';
-      n.textContent='Seri No: '+deviceSerial;n.style.cssText='display:block;font:700 15px ui-monospace,monospace;color:inherit';
-      reference.replaceChildren(t,m,n);
-    }
-  }else reference?.remove();
+  }else devTag?.remove();
   const models=[deviceModel,record.mc,record.md].filter(Boolean).map(s=>s.trim().toUpperCase()).filter(s=>s.length>2&&!/^(-+|SEÇİNİZ)$/.test(s));
   function current(field){
     if(!field)return '';
@@ -5062,6 +5055,33 @@ setInterval(jobMaterialDefaults,850);
     ROOT+' '+GRID+' .rgMasterTable '+ROW+' > td[data-tdk551-material-cell]{display:block!important;box-sizing:border-box!important;width:auto!important;min-width:0!important;max-width:100%!important;min-height:0!important;height:auto!important;padding:0!important;margin:0!important;background:transparent!important;border:0!important;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere}',
     ROOT+' '+GRID+' .rgMasterTable '+ROW+' > td[data-tdk551-material-cell="title"]{grid-column:1/-1!important;font:800 13px/1.2 system-ui!important;color:#f6f2e8!important;margin:0!important}',
     ROOT+' '+GRID+' .rgMasterTable '+ROW+' > td[data-tdk551-material-empty]{display:none!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml]{gap:6px 6px!important;padding:8px!important;align-items:end!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml]>td[data-tdk551-material-cell=title]{display:none!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml]>td{grid-row:1!important;min-width:0!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml]>td[data-ts-kind]::before{content:attr(data-ts-kind) " seri no"!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml]>td::before{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml=as]>td[data-ts-kind]::before{content:"SIM seri no"!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml]>td :is(.RadComboBox,select,input[type=text]){width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml]>td[data-tdk-serial-slot]:not([data-tdk-serial-slot=field]) :is(button,input[type=image],input[type=button],a){min-width:42px!important;width:42px!important;min-height:44px!important;padding:0!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml=k]{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml=k]>td[data-tdk-serial-slot=field]{grid-column:1!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml=k]>td[data-ts-wide-i]{grid-column:2!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml]>td[data-tdk-serial-slot=edit]{grid-column:-3!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml]>td[data-tdk-serial-slot=delete]{grid-column:-2!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml=a]{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml=a]>td[data-tdk-serial-slot=field]{grid-column:1/3!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml=a]>td[data-ts-wide-i]{grid-row:2!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml=a]>td[data-ts-wide-i="0"]{grid-column:1!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml=a]>td[data-ts-wide-i="1"]{grid-column:2/-1!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml=as]{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto auto!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml=as]>td[data-tdk-serial-slot=field]{grid-column:1!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml=as]>td[data-ts-wide-i="0"]{grid-column:2!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml=as]>td[data-ts-wide-i="1"]{grid-column:3!important}',
+    'html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid] .rgMasterTable tr[data-ts-ml=as]>td :is(.RadComboBox,select,input[type=text]){font-size:13px!important;padding-inline:6px!important}',
+    'html body #pwMalzemeler#pwMalzemeler #div_alinan_malzeme{gap:10px!important}',
+    'html body #pwMalzemeler#pwMalzemeler #div_alinan_malzeme>[data-ts-alinan-dev]{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;text-align:right;min-width:0;text-transform:none;letter-spacing:0}',
+    'html body #pwMalzemeler#pwMalzemeler #div_alinan_malzeme>[data-ts-alinan-dev]>b{font:800 13px/1.2 system-ui;overflow-wrap:anywhere}',
+    'html body #pwMalzemeler#pwMalzemeler #div_alinan_malzeme>[data-ts-alinan-dev]>span{font:700 13px/1.25 ui-monospace,Consolas,monospace;opacity:.9}',
     ROOT+' '+GRID+' .rgMasterTable '+ROW+' > td[data-tdk551-material-label]::before{content:attr(data-tdk551-material-label);display:block;font:700 10px/1.2 system-ui;letter-spacing:.025em;color:#c6c5bb;margin:0 0 4px}',
     ROOT+' '+GRID+' .rgMasterTable '+ROW+' > td > :is(select,input[type=text],input[type=number],textarea,.RadComboBox,.RadInput){box-sizing:border-box!important;min-width:0!important;width:100%!important;max-width:100%!important}',
     ROOT+' '+GRID+' '+ROW+' .RadComboBox table,'+ROOT+' '+GRID+' '+ROW+' .RadInput table{width:100%!important;min-width:0!important}',
@@ -5172,6 +5192,15 @@ setInterval(jobMaterialDefaults,850);
             var slot=td===serial?'field':td===deleteCell?'delete':actions.includes(td)?'edit':null;
             set(td,'data-tdk-serial-slot',inline?slot:null);
           });
+          // Tek satır düzeni: kurulan (k) seri + malzeme; alınan POS (a) seri / malzeme + K.hatası; alınan SIM (as) üçü tek satırda.
+          var wides=cells.filter(function(td){return td.hasAttribute('data-tdk-material-wide')&&!hidden(td);});
+          var tcell=cells.find(function(td){return td.getAttribute('data-tdk551-material-cell')==='title';});
+          var kind=tcell?tcell.textContent.replace(/\s+/g,' ').trim():'';
+          var alinan=/_Alinan$/i.test(grid.id);
+          var ml=inline&&serial?(alinan?(wides.length===2?(/sim/i.test(kind)?'as':'a'):null):(wides.length===1?'k':null)):null;
+          set(row,'data-ts-ml',ml);
+          cells.forEach(function(td){set(td,'data-ts-wide-i',ml&&wides.includes(td)?String(wides.indexOf(td)):null);});
+          if(serial)set(serial,'data-ts-kind',ml&&kind?kind:null);
         });
       });
     });
