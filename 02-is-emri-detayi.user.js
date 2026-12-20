@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202328
+// @version      5.59.202612202333
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -143,6 +143,19 @@ function tsDockBottom(){
   b=Math.round(b);
   try{if(b)sessionStorage.setItem('ts-dock-bottom',String(b));}catch{}
   return b;
+}
+// Hafif soluklaşma: sayfa görünür kalır, yalnız soluklaşır ve üstte ince bir çizgi akar (orijinal sitedeki gibi). Perde yok.
+function tsBusy(on){
+  const root=document.documentElement;
+  if(!document.getElementById('ts-busy-css')){
+    const st=document.createElement('style');st.id='ts-busy-css';
+    st.textContent='html[data-ts-busy] #sap_incident_screen{opacity:.55!important;pointer-events:none!important;transition:opacity .12s}'+
+      'html[data-ts-busy]::after{content:"";position:fixed;left:0;right:0;top:0;height:3px;z-index:2147483647;background:linear-gradient(90deg,transparent,#2e956f,transparent);background-size:50% 100%;background-repeat:no-repeat;animation:tsbusy .9s linear infinite;pointer-events:none}'+
+      '@keyframes tsbusy{from{background-position:-50% 0}to{background-position:150% 0}}@media(prefers-reduced-motion:reduce){html[data-ts-busy]::after{animation:none;background:#2e956f}}';
+    (document.head||root).appendChild(st);
+  }
+  if(on)root.setAttribute('data-ts-busy','');else root.removeAttribute('data-ts-busy');
+  return ()=>root.removeAttribute('data-ts-busy');
 }
 function showJobLoading(doc,message,opts){
   const root=doc.documentElement;
@@ -590,7 +603,7 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
   ensureViewport();
   // Adım geçişi / Durum Detay seçimi sonrası tam yenilemede perde üst alanın altından başlar; Durum Detay'da yazı gösterilmez.
   let stepNav=null;try{const v=JSON.parse(sessionStorage.getItem('ts-step-nav')||'null');sessionStorage.removeItem('ts-step-nav');if(v&&Date.now()-v.t<15000)stepNav=v;}catch{}
-  const close0=stepNav?showJobLoading(document,'İş emri güncelleniyor…',{top:stepNav.top,silent:stepNav.dd}):showJobLoading(document);
+  const close0=stepNav?showJobLoading(document,'',{top:stepNav.top,silent:true}):showJobLoading(document);
   // Tam yenilemede perdenin üstündeki boşlukta sitenin eski başlığı/sekmeleri görünmesin: bizim üst bar gelene kadar aynı renkte kapak.
   let cap=null;
   if(stepNav&&stepNav.top>0){try{
@@ -616,7 +629,7 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
     ensureViewport();
     // Perde, düzen yerine oturana kadar kalır: sabit alan hazır + (mobilde) özet kartı çizildi + 150 ms DOM değişmedi.
     // Böylece kartların koyu/açık ara hâli ve düğmelerin yer değiştirmesi görünmez. Üst sınır 2,5 sn.
-    const deadline=performance.now()+2500;let quietSince=performance.now();
+    const deadline=performance.now()+(stepNav?1200:2500);let quietSince=performance.now(),laidAt=0;
     const mo=new MutationObserver(muts=>{if(muts.some(m=>m.type==='childList'||m.type==='attributes'))quietSince=performance.now();});
     try{mo.observe(document.body||document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','open']});}catch(_){}
     const done=()=>{mo.disconnect();finish();};
@@ -629,7 +642,8 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
       const root=document.documentElement;
       if(cap&&root.hasAttribute('data-ts-dock')&&document.getElementById('tdk-topnav'))dropCap();
       const laid=root.hasAttribute('data-ts-dock')&&(!tsNeedSummary()||!!document.getElementById('tdk-job-summary-v535'));
-      if(laid&&performance.now()-quietSince>=150){requestAnimationFrame(done);return;}
+      if(laid&&!laidAt)laidAt=performance.now();
+      if(laid&&(performance.now()-quietSince>=(stepNav?40:150)||(stepNav&&performance.now()-laidAt>=250))){requestAnimationFrame(done);return;}
       frame=requestAnimationFrame(paint);
     }
     frame=requestAnimationFrame(paint);
@@ -646,7 +660,7 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
     let nb=0,nbg='',pbg='';try{const n=document.getElementById('tdk-topnav');if(n){const r=n.getBoundingClientRect();nb=Math.round(r.bottom);nbg=getComputedStyle(n).backgroundColor;}pbg=getComputedStyle(document.body).backgroundColor;}catch{}
     try{sessionStorage.setItem('ts-step-nav',JSON.stringify({t:Date.now(),top,dd,nb,nbg,pbg}));}catch{}
     if(leaveClose||document.getElementById('ts-job-opening'))return;
-    try{leaveClose=showJobLoading(document,'İş emri güncelleniyor…',{top,silent:dd});}catch(_){return;}
+    try{leaveClose=tsBusy(true);}catch(_){return;}
     leaveTimer=setTimeout(dropLeave,7000);
   });
   window.addEventListener('pageshow',dropLeave);
@@ -656,7 +670,7 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
   const ddOff=()=>{clearTimeout(ddTimer);ddPending=false;if(ddMo){ddMo.disconnect();ddMo=null;}if(ddClose){ddClose();ddClose=null;}};
   const ddOn=()=>{
     if(!modeOn())return;ddPending=true;
-    if(!ddClose&&!document.getElementById('ts-job-opening')){try{ddClose=showJobLoading(document,'İş emri güncelleniyor…',{top:tsDockBottom()});}catch(_){return;}}
+    if(!ddClose&&!document.getElementById('ts-job-opening')){try{ddClose=tsBusy(true);}catch(_){return;}}
     clearTimeout(ddTimer);ddTimer=setTimeout(ddOff,10000);
   };
   const ddSettle=()=>{
@@ -671,7 +685,7 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
       const laid=!document.documentElement.hasAttribute('data-tdk-loading')&&(!tsNeedSummary()||!!document.getElementById('tdk-job-summary-v535'));
       // Bir uyarı/onay penceresi açıldıysa (ör. banka adımı kontrolü) perde hemen kalkar; pencere örtülmez.
       if(document.querySelector('dialog[open],[role=alertdialog],.tdk-uyari,.swal2-popup,.sweet-alert[style*="block"],.rwWindowContent')){ddOff();return;}
-      if((laid&&now-quiet>=150)||now-t0>3000){requestAnimationFrame(ddOff);return;}
+      if((laid&&now-quiet>=50)||now-t0>800){requestAnimationFrame(ddOff);return;}
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -6311,7 +6325,7 @@ html body #tdk-quick#tdk-quick #tdk-term{background:#233b47!important;color:#c5e
 html body #tdk-quick#tdk-quick #tdk-geri{background:#293944!important;color:#f2f8ff!important;border:1px solid #547086!important}
 html body #tdk-quick#tdk-quick #tdk-ileri{background:#98e4c4!important;color:#102c26!important}
 html body #tdk-quick#tdk-quick #tdk-geri:before{content:"←  "}
-html body #tdk-fault-button#tdk-fault-button.tdk-status-trigger{display:flex!important;align-items:center!important;justify-content:space-between!important;width:100%!important;max-width:none!important;box-sizing:border-box!important;min-height:50px!important;padding:8px 14px!important;border-radius:12px!important;background:#19382f!important;border:2px solid #77cfae!important;color:#c7ffe8!important;-webkit-text-fill-color:#c7ffe8!important;font:750 16px system-ui!important;text-align:left!important}
+html body :is(#tdk-fault-button#tdk-fault-button,#tdk-problem-button#tdk-problem-button).tdk-status-trigger{display:flex!important;align-items:center!important;justify-content:space-between!important;width:100%!important;max-width:none!important;box-sizing:border-box!important;min-height:50px!important;padding:8px 14px!important;border-radius:12px!important;background:#19382f!important;border:2px solid #77cfae!important;color:#c7ffe8!important;-webkit-text-fill-color:#c7ffe8!important;font:750 16px system-ui!important;text-align:left!important}
 html:has(#tdk-job-pins-v535>button) body #tdk-ids#tdk-ids#tdk-ids#tdk-ids#tdk-ids{display:none!important}
 html body #tdk-job-pins-v535#tdk-job-pins-v535{position:static!important;top:auto!important}
 html body #tdk-quick#tdk-quick#tdk-quick :is(#tdk-term,#tdk-geri,#tdk-ileri)#tdk-x,html body #tdk-quick#tdk-quick#tdk-quick :is(#tdk-term,#tdk-geri,#tdk-ileri){flex:1 1 0!important;min-width:0!important;height:48px!important;min-height:48px!important;padding:0 10px!important;gap:6px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;border-radius:12px!important;border:1px solid #3c5a52!important;box-shadow:none!important;font:750 15px/1 system-ui!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
