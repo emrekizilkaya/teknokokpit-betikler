@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202229
+// @version      5.59.202612202230
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -6528,6 +6528,9 @@ startDetailSession();
       @media(max-width:768px){
         ${info} #tdk-cihaz{width:calc(100% - 8px)!important;flex-basis:calc(100% - 8px)!important}
         ${info} #tdk-cihaz>div:only-child{grid-template-columns:minmax(0,1fr)!important;margin:0!important}
+        /* Seri no yokken IP düğmesi alta değil, modelin yanındaki boşluğa. */
+        ${info} #tdk-cihaz>div:only-child:has(>.tdk-ip){grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)!important}
+        ${info} #tdk-cihaz>div:only-child>.tdk-ip{grid-column:2!important;grid-row:1!important;width:100%!important;min-height:52px!important;align-self:stretch!important}
         ${info} #tdk-cihaz:has(#tdk-cz-copy){
           display:grid!important;grid-template-columns:minmax(0,1fr) 84px;grid-template-rows:1fr 1fr;gap:6px}
         ${info} #tdk-cihaz:has(#tdk-cz-copy)>div{display:contents!important}
