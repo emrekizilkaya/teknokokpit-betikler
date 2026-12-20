@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612201416
+// @version      5.59.202612201420
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1517,7 +1517,12 @@ function openCardJob(no) {
       // Adres ve harita düğmeleri.
       P+'>.map-section{order:6;background:var(--c2-tile)!important;border:1px solid var(--c2-line)!important;border-radius:14px!important;padding:10px!important}',
       P+' .map-address{font:600 14px/1.45 system-ui!important;color:var(--c2-ink)!important;margin:0 0 8px!important}',
-      'html body #list#list#list .card:not(.cmp) .map-section .arow{display:none!important}',
+      'html body #list#list#list .card:not(.cmp) .map-section:not(.ts-mapopen) .arow{display:none!important}',
+      // Harita düğmeleri adrese dokununca açılır (tekrar dokununca kapanır).
+      'html body #list#list#list .card:not(.cmp) .map-address{cursor:pointer!important}',
+      'html body #list#list#list .card:not(.cmp) .map-address::after{content:"🗺️ ▾";margin-left:auto;padding-left:8px;flex:none;font-size:12px;opacity:.75;white-space:nowrap}',
+      'html body #list#list#list .card:not(.cmp) .map-section.ts-mapopen .map-address::after{content:"🗺️ ▴"}',
+      'html body #list#list#list .card:not(.cmp) .map-section.ts-mapopen .arow{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin:8px 0 0!important}',
       P+' .map-section .addr,'+P+' .map-section>*:last-child{margin-bottom:0!important}',
       P+' .map-section .arow>a{height:48px!important;min-height:48px!important;border-radius:12px!important;font:700 14px system-ui!important}',
       // Numaralar: üç eşit kutu.
@@ -1533,7 +1538,8 @@ function openCardJob(no) {
     ].join('\n');
     var js='(function(){var b=document.getElementById("ts-card2");function set(on){document.documentElement.classList.toggle("ts-card2",on);if(b){b.setAttribute("aria-pressed",String(on));b.textContent=on?"Açık kart: eski görünüme dön":"Açık kart: yeni görünüme geç";}}'+
       'var on=true;try{on=localStorage.getItem("ts-card2")!=="0"}catch(e){}set(on);'+
-      'if(b)b.onclick=function(){var n=!document.documentElement.classList.contains("ts-card2");set(n);try{localStorage.setItem("ts-card2",n?"1":"0")}catch(e){}};})();';
+      'if(b)b.onclick=function(){var n=!document.documentElement.classList.contains("ts-card2");set(n);try{localStorage.setItem("ts-card2",n?"1":"0")}catch(e){}};'+
+      'document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest(".card:not(.cmp) .map-address");if(!a)return;var s=a.closest(".map-section");if(!s)return;e.stopPropagation();e.preventDefault();s.classList.toggle("ts-mapopen");},true);})();';
     APP=APP.replace('<button type="button" id="ts-design">Önceki kart görünümü</button>',function(m){return m+'<button type="button" id="ts-card2" aria-pressed="true">Açık kart: eski görünüme dön</button>';})
       .replace('</body>',function(){return '<style id="ts-card2-css">'+css+'</style><script>'+js+'<\/script></body>';});
   })();
