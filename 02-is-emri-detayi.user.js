@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612200913
+// @version      5.59.202612200939
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -524,18 +524,37 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
   function ready(){
     if(ended)return;
     ensureViewport();
-    const deadline=performance.now()+1200;
+    // Perde, düzen yerine oturana kadar kalır: sabit alan hazır + (mobilde) özet kartı çizildi + 150 ms DOM değişmedi.
+    // Böylece kartların koyu/açık ara hâli ve düğmelerin yer değiştirmesi görünmez. Üst sınır 2,5 sn.
+    const deadline=performance.now()+2500;let quietSince=performance.now();
+    const mo=new MutationObserver(muts=>{if(muts.some(m=>m.type==='childList'||m.type==='attributes'))quietSince=performance.now();});
+    try{mo.observe(document.body||document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','open']});}catch(_){}
+    const done=()=>{mo.disconnect();finish();};
     function paint(){
-      if(ended)return;
+      if(ended){mo.disconnect();return;}
       if(document.querySelector('input[type=password],.error-page,[role=alertdialog],.alert-danger,.sweet-alert:not([style*="display: none"]),.swal2-popup')||
          !document.querySelector('[id$=RadTabPos],#pwGenel,#pwDurumDetay')||performance.now()>=deadline){
-        finish();return;
+        done();return;
       }
-      frame=requestAnimationFrame(document.documentElement.hasAttribute('data-ts-dock')?finish:paint);
+      const root=document.documentElement,narrow=matchMedia('(max-width: 768px)').matches;
+      const laid=root.hasAttribute('data-ts-dock')&&(!narrow||!document.getElementById('pwDurumDetay')||document.getElementById('tdk-job-summary-v535')||!root.hasAttribute('data-tdk-detail-v535')&&performance.now()>deadline-1500);
+      if(laid&&performance.now()-quietSince>=150){requestAnimationFrame(done);return;}
+      frame=requestAnimationFrame(paint);
     }
     frame=requestAnimationFrame(paint);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
+  // Sayfa giderken (tam postback: Durum Detay seçimi, İleri/Geri vb.) perde hemen gelir; yeni sayfanın perdesiyle kesintisiz birleşir.
+  // tel:/mailto:/geo: ve indirme bağlantıları sayfadan çıkmaz: onlarda perde açılmaz. Gidiş iptal olursa perde kendiliğinden kalkar.
+  let externalTap=0,leaveClose=null,leaveTimer=0;
+  document.addEventListener('click',e=>{const a=e.target&&e.target.closest&&e.target.closest('a[href]');if(a&&(/^(tel|mailto|geo|sms|intent|whatsapp):/i.test(a.getAttribute('href')||'')||a.hasAttribute('download')||a.target==='_blank'))externalTap=Date.now();},true);
+  const dropLeave=()=>{clearTimeout(leaveTimer);if(leaveClose){leaveClose();leaveClose=null;}};
+  window.addEventListener('beforeunload',()=>{
+    if(!modeOn()||Date.now()-externalTap<1500||leaveClose||document.getElementById('ts-job-opening'))return;
+    try{leaveClose=showJobLoading(document);}catch(_){return;}
+    leaveTimer=setTimeout(dropLeave,7000);
+  });
+  window.addEventListener('pageshow',dropLeave);
 }
 /* Bilgilendirme görünümü. */
 (function () {
@@ -4216,6 +4235,13 @@ setInterval(jobMaterialDefaults,850);
     document.documentElement.removeAttribute(ATTR);remove(BOX);remove(PINS);cleanDetailBody();
   }
   var detailUpdatePending=false,detailUpdateTimer=0;
+  // Tam postback (ör. Durum Detay seçimi) sırasında görünüm sökülmesin: sayfa giderken eski arayüz bir an parlamasın.
+  var detailLeaving=0,detailLeavingHard=false;
+  window.addEventListener('beforeunload',function(){detailLeaving=Date.now();detailLeavingHard=true;},true);
+  document.addEventListener('submit',function(){detailLeaving=Date.now();detailLeavingHard=true;},true);
+  document.addEventListener('change',function(e){if(e.target&&(e.target.id===DD||(e.target.closest&&e.target.closest('#pwDurumDetay'))))detailLeaving=Date.now();},true);
+  window.addEventListener('pageshow',function(){detailLeaving=0;detailLeavingHard=false;});
+  function detailIsLeaving(){return !!detailLeaving&&(detailLeavingHard?Date.now()-detailLeaving<15000:Date.now()-detailLeaving<1500);}
   function detailRequestManager(){
     try{return window.Sys&&Sys.WebForms&&Sys.WebForms.PageRequestManager&&Sys.WebForms.PageRequestManager.getInstance();}catch(e){return null;}
   }
@@ -4305,7 +4331,7 @@ setInterval(jobMaterialDefaults,850);
   function paint(){
     var tabState=detail();
     if(!tabState){
-      if(document.documentElement.hasAttribute(ATTR)&&modeOn()&&(detailUpdatePending||detailAsyncRequest()))return;
+      if(document.documentElement.hasAttribute(ATTR)&&modeOn()&&(detailUpdatePending||detailAsyncRequest()||detailIsLeaving()))return;
       off();return;
     }
     styleOnce();
@@ -4483,7 +4509,7 @@ setInterval(jobMaterialDefaults,850);
 
     renderMore(pane,extras,extraRows);
   }
-  function safePaint(){try{paint();}catch(e){off();}}
+  function safePaint(){try{paint();}catch(e){if(!detailIsLeaving())off();}}
   function queueDetailPaint(){
     if(queueDetailPaint.queued||layoutFrame)return;queueDetailPaint.queued=true;
     var run=function(){queueDetailPaint.queued=false;if(!layoutFrame)safePaint();};
