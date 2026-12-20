@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202233
+// @version      5.59.202612202236
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -385,6 +385,24 @@ function stylePortalNotices(){
   html body #pwYrdMalzemeler button.ts-rare{display:block!important;width:100%!important;min-height:44px!important;border:1px solid #557265!important;color:#b5f3d5!important;background:#253d35!important;border-radius:11px!important;font:700 14px system-ui!important;margin:5px 0!important}
   html body #pwYrdMalzemeler table[data-ts-open]>caption.ts-close{display:block!important;position:sticky;top:0;z-index:4;background:#1d2524!important;width:100%!important;height:auto!important}
   html body #pwYrdMalzemeler .ts-shade{position:fixed!important;inset:0!important;background:#080f13bf!important;z-index:2147483000!important}
+  /* Adaptör satırı belirgin (renkli zemin, kalın sol şerit). */
+  html body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler tr[data-tdk-adapter]{background:#1f5240!important;border:1px solid #7fe3b4!important;border-left:6px solid #7fe3b4!important;box-shadow:0 0 0 1px #7fe3b433 inset!important}
+  html[data-ts-theme=light]:not([data-job-native]) body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler tr[data-tdk-adapter]{background:#dff3e8!important;border:1px solid #4fae84!important;border-left:6px solid #1f8a5c!important}
+  html[data-ts-theme=light]:not([data-job-native]) body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler tr[data-tdk-adapter]>td:first-child{color:#0b5d40!important;-webkit-text-fill-color:#0b5d40!important}
+  html[data-ts-theme=light]:not([data-job-native]) body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler tr[data-tdk-adapter]>td:first-child:before{color:#1f8a5c!important}
+  /* Açık tema: Diğer malzemeler penceresi. */
+  html[data-ts-theme=light]:not([data-job-native]) body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler table[data-ts-open][data-tk-material]{background:#f4f8f6!important;border-color:#b9d6cb!important;filter:none!important}
+  html[data-ts-theme=light]:not([data-job-native]) body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler table[data-ts-open]>caption.ts-close{background:#f4f8f6!important}
+  html[data-ts-theme=light]:not([data-job-native]) body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler table[data-ts-open] button.ts-rare{background:#e3f4ec!important;color:#0b6249!important;border-color:#5fae8e!important}
+  html[data-ts-theme=light]:not([data-job-native]) body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler table[data-ts-open]>tbody>tr{background:#fff!important;border:1px solid #cfe0d9!important;color:#17332e!important}
+  html[data-ts-theme=light]:not([data-job-native]) body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler table[data-ts-open]>tbody>tr>td{color:#17332e!important;-webkit-text-fill-color:#17332e!important}
+  html[data-ts-theme=light]:not([data-job-native]) body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler table[data-ts-open]>tbody>tr>td[data-tdk-yrd-cell]:before{color:#4a6a62!important;-webkit-text-fill-color:#4a6a62!important}
+  html[data-ts-theme=light]:not([data-job-native]) body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler table[data-ts-open] [data-tdk-qty-one]{background:#e8a07f!important;color:#3a1a0c!important}
+  html[data-ts-theme=light] body #pwYrdMalzemeler .ts-shade{background:#0e1a1466!important}
+  /* Eksik/Arızalı: seyrek kalemler "Diğer"de (işaretli olan her zaman görünür). */
+  html body #pwEksikAriza#pwEksikAriza#pwEksikAriza:not([data-ts-ek-open]) tr[data-ts-ek-more]:not(:has(input:checked)){display:none!important}
+  html body #pwEksikAriza#pwEksikAriza#pwEksikAriza button.ts-ek-more{display:block!important;width:100%!important;min-height:44px!important;margin:6px 0!important;border:1px solid #557265!important;border-radius:11px!important;background:#253d35!important;color:#b5f3d5!important;font:700 14px system-ui!important}
+  html[data-ts-theme=light] body #pwEksikAriza#pwEksikAriza#pwEksikAriza button.ts-ek-more{background:#e3f4ec!important;color:#0b6249!important;border-color:#5fae8e!important}
 `;
   (document.head||document.documentElement).appendChild(style);
 }
@@ -5154,7 +5172,7 @@ setInterval(jobMaterialDefaults,850);
     const api=field.id?window.$find?.(field.id.replace(/_text$/,'')):null;
     const value=api?.get_value?.();
     const nonzero=v=>v!=null&&String(v).trim()!==''&&!/^0+([.,]0+)?$/.test(String(v).trim());
-    if(field.defaultValue.trim()||nonzero(field.value)||nonzero(value)){
+    if(nonzero(field.defaultValue)||nonzero(field.value)||nonzero(value)){
       touchedAmounts.add(key);return;
     }
     const quick=row.querySelector('[data-tdk-qty-one]');
@@ -5589,6 +5607,22 @@ onLayout(()=>{
   const isProblem=el=>/sorunnedeni/.test(faultKey(el.id+' '+el.name))||[...(el.labels||[])].some(l=>faultKey(l.textContent)==='sorunnedeni')||faultKey(el.closest('.controls-panel')?.querySelector('label')?.textContent)==='sorunnedeni';
   const matches=[...document.querySelectorAll('form select')].filter(el=>el.id!=='ddl_randevunedeni'&&isProblem(el));
   if(matches.length===1)choicePicker(matches[0],'tdk-problem-button','Sorun Nedeni');
+});
+// Eksik/Arızalı malzemeler: Base, Paypass, Pinpad ve kablolar "Diğer" düğmesinin altında.
+const ekMore=['base','paypass','paypasskablo','pinpad','pinpadkablo','powerkablo','telefonkablosu','yazarkasakablosu','yazarkasakablo'];
+onLayout(()=>{
+  const pane=document.getElementById('pwEksikAriza');if(!pane||!pane.getClientRects().length)return;
+  for(const table of pane.querySelectorAll('table.rgMasterTable')){
+    const rows=[...table.querySelectorAll(':scope>tbody>tr')].filter(r=>r.cells.length>1&&r.querySelector('input[type=checkbox]'));
+    let n=0;
+    rows.forEach(r=>{const k=faultKey(r.cells[0].textContent);const more=ekMore.includes(k);r.toggleAttribute('data-ts-ek-more',more);if(more)n++;});
+    let b=table.nextElementSibling?.matches?.('button.ts-ek-more')?table.nextElementSibling:null;
+    if(!n){b?.remove();continue;}
+    if(!b){b=document.createElement('button');b.type='button';b.className='ts-ek-more';table.after(b);
+      b.onclick=()=>{pane.toggleAttribute('data-ts-ek-open');scheduleLayout();};}
+    const open=pane.hasAttribute('data-ts-ek-open'),t=open?'Diğer malzemeleri gizle ‹':'Diğer malzemeler ('+n+') ›';
+    if(b.textContent!==t)b.textContent=t;b.setAttribute('aria-expanded',String(open));
+  }
 });
 function statusPicker(){
   choicePicker(document.querySelector('#pwDurumDetay select#ddlDurumDetay_pwDurumDetay'),'tdk-status-button','Durum Detay');
