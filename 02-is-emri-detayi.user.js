@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202253
+// @version      5.59.202612202254
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -5669,8 +5669,18 @@ onLayout(()=>{
 // Sorunlu kapama: "Sorun nedeni" seçimi de kısa listeli açılır pencereyle seçilir (sık kullanılanlar önde, gerisi "Diğer"de).
 const problemOrder=['sureklikapali','adrestelefonhatali','firmanintalebiyok','sehirdisinda','yetkiliolmadigindan','ulasilamadi'];
 onLayout(()=>{
-  const isProblem=el=>/sorunnedeni/.test(faultKey(el.id+' '+el.name))||[...(el.labels||[])].some(l=>faultKey(l.textContent)==='sorunnedeni')||faultKey(el.closest('.controls-panel')?.querySelector('label')?.textContent)==='sorunnedeni';
-  const matches=[...document.querySelectorAll('form select')].filter(el=>el.id!=='ddl_randevunedeni'&&isProblem(el));
+  // Etiket <label>, panelin ilk öğesi ya da selectten önceki öğe olabilir; birden çok eşleşmede görünür olan seçilir.
+  const txt=e=>faultKey(e?.textContent||'');
+  const isProblem=el=>{
+    if(/sorunneden/.test(faultKey(el.id+' '+el.name)))return true;
+    if([...(el.labels||[])].some(l=>txt(l).startsWith('sorunneden')))return true;
+    const panel=el.closest('.controls-panel,.form-group,td,tr,div');
+    for(const c of [panel?.firstElementChild,panel?.querySelector('label,span,.control-label'),el.previousElementSibling,el.closest('.RadComboBox,div')?.previousElementSibling])
+      if(c&&c!==el&&!c.contains(el)&&txt(c).startsWith('sorunneden'))return true;
+    return false;
+  };
+  let matches=[...document.querySelectorAll('form select')].filter(el=>el.id!=='ddl_randevunedeni'&&!/randevu/i.test(el.id)&&isProblem(el));
+  if(matches.length>1)matches=matches.filter(el=>el.getClientRects().length||document.getElementById('tdk-problem-button')?._field===el);
   if(matches.length===1)choicePicker(matches[0],'tdk-problem-button','Sorun Nedeni');
 });
 // Eksik/Arızalı malzemeler: Base, Paypass, Pinpad ve kablolar "Diğer" düğmesinin altında.
