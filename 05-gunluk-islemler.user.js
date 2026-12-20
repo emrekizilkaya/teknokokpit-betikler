@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612201416
+// @version      5.59.202612201422
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
