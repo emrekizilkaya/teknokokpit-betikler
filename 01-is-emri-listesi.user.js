@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612200913
+// @version      5.59.202612200919
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -864,6 +864,88 @@ if(loginPage||listPage||homePage||/\/logout\.aspx$/i.test(location.pathname)){
 }
 
 if(loginPage)resetIntro();
+// Giriş ekranı: modern kart tasarımı (yalnız görünüm; form, alanlar ve otomatik giriş akışı aynen korunur).
+function tsLoginSkin(){
+  const root=document.documentElement;root.classList.add('ts-login');
+  const P='html.ts-login.ts-login';
+  const css=document.createElement('style');css.id='ts-login-skin';
+  css.textContent=`@media screen{
+${P}{--lg-bg:#e9f2ee;--lg-bg2:#f6f9f7;--lg-glow:rgba(47,143,106,.16);--lg-card:#ffffff;--lg-line:#d5e4dd;--lg-ink:#17332b;--lg-mut:#5f7a71;--lg-field:#f4f8f6;--lg-fline:#c9dbd3;--lg-acc:#2f8f6a;--lg-acc2:#23775a;--lg-on:#ffffff;--lg-ring:rgba(47,143,106,.28);--lg-note:#fff7e8;--lg-noteline:#f0c77a;--lg-noteink:#7a4b00;background:var(--lg-bg)!important;color-scheme:light}
+${P}[data-ts-theme=dark]{--lg-bg:#0f161a;--lg-bg2:#131d22;--lg-glow:rgba(152,228,197,.12);--lg-card:#1a252b;--lg-line:#2c3d44;--lg-ink:#eef6f3;--lg-mut:#9fb6ae;--lg-field:#121c21;--lg-fline:#365058;--lg-acc:#98e4c5;--lg-acc2:#7fd6b2;--lg-on:#112b24;--lg-ring:rgba(152,228,197,.25);--lg-note:#2a2416;--lg-noteline:#7a6230;--lg-noteink:#f3d9a0;color-scheme:dark}
+${P} body{margin:0!important;min-height:100vh!important;min-height:100dvh!important;background:radial-gradient(120% 70% at 50% -10%,var(--lg-glow),transparent 60%),linear-gradient(180deg,var(--lg-bg),var(--lg-bg2))!important;background-attachment:fixed!important;color:var(--lg-ink)!important;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important;-webkit-font-smoothing:antialiased}
+${P} body>.container{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;width:100%!important;max-width:none!important;min-height:100vh!important;min-height:100dvh!important;margin:0!important;padding:24px 16px 96px!important;box-sizing:border-box!important}
+${P} .page-header{margin:0!important;padding:0!important;border:0!important}
+${P} .page-header h1{margin:0!important;line-height:1!important}
+${P} .page-header img{display:none!important}
+${P} #lblEnvironment:not(:empty){display:inline-block!important;margin:0 0 10px!important;padding:4px 10px!important;border-radius:999px!important;background:#b3261e!important;color:#fff!important;font:800 12px system-ui!important;letter-spacing:.5px}
+${P} #form{float:none!important;width:100%!important;max-width:400px!important;padding:0!important}
+${P} #tblLogin,${P} #tblLogin>tbody,${P} #tblLogin tr,${P} #tblLogin td{display:block!important;width:100%!important;box-sizing:border-box!important;text-align:left!important;padding:0!important;border:0!important}
+${P} #tblLogin{background:var(--lg-card)!important;border:1px solid var(--lg-line)!important;border-radius:22px!important;padding:26px 22px 22px!important;box-shadow:0 1px 2px rgba(15,40,30,.06),0 18px 48px rgba(15,40,30,.12)!important;animation:ts-lg-in .32s ease-out both}
+${P}[data-ts-theme=dark] #tblLogin{box-shadow:0 18px 48px rgba(0,0,0,.45)!important}
+@keyframes ts-lg-in{from{transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){${P} #tblLogin{animation:none}}
+${P} #ts-login-brand{display:flex;align-items:center;gap:12px;margin:0 0 18px}
+${P} #ts-login-brand i{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:linear-gradient(145deg,var(--lg-acc),var(--lg-acc2));color:var(--lg-on);font:900 24px/1 system-ui;font-style:normal;box-shadow:0 6px 16px var(--lg-ring)}
+${P} #ts-login-brand b{display:block;font:850 21px/1.1 system-ui;letter-spacing:2px;color:var(--lg-ink)}
+${P} #ts-login-brand small{display:block;margin-top:4px;font:600 13px/1.3 system-ui;color:var(--lg-mut)}
+${P} #tblLogin tr:first-child td>div:not(#ts-login-brand){max-width:none!important;min-width:0!important;margin:0 0 18px!important;padding:10px 12px 10px 38px!important;position:relative;border-radius:12px!important;background:var(--lg-note)!important;border:1px solid var(--lg-noteline)!important;color:var(--lg-noteink)!important;font:600 12.5px/1.45 system-ui!important}
+${P} #tblLogin tr:first-child td>div:not(#ts-login-brand)::before{content:"i";position:absolute;left:12px;top:10px;display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--lg-noteline);color:var(--lg-note);font:900 11px/1 Georgia,serif}
+${P} #tblLogin .form-group{position:relative!important;margin:0 0 14px!important;text-align:left!important}
+${P} #tblLogin .form-group:not(:has(input)){display:none!important}
+${P} #tblLogin td>br{display:none!important}
+${P} #tblLogin .nbMessageText{display:block!important;margin:0 0 6px 2px!important;color:var(--lg-ink)!important;font:700 13.5px system-ui!important}
+${P} body #txtUsername,${P} body #txtPassword{display:block!important;width:100%!important;max-width:none!important;height:54px!important;box-sizing:border-box!important;padding:0 16px!important;border:1.5px solid var(--lg-fline)!important;border-radius:14px!important;background:var(--lg-field)!important;color:var(--lg-ink)!important;-webkit-text-fill-color:var(--lg-ink)!important;font:500 17px system-ui!important;box-shadow:none!important;outline:0!important;transition:border-color .15s,box-shadow .15s,background .15s}
+${P} body #txtPassword{padding-right:56px!important}
+${P} body :is(#txtUsername,#txtPassword)::placeholder{color:var(--lg-mut)!important;-webkit-text-fill-color:var(--lg-mut)!important;opacity:.75}
+${P} body :is(#txtUsername,#txtPassword):focus{border-color:var(--lg-acc)!important;background:var(--lg-card)!important;box-shadow:0 0 0 4px var(--lg-ring)!important}
+${P} body :is(#txtUsername,#txtPassword):is(:-webkit-autofill,:autofill){-webkit-box-shadow:0 0 0 40px var(--lg-field) inset!important;box-shadow:0 0 0 40px var(--lg-field) inset!important;-webkit-text-fill-color:var(--lg-ink)!important}
+${P} #ts-login-eye{position:absolute;right:6px;bottom:6px;display:grid;place-items:center;width:44px;height:42px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--lg-mut);cursor:pointer}
+${P} #ts-login-eye:hover,${P} #ts-login-eye:focus-visible{background:var(--lg-ring);color:var(--lg-ink);outline:0}
+${P} #ts-login-eye svg{width:22px;height:22px}
+${P} #ts-login-eye .ts-off{display:none}${P} #ts-login-eye[aria-pressed=true] .ts-on{display:none}${P} #ts-login-eye[aria-pressed=true] .ts-off{display:block}
+${P} #ts-login-caps{display:none;margin:6px 0 0 2px;color:#b45309;font:700 12.5px system-ui}
+${P}[data-ts-theme=dark] #ts-login-caps{color:#fbbf24}
+${P} #ts-login-caps[data-on]{display:block}
+${P} body #btnOk{display:block!important;width:100%!important;max-width:none!important;height:56px!important;margin:8px 0 0!important;border:0!important;border-radius:14px!important;background:linear-gradient(180deg,var(--lg-acc),var(--lg-acc2))!important;color:var(--lg-on)!important;-webkit-text-fill-color:var(--lg-on)!important;font:800 17px system-ui!important;letter-spacing:.3px;box-shadow:0 8px 20px var(--lg-ring)!important;cursor:pointer;transition:transform .12s,filter .12s}
+${P} body #btnOk:hover{filter:brightness(1.05)}
+${P} body #btnOk:active{transform:scale(.985)}
+${P} body #btnOk:focus-visible{outline:3px solid var(--lg-ring)!important;outline-offset:3px}
+${P} #tblLogin tr:last-child td>div:last-child{margin-top:18px!important;padding-top:14px!important;border-top:1px solid var(--lg-line)!important;text-align:center!important}
+${P} #tblLogin tr:last-child td>div:last-child p{margin:0!important;height:auto!important}
+${P} #tblLogin tr:last-child td>div:last-child p:not(:has(span)){display:none!important}
+${P} #tblLogin tr:last-child td>div:last-child a{display:none!important}
+${P} #Label6{color:var(--lg-mut)!important;font:600 12px/1.4 system-ui!important}
+}`;
+  (document.head||root).append(css);
+  const build=()=>{
+    const u=document.getElementById('txtUsername'),p=document.getElementById('txtPassword'),tbl=document.getElementById('tblLogin');
+    if(!u||!p||!tbl||document.getElementById('ts-login-brand'))return;
+    const td=tbl.querySelector('td');
+    const brand=document.createElement('div');brand.id='ts-login-brand';
+    brand.innerHTML='<i aria-hidden="true">T</i><div><b>TEKNOSER</b><small>Saha servis girişi</small></div>';
+    td&&td.prepend(brand);
+    const lu=document.getElementById('lblKullanici'),ls=document.getElementById('lblSifre');
+    if(lu)lu.textContent='Kullanıcı adı';
+    if(ls)ls.textContent='Şifre';
+    // Etiketi alana bağla (ekran okuyucu + etikete dokununca odak).
+    [[lu,u],[ls,p]].forEach(([l,f])=>{if(l&&f){l.addEventListener('click',()=>f.focus());f.setAttribute('aria-labelledby',l.id);}});
+    u.setAttribute('autocapitalize','none');u.setAttribute('autocorrect','off');u.setAttribute('spellcheck','false');
+    // Şifreyi göster/gizle: type=button, formu göndermez; göndermeden önce alan yeniden gizlenir.
+    const eye=document.createElement('button');eye.type='button';eye.id='ts-login-eye';eye.setAttribute('aria-pressed','false');eye.setAttribute('aria-label','Şifreyi göster');
+    eye.innerHTML='<svg class="ts-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="ts-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+    eye.addEventListener('click',()=>{const show=p.type==='password';p.type=show?'text':'password';eye.setAttribute('aria-pressed',String(show));eye.setAttribute('aria-label',show?'Şifreyi gizle':'Şifreyi göster');p.focus();});
+    p.parentNode.appendChild(eye);
+    const caps=document.createElement('div');caps.id='ts-login-caps';caps.setAttribute('role','status');caps.textContent='Caps Lock açık';
+    p.parentNode.appendChild(caps);
+    const capsCheck=e=>{try{caps.toggleAttribute('data-on',!!(e.getModifierState&&e.getModifierState('CapsLock')));}catch(_){}};
+    p.addEventListener('keyup',capsCheck);p.addEventListener('keydown',capsCheck);p.addEventListener('blur',()=>caps.removeAttribute('data-on'));
+    const hide=()=>{if(p.type!=='password'){p.type='password';eye.setAttribute('aria-pressed','false');eye.setAttribute('aria-label','Şifreyi göster');}};
+    (p.form||document).addEventListener('submit',hide,true);
+    document.getElementById('btnOk')?.addEventListener('click',hide,true);
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build,{once:true});else build();
+}
+if(loginPage&&preferredModeOn())tsLoginSkin();
 else if(fromLoginSubmission){try{sessionStorage.removeItem('tk-list-opened');}catch(_){}}
 let returning=false;
 if(listPage){
