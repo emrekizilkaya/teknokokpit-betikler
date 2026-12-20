@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202255
+// @version      5.59.202612202257
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1492,6 +1492,13 @@ function openCardJob(no) {
       P+'>.isyrow{order:1;margin:0!important;padding:12px 12px 10px 16px!important;background:var(--c2-head)!important;border-bottom:1px solid var(--c2-line)!important;box-shadow:inset 5px 0 0 var(--c2-type)!important;align-items:center!important}',
       P+' .isy{font:760 19px/1.25 system-ui!important;color:var(--c2-ink)!important;-webkit-text-fill-color:currentColor!important;background:none!important}',
       P+' .isyrow .plus{width:48px!important;height:48px!important;font-size:28px!important;border-radius:13px!important}',
+      // Başlık satırı: + ve Son açılan iş düğmesi akışta durur, rozetlerin üstüne binmez.
+      P+'>.isyrow{position:relative!important;display:flex!important;flex-wrap:wrap!important;gap:8px!important;padding-right:12px!important}',
+      P+'>.isyrow>.isy{flex:1 1 55%!important;min-width:0!important;margin:0!important;order:1!important}',
+      P+'>.isyrow>:not(.isy){position:static!important;transform:none!important;flex:none!important;margin:0!important;order:5!important}',
+      P+'>.isyrow>.isy+:not(.isy){margin-left:auto!important}',
+      P+'>.isyrow>.lastbtn{order:8!important}',
+      P+'>.isyrow>.plus{order:9!important}',
       P+'>.tbar{order:2;flex-wrap:wrap!important;gap:6px!important}',
       P+'>.tbar>span{font:750 12px/1 system-ui!important;padding:6px 10px!important;border-radius:999px!important}',
       P+'>.warn{order:3}',
