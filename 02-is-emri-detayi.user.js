@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612201001
+// @version      5.59.202612201050
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -95,7 +95,7 @@ img[src*="teknobot" i],img[src*="chatbot" i],img[src*="robot" i],iframe[src*="te
 :is(a,button,div[style*="fixed"]):has(>img:is([src*="teknobot" i],[src*="chatbot" i],[src*="robot" i],[alt*="teknobot" i])){display:none!important}`;
 (document.head||document.documentElement).appendChild(botStyle);
 // 01 ve 02 bağımsız yüklenir. Geçici pencere ve asıl sayfa aynı göstergeyi kullanır.
-function showJobLoading(doc){
+function showJobLoading(doc,message){
   const root=doc.documentElement;
   const host=doc.createElement('div');
   host.id='ts-job-opening';
@@ -113,7 +113,7 @@ function showJobLoading(doc){
       strong{font-size:26px;margin-bottom:8px}
       progress{width:min(260px,66vw);height:12px;margin:14px auto}
     }
-  </style><section><strong>TEKNOSER</strong><span role="status">İş emri açılıyor…</span>
+  </style><section><strong>TEKNOSER</strong><span role="status">${message||'İş emri açılıyor…'}</span>
   <progress aria-label="İş emri yükleniyor"></progress><button hidden type="button">Sayfayı göster</button></section>`;
   const button=panel.querySelector('button');
   const slow=setTimeout(()=>{
@@ -555,6 +555,44 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
     leaveTimer=setTimeout(dropLeave,7000);
   });
   window.addEventListener('pageshow',dropLeave);
+  // Durum Detay değişince (arka plan postback + yeniden çizim) perde hemen gelir; güncelleme bitip düzen oturunca kalkar.
+  // Böylece ara durumdaki eski düzen, koyu kartlar ve düğme kaymaları görünmez. Sayfa tamamen yenilenirse yeni sayfanın perdesi devralır.
+  let ddClose=null,ddTimer=0,ddMo=null,ddPending=false,ddBegun=0,ddLeaving=false;
+  const ddOff=()=>{clearTimeout(ddTimer);ddPending=false;if(ddMo){ddMo.disconnect();ddMo=null;}if(ddClose){ddClose();ddClose=null;}};
+  const ddOn=()=>{
+    if(!modeOn())return;ddPending=true;
+    if(!ddClose&&!document.getElementById('ts-job-opening')){try{ddClose=showJobLoading(document,'İş emri güncelleniyor…');}catch(_){return;}}
+    clearTimeout(ddTimer);ddTimer=setTimeout(ddOff,10000);
+  };
+  const ddSettle=()=>{
+    if(!ddClose)return;ddPending=false;
+    let quiet=performance.now();const t0=quiet;
+    if(ddMo)ddMo.disconnect();
+    ddMo=new MutationObserver(m=>{if(m.some(x=>x.type==='childList'||x.type==='attributes'))quiet=performance.now();});
+    try{ddMo.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','open']});}catch(_){}
+    const step=()=>{
+      if(!ddClose||ddPending)return;
+      const now=performance.now(),narrow=matchMedia('(max-width: 768px)').matches;
+      const laid=!document.documentElement.hasAttribute('data-tdk-loading')&&(!narrow||!document.getElementById('pwDurumDetay')||!!document.getElementById('tdk-job-summary-v535'));
+      if((laid&&now-quiet>=150)||now-t0>3000){requestAnimationFrame(ddOff);return;}
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  // Seçim postback başlatmazsa (istek yok, sayfa gitmiyor) perde 700 ms sonra düzen oturunca kalkar.
+  document.addEventListener('change',e=>{if(e.target&&e.target.id==='ddlDurumDetay_pwDurumDetay'){const t=Date.now();ddOn();setTimeout(()=>{if(ddClose&&!ddLeaving&&ddBegun<t)ddSettle();},700);}},true);
+  window.addEventListener('beforeunload',()=>{ddLeaving=true;});
+  window.addEventListener('pageshow',()=>{ddLeaving=false;});
+  window.addEventListener('pagehide',()=>{clearTimeout(ddTimer);});
+  let prmHooked=false;
+  const hookPrm=()=>{
+    if(prmHooked)return;let prm=null;try{prm=window.Sys&&Sys.WebForms&&Sys.WebForms.PageRequestManager&&Sys.WebForms.PageRequestManager.getInstance();}catch(_){}
+    if(!prm||typeof prm.add_endRequest!=='function')return;prmHooked=true;
+    prm.add_beginRequest((_,a)=>{let el=null;try{el=a.get_postBackElement();}catch(_){}if(el&&(el.id==='ddlDurumDetay_pwDurumDetay'||el.closest&&el.closest('#ddlDurumDetay_pwDurumDetay'))){ddBegun=Date.now();ddOn();}else if(ddClose)ddBegun=Date.now();});
+    prm.add_endRequest(()=>{if(ddClose)setTimeout(ddSettle,0);});
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hookPrm,{once:true});else hookPrm();
+  window.addEventListener('load',hookPrm,{once:true});setTimeout(hookPrm,3000);
 }
 /* Bilgilendirme görünümü. */
 (function () {
