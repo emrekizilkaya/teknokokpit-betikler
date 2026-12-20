@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612200924
+// @version      5.59.202612200927
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -787,6 +787,21 @@ if(!tsTransferOff()&&preferredModeOn()&&/^\/TEKNODESK\/SAPCONTENT\/Forms\/(?:Sto
   document.addEventListener('DOMContentLoaded',()=>{if(!document.querySelector('#tdk-stock,#tk-ops'))setTimeout(release,1500)},{once:true});
 }
 // Kullanıcının açık çıkış tercihi giriş sayfasındaki otomatik denemeden önce okunur.
+// F5 / Ctrl+R / Cmd+R: form gönderimiyle yüklenen sayfada Firefox'un "yeniden gönder" penceresi çıkmasın.
+// Yenileme, adresi temiz (GET) yükleyerek yapılır; son işlem tekrar gönderilmez. Aynı kökenli iframe'lerde de çalışır.
+(function tsCleanReload(){
+  const onKey=e=>{
+    const k=e.key||'',r=k==='F5'||((e.ctrlKey||e.metaKey)&&!e.altKey&&(k==='r'||k==='R'));
+    if(!r||e.defaultPrevented)return;
+    e.preventDefault();e.stopPropagation();
+    try{location.assign(location.href.split('#')[0]);}catch(_){location.reload();}
+  };
+  window.addEventListener('keydown',onKey,true);
+  const hook=w=>{try{if(w&&!w.__tsCleanReload){w.__tsCleanReload=1;w.addEventListener('keydown',onKey,true);}}catch(_){}};
+  const scan=()=>document.querySelectorAll('iframe').forEach(f=>{try{hook(f.contentWindow);f.addEventListener('load',()=>hook(f.contentWindow));}catch(_){}});
+  window.addEventListener('load',scan);setTimeout(scan,2000);
+  let seen=0;try{new MutationObserver(()=>{const n=document.getElementsByTagName('iframe').length;if(n!==seen){seen=n;scan();}}).observe(document.documentElement,{childList:true,subtree:true});}catch(_){}
+})();
 // Otomatik giriş anahtarı (localStorage 'ts-auto-login'): giriş/çıkış ve yenilemede değişmez; varsayılan açık.
 function tsAutoLoginOn(){try{return localStorage.getItem('ts-auto-login')!=='0';}catch{return true;}}
 function signedOut(){
