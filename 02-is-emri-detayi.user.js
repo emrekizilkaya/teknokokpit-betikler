@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612201053
+// @version      5.59.202612201056
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -95,6 +95,12 @@ img[src*="teknobot" i],img[src*="chatbot" i],img[src*="robot" i],iframe[src*="te
 :is(a,button,div[style*="fixed"]):has(>img:is([src*="teknobot" i],[src*="chatbot" i],[src*="robot" i],[alt*="teknobot" i])){display:none!important}`;
 (document.head||document.documentElement).appendChild(botStyle);
 // 01 ve 02 bağımsız yüklenir. Geçici pencere ve asıl sayfa aynı göstergeyi kullanır.
+// Özet kartı yalnız Durum Detay adımı ekrandayken (dar ekranda) beklenir; diğer adımlarda (Bankalar, Malzemeler...) beklenmez.
+function tsNeedSummary(){
+  if(!matchMedia('(max-width: 768px)').matches)return false;
+  const dd=document.getElementById('ddlDurumDetay_pwDurumDetay'),pd=document.getElementById('pwDurumDetay');
+  return !!(dd&&pd&&pd.getClientRects().length&&dd.getClientRects().length);
+}
 function showJobLoading(doc,message){
   const root=doc.documentElement;
   const host=doc.createElement('div');
@@ -538,8 +544,8 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
          !document.querySelector('[id$=RadTabPos],#pwGenel,#pwDurumDetay')||performance.now()>=deadline){
         done();return;
       }
-      const root=document.documentElement,narrow=matchMedia('(max-width: 768px)').matches;
-      const laid=root.hasAttribute('data-ts-dock')&&(!narrow||!document.getElementById('pwDurumDetay')||document.getElementById('tdk-job-summary-v535')||!root.hasAttribute('data-tdk-detail-v535')&&performance.now()>deadline-1500);
+      const root=document.documentElement;
+      const laid=root.hasAttribute('data-ts-dock')&&(!tsNeedSummary()||!!document.getElementById('tdk-job-summary-v535'));
       if(laid&&performance.now()-quietSince>=150){requestAnimationFrame(done);return;}
       frame=requestAnimationFrame(paint);
     }
@@ -574,8 +580,8 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
     try{ddMo.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','open']});}catch(_){}
     const step=()=>{
       if(!ddClose||ddPending)return;
-      const now=performance.now(),narrow=matchMedia('(max-width: 768px)').matches;
-      const laid=!document.documentElement.hasAttribute('data-tdk-loading')&&(!narrow||!document.getElementById('pwDurumDetay')||!!document.getElementById('tdk-job-summary-v535'));
+      const now=performance.now();
+      const laid=!document.documentElement.hasAttribute('data-tdk-loading')&&(!tsNeedSummary()||!!document.getElementById('tdk-job-summary-v535'));
       // Bir uyarı/onay penceresi açıldıysa (ör. banka adımı kontrolü) perde hemen kalkar; pencere örtülmez.
       if(document.querySelector('dialog[open],[role=alertdialog],.tdk-uyari,.swal2-popup,.sweet-alert[style*="block"],.rwWindowContent')){ddOff();return;}
       if((laid&&now-quiet>=150)||now-t0>3000){requestAnimationFrame(ddOff);return;}
