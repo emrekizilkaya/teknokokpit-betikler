@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202217
+// @version      5.59.202612202222
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -321,6 +321,11 @@ function stylePortalNotices(){
   html body :is(#tdk-ids#tdk-ids#tdk-ids#tdk-ids,#tdk-job-pins-v535#tdk-job-pins-v535)>button:is(.tdk35-terminal,[data-tdk-pin-type=terminal]){background:#222f3e!important;color:#b8dfff!important;border-color:#476582!important;border-left-color:#85c5fb!important}
   html body :is(#tdk-ids#tdk-ids#tdk-ids#tdk-ids,#tdk-job-pins-v535#tdk-job-pins-v535)>button>span{color:inherit!important;font:700 11px/1.12 system-ui!important}
   html body :is(#tdk-ids#tdk-ids#tdk-ids#tdk-ids,#tdk-job-pins-v535#tdk-job-pins-v535)>button>strong{color:white!important;font:650 12px/1.2 monospace!important;font-size:clamp(10px,11cqi,15px)!important;white-space:nowrap!important;overflow-x:auto!important;min-width:0!important;scrollbar-width:none;letter-spacing:0!important}
+  /* Açık tema: Üye işyeri / Terminal kutuları ters çevirme filtresine bağlı kalmadan kendi açık renkleriyle çizilir (güncelleme anında koyu parlamasın). */
+  html[data-ts-theme=light] body :is(#tdk-ids#tdk-ids#tdk-ids#tdk-ids#tdk-ids,#tdk-job-pins-v535#tdk-job-pins-v535#tdk-job-pins-v535){filter:none!important;background:transparent!important}
+  html[data-ts-theme=light] body :is(#tdk-ids#tdk-ids#tdk-ids#tdk-ids#tdk-ids,#tdk-job-pins-v535#tdk-job-pins-v535#tdk-job-pins-v535)>button{filter:none!important;background:#fffaf4!important;color:#7a4a1e!important;-webkit-text-fill-color:#7a4a1e!important;border-color:#d2a06c!important;border-left-color:#c27a32!important}
+  html[data-ts-theme=light] body :is(#tdk-ids#tdk-ids#tdk-ids#tdk-ids#tdk-ids,#tdk-job-pins-v535#tdk-job-pins-v535#tdk-job-pins-v535)>button:is(.tdk35-terminal,[data-tdk-pin-type=terminal]){background:#f5f9ff!important;color:#2b5c8a!important;-webkit-text-fill-color:#2b5c8a!important;border-color:#8fb6dc!important;border-left-color:#3f86c9!important}
+  html[data-ts-theme=light] body :is(#tdk-ids#tdk-ids#tdk-ids#tdk-ids#tdk-ids,#tdk-job-pins-v535#tdk-job-pins-v535#tdk-job-pins-v535)>button>strong{color:#1d2a27!important;-webkit-text-fill-color:#1d2a27!important}
   html body #pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen>.controls-panel[data-ts-clock]{
     flex:0 0 calc((100% - 102px)/2)!important;min-width:0!important;max-width:calc((100% - 102px)/2)!important;box-sizing:border-box!important;align-self:flex-start!important}
   html body #pwGenel#pwGenel [data-ts-clock] :is(.controls-items-panel,.RadPicker,.RadInput,.rcTable){box-sizing:border-box!important;float:none!important;width:100%!important;min-width:0!important;max-width:100%!important;margin:0!important}
