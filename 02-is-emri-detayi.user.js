@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612200939
-// @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
-// @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
+// @version      5.59.202612200957
+// @updateURL    https://cdn.jsdelivr.net/gh/emrekizilkaya/teknokokpit-betikler@main/02-is-emri-detayi.user.js
+// @downloadURL  https://cdn.jsdelivr.net/gh/emrekizilkaya/teknokokpit-betikler@main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
 // @match        https://teknodesk.teknosergroup.com/*
 // @grant        none
