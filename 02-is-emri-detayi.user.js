@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612202249
+// @version      5.59.202612202253
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -4850,7 +4850,7 @@ setInterval(jobMaterialDefaults,850);
       const choose=main&&authFold(main.selectedOptions[0]?.textContent)==='diger';
       const other=Array.from(pane.querySelectorAll('select')).find(s=>s!==main&&(/diger.*bank|bank.*diger/.test(authFold(s.id))||/diger bankalar/.test(authFold(s.closest('.controls-panel')?.firstElementChild?.textContent))));
       const prev=pane.querySelector('.ts-bank-picks');
-      if(!choose||!other||!other.options.length||!other.getClientRects().length){prev?.remove();return;}
+      if(!choose||!other||!other.options.length||!other.getClientRects().length){prev?.remove();pane.querySelector('.ts-bank-cur')?.remove();return;}
       let box=prev;
       if(!box||box.field!==other){
         prev?.remove();box=document.createElement('div');box.className='ts-bank-picks';box.field=other;
@@ -4868,6 +4868,16 @@ setInterval(jobMaterialDefaults,850);
           box.append(b);
         });
       }
+      const BKC={GAR:'#00a65a',ISB:'#0b5cad',VAK:'#9c6b00',VKF:'#9c6b00',AKB:'#e31e24',YKB:'#2b3990',YK:'#2b3990',FNS:'#7b2d8b',QNB:'#7b2d8b',DEN:'#00a3e0',ZRT:'#e30613',ZKB:'#c8102e',HALK:'#d71920',HLK:'#d71920',TEB:'#006b63',ING:'#ff6200',KVT:'#00843d',ALB:'#c8102e',SEK:'#00599c',ODE:'#7a1b3e',FIB:'#e00034',VKT:'#b08400',EMK:'#5c2d91',TFK:'#1f6f43'};
+      const NM={GAR:'Garanti BBVA',ISB:'İş Bankası',VAK:'VakıfBank',AKB:'Akbank',YKB:'Yapı Kredi',FNS:'QNB Finansbank',DEN:'DenizBank',ZRT:'Ziraat Bankası',HALK:'Halkbank',TEB:'TEB'};
+      const code=t=>String(t||'').trim().toLocaleUpperCase('tr').replace(/İ/g,'I').replace(/Ş/g,'S');
+      for(const b of box.querySelectorAll('button')){const c=BKC[code(b.textContent)];if(c&&b.style.getPropertyValue('--bk')!==c)b.style.setProperty('--bk',c);}
+      const chosen=Array.from(other.selectedOptions).filter(o=>o.value&&!/^(seciniz|secim)/.test(authFold(o.text)));
+      let cur=box.previousElementSibling?.classList?.contains('ts-bank-cur')?box.previousElementSibling:null;
+      if(!cur){cur=document.createElement('div');cur.className='ts-bank-cur';cur.setAttribute('aria-live','polite');box.before(cur);}
+      const ctext=chosen.length?chosen.map(o=>NM[code(o.text)]||o.text.trim()).join(', '):'';
+      const cc=chosen.length===1?BKC[code(chosen[0].text)]||'':'';
+      if(cur.dataset.t!==ctext+cc){cur.dataset.t=ctext+cc;cur.textContent=ctext?'Seçili banka: '+ctext:'Banka seçilmedi';cur.toggleAttribute('data-empty',!ctext);cc?cur.style.setProperty('--bk',cc):cur.style.removeProperty('--bk');}
       for(const b of box.children){const o=other.options[b.dataset.index];b.disabled=other.disabled||o.disabled||!!o.closest('optgroup:disabled');b.setAttribute('aria-pressed',String(o.selected));}
     }
     document.addEventListener('change',e=>{const p=e.target.closest?.('#pwGenel');if(p&&modeOn()&&e.target.tagName==='SELECT')bankOptions(p);});
@@ -4928,7 +4938,12 @@ setInterval(jobMaterialDefaults,850);
     'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]::after{content:attr(data-ts-count) "  ▾";font:700 12px system-ui;opacity:.85;white-space:pre}',
     'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title][data-ts-open]::after{content:attr(data-ts-count) "  ▴"}',
     'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]:not([data-ts-open])+[data-tdk-bank-grid]{display:none!important}',
-    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]:not([data-ts-open])+[data-tdk-bank-grid]+hr,html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]:not([data-ts-open])+hr{display:none!important}'
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]:not([data-ts-open])+[data-tdk-bank-grid]+hr,html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]:not([data-ts-open])+hr{display:none!important}',
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title][data-ts-open]{position:fixed!important;left:10px!important;right:10px!important;top:9vh!important;z-index:2147483001!important;margin:0!important;border-radius:14px 14px 0 0!important;box-shadow:0 -2px 0 #9ae4c5!important}',
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title][data-ts-open]+[data-tdk-bank-grid]{display:block!important;position:fixed!important;left:10px!important;right:10px!important;top:calc(9vh + 44px)!important;max-height:calc(82vh - 44px)!important;overflow:auto!important;overscroll-behavior:contain;z-index:2147483001!important;margin:0!important;padding:8px!important;box-sizing:border-box!important;background:#1b2529!important;border-radius:0 0 14px 14px!important;box-shadow:0 18px 40px #000a!important}',
+    'html[data-ts-theme=light] body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title][data-ts-open]+[data-tdk-bank-grid]{background:#f4f8f6!important;box-shadow:0 18px 40px #0e1a1455!important}',
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.ts-bk-shade{display:none}',
+    'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar:has(>[data-ts-open])>.ts-bk-shade{display:block!important;position:fixed!important;inset:0!important;z-index:2147483000!important;background:#0e1a14aa!important}'
   ].join('\n');
   var TDK_BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#c8102e'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'YK':['Yapı Kredi','#2b3990'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#b08400'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
   function bankColor(row){
@@ -4961,10 +4976,11 @@ setInterval(jobMaterialDefaults,850);
       if(title&&title.matches('.header-pos')){
         set(title,'data-tdk-bank-title',item[1]);
         // Bölüm varsayılan kapalı; başlığa dokununca açılır. Durum sekme boyunca hatırlanır.
-        var st={};try{st=JSON.parse(sessionStorage.getItem('ts-bk-open')||'{}');}catch(e){}
-        title.toggleAttribute('data-ts-open',!!st[item[1]]);
+        // Başlığa dokununca bölüm açılır pencere olarak açılır; dışına, başlığa veya Esc'e basınca kapanır.
+        try{if(item[1]==='new'&&sessionStorage.getItem('ts-bk-open-new')){sessionStorage.removeItem('ts-bk-open-new');title.setAttribute('data-ts-open','');}}catch(e){}
+        if(!pane.querySelector(':scope>.ts-bk-shade')){var sh=document.createElement('div');sh.className='ts-bk-shade';sh.onclick=function(){pane.querySelectorAll(':scope>[data-ts-open]').forEach(function(t){t.removeAttribute('data-ts-open');});};pane.appendChild(sh);}
         if(!title.dataset.tsBkToggle){title.dataset.tsBkToggle='1';title.setAttribute('role','button');title.tabIndex=0;
-          var flip=function(){var o={};try{o=JSON.parse(sessionStorage.getItem('ts-bk-open')||'{}');}catch(e){}o[item[1]]=!o[item[1]];try{sessionStorage.setItem('ts-bk-open',JSON.stringify(o));}catch(e){}title.toggleAttribute('data-ts-open',o[item[1]]);};
+          var flip=function(){var open=!title.hasAttribute('data-ts-open');pane.querySelectorAll(':scope>[data-ts-open]').forEach(function(t){t.removeAttribute('data-ts-open');});if(open)title.setAttribute('data-ts-open','');};
           title.addEventListener('click',flip);title.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();flip();}});}
         var cnt=root.querySelectorAll('table.rgMasterTable > tbody > tr:is(.rgRow,.rgAltRow)').length;
         set(title,'data-ts-count',cnt?String(cnt)+' banka':'');
@@ -4987,7 +5003,8 @@ setInterval(jobMaterialDefaults,850);
     });
   }
   // Ekle'ye basınca yeni eklenen bankanın görünmesi için Yeni banka bölümü açık gelir.
-  document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#btn_banka_ekle')){var o={};try{o=JSON.parse(sessionStorage.getItem('ts-bk-open')||'{}');}catch(_){}o['new']=true;try{sessionStorage.setItem('ts-bk-open',JSON.stringify(o));}catch(_){}}},true);
+  document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#btn_banka_ekle')){try{sessionStorage.setItem('ts-bk-open-new','1');}catch(_){}}},true);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')document.querySelectorAll('#pwBankalar>[data-ts-open]').forEach(function(t){t.removeAttribute('data-ts-open');});});
   function boot(){
     var style=jobStyle();style.id='tdk-bank-cards-v551';style.textContent=css;document.head.appendChild(style);
     refresh();
@@ -5675,22 +5692,42 @@ onLayout(()=>{
 // İşlem bilgileri: "Müdahale edilen banka" boşsa iş emrinin bankası kendiliğinden seçilir (elle seçim korunur).
 const tsBankTokens=[['ziraatkatilim','ziraatkatilim'],['vakifkatilim','vakifkatilim'],['emlakkatilim','emlakkatilim'],['kuveyt','kuveyt'],['albaraka','albaraka'],['turkiyefinans','turkiyefinans'],['garanti','garanti'],['deniz','deniz'],['ziraat','ziraat'],['isbank','is(bank|bankasi)'],['yapikredi','(yapikredi|ykb)'],['ykb','(yapikredi|ykb)'],['akbank','akbank'],['vakif','vakif'],['halk','halk'],['qnb','(qnb|finans)'],['finans','(qnb|finans)'],['teb','teb'],['ing','^ing'],['hsbc','hsbc'],['seker','seker'],['fiba','fiba'],['odea','odea']];
 const tsBankCodes={gar:'garanti',den:'deniz',zrt:'ziraat',zkb:'ziraatkatilim',isb:'isbank',ykb:'yapikredi',yk:'yapikredi',akb:'akbank',vak:'vakif',vkf:'vakif',hlk:'halk',halk:'halk',fns:'finans',qnb:'qnb',teb:'teb',kvt:'kuveyt',kuv:'kuveyt',alb:'albaraka',sek:'seker',fib:'fiba',ode:'odea',vkt:'vakifkatilim',emk:'emlakkatilim',tfk:'turkiyefinans'};
-document.addEventListener('change',e=>{if(e.isTrusted&&e.target?.id?.endsWith?.('ddl_mudahale_edilen_banka'))e.target.dataset.tsBankUser='1';},true);
+// Liste kodlarla (GAR, VAK…) gelir. Banka ana listede yoksa önce "Diğer" seçilir (sayfa yenilenir), sonra Diğer bankalar'dan seçilir.
+// Her adım iş emri başına bir kez yapılır; kullanıcı bankayla ilgili bir seçim yaparsa otomatik seçim durur.
+const tsJobNo=()=>String(document.getElementById('tdk-hdr')?.getAttribute('data-raw')||'').split(/\s\/\s/)[1]?.trim()||'';
+const tsOtherBank=(pane,main)=>[...pane.querySelectorAll('select')].find(s=>s!==main&&(/diger.*bank|bank.*diger/.test(authFold(s.id))||/diger bankalar/.test(authFold(s.closest('.controls-panel')?.firstElementChild?.textContent))));
+document.addEventListener('change',e=>{
+  if(!e.isTrusted||e.target?.tagName!=='SELECT'||!e.target.closest?.('#pwGenel'))return;
+  const p=e.target.closest('#pwGenel'),main=p.querySelector('select[id$="ddl_mudahale_edilen_banka"]');
+  if(e.target===main||e.target===tsOtherBank(p,main))try{sessionStorage.setItem('ts-bank-user:'+tsJobNo(),'1');}catch(_){}
+},true);
 onLayout(()=>{
-  const sel=document.querySelector('#pwGenel select[id$="ddl_mudahale_edilen_banka"]');
-  if(!sel||sel.dataset.tsBankUser||sel.dataset.tsBankAuto||!sel.getClientRects().length||sel.matches(':disabled,[readonly],[aria-disabled=true]'))return;
-  const cur=faultKey(sel.selectedOptions[0]?.text);
-  if(sel.value&&cur&&!/^(seciniz|seciminiz|secim)/.test(cur))return;
+  const pane=document.getElementById('pwGenel');
+  const sel=pane?.querySelector('select[id$="ddl_mudahale_edilen_banka"]');
+  const job=tsJobNo();
+  if(!sel||!job||!modeOn()||!sel.getClientRects().length||sel.matches(':disabled,[readonly],[aria-disabled=true]'))return;
+  const ss=k=>{try{return sessionStorage.getItem(k);}catch(_){return '1';}},mark=k=>{try{sessionStorage.setItem(k,'1');}catch(_){}};
+  if(ss('ts-bank-user:'+job))return;
+  const empty=x=>{const t=faultKey(x?.selectedOptions[0]?.text);return !x?.value||!t||/^(seciniz|seciminiz|secim)/.test(t);};
   const hdr=document.getElementById('tdk-hdr');
-  const code=String(hdr?.getAttribute('data-raw')||'').split(/\s\/\s/)[0];
-  let k=faultKey(code);k=tsBankCodes[k]||faultKey(hdr?.querySelector('span')?.textContent)||k;
-  if(tsBankCodes[k])k=tsBankCodes[k];
+  let k=faultKey(String(hdr?.getAttribute('data-raw')||'').split(/\s\/\s/)[0]);
+  k=tsBankCodes[k]||faultKey(hdr?.querySelector('span')?.textContent)||k;if(tsBankCodes[k])k=tsBankCodes[k];
   const tok=tsBankTokens.find(t=>k.includes(t[0]));if(!tok)return;
   const re=new RegExp(tok[1]),kat=/katilim/.test(tok[0]);
-  const hits=[...sel.options].filter(o=>{const t=faultKey(o.text);return o.value&&!o.disabled&&re.test(t)&&(kat||!/katilim/.test(t));});
-  if(hits.length!==1)return;
-  sel.dataset.tsBankAuto='1';sel.selectedIndex=hits[0].index;
-  sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));
+  const match=x=>[...x.options].filter(o=>{let t=faultKey(o.text);t=tsBankCodes[t]||t;return o.value&&!o.disabled&&re.test(t)&&(kat||!/katilim/.test(t));});
+  const pick=(x,o,key)=>{mark(key);x.selectedIndex=o.index;x.dispatchEvent(new Event('input',{bubbles:true}));x.dispatchEvent(new Event('change',{bubbles:true}));};
+  if(empty(sel)&&!ss('ts-bank-auto1:'+job)){
+    const hits=match(sel);
+    if(hits.length===1)return pick(sel,hits[0],'ts-bank-auto1:'+job);
+    const other=[...sel.options].filter(o=>faultKey(o.text)==='diger'&&!o.disabled);
+    if(!hits.length&&other.length===1)return pick(sel,other[0],'ts-bank-auto1:'+job);
+    return;
+  }
+  if(faultKey(sel.selectedOptions[0]?.text)==='diger'&&!ss('ts-bank-auto2:'+job)){
+    const o2=tsOtherBank(pane,sel);
+    if(!o2||o2.disabled||!o2.options.length||!empty(o2))return;
+    const hits=match(o2);if(hits.length===1)pick(o2,hits[0],'ts-bank-auto2:'+job);
+  }
 });
 function statusPicker(){
   choicePicker(document.querySelector('#pwDurumDetay select#ddlDurumDetay_pwDurumDetay'),'tdk-status-button','Durum Detay');
@@ -6213,7 +6250,15 @@ html body #pwGenel#pwGenel [data-ts-clock] input[id$="_dateInput"]{width:100%!im
 html body #pwGenel#pwGenel .ts-bank-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:6px;margin:7px 0}
 html body #pwGenel#pwGenel .ts-bank-picks button{background:#253641!important;color:#e3f1fa!important;border:1px solid #435867!important;border-radius:10px!important;min-height:42px!important;white-space:normal!important;font:700 13px system-ui!important;padding:5px!important}
 html body #pwGenel#pwGenel .ts-bank-picks button[aria-pressed=true]{background:#9ae4c5!important;color:#132c26!important}
-html body #pwGenel#pwGenel select:has(+.ts-bank-picks):not(:focus){position:absolute!important;clip-path:inset(50%)!important;width:1px!important;min-width:1px!important}
+html body #pwGenel#pwGenel .ts-bank-picks button[style*="--bk"]{background:color-mix(in srgb,var(--bk) 22%,#1d2a30)!important;border-color:color-mix(in srgb,var(--bk) 70%,#ffffff)!important;border-left:5px solid var(--bk)!important}
+html body #pwGenel#pwGenel .ts-bank-picks button[aria-pressed=true]{background:var(--bk,#9ae4c5)!important;color:#fff!important;border-color:#fff!important;box-shadow:0 0 0 3px #9ae4c5!important}
+html body #pwGenel#pwGenel .ts-bank-picks button:not([style*="--bk"])[aria-pressed=true]{color:#132c26!important}
+html body #pwGenel#pwGenel .ts-bank-cur{display:flex;align-items:center;min-height:44px;margin:6px 0 2px;padding:0 12px;border-radius:10px;background:var(--bk,#1f5240);color:#fff;font:800 15px system-ui;border:2px solid #9ae4c5;box-sizing:border-box}
+html body #pwGenel#pwGenel .ts-bank-cur[data-empty]{background:transparent;color:#cfe0d9;border:1px dashed #6f8c84;font-weight:650}
+html[data-ts-theme=light] body #pwGenel#pwGenel .ts-bank-picks button[style*="--bk"]{background:color-mix(in srgb,var(--bk) 12%,#ffffff)!important;color:color-mix(in srgb,var(--bk) 75%,#000000)!important}
+html[data-ts-theme=light] body #pwGenel#pwGenel .ts-bank-picks button[style*="--bk"][aria-pressed=true]{background:var(--bk)!important;color:#fff!important}
+html[data-ts-theme=light] body #pwGenel#pwGenel .ts-bank-cur[data-empty]{color:#4a6a62;border-color:#9fcdb6}
+html body #pwGenel#pwGenel select:has(+.ts-bank-cur+.ts-bank-picks):not(:focus),html body #pwGenel#pwGenel select:has(+.ts-bank-picks):not(:focus){position:absolute!important;clip-path:inset(50%)!important;width:1px!important;min-width:1px!important}
 html body #pwBankalar#pwBankalar [data-tdk-bank-row] :is(input[type=text],select){width:100%!important;min-width:0!important;box-sizing:border-box!important;padding-inline:3px!important}
 html body #pwBankalar#pwBankalar tr[data-tdk-bank-row]{gap:5px!important;padding:7px 4px!important;background:#212e36!important;border:1px solid #38515c!important}
 html body #pwBankalar#pwBankalar tr[data-tdk-bank-row]>td[data-tdk-bank-cell]{overflow-wrap:anywhere!important}
