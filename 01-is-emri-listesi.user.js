@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210750
+// @version      5.59.202612210751
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -4840,7 +4840,7 @@ body :is(div,form,table){min-height:0!important}`;
   function ask(){try{if(window.Notification&&Notification.permission==='default')Notification.requestPermission();}catch(e){}}
   document.addEventListener('click',ask,{once:true,capture:true});
   // ntfy: üye işyeri adı ve SLA süresi gider (ad yoksa bildirim no).
-  window.tsPush=function(title,message){var t='';try{t=localStorage.getItem('ts-ntfy')||'';}catch(e){}if(!t)return;try{fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:t,title:title,message:message,priority:4,tags:['bell']})}).catch(function(){});}catch(e){}};
+  window.tsPush=function(title,message,tag){var t='';try{t=localStorage.getItem('ts-ntfy')||'';}catch(e){}if(!t)return;try{fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:t,title:title,message:message,priority:4,tags:[tag||'bell']})}).catch(function(){});}catch(e){}};
   function toast(msg){
     var t=document.createElement('div');t.setAttribute('role','alert');t.textContent=msg;
     t.style.cssText='position:fixed;left:12px;right:12px;bottom:16px;z-index:2147483600;padding:14px 16px;border-radius:14px;background:#fff7ed;color:#7c2d12;border:2px solid #fb923c;font:750 15px/1.35 system-ui;box-shadow:0 8px 24px #0003';
@@ -4857,7 +4857,7 @@ body :is(div,form,table){min-height:0!important}`;
       fired[k]=now;changed=true;
       var name=String(o.isy||o.mus||'').trim(),msg='SLA '+Math.ceil(left)+' dk içinde bitiyor · '+String(o.no||'').replace(/^0+/,'')+(name?' · '+name:'');
       try{if(window.Notification&&Notification.permission==='granted')new Notification('TEKNOSER · SLA '+th+' dk',{body:msg,tag:'ts-sla-'+(o.no||id),renotify:true});}catch(e){}
-      window.tsPush('TEKNOSER · SLA '+th+' dk',(name||String(o.no||'').replace(/^0+/,''))+' · '+Math.ceil(left)+' dk kaldı');
+      window.tsPush('TEKNOSER · SLA '+th+' dk',(name||String(o.no||'').replace(/^0+/,''))+' · '+Math.ceil(left)+' dk kaldı','rotating_light');
       try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400]);}catch(e){}
       toast(msg);
     });
@@ -4878,7 +4878,7 @@ body :is(div,form,table){min-height:0!important}`;
     var title='TEKNOSER · '+(add.length>1?add.length+' yeni iş':'Yeni iş');
     var body=add.slice(0,4).map(function(o){return String(o.no).replace(/^0+/,'')+(nm(o)?' · '+nm(o):'')+(o.tip?' · '+o.tip:'');}).join('\n');
     try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body:body,tag:'ts-new-'+now,renotify:true});}catch(e){}
-    window.tsPush(title,add.map(function(o){return nm(o)||String(o.no).replace(/^0+/,'');}).join('\n'));
+    window.tsPush(title,add.map(function(o){return nm(o)||String(o.no).replace(/^0+/,'');}).join('\n'),'new');
     // 07 Yandex gibi başka betikler için: yeni iş numaraları (JSON metin; Firefox içerik betiği de okuyabilir).
     try{document.dispatchEvent(new CustomEvent('ts-new-jobs',{detail:JSON.stringify(add.map(function(o){return String(o.no).trim();}))}));}catch(e){}
     try{navigator.vibrate&&navigator.vibrate([250,120,250]);}catch(e){}
