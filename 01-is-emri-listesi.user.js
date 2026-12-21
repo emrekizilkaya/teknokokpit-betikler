@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210059
+// @version      5.59.202612210450
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -160,31 +160,68 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
   }
   function apply(){
     theme=read();root.dataset.tsTheme=theme;root.dataset.theme=theme;
-    try{paintMode();}catch{}
+    paintMode();
     for(const button of document.querySelectorAll('[data-ts-theme-switch]')){
       button.setAttribute('aria-checked',String(theme==='dark'));
       const label='Koyu mod · '+(theme==='dark'?'Açık':'Kapalı');
       if(button.textContent!==label)button.textContent=label;
     }
   }
-  function installMenus(){
-    for(const menu of document.querySelectorAll('.tdk-drw>div,#tdk-topnav-drawer>div,#tk-stock-menu>section')){
-      if(menu.querySelector('[data-ts-theme-switch]'))continue;
-      const b=document.createElement('button');b.type='button';b.dataset.tsThemeSwitch='';b.setAttribute('role','switch');
-      b.onclick=()=>{try{localStorage.setItem(slotKey,slot().id);localStorage.setItem(key,theme==='dark'?'light':'dark');}catch{return;}apply();};
-      menu.append(b);
-      // TEKNOSER ON/OFF: sayfadaki ON/OFF düğmesine basar (aynı davranış, ayrı mantık yok).
-      const m=document.createElement('button');m.type='button';m.dataset.tsModeSwitch='';m.setAttribute('role','switch');
-      m.onclick=()=>{const t=modeBtn();if(t)t.click();setTimeout(paintMode,300);};
-      menu.append(m);apply();
+  const modeSelector='#tdk-kart-btn,#tk-mode-fallback,#ts-ops-switch';
+  function modeBtn(){
+    const local=document.getElementById('ts-ops-switch')||document.getElementById('tdk-kart-btn')||document.getElementById('tk-mode-fallback');
+    if(local)return local;
+    try{return window.parent!==window?window.parent.document.querySelector(modeSelector):null;}catch{return null;}
+  }
+  let watched=null;
+  const modeObserver=new MutationObserver(paintMode);
+  function paintMode(){
+    const buttons=document.querySelectorAll('[data-ts-mode-switch]');
+    const target=buttons.length?modeBtn():null;
+    if(watched!==target){
+      modeObserver.disconnect();
+      watched=target;
+      if(target)modeObserver.observe(target,{attributes:true,attributeFilter:['aria-checked']});
+    }
+    for(const button of buttons){
+      button.hidden=!target;
+      if(!target)continue;
+      const on=target.getAttribute('aria-checked')!=='false';
+      if(button.getAttribute('aria-checked')!==String(on))button.setAttribute('aria-checked',String(on));
+      const label='TEKNOSER · '+(on?'Açık':'Kapalı');
+      if(button.textContent!==label)button.textContent=label;
     }
   }
-  function modeBtn(){const q='#tdk-kart-btn,#tk-mode-fallback';let t=document.querySelector(q);if(!t){try{if(window.parent!==window)t=window.parent.document.querySelector(q);}catch{}}return t;}
-  function paintMode(){const t=modeBtn();for(const m of document.querySelectorAll('[data-ts-mode-switch]')){if(!t){m.hidden=true;continue;}m.hidden=false;const on=t.getAttribute('aria-checked')!=='false';m.setAttribute('aria-checked',String(on));const l='TEKNOSER · '+(on?'Açık':'Kapalı');if(m.textContent!==l)m.textContent=l;}}
-  setInterval(paintMode,1500);
+  const menuSelector='.tdk-drw>div,#tdk-topnav-drawer>div,#tk-stock-menu>section';
+  function installMenus(){
+    let changed=false;
+    for(const menu of document.querySelectorAll(menuSelector)){
+      if(!menu.querySelector('[data-ts-theme-switch]')){
+        const b=document.createElement('button');b.type='button';b.dataset.tsThemeSwitch='';b.setAttribute('role','switch');
+        b.onclick=()=>{try{localStorage.setItem(slotKey,slot().id);localStorage.setItem(key,theme==='dark'?'light':'dark');}catch{return;}apply();};
+        menu.append(b);changed=true;
+      }
+      if(!menu.querySelector('[data-ts-mode-switch]')){
+        const m=document.createElement('button');m.type='button';m.dataset.tsModeSwitch='';m.setAttribute('role','switch');
+        m.onclick=()=>modeBtn()?.click();
+        menu.append(m);changed=true;
+      }
+    }
+    if(changed)apply();
+    else paintMode();
+  }
   apply();window.addEventListener('storage',e=>{if(e.key===key||e.key===null)apply();});
   setInterval(()=>{if(read()!==theme)apply();},30000);
-  new MutationObserver(records=>{if(records.some(r=>Array.from(r.addedNodes).some(n=>n.nodeType===1)))installMenus();}).observe(root,{childList:true,subtree:true});
+  const relevant=menuSelector+','+modeSelector+',[data-ts-mode-switch],[data-ts-theme-switch]';
+  function touchesMenu(nodes){
+    for(const node of nodes){
+      if(node.nodeType===1&&(node.matches(relevant)||node.querySelector(relevant)))return true;
+    }
+    return false;
+  }
+  new MutationObserver(records=>{
+    if(records.some(r=>touchesMenu(r.addedNodes)||touchesMenu(r.removedNodes)))installMenus();
+  }).observe(root,{childList:true,subtree:true});
   installMenus();
   // Okunabilirlik koruması (açık tema, tüm sayfalar ve aynı kökenli iframe'ler):
   // yazı rengi zeminle yetersiz kontrastta ise zemine göre koyu ya da açık yapılır.
@@ -522,7 +559,7 @@ var detailRoute = /\/popup\/|\/(?:popup)?isemridetaypos(?:bankalar)?\.aspx$|\/[^
 // Pages with independent layouts provide their own native-view control.
 if(!listPage&&!/\/(?:popup)?isemridetaypos(?:bankalar)?\.aspx$/i.test(location.pathname)&&!/^\/teknodesk\/login\.aspx$/i.test(location.pathname)&&!/popupposinfirmation\.aspx$/i.test(location.pathname)){
   function fallbackToggle(){
-    if(document.querySelector('#tdk-kart-btn,#tk-ops,#tdk-stock,#tk-mode-fallback'))return;
+    if(document.querySelector('#tdk-kart-btn,#tk-ops,#tdk-stock,#tk-mode-fallback,#ts-ops-switch'))return;
     const toggle=makeModeSwitch();toggle.id='tk-mode-fallback';
     const on=preferredModeOn();toggle.__paint(on);toggle.setAttribute('aria-checked',String(on));
     toggle.title=on?'Orijinal görünüm':'TEKNOSER görünümü';
@@ -1291,6 +1328,7 @@ function setupEntry() {
   var toggle=makeModeSwitch(), lifetime=null;
   function apply(){
     var on=preferredModeOn();
+    if(on)installPortalTheme();
     toggle.__paint(on);toggle.setAttribute('aria-checked',String(on));
     if(loginPage){
       if(!on){dismissEntry();if(lifetime)lifetime.abort();lifetime=null;return;}
@@ -3610,6 +3648,7 @@ function ready() {
   var stop=null,nativeAssistStop=null,toggle=makeModeSwitch();toggle.title='TEKNOSER 5.59 · POS listesi';
   function setMode(on, persist, firstPlanning) {
     if(persist) { try { saveMode(on); } catch(e) {} }
+    if(on)installPortalTheme();
       if(!on){dismissEntry();releaseStage();}else if(!stop&&!hasEntryForm()&&!signedOut())entryStep('İşler listeleniyor',40);
     if (!on && stop) { stop(); stop=null; }
     if(on && nativeAssistStop){nativeAssistStop();nativeAssistStop=null;}
