@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612211506
+// @version      5.59.202612211507
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -219,6 +219,8 @@
   function setupAuto(){
     const pending=new Set();
     let busy=false,status='';
+    // Toplu gelen işlerin sonucu tek iPhone bildiriminde toplanır.
+    let report=[];
     const enabled=()=>GM_getValue(autoKey,false)===true&&sessionStorage.getItem('tdk_tab_mode_557')!=='off';
     const frame=()=>document?.querySelector('#tdk-box iframe')?.contentDocument;
     // Test kaydı SAP'ye, gerçek iş listesine veya bildirim geçmişine yazılmaz.
@@ -266,7 +268,7 @@
     }
     async function drain(){
       if(busy)return;
-      busy=true;
+      busy=true;report=[];
       try{
         while(pending.size&&enabled()&&frame()){
           const no=pending.values().next().value;pending.delete(no);
@@ -275,19 +277,27 @@
           if(seen[no])continue;
           const orders=JSON.parse(localStorage.getItem('isemri_v1')||'{}');
           const ord=Object.values(orders).find(o=>String(o?.no).trim()===no),job=candidate(ord);
-          if(!job){const why=skipWhy(ord);if(why)bark('Yandex’e eklenmedi · '+String(ord?.isy||no).trim(),'Neden: '+why+' · elle ekle');status='Karttan kontrol et';show();continue}
+          if(!job){const why=skipWhy(ord);if(why)report.push({ok:false,line:'⛔ '+String(ord?.isy||no).trim()+' · '+why});status='Karttan kontrol et';show();continue}
           seen[no]=now;GM_setValue(seenKey,seen);
           // Açıklamada başka ilçe/cadde geçiyorsa tahmin etme: eklemeden Bark ile sor.
-          if(job.hint){const t=job.hint.txt+(job.hint.ilce?' '+job.hint.ilce:'');bark('⚠️ Farklı adres olabilir · '+job.name,t,'https://yandex.com.tr/maps/?text='+encodeURIComponent(t+' İstanbul'));status='Farklı adres olabilir · elle ekle';show();continue}
+          if(job.hint){const t=job.hint.txt+(job.hint.ilce?' '+job.hint.ilce:'');report.push({ok:false,line:'⚠️ '+job.name+' · açıklamada farklı adres: '+t});status='Farklı adres olabilir · elle ekle';show();continue}
           status='Gönderiliyor';show();
           status=await smartSend(job);
+          if(status.startsWith('✓'))report.push({ok:true,line:'✅ '+job.name+' → '+job.list+(/not eklenmedi|not doğrulanamadı|notu elle/.test(status)?' (not yok)':'')});
           if(!status.startsWith('✓')){
-            if(!/şüpheli|Farklı adres/i.test(status))bark('⚠️ Yandex’e eklenemedi · '+job.name,status+' · '+job.list,'https://yandex.com.tr/maps/?text='+encodeURIComponent(job.q));
+            if(!/şüpheli|Farklı adres/i.test(status))report.push({ok:false,line:'⛔ '+job.name+' · '+status});
             const saved=GM_getValue(seenKey,{});delete saved[no];GM_setValue(seenKey,saved);
           }
           show();
         }
-      }catch{status='Karttan kontrol et';show()}finally{busy=false;pending.clear()}
+      }catch{status='Karttan kontrol et';show()}finally{
+        busy=false;pending.clear();
+        if(report.length){
+          const ok=report.filter(r=>r.ok).length,bad=report.length-ok;
+          bark('🗺️ Yandex · '+(ok?ok+' iş eklendi':'eklenemedi')+(ok&&bad?' · '+bad+' elle':''),report.map(r=>r.line).join('\n'),'https://yandex.com.tr/maps/?bookmarks=true');
+          report=[];
+        }
+      }
     }
     // 1) İşyeri adıyla ara, adres tutarsa işyerini kaydet. 2) Adresle ara, puanla, açık ara önde olanı kaydet.
     // 3) Emin değilse tahmin etme: sokağa pin koy, Bark ile "adres şüpheli" ve adayları bildir. Hiç sonuç yoksa Bark ile haber ver.
@@ -302,7 +312,7 @@
       const x=r2.extra||{},link='https://yandex.com.tr/maps/?text='+encodeURIComponent(job.q);
       if(x.suspect&&x.streetQ&&enabled()){
         const r3=await send({...job,mode:'street',q:x.streetQ,name:job.name+' · adres şüpheli'});
-        bark('⚠️ Adres şüpheli · '+job.name,(x.why?'Neden: '+x.why+'\n':'')+'Aday: '+((x.cands||[]).slice(0,3).join(' | ')||job.q),link);
+        report.push({ok:false,line:'⚠️ '+job.name+' · adres şüpheli'+(x.why?' ('+x.why+')':'')+(r3.message.startsWith('✓')?' · sokağa pin kondu':'')});
         return r3.message.startsWith('✓')?'Sokağa pin kondu · adres şüpheli':'Adres şüpheli · Yandex’i kontrol et';
       }
       return r2.message;
