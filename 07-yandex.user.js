@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612212025
+// @version      5.59.202612212027
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -42,6 +42,9 @@
   const canon=s=>' '+norm(s).replace(/([a-z0-9]{3,}?)(sokagi|sokak|caddesi|cadde|cad)\b/g,'$1 $2')
     .replace(/\b(mahallesi|mahalle|mh)\b/g,'mah').replace(/\b(sokagi|sokak|sk)\b/g,'sok').replace(/\b(caddesi|cadde|cd)\b/g,'cad')
     .replace(/\b(bulvari|blv)\b/g,'bulv').replace(/\b(numara|kapi)\b/g,'no').replace(/\s+/g,' ').trim()+' ';
+  // Yandex bazı adreslerde ilçe yazmaz ("Eski Edirne Asfaltı Cad., No:1238, İstanbul"): başka ilçe/il adı geçmiyorsa Arnavutköy sayılır.
+  const OTHER_D='kucukcekmece buyukcekmece gaziosmanpasa bahcelievler zeytinburnu sultanbeyli beylikduzu sancaktepe basaksehir bayrampasa eyupsultan eyup sultangazi kagithane atasehir umraniye besiktas bakirkoy cekmekoy esenyurt bagcilar gungoren avcilar esenler kadikoy sariyer silivri uskudar maltepe beyoglu catalca adalar beykoz kartal pendik tuzla fatih sisli sile tekirdag kapakli corlu cerkezkoy kocaeli gebze'.split(' ');
+  const inArn=s=>{const t=' '+norm(s)+' ';return t.includes(' arnavutkoy ')||(t.includes(' istanbul ')&&!OTHER_D.some(d=>t.includes(' '+d+' ')));};
   function parts(s){
     const c=canon(s),mh=(c.match(/ ([a-z0-9]+) mah /)||[])[1]||'';
     let seg=c;const i=seg.lastIndexOf(' mah ');if(i>=0)seg=seg.slice(i+4);
@@ -567,7 +570,7 @@
       key(title).includes(job.org.includes('denizbank')?'denizbank':'garanti');
     const t=street(title),q=street(job.q);
     const m=t.match(/^(.+? (?:sok|cad|bulvari|blv)) (?:no )?(\d+ ?[a-z]?)$/);
-    if(!m||!norm(full).includes('arnavutkoy'))return false;
+    if(!m||!inArn(full))return false;
     const n=q.match(/(?:\bno ?|(?:sok|cad|bulvari|blv) )(\d+)(?: ?([a-z])\b)?\b/);
     const mh=q.match(/(\w+) mah\b/);
     return !/\d\s*\/\s*\d/.test(job.q)&&!!n&&key(m[2])===n[1]+(n[2]||'')&&(' '+q+' ').includes(' '+m[1]+' ')&&(!mh||street(full).includes(mh[1]+' mah'));
@@ -661,13 +664,13 @@
         return finish('Yandex bağlantısı bekleniyor');
       if(job.mode==='street'){
         const want=parts(job.q).street,c=cands[0];
-        if(!c||!want||!key(c.title+' '+c.addr).includes(want)||!norm(c.title+' '+c.addr).includes('arnavutkoy'))return finish('Sokak bulunamadı');
+        if(!c||!want||!key(c.title+' '+c.addr).includes(want)||!inArn(c.title+' '+c.addr))return finish('Sokak bulunamadı');
         if(c.el){c.el.querySelector('a.link-overlay,[role=button]')?.click();if(!await wait(()=>heading()&&text(heading())===c.title,8000))return finish('Sokak açılamadı');}
         trusted=true;
       }else{
         const scored=cands.map(c=>{
           const sc=addrScore(target,c.biz?c.addr:c.title+' '+c.addr);
-          const inDistrict=norm(c.title+' '+c.addr).includes('arnavutkoy');
+          const inDistrict=inArn(c.title+' '+c.addr);
           const ok=inDistrict&&(job.mode==='org'?c.biz&&nameOk(job.name,c.title)&&sc.stOk&&sc.mhOk&&(sc.full||sc.noDoor):sc.full);
           return {...c,...sc,ok};
         }).sort((x,y)=>y.sc-x.sc);
