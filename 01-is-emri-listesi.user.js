@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210450
+// @version      5.59.202612210454
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1488,6 +1488,10 @@ function openCardJob(no) {
     '§ .cats .tot.on{background:color-mix(in srgb,#8b5cf6 50%,var(--card))!important;border-color:#6d28d9!important}',
     '§ .cats .fltb{flex:1!important;width:auto!important;height:auto!important;align-self:stretch!important;padding:5px 8px!important;background:color-mix(in srgb,#8a94a3 22%,var(--card))!important;color:var(--fg)!important;border:1px solid color-mix(in srgb,#8a94a3 45%,var(--line))!important;border-radius:14px!important;font-size:22px!important;font-weight:800!important;box-shadow:none!important}',
     '§ .cats .fltb.act{border-color:var(--acc)!important;color:var(--acc)!important}',
+    '§ #cats#cats#cats>button.fltb{flex:0 0 44px!important;width:44px!important;min-height:44px!important;display:grid!important;place-content:center;place-items:center;font-size:0!important;gap:6px!important}',
+    '§ .cats .fltb::before{content:"";width:20px;height:13px;--bar:linear-gradient(currentColor,currentColor);background:var(--bar) top/100% 3px,var(--bar) center/70% 3px,var(--bar) bottom/40% 3px;background-repeat:no-repeat}',
+    '§ .cats .fltb::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}',
+    '§ .cats .fltb[aria-expanded=true]::after{transform:translateY(4px) rotate(225deg)}',
     '§ .card.card.cmp{padding:7px 8px 7px 10px!important;margin:5px 0!important;border-radius:14px!important;cursor:pointer}',
     '§ .cmr{display:grid!important;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:4px;align-items:center;padding:0!important}',
     '§ .cmr .isy{grid-column:1;grid-row:1;order:0!important;min-width:0!important;margin:0!important;font:700 13.5px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important;letter-spacing:0!important;white-space:normal!important;word-break:normal!important;display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
@@ -1593,8 +1597,9 @@ function openCardJob(no) {
       P+' .isy{font:760 19px/1.25 system-ui!important;color:var(--c2-ink)!important;-webkit-text-fill-color:currentColor!important;background:none!important}',
       P+' .isyrow .plus{width:48px!important;height:48px!important;font-size:28px!important;border-radius:13px!important}',
       // Başlık satırı: + ve Son açılan iş düğmesi akışta durur, rozetlerin üstüne binmez.
-      P+'>.isyrow{position:relative!important;display:flex!important;flex-wrap:wrap!important;gap:8px!important;padding-right:12px!important}',
+      P+'>.isyrow{position:relative!important;display:flex!important;flex-wrap:wrap!important;justify-content:flex-end!important;gap:8px!important;padding-right:12px!important}',
       P+'>.isyrow>.isy{flex:1 1 55%!important;min-width:0!important;margin:0!important;order:1!important}',
+      '@media(min-width:360px){'+P+'>.isyrow:has(>.lastbtn)>.isy{flex-basis:125px!important;overflow-wrap:anywhere}}',
       P+'>.isyrow>:not(.isy){position:static!important;transform:none!important;flex:none!important;margin:0!important;order:5!important}',
       P+'>.isyrow>.isy+:not(.isy){margin-left:auto!important}',
       P+'>.isyrow>.lastbtn{order:8!important}',
@@ -1613,6 +1618,13 @@ function openCardJob(no) {
       P+' .sla .slr :is(.lb,.ts-sla-stamp){font:inherit!important;font-weight:650!important}',
       P+' .sla .slr .lb{color:var(--c2-mut)!important;opacity:1!important}',
       P+' .sla .slr .ts-sla-stamp{color:var(--c2-ink)!important;font-variant-numeric:tabular-nums!important}',
+      // Dar kartta sayaç ile tarihler aynı satıra sığmıyor.
+      P+'>.sla{container-type:inline-size;row-gap:5px!important;padding-block:8px!important}',
+      '@container (max-width:355px){',
+      P+' .sla .tk-sla-side,'+P+' .sla .slag{grid-column:1/-1;width:100%!important;max-width:none!important}',
+      P+' .sla .slar{flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;justify-content:space-between!important;gap:2px 8px!important}',
+      P+' .sla .slr{width:100%!important;flex-wrap:wrap;gap:2px 8px!important}',
+      '}',
       // Açıklama + Ara: büyük dokunma alanı.
       P+'>.dtw{order:5}',
       P+' .dtr{margin:0!important;gap:8px!important}',
