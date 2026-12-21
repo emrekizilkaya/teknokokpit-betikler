@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210754
+// @version      5.59.202612210838
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -122,6 +122,28 @@
     let busy=false,status='';
     const enabled=()=>GM_getValue(autoKey,false)===true&&sessionStorage.getItem('tdk_tab_mode_557')!=='off';
     const frame=()=>document?.querySelector('#tdk-box iframe')?.contentDocument;
+    // Test kaydı SAP'ye, gerçek iş listesine veya bildirim geçmişine yazılmaz.
+    async function example(e){
+      if(!e.isTrusted)return;
+      e.preventDefault();
+      if(!enabled()||busy)return;
+      const adr=prompt('Örnek kurulum için adres gir. iPhone bildirimi gönderilecek ve Yandex Kurulum listesine deneme kaydı eklenecek.','')?.trim();
+      if(!adr)return;
+      const job=candidate({st:'open',tip:'Kurulum',ilce:'Arnavutköy',adr,isy:'Örnek iş · Kurulum testi'});
+      if(!job){status='Test için açık adres ve No gerekli';show();return}
+      const topic=localStorage.getItem('ts-ntfy');
+      let push='Bildirim ayarı yok';
+      if(topic){
+        try{
+          const res=await fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({
+            topic,title:'TEKNOSER · Yeni iş (TEST)',message:job.name+' · '+job.q,priority:4,tags:['package']
+          })});
+          push=res.ok?'Bildirim kabul edildi':'Bildirim reddedildi';
+        }catch{push='Bildirim doğrulanamadı'}
+      }
+      status=push+' · Yandex bekleniyor';show();
+      sendJob(job,result=>{status=push+' · '+result;show()});
+    }
     function show(){
       const doc=frame(),list=doc?.getElementById('list');
       if(!list)return;
@@ -129,6 +151,8 @@
       if(!b){
         b=doc.createElement('button');b.id='tsY-auto';b.type='button';
         b.style.cssText=style+'width:100%;margin:5px 0;min-height:42px;white-space:normal';
+        b.title='Sağ tıkla örnek kurulum bildirimi ve Yandex kaydı dene';
+        b.oncontextmenu=example;
         b.onclick=e=>{
           if(!e.isTrusted)return;
           const on=!enabled();
