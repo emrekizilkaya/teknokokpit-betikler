@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210947
+// @version      5.59.202612211113
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -89,6 +89,8 @@
   function mount(section){
     const card=section.closest('.card'),doc=section.ownerDocument;
     if(!card||section.querySelector('[data-ts-save]'))return;
+    // Mobilde (telefon/tablet) kaydet düğmesi gösterilmez; yer kaplıyor, Yandex Mac'ten ekleniyor.
+    if(/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent)||navigator.maxTouchPoints>1)return;
     const link=section.querySelector('a[href*="yandex.com.tr/maps/"]');
     if(!link)return;
     const org=addresses.find(x=>link.pathname.replace(/\/$/,'')===x);
