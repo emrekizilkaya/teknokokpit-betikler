@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210912
+// @version      5.59.202612210938
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -60,11 +60,17 @@
       : ['Garanti BBVA','Arnavutköy Şubesi','Fatih Caddesi No: 39A, Arnavutköy/İstanbul','Arnavutköy',41.18628,28.73889,'https://yandex.com.tr/maps/org/garanti_bbva/5744525634'];
   }
 
-  // iPhone bildirimi kurulum bağlantısı: ...#ts-ntfy=<konu> açılınca konu bu cihaza kaydedilir (konu betikte/depoda tutulmaz).
-  (function(){try{const m=/[#&]ts-ntfy=([A-Za-z0-9_-]{8,64})/.exec(location.hash);if(!m||window.top!==window)return;
-    localStorage.setItem('ts-ntfy',m[1]);history.replaceState(null,'',location.href.split('#')[0]);
-    fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:m[1],title:'TEKNOSER · Deneme',message:'Android bağlandı, iPhone bildirimi açık',priority:4,tags:['bell']})}).catch(()=>{});
-    const say=()=>{try{alert('iPhone bildirimi açıldı. iPhone’a deneme bildirimi gönderildi.');}catch(e){}};
+  // iPhone bildirimi (Bark): anahtar yalnız bu cihazın localStorage'ında ('ts-bark'); betikte ve depoda yok.
+  // ntfy.sh tarayıcıdan gelen istekleri 403 ile reddettiği için Bark kullanılıyor (GET, yanıt okunmaz).
+  function tsBark(key,title,body,urgent){try{if(!key)return;const u='https://api.day.app/'+encodeURIComponent(key)+'/'+encodeURIComponent(title)+'/'+encodeURIComponent(body||' ')+'?group=TEKNOSER'+(urgent?'&level=timeSensitive&sound=alarm':'');const i=new Image();i.referrerPolicy='no-referrer';i.src=u;}catch(e){}}
+  function tsBarkKey(v){const m=/api\.day\.app\/([A-Za-z0-9]{10,40})/.exec(v||'')||/^([A-Za-z0-9]{10,40})$/.exec(String(v||'').trim());return m?m[1]:'';}
+  // Kurulum bağlantısı: ...#ts-bark=<anahtar> açılınca anahtar bu cihaza kaydedilir; bağlantının diğer parçaları (ör. ts-mac-monitor) korunur.
+  (function(){try{if(window.top!==window)return;const m=/[#&]ts-bark=([A-Za-z0-9]{10,40})/.exec(location.hash);if(!m)return;
+    localStorage.setItem('ts-bark',m[1]);try{localStorage.removeItem('ts-ntfy');}catch(e){}
+    const rest=location.hash.slice(1).split('&').filter(x=>x&&!/^ts-bark=/.test(x)).join('&');
+    history.replaceState(null,'',location.href.split('#')[0]+(rest?'#'+rest:''));
+    tsBark(m[1],'TEKNOSER · Deneme','Bu cihaz bağlandı, iPhone bildirimi açık');
+    const say=()=>{try{alert('iPhone bildirimi (Bark) açıldı. iPhone’a deneme bildirimi gönderildi.');}catch(e){}};
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(say,300),{once:true});else say();
   }catch(e){}})();
 
@@ -219,7 +225,7 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
   let watched=null;
   const modeObserver=new MutationObserver(paintMode);
   function paintMode(){
-    let pt='';try{pt=localStorage.getItem('ts-ntfy')||'';}catch{}
+    let pt='';try{pt=localStorage.getItem('ts-bark')||'';}catch{}
     for(const p of document.querySelectorAll('[data-ts-push-switch]')){p.setAttribute('aria-checked',String(!!pt));const l='iPhone bildirimi · '+(pt?'Açık':'Kapalı');if(p.textContent!==l)p.textContent=l;}
     const buttons=document.querySelectorAll('[data-ts-mode-switch]');
     const target=buttons.length?modeBtn():null;
@@ -251,12 +257,12 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
         m.onclick=()=>modeBtn()?.click();
         menu.append(m);changed=true;
       }
-      // iPhone bildirimi (ntfy): konu adı yalnız bu cihazda saklanır, betikte yok.
+      // iPhone bildirimi (Bark): anahtar yalnız bu cihazda saklanır, betikte yok.
       if(!menu.querySelector('[data-ts-push-switch]')){
         const p=document.createElement('button');p.type='button';p.dataset.tsPushSwitch='';p.setAttribute('role','switch');
-        p.onclick=()=>{let t='';try{t=localStorage.getItem('ts-ntfy')||'';}catch{}
-          if(t){if(confirm('iPhone bildirimi kapatılsın mı?\nKonu: '+t)){try{localStorage.removeItem('ts-ntfy');}catch{}}}
-          else{const v=(prompt('ntfy konu adı (iPhone ntfy uygulamasında abone olduğun ad):','')||'').trim();if(/^[A-Za-z0-9_-]{8,64}$/.test(v)){try{localStorage.setItem('ts-ntfy',v);}catch{}fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:v,title:'TEKNOSER · Deneme',message:'iPhone bildirimi açıldı',priority:4,tags:['bell']})}).catch(()=>{});}else if(v)alert('Konu adı 8-64 karakter olmalı: harf, rakam, - veya _');}
+        p.onclick=()=>{let t='';try{t=localStorage.getItem('ts-bark')||'';}catch{}
+          if(t){if(confirm('iPhone bildirimi bu cihazda kapatılsın mı?')){try{localStorage.removeItem('ts-bark');}catch{}}}
+          else{const raw=prompt('Bark adresini yapıştır (https://api.day.app/...):','');if(raw!=null){const v=tsBarkKey(raw);if(v){try{localStorage.setItem('ts-bark',v);}catch{}tsBark(v,'TEKNOSER · Deneme','iPhone bildirimi açıldı');}else if(raw.trim())alert('Bark adresi tanınmadı.');}}
           paintMode();};
         menu.append(p);changed=true;
       }
@@ -4867,8 +4873,8 @@ body :is(div,form,table){min-height:0!important}`;
   function read(k){try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}}
   function ask(){try{if(window.Notification&&Notification.permission==='default')Notification.requestPermission();}catch(e){}}
   document.addEventListener('click',ask,{once:true,capture:true});
-  // ntfy: üye işyeri adı ve SLA süresi gider (ad yoksa bildirim no).
-  window.tsPush=function(title,message,tag){var t='';try{t=localStorage.getItem('ts-ntfy')||'';}catch(e){}if(!t)return;try{fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:t,title:title,message:message,priority:4,tags:[tag||'bell']})}).catch(function(){});}catch(e){}};
+  // Bark: üye işyeri adı ve SLA süresi gider (ad yoksa bildirim no). Anahtar yoksa hiçbir şey gönderilmez.
+  window.tsPush=function(title,message,tag){var t='';try{t=localStorage.getItem('ts-bark')||'';}catch(e){}if(!t)return;tsBark(t,(tag==='rotating_light'?'🚨 ':tag==='package'?'📦 ':'')+title,message,tag==='rotating_light');};
   function toast(msg){
     var t=document.createElement('div');t.setAttribute('role','alert');t.textContent=msg;
     t.style.cssText='position:fixed;left:12px;right:12px;bottom:16px;z-index:2147483600;padding:14px 16px;border-radius:14px;background:#fff7ed;color:#7c2d12;border:2px solid #fb923c;font:750 15px/1.35 system-ui;box-shadow:0 8px 24px #0003';
