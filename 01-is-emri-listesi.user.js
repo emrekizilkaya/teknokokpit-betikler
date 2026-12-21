@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210938
+// @version      5.59.202612210939
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -4904,7 +4904,8 @@ body :is(div,form,table){min-height:0!important}`;
     Object.keys(all).forEach(function(id){var o=all[id];if(o&&o.no&&o.st!=='done')cur.push(o);});
     if(!cur.length)return;
     var first=!known||typeof known!=='object';if(first)known={};
-    cur.forEach(function(o){var k=String(o.no).trim();if(!known[k]){known[k]=now;if(!first)add.push(o);}});
+    // İlk çalışmada (ör. Mac'te izleme yeni kuruldu) yalnız son 3 saatte başlayan açık işler yeni sayılır; eskiler sessizce kaydedilir.
+    cur.forEach(function(o){var k=String(o.no).trim();if(!known[k]){known[k]=now;if(!first||(o.ss&&now-o.ss>=0&&now-o.ss<3*3600000))add.push(o);}});
     Object.keys(known).forEach(function(k){if(now-known[k]>30*86400000)delete known[k];});
     try{localStorage.setItem(NK,JSON.stringify(known));}catch(e){}
     if(!add.length||add.length>15)return;
