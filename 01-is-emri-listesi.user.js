@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210907
+// @version      5.59.202612210912
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -59,6 +59,14 @@
       ? ['DenizBank','Arnavutköy','Merkez Mahallesi Eski Edirne Caddesi No: 1414/A, Arnavutköy/İstanbul','Arnavutköy',41.18428,28.73906,'https://yandex.com.tr/maps/org/denizbank/1311872975']
       : ['Garanti BBVA','Arnavutköy Şubesi','Fatih Caddesi No: 39A, Arnavutköy/İstanbul','Arnavutköy',41.18628,28.73889,'https://yandex.com.tr/maps/org/garanti_bbva/5744525634'];
   }
+
+  // iPhone bildirimi kurulum bağlantısı: ...#ts-ntfy=<konu> açılınca konu bu cihaza kaydedilir (konu betikte/depoda tutulmaz).
+  (function(){try{const m=/[#&]ts-ntfy=([A-Za-z0-9_-]{8,64})/.exec(location.hash);if(!m||window.top!==window)return;
+    localStorage.setItem('ts-ntfy',m[1]);history.replaceState(null,'',location.href.split('#')[0]);
+    fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:m[1],title:'TEKNOSER · Deneme',message:'Android bağlandı, iPhone bildirimi açık',priority:4,tags:['bell']})}).catch(()=>{});
+    const say=()=>{try{alert('iPhone bildirimi açıldı. iPhone’a deneme bildirimi gönderildi.');}catch(e){}};
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(say,300),{once:true});else say();
+  }catch(e){}})();
 
   // Açıklamadaki "güncel/yeni adres: ..." ifadesi: kayıtlı adresten farklıysa döner. Kart, uyarı çubuğu ve iş haritası kullanır.
   function tsNoteAdr(adr,ac){
