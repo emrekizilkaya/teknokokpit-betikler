@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612211930
+// @version      5.59.202612211954
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -4950,15 +4950,22 @@ body :is(div,form,table){min-height:0!important}`;
     // İlk çalışmada (ör. Mac'te izleme yeni kuruldu) yalnız son 3 saatte başlayan açık işler yeni sayılır; eskiler sessizce kaydedilir.
     cur.forEach(function(o){var k=String(o.no).trim();if(!known[k]){known[k]=now;if(!first||(o.ss&&now-o.ss>=0&&now-o.ss<3*3600000))add.push(o);}});
     Object.keys(known).forEach(function(k){if(now-known[k]>30*86400000)delete known[k];});
+    // 07 o anda yüklenmemiş veya başka bir aktarımda olsa da listeyi geri okuyabilsin.
+    if(add.length){
+      var feed=read('ts-new-feed-v1')||{};
+      Object.keys(feed).forEach(function(k){if(now-feed[k]>30*86400000)delete feed[k];});
+      add.forEach(function(o){feed[String(o.no).trim()]=now;});
+      try{localStorage.setItem('ts-new-feed-v1',JSON.stringify(feed));}catch(e){}
+    }
     try{localStorage.setItem(NK,JSON.stringify(known));}catch(e){}
-    if(!add.length||add.length>15)return;
+    if(!add.length)return;
+    // 07 Yandex gibi başka betikler için: yeni iş numaraları (JSON metin; Firefox içerik betiği de okuyabilir).
+    try{document.dispatchEvent(new CustomEvent('ts-new-jobs',{detail:JSON.stringify(add.map(function(o){return String(o.no).trim();}))}));}catch(e){}
     var nm=function(o){return String(o.isy||o.mus||'').trim();};
     var title='TEKNOSER · '+(add.length>1?add.length+' yeni iş':'Yeni iş');
     var body=add.slice(0,4).map(function(o){return String(o.no).replace(/^0+/,'')+(nm(o)?' · '+nm(o):'')+(o.tip?' · '+o.tip:'');}).join('\n');
     try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body:body,tag:'ts-new-'+now,renotify:true});}catch(e){}
-    window.tsPush(title,add.map(function(o){var d=!o.bank&&!/banka/i.test(String(o.tip||''))&&(tsNoteAdr(o.adr,o.ac)||tsNoteHint(o.adr,o.ilce,o.ac));return (nm(o)||String(o.no).replace(/^0+/,''))+(o.tip?' · '+String(o.tip).trim():'')+(d?' · ⚠️ açıklamada farklı adres':'');}).join('\n'),'package');
-    // 07 Yandex gibi başka betikler için: yeni iş numaraları (JSON metin; Firefox içerik betiği de okuyabilir).
-    try{document.dispatchEvent(new CustomEvent('ts-new-jobs',{detail:JSON.stringify(add.map(function(o){return String(o.no).trim();}))}));}catch(e){}
+    window.tsPush(title,add.slice(0,8).map(function(o){var d=!o.bank&&!/banka/i.test(String(o.tip||''))&&(tsNoteAdr(o.adr,o.ac)||tsNoteHint(o.adr,o.ilce,o.ac));return (nm(o)||String(o.no).replace(/^0+/,''))+(o.tip?' · '+String(o.tip).trim():'')+(d?' · ⚠️ açıklamada farklı adres':'');}).join('\n')+(add.length>8?'\n+'+(add.length-8)+' iş daha':''),'package');
     try{navigator.vibrate&&navigator.vibrate([250,120,250]);}catch(e){}
     toast(title+' — '+body.replace(/\n/g,' | '));
   }

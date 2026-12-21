@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612211512
+// @version      5.59.202612211954
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -150,14 +150,31 @@
     const {q,org}=data;
     const id='tsY'+crypto.randomUUID(),until=Date.now()+ttl;
     const url='https://yandex.com.tr'+(org||'/maps/?text='+encodeURIComponent(q));
+    const openOrder=()=>Object.values(JSON.parse(localStorage.getItem('isemri_v1')||'{}')).some(o=>String(o?.no).trim()===data.no&&o.st==='open');
+    if(data.tx){
+      const old=GM_getValue(data.tx,{});
+      if(!openOrder()||navigator.onLine===false||!GM_getValue(autoKey,false)||sessionStorage.getItem('tdk_tab_mode_557')==='off')return done('Bağlantı veya açık iş bekleniyor');
+      if(old.confirmed||old.review)return done(old.review||'✓ Zaten kayıtlı');
+      GM_setValue(data.tx,{...old,active:id,until});
+    }
     GM_setValue(id,{until,...data});
     let tab=null;
-    const clear=(message,extra)=>{clearInterval(timer);GM_deleteValue(id);
+    const clear=(message,extra)=>{clearInterval(timer);
+      if(data.tx){
+        const tx=GM_getValue(data.tx,{});
+        if(tx.active===id)GM_setValue(data.tx,{...tx,active:null,until:0});
+      }
+      GM_deleteValue(id);
       if(data.automatic)setTimeout(()=>{try{tab?.close?.()}catch{}},4000);done(message,extra)};
     const timer=setInterval(()=>{
       const answer=GM_getValue(id);
       if(answer?.result)clear(answer.result,answer.extra);
       else if(!answer||Date.now()>until)clear('Süre doldu · Yandex’i kontrol et');
+      else if(data.tx&&(navigator.onLine===false||!GM_getValue(autoKey,false)||sessionStorage.getItem('tdk_tab_mode_557')==='off'))clear('Bağlantı bekleniyor');
+      else if(data.tx&&tab?.closed)clear('Yandex açılamadı · Tekrar dene');
+      else if(data.tx){
+        try{if(!openOrder())clear('Açık iş bekleniyor')}catch{clear('Liste bekleniyor')}
+      }
     },1000);
     try{tab=GM_openInTab(url+'#'+id,{active:!data.automatic,insert:true})}catch{clear('Yandex açılamadı · Tekrar dene')}
   }
@@ -217,11 +234,12 @@
     return (o.tip||'bu iş türü')+' için liste yok';
   }
   function setupAuto(){
-    const pending=new Set();
+    let waiting=0;
+    const desktop=!/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent)&&!(navigator.maxTouchPoints>1);
     let busy=false,status='';
     // Toplu gelen işlerin sonucu tek iPhone bildiriminde toplanır.
     let report=[];
-    const enabled=()=>GM_getValue(autoKey,false)===true&&sessionStorage.getItem('tdk_tab_mode_557')!=='off';
+    const enabled=()=>desktop&&GM_getValue(autoKey,false)===true&&sessionStorage.getItem('tdk_tab_mode_557')!=='off';
     const frame=()=>document?.querySelector('#tdk-box iframe')?.contentDocument;
     // Test kaydı SAP'ye, gerçek iş listesine veya bildirim geçmişine yazılmaz.
     async function example(e){
@@ -246,6 +264,7 @@
       smartSend(job).then(result=>{status=push+' · '+result;show()});
     }
     function show(){
+      if(!desktop)return;
       const doc=frame(),list=doc?.getElementById('list');
       if(!list)return;
       let b=doc.getElementById('tsY-auto');
@@ -258,94 +277,198 @@
           if(!e.isTrusted)return;
           const on=!enabled();
           if(on&&!confirm('Yeni işlerin adres ve işyeri adını Yandex listelerine otomatik gönder? Şube, iletişim bilgisi veya belirsiz adres içeren işler elle kontrol edilir.'))return;
-          GM_setValue(autoKey,on);if(!on)pending.clear();
+          if(on)localStorage.setItem(startKey,String(Date.now()));
+          GM_setValue(autoKey,on);if(on)wake();
           status='';show();
         };
         list.before(b);
       }
-      const title='Yandex otomatik · '+(enabled()?'Açık':'Kapalı')+(status?' · '+status:'');
+      const title='Yandex otomatik · '+(enabled()?'Açık':'Kapalı')+(waiting?' · '+waiting+' bekliyor':'')+(status?' · '+status:'');
       if(text(b)!==title)b.textContent=title;
     }
-    async function drain(){
-      if(busy)return;
-      busy=true;report=[];
-      try{
-        while(pending.size&&enabled()&&frame()){
-          const no=pending.values().next().value;pending.delete(no);
-          const now=Date.now(),seen=GM_getValue(seenKey,{});
-          for(const k in seen)if(now-seen[k]>30*86400000)delete seen[k];
-          if(seen[no])continue;
-          const orders=JSON.parse(localStorage.getItem('isemri_v1')||'{}');
-          const ord=Object.values(orders).find(o=>String(o?.no).trim()===no),job=candidate(ord);
-          if(!job){const why=skipWhy(ord);if(why)report.push({ok:false,line:'⛔ '+String(ord?.isy||no).trim()+' · '+why});status='Karttan kontrol et';show();continue}
-          seen[no]=now;GM_setValue(seenKey,seen);
-          // Açıklamada başka ilçe/cadde geçiyorsa tahmin etme: eklemeden Bark ile sor.
-          if(job.hint){const t=job.hint.txt+(job.hint.ilce?' '+job.hint.ilce:'');report.push({ok:false,line:'⚠️ '+job.name+' · açıklamada farklı adres: '+t});status='Farklı adres olabilir · elle ekle';show();continue}
-          status='Gönderiliyor';show();
-          status=await smartSend(job);
-          if(status.startsWith('✓'))report.push({ok:true,line:'✅ '+job.name+' → '+job.list+(/not eklenmedi|not doğrulanamadı|notu elle/.test(status)?' (not yok)':'')});
-          if(!status.startsWith('✓')){
-            if(!/şüpheli|Farklı adres/i.test(status))report.push({ok:false,line:'⛔ '+job.name+' · '+status});
-            const saved=GM_getValue(seenKey,{});delete saved[no];GM_setValue(seenKey,saved);
-          }
-          show();
-        }
-      }catch{status='Karttan kontrol et';show()}finally{
-        busy=false;pending.clear();
-        if(report.length){
-          const ok=report.filter(r=>r.ok).length,bad=report.length-ok;
-          bark('🗺️ Yandex · '+(ok?ok+' iş eklendi':'eklenemedi')+(ok&&bad?' · '+bad+' elle':''),report.map(r=>r.line).join('\n'),'https://yandex.com.tr/maps/?bookmarks=true');
-          report=[];
-        }
+    // 01 yalnız numara ve zamanı bırakır. Kalıcı sıra tek bir iş listesi sekmesinde işlenir.
+    const queueKey='tsY-queue-v1',feedKey='ts-new-feed-v1',startKey='tsY-enabled-from';
+    const online=()=>navigator.onLine!==false;
+    const readOrders=()=>JSON.parse(localStorage.getItem('isemri_v1')||'{}');
+    const findOrder=no=>Object.values(readOrders()).find(o=>String(o?.no).trim()===no);
+    const loadQueue=()=>JSON.parse(localStorage.getItem(queueKey)||'null')||{items:[],through:0,ok:0,review:0,lines:[]};
+    const save=q=>{
+      localStorage.setItem(queueKey,JSON.stringify(q));
+      waiting=q.items.length;
+    };
+    const events=new Set(); // 01'in önceki sürümünden gelen olaylar
+    if(enabled()&&!localStorage.getItem(startKey))localStorage.setItem(startKey,String(Date.now()-60000));
+    function collect(q){
+      const feed=JSON.parse(localStorage.getItem(feedKey)||'{}');
+      const from=Number(localStorage.getItem(startKey)||0);
+      const known=new Set(q.items.map(i=>i.no)),seen=GM_getValue(seenKey,{});
+      const add=no=>{
+        if(!/^\d{1,30}$/.test(no)||known.has(no)||Date.now()-seen[no]<30*86400000)return;
+        q.items.push({no,tx:'tsY-tx-'+crypto.randomUUID(),tries:0,due:0});
+        known.add(no);
+      };
+      for(const [no,t] of Object.entries(feed).sort((a,b)=>a[1]-b[1])){
+        if(t>=from&&t>q.through)add(no);
       }
+      for(const no of events)add(no);
+      const last=Object.values(feed).reduce((max,t)=>Math.max(max,t),q.through);
+      if(events.size||last!==q.through){
+        q.through=last;save(q);events.clear();
+      }
+      waiting=q.items.length;
     }
+    function complete(q,item,kind,line){
+      if(kind==='ok'){
+        const seen=GM_getValue(seenKey,{}),now=Date.now();
+        for(const k in seen)if(now-seen[k]>30*86400000)delete seen[k];
+        seen[item.no]=now;GM_setValue(seenKey,seen);
+        q.ok++;
+      }else if(kind==='review')q.review++;
+      if(line&&q.lines.length<6)q.lines.push(line.slice(0,120));
+      q.items.splice(q.items.indexOf(item),1);
+      q.changed=true;save(q);GM_deleteValue(item.tx);
+    }
+    function notify(q){
+      if(!online()||!q.changed)return;
+      const totals=[q.ok?'✅ '+q.ok+' iş eklendi':'',q.items.length?'⏳ '+q.items.length+' iş bekliyor, tekrar denenecek':'',q.review?'⚠️ '+q.review+' iş kontrol bekliyor':''].filter(Boolean);
+      if(totals.length)bark('🗺️ TEKNOSER · Yandex',totals.concat(q.lines).join('\n'),'https://yandex.com.tr/maps/?bookmarks=true');
+      q.ok=q.review=0;q.lines=[];q.changed=false;save(q);
+    }
+    async function drain(){
+      const q=loadQueue();
+      collect(q);
+      if(!q.items.length){notify(q);return}
+      if(!online()||!frame()){status=online()?'Liste bekleniyor':'İnternet bekleniyor';show();return}
+      for(const item of [...q.items]){
+        if(!enabled()||!online()||!frame())break;
+        const ord=findOrder(item.no),tx=GM_getValue(item.tx,{});
+        if(tx.confirmed || Date.now()-GM_getValue(seenKey,{})[item.no]<30*86400000){
+          complete(q,item,'ok');continue;
+        }
+        // Yenileme sırasında liste geçici olarak boş olabilir. Kapandığı belli olmayanı gönderme.
+        if(!ord){
+          if(!item.missing){item.missing=Date.now();save(q);}
+          else if(Date.now()-item.missing>1800000&&Object.values(readOrders()).some(o=>o?.st==='open'))
+            complete(q,item,'review','⚠️ Açık listede bulunamadı · kontrol et');
+          continue;
+        }
+        if(ord.st==='done'){complete(q,item,'closed');continue}
+        if(ord.st!=='open')continue;
+        if(item.missing){delete item.missing;save(q)}
+        if(tx.active&&tx.until>Date.now()&&!GM_getValue(tx.active)?.result)break;
+        if(tx.active)GM_deleteValue(tx.active);
+        if(item.due>Date.now())continue;
+        const job=candidate(ord);
+        if(!job||job.hint){
+          const why=job?.hint?'açıklamada farklı adres: '+job.hint.txt:skipWhy(ord);
+          complete(q,item,'review','⚠️ '+String(ord.isy||'İş')+' · '+why);continue;
+        }
+        if(tx.review){complete(q,item,'review','⚠️ '+job.name+' · '+tx.review);continue}
+        status='Gönderiliyor';show();
+        const result=await smartSend({...job,tx:item.tx,no:item.no});
+        status=result;
+        const after=GM_getValue(item.tx,{});
+        if(!after.review&&(after.confirmed||result.startsWith('✓'))){
+          complete(q,item,'ok','✅ '+job.name+' → '+job.list+(/not eklenmedi|not doğrulanamadı|notu elle/.test(result)?' (not yok)':''));
+        }else if(after.review||/şüpheli|Adres bulunamadı|Sokak bulunamadı|Kayıtlı not korundu|Durduruldu ·|hedefi değişti/i.test(result)){
+          complete(q,item,'review','⚠️ '+job.name+' · '+(after.review||result));
+        }else{
+          if(!item.tries)q.changed=true;
+          // Tek bir sorunlu iş diğerlerini süresiz bekletmesin.
+          q.items.splice(q.items.indexOf(item),1);q.items.push(item);
+          item.tries++;
+          item.due=Date.now()+Math.min(300000,15000*2**Math.min(item.tries-1,5));
+          save(q);
+          // İnternet var görünse bile Yandex erişilemiyorsa peş peşe sekme açma.
+          if(!online()||/Süre doldu|bağlantı|Yandex açılamadı|Yandex girişi/i.test(result)){
+            q.resume=item.due;save(q);break;
+          }
+        }
+        show();
+      }
+      status=q.items.length?(online()?'Tekrar denenecek':'İnternet bekleniyor'):'';
+      notify(q);
+    }
+    const lock='tsY-auto-worker-v1';
+    async function work(task,reconnect=false){
+      if(busy||!enabled()||!/SapIsEmriDownloadAndList\.aspx$/i.test(location.pathname))return;
+      busy=true;
+      try{
+        await navigator.locks.request(lock,{ifAvailable:true},async owner=>{
+          if(!owner||!enabled())return;
+          if(task===drain){
+            const q=loadQueue();
+            if(reconnect){for(const item of q.items)item.due=0;delete q.resume;save(q)}
+            else if(q.resume>Date.now()){collect(q);return}
+          }
+          await task();
+        });
+      }catch{status='Sıra kontrol edilemedi · tekrar denenecek'}
+      finally{busy=false;show()}
+    }
+    function wake(){work(drain)}
+    window.addEventListener('online',()=>work(drain,true));
+    window.addEventListener('pageshow',wake);
+    window.addEventListener('storage',e=>{if(e.key===feedKey||e.key==='isemri_v1')wake()});
+    setInterval(wake,15000);
+    setTimeout(wake,1500);
     // 1) İşyeri adıyla ara, adres tutarsa işyerini kaydet. 2) Adresle ara, puanla, açık ara önde olanı kaydet.
     // 3) Emin değilse tahmin etme: sokağa pin koy, Bark ile "adres şüpheli" ve adayları bildir. Hiç sonuç yoksa Bark ile haber ver.
     const send=data=>new Promise(resolve=>sendJob(data,(message,extra)=>resolve({message,extra})));
     async function smartSend(job){
       if(!job.smart)return (await send(job)).message;
+      const tx=job.tx&&GM_getValue(job.tx,{});
+      // Kayıt aşamasına gelmiş bir işte başka aday arama. Yalnız aynı yer ve listeyi kontrol et.
+      if(tx?.path){
+        if(tx.list!==job.list||!/^\/maps\/(org|\d+\/[^/]+\/(house|geo|street))\//.test(tx.path))return 'Kayıt hedefi değişti · elle kontrol et';
+        return (await send({...job,org:tx.path,mode:'resume',title:tx.title,streetOnly:tx.streetOnly,
+          name:job.name+(tx.streetOnly?' · adres şüpheli':'')})).message;
+      }
       const r1=await send({...job,mode:'org',addr:job.q,q:job.name+' Arnavutköy'});
       if(r1.message.startsWith('✓'))return r1.message+' · işyeri';
-      if(!enabled())return 'Durduruldu';
+      if(!/^(Adres şüpheli|Adres bulunamadı|İşyeri eşleşmedi|İşyeri bulunamadı)$/.test(r1.message))return r1.message;
+      if(!enabled()||!online())return 'Bağlantı bekleniyor';
       const r2=await send({...job,mode:'addr'});
       if(r2.message.startsWith('✓'))return r2.message;
-      const x=r2.extra||{},link='https://yandex.com.tr/maps/?text='+encodeURIComponent(job.q);
+      const x=r2.extra||{};
       if(x.suspect&&x.streetQ&&enabled()){
         const r3=await send({...job,mode:'street',q:x.streetQ,name:job.name+' · adres şüpheli'});
-        report.push({ok:false,line:'⚠️ '+job.name+' · adres şüpheli'+(x.why?' ('+x.why+')':'')+(r3.message.startsWith('✓')?' · sokağa pin kondu':'')});
+        if(!r3.message.startsWith('✓'))return r3.message;
         return r3.message.startsWith('✓')?'Sokağa pin kondu · adres şüpheli':'Adres şüpheli · Yandex’i kontrol et';
       }
       return r2.message;
     }
     document.addEventListener('ts-new-jobs',ev=>{
-      if(!enabled()||!frame()||typeof ev.detail!=='string')return;
+      if(!enabled()||typeof ev.detail!=='string')return;
       try{
         const ids=JSON.parse(ev.detail);
-        if(!Array.isArray(ids)||ids.length>15)return;
+        if(!Array.isArray(ids))return;
         const known=JSON.parse(localStorage.getItem('ts-known-jobs')||'{}');
-        for(const no of ids)if(/^\d{1,30}$/.test(no)&&Math.abs(Date.now()-known[no])<60000)pending.add(String(no));
-        drain();
+        const feed=JSON.parse(localStorage.getItem(feedKey)||'{}');
+        for(const no of ids)if(!feed[no]&&/^\d{1,30}$/.test(no)&&Math.abs(Date.now()-known[no])<60000)events.add(String(no));
+        wake();
       }catch{}
     });
     // Kapanan işleri izle: açıkken listesiyle kaydedilir; 30 dk boyunca açık listede görünmezse Yandex kaydı silinir.
     const watchKey='tsY-watch';
     async function sweep(){
-      if(busy||!enabled()||!frame())return;
+      if(!online()||!enabled()||!frame())return;
+      const queued=new Set(loadQueue().items.map(item=>item.no));
       let orders;try{orders=JSON.parse(localStorage.getItem('isemri_v1')||'{}')}catch{return}
       const open=Object.values(orders).filter(o=>o&&o.no&&o.st==='open');
       if(!open.length)return;
       const now=Date.now(),watch=GM_getValue(watchKey,{}),names=new Set(open.map(o=>key(o.isy)));
-      for(const o of open){const c=candidate(o),no=String(o.no).trim();if(c)watch[no]={name:c.name,list:c.list,last:now,tries:watch[no]?.tries||0};else if(watch[no])watch[no].last=now;}
+      for(const o of open){const c=candidate(o),no=String(o.no).trim();if(c&&!queued.has(no))watch[no]={name:c.name,list:c.list,last:now,tries:watch[no]?.tries||0};else if(watch[no])watch[no].last=now;}
       const gone=[];
       for(const no in watch){
         const w=watch[no];
-        if(w.last===now)continue;
+        if(w.last===now||queued.has(no))continue;
         if(now-w.last>7*86400000||w.tries>=2){delete watch[no];continue}
         if(now-w.last>=30*60000&&!names.has(key(w.name)))gone.push([no,w]);
       }
       GM_setValue(watchKey,watch);
       if(!gone.length)return;
-      busy=true;report=[];
+      report=[];
       try{
         for(const [no,w] of gone){
           if(!enabled())break;
@@ -358,11 +481,11 @@
           GM_setValue(watchKey,cur);
         }
       }finally{
-        busy=false;status='';show();
+        status='';show();
         if(report.length){bark('🗑️ Yandex · kapanan işler',report.map(r=>r.line).join('\n'));report=[];}
       }
     }
-    setTimeout(sweep,20000);setInterval(sweep,5*60000);
+    setTimeout(()=>work(sweep),20000);setInterval(()=>work(sweep),5*60000);
     return show;
   }
   function install(){
@@ -396,14 +519,24 @@
   panel.style.cssText=style+'position:fixed;right:12px;bottom:32px;z-index:2147483647;max-width:min(350px,90vw);box-shadow:0 5px 20px #0004';
   const msg=document.createElement('div');panel.append(msg);
   let stopped=false,trusted=false;
+  function transaction(patch){
+    if(!job.tx)return;
+    const tx=GM_getValue(job.tx,{});
+    if(tx.active!==id)throw Error('Aktarım değişti');
+    GM_setValue(job.tx,{...tx,...patch});
+  }
   function finish(result,extra){
     if(stopped)return;
+    if(job.tx&&result.startsWith('✓')){
+      try{transaction(job.mode==='street'||job.streetOnly?{review:'Adres şüpheli · sokağa pin kondu'}:{confirmed:true})}catch{}
+    }
     stopped=true;GM_setValue(id,extra?{result,extra}:{result});setTimeout(()=>GM_deleteValue(id),60000);
     panel.replaceChildren(result);
     const close=document.createElement('button');close.textContent='Kapat';close.style.cssText=style+'margin-left:8px';
     close.onclick=()=>panel.remove();panel.append(close);
   }
   function check(){
+    if(job.tx&&(navigator.onLine===false||GM_getValue(job.tx,{})?.active!==id))throw Error('Bağlantı bekleniyor');
     if(stopped||Date.now()>job.until||!GM_getValue(id)||(job.automatic&&!GM_getValue(autoKey,false)))throw Error('Aktarım durdu');
   }
   async function wait(fn,ms=10000){
@@ -484,11 +617,21 @@
     stop.onclick=()=>finish('Durduruldu · Kaydı kontrol et');panel.append(stop);
     if(job.mode==='remove')return removeRun();
     msg.textContent='Adres kontrol ediliyor · '+job.list;
-    if(job.mode){
+    if(job.mode==='resume'){
+      if(!await wait(heading,15000))return finish('Yandex bağlantısı bekleniyor');
+      if(text(heading())!==job.title||location.pathname!==job.org)
+        return finish('Kayıt hedefi değişti · elle kontrol et');
+      trusted=true;
+    }else if(job.mode){
       // Akıllı mod: arama sonucunu (tek kart ya da liste) puanla, yalnız açık ara önde olanı aç.
       const orgCard=()=>location.pathname.includes('/maps/org/')&&heading();
       const snippets=()=>all('.search-snippet-view__body');
       const settled=await wait(()=>(job.mode==='org'?orgCard():heading())||snippets().length,12000);
+      if(!settled){
+        if(/sonuc bulunamadi|hicbir sey bulunamadi|sonuc yok/.test(norm(document.body.innerText)))
+          return finish(job.mode==='org'?'İşyeri bulunamadı':'Adres bulunamadı');
+        return finish('Yandex bağlantısı bekleniyor');
+      }
       await pause(800);
       const target=job.mode==='org'?job.addr:job.q;
       const cands=[],cardOpen=()=>/\/maps\/(?:org|\d+\/[^/]+\/(?:house|geo|street))\//.test(location.pathname)&&heading();
@@ -499,6 +642,8 @@
         const t=text(heading()),ad=text(document.querySelector('.business-contacts-view__address-link,[class*="toponym-card-title-view__description"],[class*="card-title-view__description"]'));
         cands.push({el:null,title:t,addr:ad,biz:location.pathname.includes('/maps/org/')});
       }
+      if(!cands.length&&!/sonuc bulunamadi|hicbir sey bulunamadi|sonuc yok/.test(norm(document.body.innerText)))
+        return finish('Yandex bağlantısı bekleniyor');
       if(job.mode==='street'){
         const want=parts(job.q).street,c=cands[0];
         if(!c||!want||!key(c.title+' '+c.addr).includes(want)||!norm(c.title+' '+c.addr).includes('arnavutkoy'))return finish('Sokak bulunamadı');
@@ -556,12 +701,18 @@
     const bookmark=()=>find('Kaydedilenler')||all('[class*="bookmark-control"],[class*="bookmark-button"]').find(e=>e.matches('button,[role=button]'));
     const b=await wait(bookmark);
     if(!b||!same())return finish('Kaydet düğmesi bulunamadı');
+    check();
+    // İlk kaydetme tıklamasından ÖNCE hedefi sakla. Sonuç kaybolursa aynı kart yeniden açılır.
+    transaction({path:location.pathname,title,list:job.list,streetOnly:job.mode==='street'||!!job.streetOnly});
     const fresh=b.getAttribute('aria-pressed')==='false'||b.getAttribute('aria-checked')==='false';
     await click(b);
     if(!await wait(()=>checkbox(job.list),2500)&&fresh&&same()&&bookmark()?.getAttribute('aria-pressed')==='true')await click(bookmark());
     const target=await wait(()=>checkbox(job.list),6000);
     if(!target||!same()||checked(target)===null)return finish('Yandex girişi veya liste seçimi gerekiyor');
-    if(!checked(target))await click(target);
+    if(job.mode==='resume'&&!checked(target))await wait(()=>checked(checkbox(job.list)),2200);
+    const current=checkbox(job.list);
+    if(!same()||checked(current)===null)return finish('Liste kontrolü tekrar denenecek');
+    if(!checked(current))await click(current);
     if(!await wait(()=>checked(checkbox(job.list))))return finish('Liste kaydı doğrulanamadı');
     // Yandex listeye eklemeyi sunucuya geç yazar; Favoriler hemen kaldırılırsa yer hiçbir listede kalmaz ve kayıt silinir.
     await pause(2200);
@@ -571,20 +722,23 @@
       await pause(2200);
       if(checked(checkbox(job.list))===false){await click(checkbox(job.list));await pause(2200);}
     }
+    check();
     if(!checked(checkbox(job.list))||bookmark()?.getAttribute('aria-pressed')==='false')return finish('Kayıt tutmadı · Yandex’i kontrol et');
     const savedMsg='✓ '+job.list+' listesine kaydedildi';
     msg.textContent='Liste kaydı seçildi · Not kontrol ediliyor';
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',keyCode:27,bubbles:true}));
     await pause(600);
     if(checkbox(job.list))h.click();
-    const direct=await wait(()=>find(job.list),1500);
+    // Açılır menü geç kapanırsa aynı adlı kutuya yeniden basmak kaydı kaldırır.
+    const safeListLink=el=>el&&!el.closest('label,[role="checkbox"],input,[aria-checked]')&&!el.querySelector('input[type=checkbox],[role="checkbox"]')?el:null;
+    const direct=listing()?null:await wait(()=>!checkbox(job.list)&&safeListLink(find(job.list)),1500);
     if(direct)await click(direct);
-    else{
+    else if(!listing()){
       const profile=find('Kullanıcı profili');
       if(profile)await click(profile);
       const saved=await wait(()=>find('Kaydedilenler ve ulaşım')||exact('Kaydedilenler ve ulaşım'),3000);
       if(saved)await click(saved);
-      const list=await wait(()=>exact(job.list),3500);
+      const list=await wait(()=>!checkbox(job.list)&&safeListLink(exact(job.list)),3500);
       if(list)await click(list);
     }
     if(!listing())msg.textContent='Yandex’te '+job.list+' listesini aç · Not için bekleniyor';
@@ -593,7 +747,7 @@
     if(all('button,[role=button]').some(el=>key(label(el))==='yayindankaldir'))return finish(savedMsg+' · paylaşılan listeye not yazılmadı');
     const area=row.querySelector('textarea,[contenteditable="true"]');
     const value=()=>String(area.value||area.textContent||'').trim();
-    if(value())return finish(value()===job.name?'✓ Zaten kayıtlı':'Kayıtlı not korundu');
+    if(value())return finish(value()===job.name?'✓ Zaten kayıtlı':savedMsg+' · kayıtlı not korundu');
     const edit=find('Yer ile ilgili yorum yaz',row)||exact('Yer ile ilgili yorum yaz',row);
     if(!edit)return finish(savedMsg+' · not eklenmedi');
     await click(edit);
@@ -617,6 +771,6 @@
     },5000);
     finish(verified?'✓ Liste ve not kaydedildi':savedMsg+' · not doğrulanamadı');
   }
-  const start=()=>run().catch(()=>finish('Yandex aktarımını kontrol et'));
+  const start=()=>run().catch(()=>finish(navigator.onLine===false?'Bağlantı bekleniyor':'Yandex aktarımını kontrol et'));
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
