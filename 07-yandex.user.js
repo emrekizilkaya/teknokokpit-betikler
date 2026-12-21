@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612211454
+// @version      5.59.202612211506
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -19,7 +19,7 @@
 
 (() => {
   'use strict';
-  const lists=['KURULUM','ARIZA','GERİALİM VE PROJE','YUKSEK ONCELİKLİ','ZRT ve FNS'];
+  const lists=['KURULUM','ARIZA','GERİALİM VE PROJE','YUKSEK ONCELİKLİ','ZRT ve FNS','Favoriler'];
   const norm=x=>String(x||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
   const key=x=>norm(x).replace(/ /g,'');
   const text=e=>(e?.textContent||'').trim();
@@ -83,8 +83,9 @@
   function choose(card){
     const type=key(text(card.querySelector('.tbar .tb')));
     if(card.classList.contains('onc'))return lists[3];
-    if(type.includes('ariza'))return lists[1];
-    if(type.includes('gerialim')||card.querySelector('.tbar .pj'))return lists[2];
+    if(card.querySelector('.tbar .pj'))return lists[5];
+    if(type.includes('ariza')||type.includes('degisim'))return lists[1];
+    if(type.includes('gerialim'))return lists[2];
     return type.includes('kurulum')?lists[0]:'';
   }
   function mount(section){
@@ -199,7 +200,8 @@
     if((district&&!district.includes('arnavutkoy'))||(!district&&!a.includes('arnavutkoy')))return;
     if(/banka|sube/.test(type)||/\b(?:sube\w*|bankadan|iptal)\b/.test(note))return;
     const list=type.includes('kurulum')&&/^(fns|zrt)\b/.test(norm(o.mus))?lists[3]:
-      type.includes('ariza')?lists[1]:type.includes('gerialim')||o.pr?lists[2]:type.includes('kurulum')?lists[0]:'';
+      // Projeli işler yalnız sarı Favoriler'e; Değişim ARIZA'ya.
+      o.pr?lists[5]:type.includes('ariza')||type.includes('degisim')?lists[1]:type.includes('gerialim')?lists[2]:type.includes('kurulum')?lists[0]:'';
     const hint=noteAdr(o.adr,o.ac)?null:tsNoteHint(o.adr,o.ilce,o.ac);
     if(list)return {q:q+(a.includes('arnavutkoy')?'':' Arnavutköy İstanbul'),name,list,automatic:true,smart:true,hint};
   }
@@ -485,7 +487,7 @@
     if(!await wait(()=>checked(checkbox(job.list))))return finish('Liste kaydı doğrulanamadı');
     // Yandex listeye eklemeyi sunucuya geç yazar; Favoriler hemen kaldırılırsa yer hiçbir listede kalmaz ve kayıt silinir.
     await pause(2200);
-    if(fresh&&checked(checkbox('Favoriler'))){
+    if(fresh&&job.list!=='Favoriler'&&checked(checkbox('Favoriler'))){
       await click(checkbox('Favoriler'));
       if(!await wait(()=>checked(checkbox('Favoriler'))===false))return finish('Liste seçimini kontrol et');
       await pause(2200);
@@ -519,12 +521,18 @@
     await click(edit);
     const input=row.querySelector('textarea');
     if(!input||!input.isConnected||!listing()||input.value.trim())return finish(savedMsg+' · not alanını kontrol et');
-    input.focus();
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,job.name);
-    input.dispatchEvent(new Event('input',{bubbles:true}));
-    const save=await wait(()=>find('Kaydet',row),3500);
-    if(!save||!listing()||input.value!==job.name||!row.isConnected)return finish(savedMsg+' · notu elle kaydet');
-    await click(save);
+    input.focus();input.select();
+    // execCommand gerçek yazma gibi işler; olmazsa değer doğrudan atanır.
+    if(!document.execCommand('insertText',false,job.name)||input.value!==job.name){
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,job.name);
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    await pause(500);
+    if(!listing()||input.value!==job.name||!row.isConnected)return finish(savedMsg+' · notu elle kaydet');
+    // İşyeri satırlarında Kaydet yapay tıklamayı yok sayıyor; Enter kaydediyor.
+    for(const type of ['keydown','keypress','keyup'])input.dispatchEvent(new KeyboardEvent(type,{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true}));
+    await pause(1500);
+    if(input.isConnected){const save=find('Kaydet',row);if(save)await click(save);}
     const verified=await wait(()=>{
       const r=rowFor(title);
       return r&&!find('Kaydet',r)&&all('button,[role=button],span,div',r).some(el=>text(el)===job.name&&!el.closest('textarea'));
