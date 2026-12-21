@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210053
+// @version      5.59.202612210059
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -134,7 +134,7 @@ html[data-ts-theme=dark]{color-scheme:dark;--ts-page:#171d20;--ts-panel:#23302f;
 html[data-ts-theme][data-ts-theme] body{background-color:var(--ts-page)!important;color:var(--ts-text)!important}
 html[data-ts-theme] body :is(#divServisForm,#tdk-stock,#tk-ops,#tk-stock-menu>section,#tdk-topnav-drawer>div,.tdk-drw>div,.swal2-popup,.sweet-alert,.modal-content,[role=alertdialog],.rwWindowContent,#pwGenel,#pwDosyalar,#pwMalzemeler){background:var(--ts-panel)!important;color:var(--ts-text)!important;border-color:var(--ts-border)!important}
 html[data-ts-theme] body :is(.swal2-popup,.sweet-alert,.modal-content,[role=alertdialog],.rwWindowContent) :is(p,h1,h2,h3,.swal2-html-container){color:var(--ts-text)!important}
-html[data-ts-theme] body button[data-ts-theme-switch][data-ts-theme-switch]{display:block!important;min-height:44px;background:#22333a!important;color:#9ff0d2!important;-webkit-text-fill-color:#9ff0d2!important;font:700 15px system-ui!important;text-align:left!important;border:1px solid var(--ts-border)!important;border-radius:10px;padding:8px 14px}
+html body button[data-ts-mode-switch][hidden]{display:none!important}html[data-ts-theme] body :is(button[data-ts-theme-switch][data-ts-theme-switch],button[data-ts-mode-switch][data-ts-mode-switch]):not([hidden]){display:block!important;min-height:44px;background:#22333a!important;color:#9ff0d2!important;-webkit-text-fill-color:#9ff0d2!important;font:700 15px system-ui!important;text-align:left!important;border:1px solid var(--ts-border)!important;border-radius:10px;padding:8px 14px}
 html[data-ts-theme=light] body #list .card{background:#fff!important;color:#18362c!important}
 html[data-ts-theme=light] body #list .card.cmp{background:#fff!important;color:#17332b!important;border:1px solid #dbe5e1!important;box-shadow:0 1px 6px #0001!important}
 html[data-ts-theme=light] body #list .card.cmp :is(.isy,.job-details,.cmp-name,span,b){color:#17332b!important;-webkit-text-fill-color:#17332b!important}html[data-ts-theme=light] body #list .card.cmp .tk-open-date{color:#4d6a61!important;-webkit-text-fill-color:#4d6a61!important}html[data-ts-theme=light] body #list .card.cmp .sla :is(.slar,b){background:#e3f6ef!important;color:#0f7a55!important;-webkit-text-fill-color:#0f7a55!important}html[data-ts-theme=light] body #list .card.cmp .sla{background:#e3f6ef!important;border-radius:999px!important}html[data-ts-theme=light] body #list .card.cmp :is(.bn,.tb) *{color:inherit!important;-webkit-text-fill-color:inherit!important}
@@ -160,6 +160,7 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
   }
   function apply(){
     theme=read();root.dataset.tsTheme=theme;root.dataset.theme=theme;
+    try{paintMode();}catch{}
     for(const button of document.querySelectorAll('[data-ts-theme-switch]')){
       button.setAttribute('aria-checked',String(theme==='dark'));
       const label='Koyu mod · '+(theme==='dark'?'Açık':'Kapalı');
@@ -171,9 +172,16 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
       if(menu.querySelector('[data-ts-theme-switch]'))continue;
       const b=document.createElement('button');b.type='button';b.dataset.tsThemeSwitch='';b.setAttribute('role','switch');
       b.onclick=()=>{try{localStorage.setItem(slotKey,slot().id);localStorage.setItem(key,theme==='dark'?'light':'dark');}catch{return;}apply();};
-      menu.append(b);apply();
+      menu.append(b);
+      // TEKNOSER ON/OFF: sayfadaki ON/OFF düğmesine basar (aynı davranış, ayrı mantık yok).
+      const m=document.createElement('button');m.type='button';m.dataset.tsModeSwitch='';m.setAttribute('role','switch');
+      m.onclick=()=>{const t=modeBtn();if(t)t.click();setTimeout(paintMode,300);};
+      menu.append(m);apply();
     }
   }
+  function modeBtn(){const q='#tdk-kart-btn,#tk-mode-fallback';let t=document.querySelector(q);if(!t){try{if(window.parent!==window)t=window.parent.document.querySelector(q);}catch{}}return t;}
+  function paintMode(){const t=modeBtn();for(const m of document.querySelectorAll('[data-ts-mode-switch]')){if(!t){m.hidden=true;continue;}m.hidden=false;const on=t.getAttribute('aria-checked')!=='false';m.setAttribute('aria-checked',String(on));const l='TEKNOSER · '+(on?'Açık':'Kapalı');if(m.textContent!==l)m.textContent=l;}}
+  setInterval(paintMode,1500);
   apply();window.addEventListener('storage',e=>{if(e.key===key||e.key===null)apply();});
   setInterval(()=>{if(read()!==theme)apply();},30000);
   new MutationObserver(records=>{if(records.some(r=>Array.from(r.addedNodes).some(n=>n.nodeType===1)))installMenus();}).observe(root,{childList:true,subtree:true});
@@ -1923,7 +1931,7 @@ function openCardJob(no) {
     html[data-ts-theme=light] body :is(.tdk-drw,#tdk-topnav-drawer) button:active{background:#dff1e8!important}
     html[data-ts-theme=light] body :is(.tdk-drw,#tdk-topnav-drawer) button[data-ts-exit]{color:#b3261e!important;border-color:#e6b8b3!important}
     html[data-ts-theme=light] body :is(.tdk-drw,#tdk-topnav-drawer) div[style*="border-left"]{border-left-color:#9fcdb6!important}
-    html[data-ts-theme=light][data-ts-theme] body button[data-ts-theme-switch][data-ts-theme-switch]{background:#dff1e8!important;color:#17332b!important;-webkit-text-fill-color:#17332b!important;border:1px solid #9fcdb6!important}
+    html[data-ts-theme=light][data-ts-theme] body :is(button[data-ts-theme-switch][data-ts-theme-switch],button[data-ts-mode-switch][data-ts-mode-switch]){background:#dff1e8!important;color:#17332b!important;-webkit-text-fill-color:#17332b!important;border:1px solid #9fcdb6!important}
     html body #tdk-topnav#tdk-topnav button:active{filter:brightness(.86)}
     `;
     navStyle.id='tdk-nav-skin';
