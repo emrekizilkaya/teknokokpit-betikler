@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210653
+// @version      5.59.202612210733
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -4848,6 +4848,24 @@ body :is(div,form,table){min-height:0!important}`;
       toast(msg);
     });
     if(changed)try{localStorage.setItem(KEY,JSON.stringify(fired));}catch(e){}
+    newJobs(all);
+  }
+  // Yeni iş: listede ilk kez görülen açık iş için bildirim. İlk çalışmada mevcut işler yalnız kaydedilir; liste boşsa karşılaştırma yapılmaz.
+  function newJobs(all){
+    var NK='ts-known-jobs',known=read(NK),now=Date.now(),cur=[],add=[];
+    Object.keys(all).forEach(function(id){var o=all[id];if(o&&o.no&&o.st!=='done')cur.push(o);});
+    if(!cur.length)return;
+    var first=!known||typeof known!=='object';if(first)known={};
+    cur.forEach(function(o){var k=String(o.no).trim();if(!known[k]){known[k]=now;if(!first)add.push(o);}});
+    Object.keys(known).forEach(function(k){if(now-known[k]>30*86400000)delete known[k];});
+    try{localStorage.setItem(NK,JSON.stringify(known));}catch(e){}
+    if(!add.length||add.length>15)return;
+    var nm=function(o){return String(o.isy||o.mus||'').trim();};
+    var title='TEKNOSER · '+(add.length>1?add.length+' yeni iş':'Yeni iş');
+    var body=add.slice(0,4).map(function(o){return String(o.no).replace(/^0+/,'')+(nm(o)?' · '+nm(o):'')+(o.tip?' · '+o.tip:'');}).join('\n');
+    try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body:body,tag:'ts-new-'+now,renotify:true});}catch(e){}
+    try{navigator.vibrate&&navigator.vibrate([250,120,250]);}catch(e){}
+    toast(title+' — '+body.replace(/\n/g,' | '));
   }
   setTimeout(check,4000);setInterval(check,30000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});
