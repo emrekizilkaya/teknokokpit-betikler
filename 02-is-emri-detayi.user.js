@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210005
+// @version      5.59.202612210009
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -603,7 +603,15 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
   // Adım geçişi / Durum Detay seçimi sonrası tam yenilemede perde üst alanın altından başlar; Durum Detay'da yazı gösterilmez.
   let stepNav=null;try{const v=JSON.parse(sessionStorage.getItem('ts-step-nav')||'null');sessionStorage.removeItem('ts-step-nav');if(v&&Date.now()-v.t<15000)stepNav=v;}catch{}
   // Durum Detay / İleri-Geri sonrası yenilemede boş perde yok (kullanıcı isteği): sayfa doğrudan görünür.
-  const close0=stepNav?()=>{}:showJobLoading(document);
+  // Ama sitenin eski görünümü bir an parlamasın: düzen oturana kadar (en çok 1 sn) yalnız tema zemini görünür; yazı/çubuk yok.
+  const stepHide=()=>{
+    const r=document.documentElement;let dark=r.dataset.tsTheme==='dark';try{if(!r.dataset.tsTheme)dark=localStorage.getItem('teknoser-theme')==='dark';}catch(_){}
+    const st=document.createElement('style');st.id='ts-step-hide';
+    st.textContent='html[data-ts-step-hide]{background:'+(dark?'#181f22':'#edf3f0')+'!important}html[data-ts-step-hide] body{visibility:hidden!important}';
+    (document.head||r).append(st);r.setAttribute('data-ts-step-hide','');
+    return ()=>{r.removeAttribute('data-ts-step-hide');st.remove();};
+  };
+  const close0=stepNav?stepHide():showJobLoading(document);
   // Tam yenilemede perdenin üstündeki boşlukta sitenin eski başlığı/sekmeleri görünmesin: bizim üst bar gelene kadar aynı renkte kapak.
   let cap=null;
   if(false&&stepNav&&stepNav.top>0){try{
@@ -629,7 +637,7 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
     ensureViewport();
     // Perde, düzen yerine oturana kadar kalır: sabit alan hazır + (mobilde) özet kartı çizildi + 150 ms DOM değişmedi.
     // Böylece kartların koyu/açık ara hâli ve düğmelerin yer değiştirmesi görünmez. Üst sınır 2,5 sn.
-    const deadline=performance.now()+(stepNav?1200:1800);let quietSince=performance.now(),laidAt=0;
+    const deadline=performance.now()+(stepNav?1000:1800);let quietSince=performance.now(),laidAt=0;
     const mo=new MutationObserver(muts=>{if(muts.some(m=>m.type==='childList'||m.type==='attributes'))quietSince=performance.now();});
     try{mo.observe(document.body||document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','open']});}catch(_){}
     const done=()=>{mo.disconnect();finish();};
@@ -643,7 +651,7 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
       if(cap&&root.hasAttribute('data-ts-dock')&&document.getElementById('tdk-topnav'))dropCap();
       const laid=root.hasAttribute('data-ts-dock')&&(!tsNeedSummary()||!!document.getElementById('tdk-job-summary-v535'));
       if(laid&&!laidAt)laidAt=performance.now();
-      if(laid&&(performance.now()-quietSince>=60||performance.now()-laidAt>=300)){requestAnimationFrame(done);return;}
+      if(laid&&(stepNav||performance.now()-quietSince>=60||performance.now()-laidAt>=300)){requestAnimationFrame(done);return;}
       frame=requestAnimationFrame(paint);
     }
     frame=requestAnimationFrame(paint);
