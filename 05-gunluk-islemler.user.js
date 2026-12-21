@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210049
+// @version      5.59.202612211950
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -499,6 +499,12 @@ if(sent)root.classList.add('ts-sent');
     footer=document.createElement('button');footer.type='button';footer.id='ts-next';document.body.append(footer);
     footer.textContent=material?'Nakle devam et':sent?'Red Et':'Kabul et';if(sent)footer.dataset.reject='';
     const q=id=>board.querySelector('#ts-'+id);
+    if(arrival){
+      root.classList.add('ts-incoming');
+      acceptAll=document.createElement('button');acceptAll.type='button';acceptAll.id='ts-accept-all';
+      acceptAll.onclick=()=>selectTransfers(true);
+      q('message').before(acceptAll);
+    }
     q('filter').onclick=()=>{expanded=!expanded;refreshBoard();};
     q('more').onclick=()=>{details=!details;refreshBoard();};
     if(material){
@@ -521,7 +527,7 @@ if(sent)root.classList.add('ts-sent');
 board.querySelector('#ts-flags').setAttribute('aria-label','Stok sorgusu');
     }else{
       q('search').append(transferFilter);if(!sent)q('search').append(selectAll);header.querySelector('.tk-transfer').remove();
-      transferFilter.oninput=()=>{searchTransfers();refreshBoard();};
+      transferFilter.oninput=()=>{selectionError='';refreshBoard();};
     }
     root.classList.add('ts-desk');
   }
@@ -559,6 +565,21 @@ if(sent){board.querySelector('#ts-search').hidden=!rows.length;footer.hidden=!ro
     put(q('message'),pending?'':shown?'':rows.length?'Aramayla eşleşen kayıt yok.':sent&&!listed?'Depoyu seçip Listele’ye basın.':empty?(material?'Bu filtrelerle malzeme bulunamadı.':sent?'Onay bekleyen gönderilmiş transfer yok.':'Onay bekleyen gelen transfer yok.'):listed?'Liste istendi. Sonuç görünmüyorsa filtreleri kontrol et.':'Listele ile kayıtları getir.');
     footer.disabled=pending||!selected||!footer.source?.isConnected||footer.source.matches(':disabled,.rtbDisabled,[aria-disabled=true]')||!!footer.source.closest('.rtbItemDisabled');
     q('list').disabled=pending||!lastList||lastList.matches(':disabled,[aria-disabled=true]');
+    if(arrival){
+      const boxes=choices(),locked=pending||bulk||sending;
+      const pick=boxes.filter(canPick);
+      selectAll.disabled=locked||!pick.length;
+      put(selectAll,bulk?'Seçiliyor…':pick.length&&pick.every(c=>c.checked)?'Seçimi kaldır':'Hepsini seç');
+      acceptAll.hidden=!!term||!rows.length;
+      acceptAll.disabled=locked||!footer.source?.isConnected||boxes.length!==rows.length||boxes.some(c=>!c.checked&&!canPick(c));
+      put(acceptAll,bulk?'Seçiliyor · '+selected+' / '+rows.length:'Tümünü kabul et · '+rows.length);
+      put(footer,'Seçilenleri kabul et'+(selected?' · '+selected:''));
+      footer.hidden=!selected;
+      footer.disabled||=locked;
+      q('list').disabled||=locked;
+      transferFilter.disabled=bulk;
+      if(selectionError)put(q('message'),selectionError);
+    }
 if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySelector('[data-ts-filter]')||(expanded&&!rows.length);}
   }
   function decorateRows(){
@@ -574,6 +595,8 @@ if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySel
         else if(/^(serino|serinumarasi)$/.test(k))role='serial';
         else if(/^(saglam|supheli|arizali)$/.test(k)&&parseFloat(v.replace(',','.'))>0){role=k;states.add(k);}
         else if(/^(malzemekodu|malzeme)$/.test(k))role='code';
+        else if(arrival&&/^(adet|miktar)$/.test(k))role='qty';
+        else if(arrival&&(/^(gonderilendepo|gonderendepo|tarih|depoadi)$/.test(k)||k==='belgeno'&&group.includes(v)))role='extra';
         else if(/^(gonderilendepo|adet|miktar|gonderendepo|belgeno|tarih|islemsonucu|depoadi)$/.test(k))role='info';
         cell.dataset.tsRole=role;
         if(k==='islemsonucu'){const t=norm(v),r=!t?'':/hata|basarisiz|yapilamadi|bulunamadi|gecersiz|error/.test(t)?'bad':/basari|tamamlandi|kaydedildi|-->/.test(t)?'ok':'wait';if(cell.dataset.tsResult!==r){if(r)cell.dataset.tsResult=r;else delete cell.dataset.tsResult;}}
@@ -625,7 +648,7 @@ if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySel
     footer.source=actions.find(n=>material?/^nakilisleminedevamet$/.test(textOf(n)):sent?/^(redd?et|transferiredd?et)$/.test(textOf(n)):/^kabulet$/.test(textOf(n)));
     for(const n of [sent?null:lastList,footer.source])if(n)(n.closest('.rtbItem')||n).dataset.tsProxy='';
 if(sent&&lastList){lastList.dataset.tsSentList='';lastList.dataset.tkAction='query';}
-    footer.onclick=()=>{refreshBoard();if(!footer.disabled)footer.source.click();};
+    footer.onclick=()=>{refreshBoard();if(!footer.disabled){if(arrival)acceptTransfers();else footer.source.click();}};
     const listing=board.querySelector('#ts-list');
 listing.onclick=()=>{if(!pending&&lastList?.isConnected&&!listing.disabled)lastList.click();};
     const fields=[...form.querySelectorAll('select,.RadComboBox,input[type=text],input:not([type]),input[type=checkbox]')].filter(n=>!n.closest('.RadGrid,.rgMasterTable,[data-tk-grid],.navbar,.page-sidebar,.rcbSlide,.modal,[role=dialog],[hidden]')&&!n.parentElement.closest('.RadComboBox'));
@@ -670,6 +693,7 @@ listing.onclick=()=>{if(!pending&&lastList?.isConnected&&!listing.disabled)lastL
   let switcher;
   const toggle=()=>{
     const on=root.classList.toggle('tk-ops');
+    if(!on&&bulk)selectionError='Toplu seçim durduruldu.';
     if(scoped){
       root.classList.toggle('tk-shelf',on);try{sessionStorage.setItem('ts-native-view:'+file,on?'0':'1');}catch(_){}
       switcher.textContent='TEKNOSER  '+(on?'ON':'OFF');
@@ -857,6 +881,12 @@ html.tk-ops.tdk-dispatch form .tdk-dispatch-title{display:none!important}
   }
   #ts-board,#ts-next{display:none!important}
   @media screen{
+    html.tk-ops.ts-incoming{height:auto!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;position:static!important;touch-action:auto!important}
+    html.tk-ops.ts-incoming body,html.tk-ops.ts-incoming body form,html.tk-ops.ts-incoming form :is([data-ts-shell],.RadGrid,.rgDataDiv,.rgMasterTable,[data-tk-grid],[data-tk-grid]>tbody):not(#tk-ops){
+      height:auto!important;max-height:none!important;overflow:visible!important;position:static!important;touch-action:auto!important}
+    html.tk-ops.ts-incoming form [data-tk-grid] :is(tr,td,input[type=checkbox]){touch-action:pan-y pinch-zoom!important}
+    html.tk-ops.ts-incoming #ts-board #ts-accept-all{background:#9be6c6!important;color:#112c24!important;border-color:#9be6c6!important;min-height:46px!important}
+    html.tk-ops.ts-incoming #ts-board #ts-accept-all:disabled{opacity:.55}
     html.tk-ops.ts-desk #ts-board{display:grid!important;flex:1 1 100%;min-width:0;gap:10px;margin-top:6px;color:#bcd6d0;font:600 14px system-ui}
     #ts-board .ts-line,#ts-flags,#ts-states{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
     #ts-board :is(strong,input,button){min-width:0;box-sizing:border-box}
@@ -1011,57 +1041,127 @@ html.tk-ops.ts-ops-page .rcbList li[data-ts-bank]{border-inline-start:5px solid 
 html.tk-ops.ts-ops-page form :is(button,input,textarea,select):focus-visible{outline:2px solid #93d8bd!important;outline-offset:2px}
 }
   @media print{#ts-ops-switch{display:none!important}}`;
+  if(arrival){
+    const card='html.tk-ops.ts-cards.ts-incoming:not(.ts-details) form [data-tk-grid] tr[data-ts-card]:not(#tk-ops)';
+    style.textContent+=`@media screen{
+      html.tk-ops.ts-incoming #tk-ops{padding:7px 10px!important;gap:4px}
+      html.tk-ops.ts-incoming #ts-board{margin-top:0;gap:5px}
+      html.tk-ops.ts-incoming #ts-board :is(button,input){min-height:38px!important;padding:5px 9px!important}
+      html.tk-ops.ts-incoming.ts-cards form [data-tk-grid]>tbody>tr.rgGroupHeader:not(#tk-ops){margin:2px 0 3px!important}
+      html.tk-ops.ts-incoming.ts-cards form [data-tk-grid]>tbody>tr.rgGroupHeader>td:not(#tk-ops){padding:3px 6px!important;font-size:13px!important}
+      ${card}{grid-template-columns:minmax(0,1fr) auto 55px!important;gap:2px 6px!important;padding:6px 7px!important;margin:0 0 5px!important;border-radius:10px!important}
+      ${card}>td[data-ts-role]{grid-column:1/3!important;padding:0!important;font-size:14px!important;line-height:1.3!important}
+      ${card}>td[data-ts-role=name]{font-size:15px!important;font-weight:750!important}
+      ${card}:has([data-ts-role=name]):has([data-ts-role=serial])>td[data-ts-role=code]{display:none!important}
+      ${card}:has([data-ts-role=name])>td[data-ts-role=code]{grid-column:1!important;order:1;align-self:center}
+      ${card}>td[data-ts-role=code]::before{content:"Kod ";display:inline!important}
+      ${card}>td[data-ts-role=serial]{grid-column:1!important;align-self:center;font-variant-numeric:tabular-nums;letter-spacing:0}
+      ${card}>td[data-ts-role=serial]::before{display:none!important}
+      ${card}>td[data-ts-role=qty]{grid-column:2!important;order:2;align-self:center;text-align:right!important}
+      ${card}>td[data-ts-role=qty]::before{content:"Adet ";display:inline!important}
+      ${card}>td[data-ts-role=check]{grid-column:3!important;grid-row:1/3!important;min-height:44px!important;margin:0!important;border-radius:9px!important}
+      ${card}>td[data-ts-role=check]:has(input:checked)::after{content:"✓ Seçili";font-size:13px}
+    }`;
+  }
   document.head.append(style);
   const form=document.querySelector('form');
 
-  let selectAll,transferFilter,bulk=false;
+  let selectAll,acceptAll,transferFilter,bulk=false,sending=false,selectionError='';
+  const canPick=c=>!c.matches(':disabled,[readonly],[aria-disabled=true]');
   function choices(){
-    return Array.from(form?.querySelectorAll('tbody tr td input[type=checkbox]')||[]).filter(c=>
-      c.getClientRects().length&&!c.matches(':disabled,[readonly]')&&!c.closest('.rgPager,.rgFilterRow,.rgGroupHeader,.rgHeader,thead')&&
-      c.closest('tr')?.cells.length>=3&&c.closest('[data-tk-grid],.rgMasterTable,.RadGrid')&&
-      !/sil|kabul|reddet|onayla/.test(norm(c.id+' '+c.name+' '+c.closest('td')?.dataset.tkCol))&&
-      !/postback|submit|confirm/i.test(c.getAttribute('onclick')||''));
+    // Yalnız kartın seçim kutusu. ASP.NET'in seçim için kullandığı __doPostBack korunur.
+    return [...form.querySelectorAll('tr[data-ts-card]:not([data-tk-filtered])')].map(row=>
+      [...row.querySelectorAll('td[data-ts-role=check] input[type=checkbox]')].find(c=>{
+        const col=norm(c.closest('td').dataset.tkCol);
+        return /^(sec|secim|seciminiz)$/.test(col)||!/sil|kabul|reddet|onayla/.test(norm(c.id+' '+c.name+' '+col));
+      })).filter(Boolean);
   }
-  function searchTransfers(){
-    if(!transfer||!form)return;
-    const term=norm(transferFilter.value);
-    for(const row of form.querySelectorAll('table[data-tk-grid]>tbody>tr,.rgMasterTable>tbody>tr.rgRow,.rgMasterTable>tbody>tr.rgAltRow')){
-      if(transfer&&!row.hasAttribute('data-tk-record')||row.querySelector('th')||row.hasAttribute('data-tk-static-heading'))continue;
-      row.toggleAttribute('data-tk-filtered',!!term&&!norm(row.textContent+(row.dataset.group||"")).includes(term));
+  function transferBusy(){
+    return pending||window.Sys?.WebForms?.PageRequestManager?.getInstance?.()?.get_isInAsyncPostBack?.()||
+      [...form.querySelectorAll('.RadAjaxLoadingPanel,[aria-busy=true]')].some(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+  }
+  function acceptTransfers(){
+    if(sending||transferBusy()||footer.disabled||!root.classList.contains('tk-ops'))return;
+    sending=true;refreshBoard();
+    // Sitenin onayı ve sonuçları korunur. Kabul hiçbir zaman otomatik tekrarlanmaz.
+    try{footer.source.click();}finally{setTimeout(()=>{sending=false;refreshBoard();},1000);}
+  }
+  const stepKey='ts-incoming-step:'+file;
+  async function selectTransfers(accept,step){
+    if(bulk||sending||transferBusy()||!root.classList.contains('tk-ops'))return;
+    paint();
+    if(accept?acceptAll.hidden||acceptAll.disabled:selectAll.disabled)return;
+    const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+    const signature=boxes=>JSON.stringify(boxes.map(c=>{
+      const row=c.closest('tr');
+      return [row.dataset.group,...[...row.cells].filter(td=>td.dataset.tsRole!=='check'&&norm(td.dataset.tkCol)!=='islemsonucu').map(td=>td.textContent.trim())];
+    }));
+    let boxes=choices();
+    const original=signature(boxes),check=step?step.check:accept||!boxes.filter(canPick).every(c=>c.checked);
+    const missing=()=>boxes.filter(c=>c.checked!==check&&(accept||canPick(c)));
+    const fail='Seçim tamamlanamadı. Kabul gönderilmedi. Listeyi kontrol et.';
+    selectionError='';bulk=true;refreshBoard();
+    try{
+      // Tam sayfa POST olursa yalnız aynı sekme ve aynı liste için seçim adımını sürdür.
+      // Satır bilgileri saklanmaz. Kabul isteği için devam kaydı oluşturulmaz.
+      let listId='';
+      if(form.method==='post'&&!transferFilter.value&&crypto.subtle){
+        const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(location.href+original));
+        listId=btoa(String.fromCharCode(...new Uint8Array(hash)));
+      }
+      if(step&&(!listId||listId!==step.listId||boxes[step.index]?.checked!==check||missing().length>=step.left)){
+        selectionError=fail;return;
+      }
+      // Bir kutu aynı belgenin tamamını seçebilir. Her yanıttan sonra yeni tabloyu oku.
+      for(let rest=missing();rest.length;rest=missing()){
+        const box=rest[0],index=boxes.indexOf(box);
+        if(selectionError||!canPick(box)||!box.isConnected){selectionError=fail;break;}
+        let post=false;
+        const submitted=e=>{post=!!box.name&&e.formData.get('__EVENTTARGET')===box.name;};
+        const leaving=()=>{
+          if(!post||!listId||selectionError||form.action!==location.href)return;
+          sessionStorage.setItem(stepKey,JSON.stringify({listId,index,left:rest.length,check,accept,time:Date.now()}));
+        };
+        form.addEventListener('formdata',submitted);
+        window.addEventListener('pagehide',leaving);
+        try{
+          box.click();
+          await sleep(150);
+          for(let t=0;t<200&&(post&&box.isConnected||transferBusy())&&!selectionError;t++)await sleep(80);
+        }finally{
+          form.removeEventListener('formdata',submitted);
+          window.removeEventListener('pagehide',leaving);
+        }
+        if(selectionError||post&&box.isConnected||transferBusy()||!root.classList.contains('tk-ops')){selectionError||=fail;break;}
+        paint();boxes=choices();
+        if(signature(boxes)!==original||boxes[index].checked!==check||missing().length>=rest.length){
+          selectionError=fail;break;
+        }
+      }
+    }catch{selectionError=fail;}finally{bulk=false;refreshBoard();}
+    if(accept&&!selectionError){
+      if(acceptAll.hidden||acceptAll.disabled||footer.disabled||!boxes.every(c=>c.checked)){
+        selectionError=fail;refreshBoard();return;
+      }
+      acceptTransfers();
     }
-    const fields=choices();
-    if(sent)return;
-    selectAll.disabled=!fields.length||pending||bulk;
-    selectAll.textContent=bulk?'Seçiliyor…':fields.length&&fields.every(c=>c.checked)?'Seçimi kaldır':'Hepsini seç';
   }
   if(transfer){
     const tools=document.createElement('div');tools.className='tk-transfer';
     tools.innerHTML='<input type="search" placeholder="Seri, malzeme veya depo ara" aria-label="Transferlerde ara">'+(sent?'':'<button type="button">Hepsini seç</button>');
     header.append(tools);transferFilter=tools.firstChild;selectAll=sent?null:tools.lastChild;
-    transferFilter.oninput=searchTransfers;
-    // Her tıklama sunucuya gidebilir ve aynı belgedeki satırları birlikte seçebilir:
-    // tek tek tıkla, her seferinde istek bitince listeyi yeniden oku, yalnız hâlâ farklı olanı tıkla.
-    if(selectAll)selectAll.onclick=async()=>{
-      if(bulk||pending)return;
-      const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-      const busy=()=>pending||!!window.Sys?.WebForms?.PageRequestManager?.getInstance?.()?.get_isInAsyncPostBack?.();
-      const idle=async()=>{for(let t=0;t<200&&busy();t++)await sleep(80);await sleep(120);};
-      const check=!choices().every(c=>c.checked);
-      const left=()=>choices().filter(c=>c.checked!==check);
-      bulk=true;searchTransfers();
-      try{
-        let stuck=0,prev=Infinity;
-        for(let i=0;i<300;i++){
-          await idle();
-          const rest=left();
-          if(!rest.length||!root.classList.contains('tk-ops'))break;
-          stuck=rest.length<prev?0:stuck+1;prev=rest.length;
-          if(stuck>2)break;
-          rest[0].click();
-          await sleep(60);
-        }
-      }finally{bulk=false;report();searchTransfers();refreshBoard();}
-    };
+    if(selectAll)selectAll.onclick=()=>selectTransfers(false);
+    if(arrival&&form){
+      // RadGrid'in kendi dokunma kaydırıcısı kartlarda sayfanın kaymasını engellemesin.
+      form.addEventListener('touchmove',e=>{
+        if(root.classList.contains('tk-ops')&&e.target.closest('[data-tk-grid]'))e.stopPropagation();
+      },{capture:true,passive:true});
+      form.addEventListener('click',e=>{
+        if(!root.classList.contains('tk-ops'))return;
+        if(bulk&&e.isTrusted&&e.target.closest('[data-tk-grid],[data-tk-action]')){e.preventDefault();e.stopImmediatePropagation();return;}
+        if(!bulk)selectionError='';
+      },true);
+    }
   }
   function paintAssign(form){
     if(!assign||!root.classList.contains('tk-ops'))return;
@@ -1187,7 +1287,7 @@ html.tk-ops.ts-ops-page form :is(button,input,textarea,select):focus-visible{out
         if(!header.querySelector('button,input,select,a,[onclick]'))header.dataset.tkStaticHeading='';
       }
     }
-    paintAssign(form);report();searchTransfers();if(cards&&!desk)decorateRows();paintBoard();tidyOps(form);
+    paintAssign(form);report();if(cards&&!desk)decorateRows();paintBoard();tidyOps(form);
   }
   let pending=false;
   function tidyOps(form){
@@ -1249,7 +1349,7 @@ const paged=[...tables].some(t=>(t.closest('.RadGrid')||t).querySelector('.rgPag
     const text=pending?'İşlem sürüyor…':[(selected?selected+' satır seçildi':''),messages,empty&&!(file==='stockassign'&&document.querySelector('form .rgNoRecords,form [data-tk-empty]'))?'Sorguda kayıt bulunamadı.':''].filter(Boolean).join(' · ');
     if(desk&&!pending&&!messages){if(status.textContent)status.textContent='';return;}if(status.textContent!==text)status.textContent=text;
   }
-  document.addEventListener('change',()=>{if(file==='stockassign')schedule();report();searchTransfers();refreshBoard();if(desk)schedule();});
+  document.addEventListener('change',()=>{if(file==='stockassign')schedule();report();refreshBoard();if(desk)schedule();});
   document.addEventListener('click',event=>{
     if(!root.classList.contains('tk-ops'))return;
     const b=event.target.closest?.('[data-tk-action=commit]');
@@ -1271,13 +1371,24 @@ const paged=[...tables].some(t=>(t.closest('.RadGrid')||t).querySelector('.rgPag
     manager.add_beginRequest(()=>{pending=true;report();refreshBoard();if(form)paintAssign(form);});
     manager.add_endRequest((_,args)=>{
       pending=false;if(form)paintAssign(form);refreshBoard();
-      if(args.get_error?.()){status.textContent='Yanıt alınamadı. Tekrar göndermeden önce işlem sonucunu kontrol et.';return;}
+      if(args.get_error?.()){if(bulk)selectionError='Seçim doğrulanamadı. Kabul gönderilmedi.';status.textContent='Yanıt alınamadı. Tekrar göndermeden önce işlem sonucunu kontrol et.';return;}
       schedule();
     });
   }
   connect();paint();
   if(scoped){try{const saved=sessionStorage.getItem('ts-native-view:'+file);if(saved==='1'||(file==='sapincidenttechinicanclose'&&saved!=='0')||(outgoing&&!saved&&sessionStorage.getItem('tdk_tab_mode_557')==='off'))toggle();}catch(_){}}
   if(outgoing)document.dispatchEvent(new Event('tk-ops-ready'));
+  if(arrival)try{
+    const step=JSON.parse(sessionStorage.getItem(stepKey));
+    sessionStorage.removeItem(stepKey);
+    if(step&&performance.getEntriesByType('navigation')[0]?.type==='navigate'&&document.referrer===location.href){
+      const resume=()=>{
+        const age=Date.now()-step.time;
+        if(age>=0&&age<20000)selectTransfers(step.accept,step);
+      };
+      if(document.readyState==='complete')resume();else window.addEventListener('load',resume,{once:true});
+    }
+  }catch{}
   if(desk){
     const start=()=>setTimeout(()=>{paint();autoList();if(!autoStarted)setTimeout(autoList,950);},300);
     if(document.readyState==='complete')start();else window.addEventListener('load',start,{once:true});
