@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210752
+// @version      5.59.202612210907
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -58,6 +58,23 @@
     return den
       ? ['DenizBank','Arnavutköy','Merkez Mahallesi Eski Edirne Caddesi No: 1414/A, Arnavutköy/İstanbul','Arnavutköy',41.18428,28.73906,'https://yandex.com.tr/maps/org/denizbank/1311872975']
       : ['Garanti BBVA','Arnavutköy Şubesi','Fatih Caddesi No: 39A, Arnavutköy/İstanbul','Arnavutköy',41.18628,28.73889,'https://yandex.com.tr/maps/org/garanti_bbva/5744525634'];
+  }
+
+  // Açıklamadaki "güncel/yeni adres: ..." ifadesi: kayıtlı adresten farklıysa döner. Kart, uyarı çubuğu ve iş haritası kullanır.
+  function tsNoteAdr(adr,ac){
+    var note=String(ac||''),address=String(adr||'');if(!note)return '';
+    var fd=function(s){return String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');};
+    var f=fd(note),src0=f.length===note.length?note:f,k=function(s){return fd(s).replace(/[^a-z0-9]/g,'');},a=k(address);
+    var r=/adres(?:i)?\s*[:\-]\s*/g,x;
+    var stop=/[;\n|]|\btel\d*\s*[:\-]|telefon|\bgsm\b|cep\s*tel|irtibat|yetkili|en\s+guncel|versiyon|mudahale|(?:\+?90|0)?\s*\(?5\d{2}\)?[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}/;
+    while((x=r.exec(f))){
+      var st=x.index+x[0].length,rest=f.slice(st),cut=rest.search(stop),len=Math.min(cut>=0?cut:rest.length,160);
+      var out=src0.slice(st,st+len).replace(/^[\s:,.\-\/]+|[\s,;:\-\/.]+$/g,''),fa=fd(out),c=k(out);
+      if(out.length<12||!/\d/.test(fa)||!/\b(?:mahallesi|mahalle|mah|mh)\b|(?:sokak|sokagi|sok|sk|caddesi|cadde|cad|cd|bulvari|blv)\b/.test(fa)||/\?|belki|olabilir|teyit|iptal/.test(fa))continue;
+      if(a&&(a.indexOf(c)>=0||c.indexOf(a)>=0))continue;
+      return out;
+    }
+    return '';
   }
 
   function tsPosYandexStreet(address,fallback){
@@ -1612,7 +1629,9 @@ function openCardJob(no) {
   APP=APP.replace('var bank=isBank(o);',()=>arnavutBranch.toString()+`
   var bank=isBank(o),localBranch=arnavutBranch(o.mus,o.ilce,o.ac,o.tip,bank);
   if(localBranch)o=Object.assign({},o,{adr:localBranch[2],ilce:localBranch[3]});`)
-    .replace('if(o.adr)h+=mapRow(', 'if(localBranch)h+=mapRow(localBranch[2],true,localBranch[2],o.isy,localBranch[6]);else if(o.adr)h+=mapRow(')
+    .replace('if(o.adr)h+=mapRow(', 'var _na=!bank&&!localBranch&&tsNoteAdr(o.adr,o.ac);if(localBranch)h+=mapRow(localBranch[2],true,localBranch[2],o.isy,localBranch[6]);else if(_na){h+=\'<div class="tsna" style="margin:8px 0 2px;padding:8px 10px;border-radius:10px;border:1px solid #fb923c;background:rgba(251,146,60,.16);font:800 14px/1.35 system-ui">⚠️ Açıklamada farklı adres\'+(o.adr?\'<small style="display:block;font-weight:600;opacity:.8">Kayıtlı: \'+esc(o.adr)+\'</small>\':\'\')+\'</div>\'+mapRow(sorgu(_na,o.ilce,o.isy),true,_na,o.isy);}else if(o.adr)h+=mapRow(')
+    .replace('<span class="newtag">Yeni iş</span>\':\'\')+', '<span class="newtag">Yeni iş</span>\':\'\')+(!isBank(o)&&tsNoteAdr(o.adr,o.ac)?\'<span class="newtag" style="background:rgba(251,146,60,.22)!important;color:#fb923c!important;-webkit-text-fill-color:#fb923c!important;border:1px solid #fb923c!important">Farklı adres</span>\':\'\')+')
+    .replace('function altAdr(o){', ()=>tsNoteAdr.toString()+'\nfunction altAdr(o){var _n=tsNoteAdr(o.adr,o.ac);if(_n)return _n;')
     .replace('function mapRow(q,big,label,ctext)', 'function mapRow(q,big,label,ctext,org)')
     .replace('if(bank){\n      var sb=', 'if(bank&&!localBranch){\n      var sb=')
     .replace('function yl(q)',()=>tsPosYandexStreet.toString()+'\nfunction yl(q)')
@@ -3807,6 +3826,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       }
       return;
     }
+    {const na=tsNoteAdr(o.adr,o.ac);if(na){o.adr=na;o.altAdr=true;}}
     // İstanbul Havalimanı: OSM'deki terminal ve yolcu girişleri. Mağaza/kat konumu değildir.
     const a=compact(o.adr), place=compact(o.ilce);
     if (!/istanbulhavaliman|istanbulhavaalan/.test(a) && !(place==='arnavutkoy' && /tayakadin/.test(a) && /terminal(?:cad|cd)/.test(a))) return;
