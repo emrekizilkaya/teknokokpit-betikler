@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612212036
+// @version      5.59.202612212109
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -169,9 +169,9 @@
       };
     };
   }
-  function sendJob(data,done){
+  function sendJob(data,done,active=()=>true){
     const {q,org}=data;
-    const id='tsY'+crypto.randomUUID(),until=Date.now()+ttl;
+    const id='tsY'+crypto.randomUUID(),until=Date.now()+(data.lookup?35000:ttl);
     // Arama Arnavutköy haritasında açılır; ilçe yazmadan doğru binayı bulur.
     const url='https://yandex.com.tr'+(org||'/maps/107759/arnavutkoy/?ll=28.718771%2C41.226423&z=11&text='+encodeURIComponent(q));
     const openOrder=()=>Object.values(JSON.parse(localStorage.getItem('isemri_v1')||'{}')).some(o=>String(o?.no).trim()===data.no&&o.st==='open');
@@ -184,15 +184,22 @@
     GM_setValue(id,{until,...data});
     let tab=null;
     const clear=(message,extra)=>{clearInterval(timer);
+      if(data.tx && message.startsWith('✓') && mapPoint(extra?.point))try{
+        const order=Object.values(JSON.parse(localStorage.getItem('isemri_v1')||'{}')).find(o=>String(o?.no)===data.no);
+        const p=order&&plan(order);
+        if(p?.eligible && norm(p.q)===norm(data.addr||data.q))remember(data.no,p.signature,extra.point);
+      }catch{}
       if(data.tx){
         const tx=GM_getValue(data.tx,{});
         if(tx.active===id)GM_setValue(data.tx,{...tx,active:null,until:0});
       }
       GM_deleteValue(id);
+      if(data.lookup){try{tab?.close?.()}catch{}}
       if(data.automatic)setTimeout(()=>{try{tab?.close?.()}catch{}},4000);done(message,extra)};
     const timer=setInterval(()=>{
       const answer=GM_getValue(id);
-      if(answer?.result)clear(answer.result,answer.extra);
+      if(data.lookup && (!active() || tab?.closed))clear('Arama durdu');
+      else if(answer?.result)clear(answer.result,answer.extra);
       else if(!answer||Date.now()>until)clear('Süre doldu · Yandex’i kontrol et');
       else if(data.tx&&(navigator.onLine===false||!GM_getValue(autoKey,false)||sessionStorage.getItem('tdk_tab_mode_557')==='off'))clear('Bağlantı bekleniyor');
       else if(data.tx&&tab?.closed)clear('Yandex açılamadı · Tekrar dene');
@@ -200,7 +207,7 @@
         try{if(!openOrder())clear('Açık iş bekleniyor')}catch{clear('Liste bekleniyor')}
       }
     },1000);
-    try{tab=GM_openInTab(url+'#'+id,{active:!data.automatic,insert:true})}catch{clear('Yandex açılamadı · Tekrar dene')}
+    try{tab=GM_openInTab(url+'#'+id,{active:!data.automatic&&!data.lookup,insert:true})}catch{clear('Yandex açılamadı · Tekrar dene')}
   }
   const autoKey='tsY-auto',seenKey='tsY-recent';
   // Açıklamada "adres:" yazmadan geçen başka ilçe ya da başka cadde/sokak (yarım yamalak yazılsa da) — uyarı içindir, haritayı değiştirmez.
@@ -517,7 +524,92 @@
     setTimeout(()=>work(sweep),20000);setInterval(()=>work(sweep),5*60000);
     return show;
   }
+  // Harita için aynı adres kuralları. Sıraya, Favoriler'e ve bildirimlere dokunmaz.
+  const mapKey='tsY-map-v1';
+  const mapPoint=p=>p && p.a>41.02 && p.a<41.44 && p.o>28.44 && p.o<28.99;
+  function plan(o){
+    const known=learned(o), updated=noteAdr(o.adr,o.ac);
+    const raw=String(known?.q||updated||o.adr||'').trim();
+    if (!raw || contact(raw)) return;
+    const clean=raw.replace(/([\p{L}]{3,})\s+([\p{L}])(?=\s+(?:cd|cad|caddesi|sk|sok|sokak)\b)/giu,'$1$2');
+    const q=cleanQ(clean);
+    const name=String(o.isy||'').trim();
+    const eligible=!!q && !contact(q) && (known||norm(o.ilce)==='arnavutkoy'||!o.ilce&&norm(raw).includes('arnavutkoy')) &&
+      !/banka|sube/.test(key(o.tip)) && !/\b(?:sube\w*|bankadan|iptal)\b/.test(norm(o.ac)) &&
+      (known||updated||!tsNoteHint(o.adr,o.ilce,o.ac));
+    return {q,learned:known?.q,eligible:!!eligible,name:!contact(name)&&name.length<=120?name:'',signature:norm(raw)};
+  }
+  function remember(no,signature,point){
+    if(!no||!signature||!mapPoint(point))return;
+    const saved=GM_getValue(mapKey,{}),t=Date.now();
+    for(const k in saved)if(t-saved[k].t>30*86400000)delete saved[k];
+    saved[no]={signature,t,point};GM_setValue(mapKey,saved);
+  }
+  function installMap(){
+    const orders=()=>Object.values(JSON.parse(localStorage.getItem('isemri_v1')||'{}')).filter(o=>o?.no&&o.st!=='done');
+    const enabled=()=>sessionStorage.getItem('tdk_tab_mode_557')!=='off';
+    document.addEventListener('ts-map-query',()=>{
+      if(!enabled())return;
+      const hints={},saved=GM_getValue(mapKey,{});
+      for(const o of orders()){
+        const p=plan(o);if(!p)continue;
+        const rec=saved[o.no];
+        const point=rec?.signature===p.signature && Date.now()-rec.t<30*86400000?rec.point:null;
+        hints[o.no]={q:p.q,learned:p.learned,eligible:p.eligible,point};
+      }
+      document.dispatchEvent(new CustomEvent('ts-map-hints',{detail:JSON.stringify(hints)}));
+    });
+    let running=false,cancel=false;
+    document.addEventListener('click',async e=>{
+      const b=e.target.closest?.('#ts-map .ya-resolve');
+      if(!b||!e.isTrusted||!enabled())return;
+      if(running){cancel=true;return}
+      const root=b.closest('#ts-map'), status=root.querySelector('.ya-status');
+      const ids=[...root.querySelectorAll('.row[data-resolve]')].map(r=>r.dataset.no);
+      if(!ids.length)return;
+      running=true;cancel=false;b.dataset.busy='1';b.textContent='Durdur';
+      const active=()=>root.isConnected&&!cancel&&enabled()&&navigator.onLine!==false &&
+        root.querySelector('[data-filter="missing"]')?.getAttribute('aria-pressed')==='true';
+      let n=0,found=0,issue='';
+      try {
+        for(const no of ids){
+          if(!active())break;
+          if(![...root.querySelectorAll('.row[data-resolve]')].some(r=>r.dataset.no===no))continue;
+          const order=orders().find(o=>String(o.no)===no), p=order&&plan(order);
+          if(!p?.eligible)continue;
+          status.textContent='Yandex aranıyor · '+(++n)+'/'+ids.length;
+          const lookup=(mode,q,extra={})=>new Promise(resolve=>sendJob({lookup:true,mode,q,addr:p.q,name:p.name||p.q,...extra},
+            (message,data)=>resolve({message,...data}),active));
+          let result;
+          for(const mode of (p.name?['org','addr']:['addr'])){
+            result=await lookup(mode,mode==='org'?p.name+' Arnavutköy':p.q);
+            if(!active())break;
+            if(result.path && !result.point)
+              result=await lookup('point',p.q,{org:result.path,title:result.title});
+            if(result.point || !/^(İşyeri (eşleşmedi|bulunamadı)|Adres (şüpheli|bulunamadı)|Koordinat yok)$/.test(result.message))break;
+          }
+          if(!active())break;
+          if(mapPoint(result?.point)){
+            const current=orders().find(o=>String(o.no)===no);
+            if(current&&plan(current)?.signature===p.signature){
+              remember(no,p.signature,result.point);found++;
+              document.dispatchEvent(new CustomEvent('ts-map-found',{detail:no}));
+            }
+          }else if(/bağlantı|Süre doldu|açılamadı|durdu|kontrol et/i.test(result?.message)){
+            issue=result.message;break;
+          }
+          if(n<ids.length)await pause(1100);
+        }
+      }catch{issue='Yandex bağlantısını kontrol edin'}
+      finally{
+        running=false;delete b.dataset.busy;b.textContent='Yandex ile eşleştir';
+        status.textContent=(issue||(!active()?'Arama durdu':'Arama bitti'))+' · '+found+' konum bulundu';
+        b.hidden=!active()&&!cancel || !root.querySelector('.row[data-resolve]');
+      }
+    });
+  }
   function install(){
+    installMap();
     const show=setupAuto();
     let current,observer;
     const scan=()=>{
@@ -536,7 +628,8 @@
   const id=location.hash.slice(1);
   if(!/^tsY[0-9a-f-]{36}$/.test(id))return;
   const job=GM_getValue(id);
-  if(!job||job.until<Date.now()||!lists.includes(job.list)||!job.name)return;
+  if(!job||job.until<Date.now()||!job.name)return;
+  if(job.lookup ? !['org','addr','point'].includes(job.mode) || job.tx || job.automatic : !lists.includes(job.list))return;
   GM_setValue(id,{until:job.until});
   history.replaceState(history.state,'',location.pathname+location.search);
   const all=(selector,root=document)=>Array.from(root.querySelectorAll(selector)).filter(e=>e.getClientRects().length&&!panel.contains(e));
@@ -547,18 +640,33 @@
   const panel=document.createElement('aside');
   panel.style.cssText=style+'position:fixed;right:12px;bottom:32px;z-index:2147483647;max-width:min(350px,90vw);box-shadow:0 5px 20px #0004';
   const msg=document.createElement('div');panel.append(msg);
-  let stopped=false,trusted=false;
+  let stopped=false,trusted=false,matchedPoint=null;
   function transaction(patch){
     if(!job.tx)return;
     const tx=GM_getValue(job.tx,{});
     if(tx.active!==id)throw Error('Aktarım değişti');
     GM_setValue(job.tx,{...tx,...patch});
   }
+  // Haritanın merkezini (ll) konum sayma. Yalnız açılan kartın işaretini oku.
+  const initialPath=location.pathname;
+  function cardPoint(){
+    const path=location.pathname;
+    if(!/^\/maps\/(?:org|\d+\/[^/]+\/(?:house|geo|street))\//.test(path))return;
+    const canonical=document.querySelector('link[rel="canonical"]')?.href||document.querySelector('meta[property="og:url"]')?.content;
+    if(path!==initialPath && (!canonical||new URL(canonical,location.href).pathname!==path))return;
+    const image=document.querySelector('meta[property="og:image"]')?.content;
+    if(!image)return;
+    const pt=new URL(image,location.href).searchParams.get('pt');
+    if(!pt||pt.includes('~'))return;
+    const [o,a]=pt.split(',').map(Number);
+    if(mapPoint({a,o}))return {a,o};
+  }
   function finish(result,extra){
     if(stopped)return;
     if(job.tx&&result.startsWith('✓')){
       try{transaction(job.mode==='street'||job.streetOnly?{review:'Adres şüpheli · sokağa pin kondu'}:{confirmed:true})}catch{}
     }
+    if(matchedPoint&&job.tx&&result.startsWith('✓'))extra={...extra,point:matchedPoint};
     stopped=true;GM_setValue(id,extra?{result,extra}:{result});setTimeout(()=>GM_deleteValue(id),60000);
     panel.replaceChildren(result);
     const close=document.createElement('button');close.textContent='Kapat';close.style.cssText=style+'margin-left:8px';
@@ -644,8 +752,12 @@
     document.body.append(panel);
     const stop=document.createElement('button');stop.textContent='Durdur';stop.style.cssText=style+'margin-top:6px';
     stop.onclick=()=>finish('Durduruldu · Kaydı kontrol et');panel.append(stop);
+    if(job.lookup && job.mode==='point'){
+      if(!await wait(heading,12000)||location.pathname!==job.org||text(heading())!==job.title)return finish('Koordinat yok');
+      const point=cardPoint();return finish(point?'Konum bulundu':'Koordinat yok',{point});
+    }
     if(job.mode==='remove')return removeRun();
-    msg.textContent='Adres kontrol ediliyor · '+job.list;
+    msg.textContent=job.lookup?'İş haritası · Adres kontrol ediliyor':'Adres kontrol ediliyor · '+job.list;
     if(job.mode==='resume'){
       if(!await wait(heading,15000))return finish('Yandex bağlantısı bekleniyor');
       if(text(heading())!==job.title||location.pathname!==job.org)
@@ -683,7 +795,7 @@
           const sc=addrScore(target,c.biz?c.addr:c.title+' '+c.addr);
           const inDistrict=inArn(c.title+' '+c.addr);
           const ok=inDistrict&&(job.mode==='org'?c.biz&&nameOk(job.name,c.title)&&sc.stOk&&sc.mhOk&&(sc.full||sc.noDoor):sc.full);
-          return {...c,...sc,ok};
+          return {...c,...sc,ok:ok&&(!job.lookup||sc.full)};
         }).sort((x,y)=>y.sc-x.sc);
         const good=scored.filter(c=>c.ok);
         const best=good.length===1||(good.length>1&&good[0].sc>good[1].sc)?good[0]:null;
@@ -698,9 +810,17 @@
           (best.el.querySelector('a.link-overlay')||best.el.querySelector('[role=button]')||best.el).click();
           if(!await wait(()=>heading()&&text(heading())===best.title,8000))return finish('Seçilen yer açılamadı');
         }
+        if(job.tx && best.full)try{matchedPoint=cardPoint()}catch{}
+        if(job.lookup){
+          const path=location.pathname;
+          if(!/^\/maps\/(?:org|\d+\/[^/]+\/(?:house|geo|street))\//.test(path))return finish('Koordinat yok');
+          const point=cardPoint();
+          return finish(point?'Konum bulundu':'Koordinat yok',{point,path,title:best.title});
+        }
         trusted=true;
       }
     }
+    if(job.lookup)return finish('Koordinat yok');
     const h=await wait(heading,15000);
     if(!h)return finish('Tek adres bulunamadı · Karttan tekrar dene');
     const title=text(h);
