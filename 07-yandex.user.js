@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612211209
+// @version      5.59.202612211416
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -51,7 +51,8 @@
     if(stOk)sc+=2;
     let door=0;if(a.door&&b.door){if(a.door===b.door)door=2;else if(a.doorRaw===b.door||a.door.endsWith(b.door)||b.door.endsWith(a.door))door=1;}
     sc+=door;
-    return {sc,full:stOk&&door===2&&mhOk,stOk,mhOk,noDoor:!b.door};
+    const why=[a.mh&&b.mh&&a.mh!==b.mh?'mahalle farklı':'',stOk?'':'cadde/sokak tutmadı',door===2?'':(b.door?'kapı no farklı':'kapı no yok')].filter(Boolean).join(', ');
+    return {sc,full:stOk&&door===2&&mhOk,stOk,mhOk,noDoor:!b.door,why};
   }
   const STOP=new Set(['ltd','sti','san','tic','ve','as','a','s','limited','sirketi','sirket','ins','insaat','gida','paz','pazarlama','ith','ihr','ithalat','ihracat','sanayi','ticaret','magaza','magazasi']);
   function nameOk(isy,title){
@@ -287,7 +288,7 @@
       const x=r2.extra||{},link='https://yandex.com.tr/maps/?text='+encodeURIComponent(job.q);
       if(x.suspect&&x.streetQ&&enabled()){
         const r3=await send({...job,mode:'street',q:x.streetQ,name:job.name+' · adres şüpheli'});
-        bark('⚠️ Adres şüpheli · '+job.name,(x.cands||[]).slice(0,3).join(' | ')||job.q,link);
+        bark('⚠️ Adres şüpheli · '+job.name,(x.why?'Neden: '+x.why+'\n':'')+'Aday: '+((x.cands||[]).slice(0,3).join(' | ')||job.q),link);
         return r3.message.startsWith('✓')?'Sokağa pin kondu · adres şüpheli':'Adres şüpheli · Yandex’i kontrol et';
       }
       bark('⚠️ Yandex’e eklenemedi · '+job.name,job.q,link);
@@ -426,7 +427,7 @@
           const p=parts(job.q),mhName=(job.q.match(/([A-Za-zÇĞİÖŞÜçğıöşü]+)\s+(?:Mahallesi|Mah\.?|Mh\.?)/i)||[])[1]||'';
           const stName=(job.q.match(/((?:[A-Za-zÇĞİÖŞÜçğıöşü0-9]+\s+){0,3}[A-Za-zÇĞİÖŞÜçğıöşü0-9]+?)\s*(?:Sokağı|Sokak|Sok\.?|Sk\.?|Caddesi|Cadde|Cad\.?|Cd\.?)(?=[\s.,]|$)/i)||[])[0]||'';
           const streetQ=p.street&&stName?(stName+(mhName?', '+mhName+' Mahallesi':'')+', Arnavutköy, İstanbul'):'';
-          return finish(cands.length?'Adres şüpheli':'Adres bulunamadı',{suspect:cands.length>0,streetQ,cands:scored.slice(0,3).map(c=>c.title+(c.addr?' ('+c.addr+')':''))});
+          return finish(cands.length?'Adres şüpheli':'Adres bulunamadı',{suspect:cands.length>0,streetQ,why:scored[0]?.why||'',cands:scored.slice(0,3).map(c=>c.title+(c.addr?' ('+c.addr+')':''))});
         }
         if(best.el){
           (best.el.querySelector('a.link-overlay')||best.el.querySelector('[role=button]')||best.el).click();
