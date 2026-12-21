@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210049
+// @version      5.59.202612210053
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -656,7 +656,8 @@ function tkStart(doc,caption,percent){
       #tk-progress,#tk-progress *{box-sizing:border-box!important;min-width:0!important}
       #tk-progress{position:fixed!important;overflow:hidden!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;transform:none!important;direction:ltr}
       #tk-progress[hidden]{display:none!important}
-      #tk-progress .tk-center{position:absolute;top:43%;left:50%;transform:translate(-50%,-50%);width:min(88%,350px);max-height:84%;overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere}
+      /* Yatay merkez kaydırma çubuğundan bağımsız (50vw): sayfa değişince kutu sağa sola kaymaz. */
+      #tk-progress .tk-center{position:absolute;top:43%;left:50vw;transform:translate(-50%,-50%);width:min(88%,350px);max-height:84%;overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere}
       #tk-progress .tk-name{font:800 clamp(20px,6vw,27px) system-ui;letter-spacing:4px;color:#f5f6f8}
       #tk-progress .tk-name b{color:#98e6c5}#tk-progress .tk-center{background:#1b252e;border:1px solid #354752;border-radius:20px;padding:18px;box-sizing:border-box;top:50%}#tk-progress .tk-path{background:#30424a}@media(prefers-reduced-motion:reduce){#tk-progress *{animation:none!important;transition:none!important}}
       #tk-progress .tk-sub{color:#9da7b4;font:600 10px system-ui;letter-spacing:3px;margin-top:7px}
