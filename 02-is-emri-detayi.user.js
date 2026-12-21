@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210758
+// @version      5.59.202612211450
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -5783,7 +5783,7 @@ onLayout(()=>{
   choicePicker(field,'tdk-fault-button','Arıza Tipi');
 });
 // Sorunlu kapama: "Sorun nedeni" seçimi de kısa listeli açılır pencereyle seçilir (sık kullanılanlar önde, gerisi "Diğer"de).
-const problemOrder=['sureklikapali','adrestelefonhatali','firmanintalebiyok','sehirdisinda','yetkiliolmadigindan','ulasilamadi'];
+const problemOrder=['cihazmevcutdegil','sureklikapali','adrestelefonhatali','firmanintalebiyok','sehirdisinda','yetkiliolmadigindan','ulasilamadi'];
 onLayout(()=>{
   // Etiket <label>, panelin ilk öğesi ya da selectten önceki öğe olabilir; birden çok eşleşmede görünür olan seçilir.
   const txt=e=>faultKey(e?.textContent||'');
