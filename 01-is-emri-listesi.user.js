@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210733
+// @version      5.59.202612210741
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -152,7 +152,7 @@ html[data-ts-theme=dark]{color-scheme:dark;--ts-page:#171d20;--ts-panel:#23302f;
 html[data-ts-theme][data-ts-theme] body{background-color:var(--ts-page)!important;color:var(--ts-text)!important}
 html[data-ts-theme] body :is(#divServisForm,#tdk-stock,#tk-ops,#tk-stock-menu>section,#tdk-topnav-drawer>div,.tdk-drw>div,.swal2-popup,.sweet-alert,.modal-content,[role=alertdialog],.rwWindowContent,#pwGenel,#pwDosyalar,#pwMalzemeler){background:var(--ts-panel)!important;color:var(--ts-text)!important;border-color:var(--ts-border)!important}
 html[data-ts-theme] body :is(.swal2-popup,.sweet-alert,.modal-content,[role=alertdialog],.rwWindowContent) :is(p,h1,h2,h3,.swal2-html-container){color:var(--ts-text)!important}
-html body button[data-ts-mode-switch][hidden]{display:none!important}html[data-ts-theme] body :is(button[data-ts-theme-switch][data-ts-theme-switch],button[data-ts-mode-switch][data-ts-mode-switch]):not([hidden]){display:block!important;min-height:44px;background:#22333a!important;color:#9ff0d2!important;-webkit-text-fill-color:#9ff0d2!important;font:700 15px system-ui!important;text-align:left!important;border:1px solid var(--ts-border)!important;border-radius:10px;padding:8px 14px}
+html body button[data-ts-mode-switch][hidden]{display:none!important}html[data-ts-theme] body :is(button[data-ts-theme-switch][data-ts-theme-switch],button[data-ts-mode-switch][data-ts-mode-switch],button[data-ts-push-switch][data-ts-push-switch]):not([hidden]){display:block!important;min-height:44px;background:#22333a!important;color:#9ff0d2!important;-webkit-text-fill-color:#9ff0d2!important;font:700 15px system-ui!important;text-align:left!important;border:1px solid var(--ts-border)!important;border-radius:10px;padding:8px 14px}
 html[data-ts-theme=light] body #list .card{background:#fff!important;color:#18362c!important}
 html[data-ts-theme=light] body #list .card.cmp{background:#fff!important;color:#17332b!important;border:1px solid #dbe5e1!important;box-shadow:0 1px 6px #0001!important}
 html[data-ts-theme=light] body #list .card.cmp :is(.isy,.job-details,.cmp-name,span,b){color:#17332b!important;-webkit-text-fill-color:#17332b!important}html[data-ts-theme=light] body #list .card.cmp .tk-open-date{color:#4d6a61!important;-webkit-text-fill-color:#4d6a61!important}html[data-ts-theme=light] body #list .card.cmp .sla :is(.slar,b){background:#e3f6ef!important;color:#0f7a55!important;-webkit-text-fill-color:#0f7a55!important}html[data-ts-theme=light] body #list .card.cmp .sla{background:#e3f6ef!important;border-radius:999px!important}html[data-ts-theme=light] body #list .card.cmp :is(.bn,.tb) *{color:inherit!important;-webkit-text-fill-color:inherit!important}
@@ -194,6 +194,8 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
   let watched=null;
   const modeObserver=new MutationObserver(paintMode);
   function paintMode(){
+    let pt='';try{pt=localStorage.getItem('ts-ntfy')||'';}catch{}
+    for(const p of document.querySelectorAll('[data-ts-push-switch]')){p.setAttribute('aria-checked',String(!!pt));const l='iPhone bildirimi · '+(pt?'Açık':'Kapalı');if(p.textContent!==l)p.textContent=l;}
     const buttons=document.querySelectorAll('[data-ts-mode-switch]');
     const target=buttons.length?modeBtn():null;
     if(watched!==target){
@@ -223,6 +225,15 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
         const m=document.createElement('button');m.type='button';m.dataset.tsModeSwitch='';m.setAttribute('role','switch');
         m.onclick=()=>modeBtn()?.click();
         menu.append(m);changed=true;
+      }
+      // iPhone bildirimi (ntfy): konu adı yalnız bu cihazda saklanır, betikte yok.
+      if(!menu.querySelector('[data-ts-push-switch]')){
+        const p=document.createElement('button');p.type='button';p.dataset.tsPushSwitch='';p.setAttribute('role','switch');
+        p.onclick=()=>{let t='';try{t=localStorage.getItem('ts-ntfy')||'';}catch{}
+          if(t){if(confirm('iPhone bildirimi kapatılsın mı?\nKonu: '+t)){try{localStorage.removeItem('ts-ntfy');}catch{}}}
+          else{const v=(prompt('ntfy konu adı (iPhone ntfy uygulamasında abone olduğun ad):','')||'').trim();if(/^[A-Za-z0-9_-]{8,64}$/.test(v)){try{localStorage.setItem('ts-ntfy',v);}catch{}fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:v,title:'TEKNOSER · Deneme',message:'iPhone bildirimi açıldı',priority:4,tags:['bell']})}).catch(()=>{});}else if(v)alert('Konu adı 8-64 karakter olmalı: harf, rakam, - veya _');}
+          paintMode();};
+        menu.append(p);changed=true;
       }
     }
     if(changed)apply();
@@ -2005,7 +2016,7 @@ function openCardJob(no) {
     html[data-ts-theme=light] body :is(.tdk-drw,#tdk-topnav-drawer) button:active{background:#dff1e8!important}
     html[data-ts-theme=light] body :is(.tdk-drw,#tdk-topnav-drawer) button[data-ts-exit]{color:#b3261e!important;border-color:#e6b8b3!important}
     html[data-ts-theme=light] body :is(.tdk-drw,#tdk-topnav-drawer) div[style*="border-left"]{border-left-color:#9fcdb6!important}
-    html[data-ts-theme=light][data-ts-theme] body :is(button[data-ts-theme-switch][data-ts-theme-switch],button[data-ts-mode-switch][data-ts-mode-switch]){background:#dff1e8!important;color:#17332b!important;-webkit-text-fill-color:#17332b!important;border:1px solid #9fcdb6!important}
+    html[data-ts-theme=light][data-ts-theme] body :is(button[data-ts-theme-switch][data-ts-theme-switch],button[data-ts-mode-switch][data-ts-mode-switch],button[data-ts-push-switch][data-ts-push-switch]){background:#dff1e8!important;color:#17332b!important;-webkit-text-fill-color:#17332b!important;border:1px solid #9fcdb6!important}
     html body #tdk-topnav#tdk-topnav button:active{filter:brightness(.86)}
     `;
     navStyle.id='tdk-nav-skin';
@@ -4828,6 +4839,8 @@ body :is(div,form,table){min-height:0!important}`;
   function read(k){try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}}
   function ask(){try{if(window.Notification&&Notification.permission==='default')Notification.requestPermission();}catch(e){}}
   document.addEventListener('click',ask,{once:true,capture:true});
+  // ntfy: üye işyeri adı ve SLA süresi gider (ad yoksa bildirim no).
+  window.tsPush=function(title,message){var t='';try{t=localStorage.getItem('ts-ntfy')||'';}catch(e){}if(!t)return;try{fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:t,title:title,message:message,priority:4,tags:['bell']})}).catch(function(){});}catch(e){}};
   function toast(msg){
     var t=document.createElement('div');t.setAttribute('role','alert');t.textContent=msg;
     t.style.cssText='position:fixed;left:12px;right:12px;bottom:16px;z-index:2147483600;padding:14px 16px;border-radius:14px;background:#fff7ed;color:#7c2d12;border:2px solid #fb923c;font:750 15px/1.35 system-ui;box-shadow:0 8px 24px #0003';
@@ -4844,6 +4857,7 @@ body :is(div,form,table){min-height:0!important}`;
       fired[k]=now;changed=true;
       var name=String(o.isy||o.mus||'').trim(),msg='SLA '+Math.ceil(left)+' dk içinde bitiyor · '+String(o.no||'').replace(/^0+/,'')+(name?' · '+name:'');
       try{if(window.Notification&&Notification.permission==='granted')new Notification('TEKNOSER · SLA '+th+' dk',{body:msg,tag:'ts-sla-'+(o.no||id),renotify:true});}catch(e){}
+      window.tsPush('TEKNOSER · SLA '+th+' dk',(name||String(o.no||'').replace(/^0+/,''))+' · '+Math.ceil(left)+' dk kaldı');
       try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400]);}catch(e){}
       toast(msg);
     });
@@ -4864,6 +4878,7 @@ body :is(div,form,table){min-height:0!important}`;
     var title='TEKNOSER · '+(add.length>1?add.length+' yeni iş':'Yeni iş');
     var body=add.slice(0,4).map(function(o){return String(o.no).replace(/^0+/,'')+(nm(o)?' · '+nm(o):'')+(o.tip?' · '+o.tip:'');}).join('\n');
     try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body:body,tag:'ts-new-'+now,renotify:true});}catch(e){}
+    window.tsPush(title,add.map(function(o){return nm(o)||String(o.no).replace(/^0+/,'');}).join('\n'));
     try{navigator.vibrate&&navigator.vibrate([250,120,250]);}catch(e){}
     toast(title+' — '+body.replace(/\n/g,' | '));
   }
