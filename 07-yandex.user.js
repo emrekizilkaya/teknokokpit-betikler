@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612212022
+// @version      5.59.202612212025
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -21,6 +21,16 @@
   'use strict';
   const lists=['KURULUM','ARIZA','GERİALİM VE PROJE','YUKSEK ONCELİKLİ','ZRT ve FNS','Favoriler'];
   const norm=x=>String(x||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
+  // Öğrenilen adresler: uyarı veren işlerde kullanıcının söylediği doğru adres.
+  // isy: işyeri adı (tam eşleşme), adr: kayıtlı/açıklama adresinde geçen parça (isteğe bağlı), q: Yandex'te aranacak doğru adres.
+  const LEARN=[
+    {isy:'HASAN ÖZDEMİR İNŞAAT',q:'Hadımköy Mah., Cahit Sıtkı Tarancı Cad., No:86, Arnavutköy, İstanbul'},
+  ];
+  function learned(o){
+    const isy=norm(o&&o.isy),raw=norm((o&&o.adr||'')+' '+(o&&o.ac||''));
+    return LEARN.find(e=>(e.isy&&norm(e.isy)===isy)&&(!e.adr||raw.includes(norm(e.adr))))||
+      LEARN.find(e=>!e.isy&&e.adr&&raw.includes(norm(e.adr)))||null;
+  }
   const key=x=>norm(x).replace(/ /g,'');
   const text=e=>(e?.textContent||'').trim();
   const pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -210,18 +220,20 @@
   function candidate(o){
     if(!o||o.st!=='open'||!o.isy||(!o.adr&&!o.ac))return;
     // Açıklamada kayıtlı adresten farklı "güncel adres" varsa o kullanılır (kartın üstündeki "Farklı adres").
-    const type=key(o.tip),q=String(noteAdr(o.adr,o.ac)||o.adr||'').trim(),name=String(o.isy).trim();
+    const L=learned(o);
+    const type=key(o.tip),q=String(L?L.q:noteAdr(o.adr,o.ac)||o.adr||'').trim(),name=String(o.isy).trim();
     const a=norm(q),district=norm(o.ilce),note=norm(o.ac);
     // Yandex'e yalnız adres ve işyeri adı gider; iletişim bilgisi içerenler gönderilmez.
     if(!name||!q||q.length<8||name.length>120||q.length>250||contact(q+' '+name))return;
-    if((district&&!district.includes('arnavutkoy'))||(!district&&!a.includes('arnavutkoy')))return;
+    // Öğrenilen adres kullanıcı teyitli: ilçe kontrolü atlanır.
+    if(!L&&((district&&!district.includes('arnavutkoy'))||(!district&&!a.includes('arnavutkoy'))))return;
     if(/banka|sube/.test(type)||/\b(?:sube\w*|bankadan|iptal)\b/.test(note))return;
     // Açıklamada "sahada ok" yazan iş eklenmez; skipWhy ile Bark'ta bildirilir.
     if(/\bsahada\s*ok\b/.test(note))return;
     const list=type.includes('kurulum')&&/^(fns|zrt)\b/.test(norm(o.mus))?lists[3]:
       // Projeli işler yalnız sarı Favoriler'e; Değişim ARIZA'ya.
       o.pr?lists[5]:type.includes('ariza')||type.includes('degisim')?lists[1]:type.includes('gerialim')?lists[2]:type.includes('kurulum')?lists[0]:'';
-    const hint=noteAdr(o.adr,o.ac)?null:tsNoteHint(o.adr,o.ilce,o.ac);
+    const hint=L||noteAdr(o.adr,o.ac)?null:tsNoteHint(o.adr,o.ilce,o.ac);
     if(list)return {q:q+(a.includes('arnavutkoy')?'':' Arnavutköy İstanbul'),name,list,automatic:true,smart:true,hint};
   }
   // Otomatik eklenmeyen işin nedeni (iPhone bildirimi için).
