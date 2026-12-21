@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612212015
+// @version      5.59.202612212028
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -3972,11 +3972,74 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     return (neg ? '+' : '') + (h ? h + ' sa ' : '') + m + ' dk';
   }
   // Arama sonucu sokak merkezi olabilir. Yol tarifi için kapı numarasını ve ilçeyi koru.
-  function destination(o) {
-    const a = String(o.adr || '').split(/\b(?:YETK[İI]L[İI]|TELEFON|TEL|GSM|CEP)\b/iu)[0].trim();
-    const street = tsPosYandexStreet(a, a);
-    const district = String(o.ilce || '').trim();
-    return [street, district && !fold(street).includes(fold(district)) ? district : ''].filter(Boolean).join(', ');
+  function destination(o, searchOnly=false) {
+    let a=String(o.adr||'').split(/\b(?:YETK[İI]L[İI]|TELEFON|TEL|GSM|CEP|İRTİBAT|IRTIBAT)\b/iu)[0].replace(/\s+/g,' ').trim();
+    const district=String(o.ilce||'').trim();
+    const i=o.isy?fold(a).indexOf(fold(o.isy)):-1;
+    if (searchOnly && i>=0 && fold(a).length===a.length) a=a.slice(0,i)+' '+a.slice(i+o.isy.length);
+    const street=tsPosYandexStreet(a,searchOnly?'':a);
+    if (searchOnly && (!street || /@|(?:\d[\s().-]*){7}/.test(street) || (o.isy && fold(street).includes(fold(o.isy))) || /[^\p{L} .-]/u.test(district))) return '';
+    const region=searchOnly?(fold(district)==='arnavutkoy'?'İstanbul':'Türkiye'):'';
+    return [street, district && !fold(street).includes(fold(district)) ? district : '',region].filter(Boolean).join(', ');
+  }
+  // Yandex yalnız kullanıcı açınca yüklenir. Toplu görünümde GPS ve iş bilgileri gönderilmez.
+  function showYandex(o,search=false) {
+    const pos=o?.pos, address=o?.mapSearch;
+    const points=o?(pos?[pos]:[]):view.points.map(j=>j.pos);
+    if (!address && !points.length) return;
+    const params=new URLSearchParams({lang:'tr_TR'});
+    const org=o?.org?.match(/\/org\/[^/]+\/(\d+)$/);
+    let hint;
+    if (points.length) {
+      const box=root.querySelector('.canvas');
+      const max=pos?.route?17:pos?.lv===3?11:pos?.lv===2?13:15;
+      const b=bounds(points,box.clientWidth,root.querySelector('.map').offsetHeight||300,max);
+      params.set('ll',b.lon+','+b.lat);
+      params.set('z',b.z);
+    }
+    // Adres araması uzak bir ilçeyle eşleşebilir. Önce işin bilinen noktasını göster.
+    if (address && (search || !pos)) {
+      params.set('text',address);
+      hint='Arama sonucu · Adresi kontrol edin';
+    } else if (org) {
+      params.set('ol','biz'); params.set('oid',org[1]);
+      hint=o.branch;
+    } else {
+      const pins=new Set(points.map(p=>p.lon+','+p.lat));
+      params.set('pt',[...pins].join('~'));
+      hint=o?(pos.label||['','Sokak tahmini','Mahalle merkezi','İlçe merkezi'][pos.lv])
+        :points.length+' iş · '+pins.size+' konum'+(points.some(p=>!p.route)?' · Yaklaşık noktalar dahil':'');
+    }
+    const pane=root.querySelector('.yandex');
+    const src='https://yandex.com.tr/map-widget/v1/?'+params;
+    if (pane.querySelector('iframe')?.src!==src) {
+      const frame=document.createElement('iframe');
+      frame.title='Yandex Haritalar'; frame.referrerPolicy='no-referrer';
+      frame.allow="geolocation 'none'";
+      frame.src=src;
+      pane.replaceChildren(frame);
+    }
+    const action=root.querySelector('.ya-search');
+    action.hidden=!(address && pos);
+    action.textContent=search?'Noktaya dön':'Adresi ara';
+    action.onclick=()=>showYandex(o,!search);
+    root.querySelector('.ya-caption').textContent=hint;
+    root.querySelector('.ya-link').href=o?.org||'https://yandex.com.tr/maps/?'+params;
+    setYandex(true);
+  }
+  function setYandex(on) {
+    view.yandex=on;
+    const pane=root.querySelector('.yandex');
+    if (!on) {
+      pane.replaceChildren();
+      root.querySelector('.ya-search').onclick=null;
+    }
+    pane.hidden=root.querySelector('.ya-info').hidden=!on;
+    root.querySelector('.map').hidden=root.querySelector('.legend').hidden=on;
+    const toggle=root.querySelector('.ya-toggle');
+    toggle.textContent=on?'← İşler':'Yandex';
+    toggle.setAttribute('aria-pressed',String(on));
+    root.querySelector('.h b').textContent=on?'Yandex Haritalar':'İş haritası';
   }
   function maps(o, both) {
     if (!o.adr && !o.pos?.route) return '';
@@ -3984,7 +4047,9 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     if (!query) return '';
     const attrs = ' target="_blank" rel="noopener noreferrer"';
     const path=o.pos?.route?'rtext=~'+query+'&amp;rtt=auto':'text='+query;
-    const y = '<a class="y"'+attrs+' href="'+(o.org||'https://yandex.com.tr/maps/?'+path)+'">Yandex</a>';
+    const y = o.pos || o.mapSearch
+      ? '<button type="button" class="y" data-yandex="'+esc(o.no)+'" aria-label="Yandex haritasında göster · '+name(o)+'">Yandex</button>'
+      : '<a class="y"'+attrs+' href="'+(o.org||'https://yandex.com.tr/maps/?'+path)+'">Yandex ↗</a>';
     return both ? '<div class="routes"><a class="g"'+attrs+' href="https://www.google.com/maps/dir/?api=1&amp;destination='+query+'&amp;travelmode=driving">Google Maps</a>'+y+'</div>' : y;
   }
   function css() {
@@ -4002,10 +4067,14 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       #ts-map :focus-visible{outline:3px solid var(--a);outline-offset:-3px}
       #ts-map .h,#ts-map .tools,#ts-map .row,#ts-map .detail-head{display:flex;align-items:center;gap:8px}
       #ts-map .h{padding:8px 12px;background:var(--p);border-bottom:1px solid var(--l)}
-      #ts-map .h div,#ts-map .row button,#ts-map .detail-head b{flex:1;min-width:0}
+      #ts-map .h div,#ts-map .row [data-job],#ts-map .detail-head b{flex:1;min-width:0}
       #ts-map .h b{font-size:17px}
       #ts-map .h small,#ts-map .d,#ts-map .notice{color:var(--m);font-size:12px;display:block}
       #ts-map .h button{color:var(--a)}
+      #ts-map .h .ya-toggle{background:#ffe29a;color:#342708;border:0}
+      #ts-map .h .ya-toggle[aria-pressed=true]{background:var(--a);color:var(--b)}
+      #ts-map .h .x{min-width:42px;font-size:20px}
+      #ts-map .h button{flex:none}
       #ts-map .body{width:100%;max-width:1000px;margin:0 auto;flex:1;overflow:auto;overscroll-behavior:contain;padding:10px 10px calc(16px + env(safe-area-inset-bottom))}
       #ts-map .find{flex:1;width:0;min-width:0;cursor:text;font-size:16px;font-weight:500}
       #ts-map .find::placeholder{color:var(--m);opacity:1;font-size:14px}
@@ -4017,24 +4086,28 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       #ts-map .notice{padding:3px 2px 8px}
       #ts-map .notice:empty,#ts-map .top:empty{display:none}
       #ts-map .tile-error{position:absolute;left:5px;bottom:20px;padding:4px;border-radius:6px;background:var(--p);font-size:11px;pointer-events:none}
-      #ts-map .map{position:relative;height:clamp(235px,38vh,440px);overflow:hidden;border-radius:16px;border:1px solid var(--l);background:var(--p);touch-action:none;cursor:grab}
+      #ts-map .map,#ts-map .yandex{position:relative;height:clamp(260px,38vh,440px);overflow:hidden;border-radius:16px;border:1px solid var(--l);background:var(--p)}
+      #ts-map .map{touch-action:none;cursor:grab}
+      #ts-map .yandex iframe{display:block;border:0;width:100%;height:100%}
+      #ts-map .ya-info,#ts-map .group-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+      #ts-map .ya-info{font-size:12px;color:var(--m);overflow-wrap:anywhere}
+      #ts-map .ya-search{flex:none;padding:0 7px;color:var(--a);font-size:12px}
+      #ts-map .ya-link{flex:none;color:var(--a);padding:12px 0;font-weight:700}
+      #ts-map .group-head{margin:4px 0;color:var(--a)}
       #ts-map .layer,#ts-map .markers{position:absolute;inset:0}
       #ts-map .map img{position:absolute;width:256px;height:256px;user-select:none;pointer-events:none;max-width:none}
-      #ts-map .pin{position:absolute;transform:translate(-50%,-50%);min-height:32px;min-width:32px;padding:0 6px;border-radius:18px;
+      #ts-map .pin{position:absolute;transform:translate(-50%,-50%);min-height:38px;min-width:38px;padding:0 5px;border-radius:20px;
         background:#09664c;color:white;font:800 13px system-ui;border:2px solid #fff;box-shadow:0 2px 5px #0005}
       #ts-map .pin.over{background:#b32b32}#ts-map .pin.soon{background:#995105}
       #ts-map .pin.apx{border-style:dashed}#ts-map .pin.sel{outline:3px solid #ffce53;z-index:1}
-      #ts-map .markers svg{position:absolute;inset:0;pointer-events:none;overflow:visible}
-      #ts-map .markers path{stroke:var(--m);stroke-width:1.2;opacity:.63;fill:none}
-      #ts-map .markers circle{fill:#183a44;stroke:white;stroke-width:1.5}
-      #ts-map .markers .chosen path{stroke:#ffbd35;stroke-width:4;opacity:1}
-      #ts-map .markers .chosen circle{fill:#ffbd35;stroke:#183a44;stroke-width:2}
-      #ts-map .map.dense .pin{width:28px;height:28px;min-height:28px;min-width:28px;padding:0;font-size:11px}
+      #ts-map .pin.cluster{min-width:51px;border:2px solid #174b41;background:#98e9c7;color:#103428;box-shadow:0 0 0 3px #98e9c766,0 2px 6px #0004}
+      #ts-map .pin.cluster.over{border-color:#b32b32}#ts-map .pin.cluster.soon{border-color:#995105}
       #ts-map .map .pin.bank,#ts-map .row.bank i{background:#7434b8;color:white;border-radius:6px;border-style:solid}
       #ts-map .bank-key{color:var(--t)}#ts-map .bank-key::before{content:"";display:inline-block;background:#8843cf;width:10px;height:10px;margin-right:4px;border-radius:2px}
       #ts-map .detail .bank-key{display:block;font-weight:750;margin:4px 0}
       #ts-map .filters button[data-filter="bank"][aria-pressed=true]{background:#7434b8;color:white;border-color:#7434b8}
       #ts-map .me{pointer-events:none;position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:#246bf8;border:3px solid #fff;box-shadow:0 0 0 6px #2b7cff40}
+      #ts-map .me.covered{width:64px;height:64px;margin:-32px;background:#246bf833;border-color:#4388ff}
       #ts-map .zm{position:absolute;right:7px;top:8px;display:grid;gap:5px;z-index:2}
       #ts-map .zm button{width:44px;padding:0;font-size:21px;box-shadow:0 1px 5px #0002}
       #ts-map .att{position:absolute;right:0;bottom:0;padding:1px 5px;background:#ffffffdc;color:#263739;font-size:10px;z-index:2}
@@ -4051,12 +4124,12 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       #ts-map .pick:only-child{grid-column:1/-1}
       #ts-map .y,#ts-map .g{display:flex;align-items:center;justify-content:center;padding:0 10px;min-height:44px;border-radius:12px;background:#ffe29a;color:#342708;font:750 13px system-ui;text-decoration:none}
       #ts-map .row{padding:6px 0;border-bottom:1px solid var(--l)}
-      #ts-map .row button{border:none;background:none;padding:4px 0;text-align:left}
+      #ts-map .row [data-job]{border:none;background:none;padding:4px 0;text-align:left}
       #ts-map .row.sel{background:color-mix(in srgb,var(--a) 14%,transparent)}
       #ts-map .row i{flex:none;width:30px;height:30px;border-radius:50%;background:var(--l);text-align:center;font:800 12px/30px system-ui}
       #ts-map .empty{padding:14px 8px;text-align:center;color:var(--m)}
       @media(min-width:760px){#ts-map .workspace{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr);gap:14px;align-items:start}
-        #ts-map .canvas{position:sticky;top:0}#ts-map .map{height:clamp(235px,60vh,600px)}}
+        #ts-map .canvas{position:sticky;top:0}#ts-map .map,#ts-map .yandex{height:clamp(235px,60vh,600px)}}
     `;
     document.head.appendChild(st);
   }
@@ -4105,7 +4178,9 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   function details(now) {
     const o = view.list.find(j=>j.no===view.sel);
     root.querySelector('.detail').hidden = !o;
-    root.querySelector('.top').hidden = !!o;
+    root.querySelector('.top').hidden = !!o || !!view.group;
+    root.querySelector('.group-head').hidden=!!o || !view.group;
+    root.querySelector('.group-head b').textContent=view.list.length+' iş bu bölgede';
     if (!o) return;
     const branch=o.bank?'<span class="bank-key">Bankadan geri alım · '+esc(o.branch||'Şube doğrulanmadı')+'</span>':'';
     const openJob = typeof window.__tdkOpen==='function' && /^\d+$/.test(o.no) ? '<button type="button" data-open>İş emrini aç ↗</button>' : '';
@@ -4127,7 +4202,8 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       b.setAttribute('aria-pressed', String(view.filter===b.dataset.filter));
       b.querySelector('span').textContent = sets[b.dataset.filter].length;
     });
-    const list = view.list = sets[view.filter];
+    const filtered=sets[view.filter];
+    const list=view.list=view.group?filtered.filter(o=>view.group.has(o.no)):filtered;
     list.sort((a,b)=>(a.dist??Infinity)-(b.dist??Infinity) || (slaEnd(a)||Infinity)-(slaEnd(b)||Infinity));
     const pick = choose(list, now);
     const card = (title,o,why)=>'<button type="button" class="pick" data-job="'+esc(o.no)+'"><small>'+title+'</small><span class="n">'+name(o)+'</span><span class="d">'+metric(o,now)+(why?'<br>'+esc(why):'')+'</span></button>';
@@ -4138,8 +4214,11 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     update('.rows', list.map(o=>'<div class="row'+(o.bank?' bank':'')+(view.sel===o.no?' sel':'')+'" data-no="'+esc(o.no)+'"><i>'+o.ix+'</i><button type="button" data-job="'+esc(o.no)+'"><span class="n">'+esc(o.bank?'Bankadan geri alım · '+(o.branch||o.isy||o.no):o.isy||o.no)+'</span><span class="d">'+(o.ilce?esc(o.ilce)+' · ':'')+metric(o,now)+'</span></button>'+maps(o,false)+'</div>').join('') ||
       '<div class="empty">'+(all.length?'Bu seçimde iş yok.':'Açık iş yok. İş listesini yenileyin.')+'</div>');
     view.points = list.filter(o=>o.pos);
-    if (!list.some(o=>o.no===view.sel)) view.sel=null;
-    root.querySelector('.status').textContent = (me ? 'Konum alındı' : meErr || 'Konum bekleniyor')+' · '+view.points.length+'/'+list.length+' iş haritada';
+    const selected=list.find(o=>o.no===view.sel);
+    if (!selected) view.sel=null;
+    root.querySelector('.ya-toggle').hidden=!view.yandex && !(selected?selected.pos||selected.mapSearch:view.points.length);
+    const gps=me ? (me.accuracy?'Konum ±'+Math.ceil(me.accuracy)+' m':'Konum alındı') : meErr || 'Konum bekleniyor';
+    root.querySelector('.status').textContent = gps+' · '+view.points.length+'/'+list.length+' iş';
     const todo = all.filter(o=>o.pos===null).length;
     root.querySelector('.progress').textContent = view.issue || (todo ? todo+(view.lookup?' adres aranıyor…':' adres arama sınırı nedeniyle bekliyor.') : '');
     details(now);
@@ -4148,24 +4227,26 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   // Esri karo haritası (kütüphanesiz): yakınlaştır, sürükle, iğneye dokun.
   function wx(lon, z) { return (lon + 180) / 360 * 256 * Math.pow(2, z); }
   function wy(lat, z) { var s = Math.sin(lat * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * Math.pow(2, z); }
+  function bounds(points,w,h,maxZoom) {
+    let west=180,east=-180,south=90,north=-90;
+    for (const p of points) {
+      west=Math.min(west,p.lon); east=Math.max(east,p.lon);
+      south=Math.min(south,p.lat); north=Math.max(north,p.lat);
+    }
+    let z=maxZoom;
+    while (z>4 && (wx(east,z)-wx(west,z)>Math.max(40,w-166) || wy(south,z)-wy(north,z)>h-100)) z--;
+    return {lon:(west+east)/2,lat:(north+south)/2,z};
+  }
   function drawMap(fit) {
-    var box=root.querySelector('.map'), W=box.clientWidth;
-    const active=view.points.find(o=>o.no===view.sel);
-    const visible=active?[active]:view.points;
-    const dense=visible.length>15, step=dense?32:40;
-    box.classList.toggle('dense',dense);
-    box.style.minHeight=Math.max(dense?420:235,70+step*Math.ceil((visible.length+18)/Math.max(1,Math.floor((W-2)/step))))+'px';
-    const H=box.clientHeight;
-    var pts = visible.map(function (o) { return { lat: o.pos.lat, lon: o.pos.lon, o: o }; });
-    if (me && (!pts.length || (view.filter==='all' && !root.querySelector('.find').value))) pts.push({lat:me.lat,lon:me.lon});
+    if (view.yandex) return;
+    const box=root.querySelector('.map'), W=box.clientWidth, H=box.clientHeight;
+    const active=view.list.find(o=>o.no===view.sel);
+    const visible=active?(active.pos?[active]:[]):view.points;
+    const pts=visible.map(o=>({lat:o.pos.lat,lon:o.pos.lon,o}));
+    if (me && (!pts.length || (!view.group && !active && view.filter==='all' && !root.querySelector('.find').value))) pts.push(me);
     if (fit || view.z == null) {
-      if (!pts.length) { view.z = 6; view.cx = wx(35, 6); view.cy = wy(39, 6); }
-      else {
-        var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-        pts.forEach(function (p) { var x = wx(p.lon, 0), y = wy(p.lat, 0); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
-        let z = 16; while (z > 4 && ((x1 - x0) * Math.pow(2, z) > Math.max(40,W - 128) || (y1 - y0) * Math.pow(2, z) > H - 85)) z--;
-        view.z = z; view.cx = (x0 + x1) / 2 * Math.pow(2, z); view.cy = (y0 + y1) / 2 * Math.pow(2, z);
-      }
+      const b=pts.length?bounds(pts,W,H,view.group?18:16):{lat:39,lon:35,z:6};
+      view.z=b.z; centerOn(b.lat,b.lon,b.z);
     }
     if (me && pts.every(p=>p.o)) pts.push({lat:me.lat,lon:me.lon});
     const z = view.z, n = 2 ** z, left = view.cx-W/2, top = view.cy-H/2;
@@ -4191,64 +4272,50 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     }
     for (const [key,img] of view.tiles) if (!keep.has(key)) { img.remove(); view.tiles.delete(key); }
     box.querySelector('.tile-error').hidden = !layer.querySelector('img[hidden]');
-    // Konum sabit kalır. Çakışan numaralar boş yerlere taşınır, çizgi asıl noktayı gösterir.
-    const now=Date.now(), spots=[], occupied=[], labels=[], lines=[];
-    const coord=(x,y)=>'left:'+x+'px;top:'+y+'px';
-    const legal=(x,y)=>x>=step/2 && x<=W-step/2 && y>=step/2 && y<=H-18-step/2 && !(x>W-54-step/2 && y<155+step/2);
-    const free=(x,y)=>legal(x,y) && occupied.every(p=>Math.abs(p.x-x)>=step || Math.abs(p.y-y)>=step);
-    let chosen='', mePin='';
-    for(const p of pts){
-      const x=Math.round(wx(p.lon,z)-left), y=Math.round(wy(p.lat,z)-top);
-      if(x<0||y<0||x>W||y>H)continue;
-      if(!p.o){mePin='<span class="me" style="'+coord(x,y)+'"></span>';occupied.push({x,y});continue;}
-      spots.push({o:p.o,x,y});
-    }
-    // Önce farklı adreslerin yerini ayır. Aynı adresteki diğer işlere ayrı etiket ver.
-    spots.sort((a,b)=>Number(b.o.bank)-Number(a.o.bank)||a.o.ix-b.o.ix);
-    if(active)occupied.length=0;
-    for(const p of spots)if(free(p.x,p.y)){p.point={x:p.x,y:p.y};occupied.push(p.point);}
-    const slots=[];
-    for(let sy=step/2+1;sy<H-18-step/2;sy+=step)
-      for(let sx=step/2+1;sx<W-step/2;sx+=step)
-        if(free(sx,sy))slots.push({x:sx,y:sy});
-    // Çok yoğun kümelerde hiçbir numaranın başka bir düğmenin altında kalmaması için
-    // gerektiğinde tüm etiketleri aynı ızgaraya yerleştir.
-    if (slots.length < spots.filter(p=>!p.point).length) {
-      for(const p of spots) p.point=null;
-      slots.length=0;
-      for(let y=step/2+1;y<H-18-step/2;y+=step)
-        for(let x=step/2+1;x<W-step/2;x+=step) if(legal(x,y))slots.push({x,y});
-    }
-    for(const {o,x,y,point} of spots){
-      let at=point;
-      if(!at){
-        let best=-1,dist=Infinity;
-        for(let i=0;i<slots.length;i++){
-          const d=(slots[i].x-x)**2+(slots[i].y-y)**2;
-          if(d<dist){best=i;dist=d;}
-        }
-        at=best<0?{x,y}:slots.splice(best,1)[0];
+    // Çakışan noktaları tek sayaçta göster. Yakınlaştırınca gruplar yeniden hesaplanır.
+    const now=Date.now(), groups=[];
+    const coord=(x,y)=>'left:'+Math.round(x)+'px;top:'+Math.round(y)+'px';
+    let here;
+    for (const p of pts) {
+      let x=wx(p.lon,z)-left, y=wy(p.lat,z)-top;
+      if (x<0||y<0||x>W||y>H) continue;
+      if (!p.o) { here={x,y}; continue; }
+      const jobs=[p.o];
+      let i;
+      while ((i=groups.findIndex(g=>Math.abs(g.x-x)<60 && Math.abs(g.y-y)<46))>=0) {
+        const g=groups.splice(i,1)[0], weight=g.jobs.length/(jobs.length+g.jobs.length);
+        x+=(g.x-x)*weight; y+=(g.y-y)*weight;
+        jobs.push(...g.jobs);
       }
-      const sel=view.sel===o.no;
+      groups.push({x,y,jobs});
+    }
+    const pins=groups.map(({x,y,jobs})=>{
+      const style=' style="'+coord(x,y)+'"';
+      if (jobs.length>1) {
+        const states=jobs.map(o=>urgency(o,now));
+        const cls=states.includes('over')?'over':states.includes('soon')?'soon':'';
+        return '<button type="button" class="pin cluster '+cls+'" data-group="'+jobs.map(o=>o.ix).join(',')+'" aria-label="'+jobs.length+' işi göster"'+style+'>'+jobs.length+' iş</button>';
+      }
+      const o=jobs[0], sel=view.sel===o.no;
       const cls=['pin',urgency(o,now),o.bank?'bank':'',o.pos.lv>1?'apx':'',sel?'sel':''].join(' ');
-      if(!point||sel){
-        const line='<path d="M'+x+' '+y+' L'+at.x+' '+at.y+'"/><circle cx="'+x+'" cy="'+y+'" r="'+(sel?6:3)+'"/>';
-        if(sel)chosen='<g class="chosen">'+line+'</g>';else lines.push(line);
-      }
-      labels.push('<button type="button" class="'+cls+'" data-job="'+esc(o.no)+'" aria-pressed="'+sel+'" aria-label="'+(o.bank?'Bankadan geri alım · ':'')+name(o)+'" style="'+coord(at.x,at.y)+'">'+o.ix+'</button>');
-    }
-    update('.markers','<svg aria-hidden="true" width="100%" height="100%">'+lines.join('')+chosen+'</svg>'+mePin+labels.join(''));
+      return '<button type="button" class="'+cls+'" data-job="'+esc(o.no)+'" aria-pressed="'+sel+'" aria-label="'+(o.bank?'Bankadan geri alım · ':'')+name(o)+'"'+style+'>'+o.ix+'</button>';
+    });
+    // İşaretin altında kalan konum noktası mavi halkayla görünür kalsın.
+    const covered=here && groups.some(g=>Math.abs(g.x-here.x)<25 && Math.abs(g.y-here.y)<20);
+    const mePin=here?'<span class="me'+(covered?' covered':'')+'" style="'+coord(here.x,here.y)+'"></span>':'';
+    update('.markers',mePin+pins.join(''));
   }
-  function select(no) {
+  function select(no, yandex=false) {
     const o=view.list.find(j=>j.no===no);
     view.sel=o?.no||null;
+    if (view.yandex && (!yandex || !(o?.pos || o?.mapSearch))) setYandex(false);
     if (o) {
       view.follow=view.fit=false;
       if (o.pos) centerOn(o.pos.lat,o.pos.lon,o.pos.route?17:o.pos.lv===1?15:12);
     }
     render();
-    const target=root.querySelector(o && !o.pos?'.detail':'.map');
-    target.scrollIntoView({block:'nearest'});
+    if (yandex && o) showYandex(o);
+    root.querySelector(view.yandex?'.yandex':o && !o.pos?'.detail':'.map').scrollIntoView({block:'nearest'});
     if (o) root.querySelector('.detail').scrollIntoView({block:'nearest'});
   }
   function locate(follow) {
@@ -4271,7 +4338,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     try {
       watchId=navigator.geolocation.watchPosition(p=>{
         if (active!==view || !root) return;
-        me={lat:p.coords.latitude,lon:p.coords.longitude};
+        me={lat:p.coords.latitude,lon:p.coords.longitude,accuracy:p.coords.accuracy};
         if (view.follow) centerOn(me.lat,me.lon,14);
         render();
       },failed,{enableHighAccuracy:true,timeout:15000,maximumAge:10000});
@@ -4323,7 +4390,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   function onKey(e) {
     if (e.key==='Escape') { e.preventDefault(); close(); return; }
     if (e.key!=='Tab') return;
-    const nodes=[...root.querySelectorAll('input,button,a[href]')].filter(b=>b.getClientRects().length);
+    const nodes=[...root.querySelectorAll('input,button,a[href],iframe')].filter(b=>b.getClientRects().length);
     const first=nodes[0], last=nodes[nodes.length-1];
     if (!root.contains(document.activeElement)||document.activeElement===(e.shiftKey?first:last)) {
       e.preventDefault(); (e.shiftKey?last:first).focus();
@@ -4335,12 +4402,13 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     view={z:null,points:[],sel:null,jobs:jobs(),tiles:new Map(),fit:true,filter:'all',lookup:true,trigger:document.activeElement};
     view.jobs.forEach((o,i)=>{
       o.ix=i+1; o.no=String(o.no); prepareLocation(o);
+      o.mapSearch=o.fixed?'':destination(o,true);
       o.search=fold([o.no,o.isy,o.adr,o.ilce,o.branch,o.tip].join(' '));
     });
     root=document.createElement('div'); root.id='ts-map'; root.setAttribute('role','dialog');
     root.setAttribute('aria-modal','true'); root.setAttribute('aria-label','İş haritası');
     root.innerHTML=`
-      <div class="h"><div><b>İş haritası</b><small class="status"></small></div><button type="button" class="x">Kapat ×</button></div>
+      <div class="h"><div><b>İş haritası</b><small class="status"></small></div><button type="button" class="ya-toggle" aria-pressed="false">Yandex</button><button type="button" class="x" aria-label="Kapat">×</button></div>
       <div class="body">
         <div class="tools"><input type="search" class="find" autocomplete="off" aria-label="İş, adres veya ilçe ara" placeholder="İş, adres veya ilçe ara"><button type="button" class="loc">◎ Konumum</button></div>
         <div class="filters"><button type="button" data-filter="all">Tümü <span></span></button><button type="button" data-filter="urgent" title="SLA aşılmış veya 2 saatten az kalmış">Acil <span></span></button><button type="button" data-filter="bank">Banka <span></span></button><button type="button" data-filter="missing">Konumsuz <span></span></button></div>
@@ -4351,37 +4419,54 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
             <div class="tile-error" hidden>Harita zemini yüklenemedi</div>
             <div class="att">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> katkıcıları © <a href="https://www.esri.com/" target="_blank" rel="noopener">Esri</a></div>
           </div>
-          <div class="legend"><span class="over-t">● SLA aşıldı</span><span class="soon-t">● 2 saatten az</span><span class="bank-key">Bankadan geri alım</span><span>Numaraya dokunarak konumu tek başına gör.</span></div>
-        </div><div><div class="detail" hidden></div><div class="top"></div>
+          <div class="yandex" hidden></div>
+          <div class="ya-info" hidden><span class="ya-caption"></span><button type="button" class="ya-search" hidden></button><a class="ya-link" target="_blank" rel="noopener noreferrer">Yandex’te aç ↗</a></div>
+          <div class="legend"><span class="over-t">● SLA aşıldı</span><span class="soon-t">● 2 saatten az</span><span class="bank-key">Bankadan geri alım</span><span>İş sayısına dokunarak grubu aç.</span></div>
+        </div><div>
+          <div class="group-head" hidden><b></b><button type="button" data-all>Tümünü göster</button></div>
+          <div class="detail" hidden></div><div class="top"></div>
           <div class="notice estimate">Tahmini yol ve süre · 30 km/sa, trafik hariç</div><div class="rows"></div>
         </div></div>
       </div>`;
     document.body.appendChild(root);
     root.querySelector('.x').onclick=close;
     root.querySelector('.x').focus({preventScroll:true});
-    root.querySelector('.loc').onclick=()=>{ if(view.sel){view.sel=null;render();} locate(true); box.scrollIntoView({block:'nearest'}); };
-    function filter() {
+    root.querySelector('.ya-toggle').onclick=()=>{
+      if (view.yandex) { setYandex(false); drawMap(view.fit); }
+      else showYandex(view.list.find(o=>o.no===view.sel));
+      root.querySelector('.canvas').scrollIntoView({block:'nearest'});
+    };
+    root.querySelector('.loc').onclick=()=>{ filter(); locate(true); box.scrollIntoView({block:'nearest'}); };
+    function filter(group=null) {
+      if (view.yandex) setYandex(false);
+      view.group=group;
       view.follow=false; view.fit=true; view.sel=null;
       render();
     }
-    root.querySelector('.find').oninput=filter;
+    root.querySelector('.find').oninput=()=>filter();
     root.addEventListener('click',e=>{
       const b=e.target.closest('button'); if (!b || !root) return;
       const d=b.dataset;
       if (d.filter) { view.filter=d.filter; filter(); }
-      else if (d.job) select(d.job);
+      else if (d.group) {
+        filter(new Set(d.group.split(',').map(ix=>view.jobs[ix-1].no)));
+        root.querySelector('.group-head').scrollIntoView({block:'nearest'});
+      }
+      else if (d.all!=null) filter();
+      else if (d.yandex) select(d.yandex,true);
+      else if (d.job) select(d.job,view.yandex);
       else if (d.open!=null && /^\d+$/.test(view.sel) && typeof window.__tdkOpen==='function') {
         const no=view.sel;
         close();
         window.__tdkOpen(no);
-      } else if (d.clear!=null) { filter(); }
+      } else if (d.clear!=null) { filter(view.group); }
     });
     document.addEventListener('keydown',onKey); window.addEventListener('resize',onResize);
     var box=root.querySelector('.map'), drag=null;
     root.querySelector('.zm').onclick=function(e){
       const b=e.target.closest('button'); if(!b)return;
       view.follow=false; view.fit=b.dataset.z==='0';
-      if(view.fit) { view.sel=null; render(); }
+      if(view.fit) filter();
       else zoomAt(+b.dataset.z,{x:0,y:0,w:0,h:0});
     };
     // Tek parmak kaydırır; iki parmak büyütür/küçültür (bırakınca en yakın seviyeye oturur); çift dokunma yakınlaştırır.
@@ -4441,7 +4526,12 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     view.timer=setInterval(render,30000);
     aborter=new AbortController();
     const signal=aborter.signal;
-    lookupAll(signal).finally(()=>{ if (!signal.aborted) { view.lookup=false; render(); } });
+    lookupAll(signal).finally(()=>{
+      if (signal.aborted) return;
+      view.lookup=false;
+      render();
+      if (view.yandex && !view.sel) showYandex();
+    });
   }
   document.addEventListener('ts-map-open', open);
 })();
