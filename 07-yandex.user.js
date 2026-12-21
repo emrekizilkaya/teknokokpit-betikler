@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612211416
+// @version      5.59.202612211454
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -203,6 +203,17 @@
     const hint=noteAdr(o.adr,o.ac)?null:tsNoteHint(o.adr,o.ilce,o.ac);
     if(list)return {q:q+(a.includes('arnavutkoy')?'':' Arnavutköy İstanbul'),name,list,automatic:true,smart:true,hint};
   }
+  // Otomatik eklenmeyen işin nedeni (iPhone bildirimi için).
+  function skipWhy(o){
+    if(!o)return 'iş listede bulunamadı';
+    if(o.st!=='open')return '';
+    const type=key(o.tip),q=String(noteAdr(o.adr,o.ac)||o.adr||'').trim(),district=norm(o.ilce);
+    if(!o.isy||!q||q.length<8)return 'adres eksik';
+    if(contact(q+' '+o.isy))return 'adreste telefon/iletişim var';
+    if((district&&!district.includes('arnavutkoy'))||(!district&&!norm(q).includes('arnavutkoy')))return 'Arnavutköy dışı'+(o.ilce?' ('+o.ilce+')':'');
+    if(/banka|sube/.test(type)||/\b(?:sube\w*|bankadan|iptal)\b/.test(norm(o.ac)))return 'banka şubesi/iptal';
+    return (o.tip||'bu iş türü')+' için liste yok';
+  }
   function setupAuto(){
     const pending=new Set();
     let busy=false,status='';
@@ -261,14 +272,15 @@
           for(const k in seen)if(now-seen[k]>30*86400000)delete seen[k];
           if(seen[no])continue;
           const orders=JSON.parse(localStorage.getItem('isemri_v1')||'{}');
-          const job=candidate(Object.values(orders).find(o=>String(o?.no).trim()===no));
-          if(!job){status='Karttan kontrol et';show();continue}
+          const ord=Object.values(orders).find(o=>String(o?.no).trim()===no),job=candidate(ord);
+          if(!job){const why=skipWhy(ord);if(why)bark('Yandex’e eklenmedi · '+String(ord?.isy||no).trim(),'Neden: '+why+' · elle ekle');status='Karttan kontrol et';show();continue}
           seen[no]=now;GM_setValue(seenKey,seen);
           // Açıklamada başka ilçe/cadde geçiyorsa tahmin etme: eklemeden Bark ile sor.
           if(job.hint){const t=job.hint.txt+(job.hint.ilce?' '+job.hint.ilce:'');bark('⚠️ Farklı adres olabilir · '+job.name,t,'https://yandex.com.tr/maps/?text='+encodeURIComponent(t+' İstanbul'));status='Farklı adres olabilir · elle ekle';show();continue}
           status='Gönderiliyor';show();
           status=await smartSend(job);
           if(!status.startsWith('✓')){
+            if(!/şüpheli|Farklı adres/i.test(status))bark('⚠️ Yandex’e eklenemedi · '+job.name,status+' · '+job.list,'https://yandex.com.tr/maps/?text='+encodeURIComponent(job.q));
             const saved=GM_getValue(seenKey,{});delete saved[no];GM_setValue(seenKey,saved);
           }
           show();
@@ -291,7 +303,6 @@
         bark('⚠️ Adres şüpheli · '+job.name,(x.why?'Neden: '+x.why+'\n':'')+'Aday: '+((x.cands||[]).slice(0,3).join(' | ')||job.q),link);
         return r3.message.startsWith('✓')?'Sokağa pin kondu · adres şüpheli':'Adres şüpheli · Yandex’i kontrol et';
       }
-      bark('⚠️ Yandex’e eklenemedi · '+job.name,job.q,link);
       return r2.message;
     }
     document.addEventListener('ts-new-jobs',ev=>{
@@ -472,10 +483,16 @@
     if(!target||!same()||checked(target)===null)return finish('Yandex girişi veya liste seçimi gerekiyor');
     if(!checked(target))await click(target);
     if(!await wait(()=>checked(checkbox(job.list))))return finish('Liste kaydı doğrulanamadı');
+    // Yandex listeye eklemeyi sunucuya geç yazar; Favoriler hemen kaldırılırsa yer hiçbir listede kalmaz ve kayıt silinir.
+    await pause(2200);
     if(fresh&&checked(checkbox('Favoriler'))){
       await click(checkbox('Favoriler'));
-      if(!await wait(()=>checked(checkbox('Favoriler'))===false&&checked(checkbox(job.list))))return finish('Liste seçimini kontrol et');
+      if(!await wait(()=>checked(checkbox('Favoriler'))===false))return finish('Liste seçimini kontrol et');
+      await pause(2200);
+      if(checked(checkbox(job.list))===false){await click(checkbox(job.list));await pause(2200);}
     }
+    if(!checked(checkbox(job.list))||bookmark()?.getAttribute('aria-pressed')==='false')return finish('Kayıt tutmadı · Yandex’i kontrol et');
+    const savedMsg='✓ '+job.list+' listesine kaydedildi';
     msg.textContent='Liste kaydı seçildi · Not kontrol ediliyor';
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',keyCode:27,bubbles:true}));
     await pause(600);
@@ -492,27 +509,27 @@
     }
     if(!listing())msg.textContent='Yandex’te '+job.list+' listesini aç · Not için bekleniyor';
     const row=await wait(()=>rowFor(title),45000);
-    if(!row)return finish('Not eklenmedi · Liste veya adres eşleşmedi');
-    if(all('button,[role=button]').some(el=>key(label(el))==='yayindankaldir'))return finish('Paylaşılan listeye not yazılmadı');
+    if(!row)return finish(savedMsg+' · not eklenmedi');
+    if(all('button,[role=button]').some(el=>key(label(el))==='yayindankaldir'))return finish(savedMsg+' · paylaşılan listeye not yazılmadı');
     const area=row.querySelector('textarea,[contenteditable="true"]');
     const value=()=>String(area.value||area.textContent||'').trim();
     if(value())return finish(value()===job.name?'✓ Zaten kayıtlı':'Kayıtlı not korundu');
     const edit=find('Yer ile ilgili yorum yaz',row)||exact('Yer ile ilgili yorum yaz',row);
-    if(!edit)return finish('Kayıtlı not korundu · Listeyi kontrol et');
+    if(!edit)return finish(savedMsg+' · not eklenmedi');
     await click(edit);
     const input=row.querySelector('textarea');
-    if(!input||!input.isConnected||!listing()||input.value.trim())return finish('Not alanını kontrol et');
+    if(!input||!input.isConnected||!listing()||input.value.trim())return finish(savedMsg+' · not alanını kontrol et');
     input.focus();
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,job.name);
     input.dispatchEvent(new Event('input',{bubbles:true}));
     const save=await wait(()=>find('Kaydet',row),3500);
-    if(!save||!listing()||input.value!==job.name||!row.isConnected)return finish('Notu elle kaydet');
+    if(!save||!listing()||input.value!==job.name||!row.isConnected)return finish(savedMsg+' · notu elle kaydet');
     await click(save);
     const verified=await wait(()=>{
       const r=rowFor(title);
       return r&&!find('Kaydet',r)&&all('button,[role=button],span,div',r).some(el=>text(el)===job.name&&!el.closest('textarea'));
     },5000);
-    finish(verified?'✓ Liste ve not kaydedildi':'Not kaydı doğrulanamadı');
+    finish(verified?'✓ Liste ve not kaydedildi':savedMsg+' · not doğrulanamadı');
   }
   const start=()=>run().catch(()=>finish('Yandex aktarımını kontrol et'));
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
