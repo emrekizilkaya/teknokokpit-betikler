@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612212027
+// @version      5.59.202612212036
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -45,6 +45,16 @@
   // Yandex bazı adreslerde ilçe yazmaz ("Eski Edirne Asfaltı Cad., No:1238, İstanbul"): başka ilçe/il adı geçmiyorsa Arnavutköy sayılır.
   const OTHER_D='kucukcekmece buyukcekmece gaziosmanpasa bahcelievler zeytinburnu sultanbeyli beylikduzu sancaktepe basaksehir bayrampasa eyupsultan eyup sultangazi kagithane atasehir umraniye besiktas bakirkoy cekmekoy esenyurt bagcilar gungoren avcilar esenler kadikoy sariyer silivri uskudar maltepe beyoglu catalca adalar beykoz kartal pendik tuzla fatih sisli sile tekirdag kapakli corlu cerkezkoy kocaeli gebze'.split(' ');
   const inArn=s=>{const t=' '+norm(s)+' ';return t.includes(' arnavutkoy ')||(t.includes(' istanbul ')&&!OTHER_D.some(d=>t.includes(' '+d+' ')));};
+  // Yandex sorgusu: "<Cadde/Sokak> No:<kapı>" (mahalle adı Yandex'i başka ilçeye götürüyor: İstiklal Mah. → Beyoğlu). Kapıdan sonrası (daire, posta kodu, il, ilçe) atılır; ilçe yazılmaz (kullanıcı isteği).
+  function cleanQ(raw){
+    const t=String(raw||'').replace(/\s+/g,' ').trim(),W='A-Za-zÇĞİÖŞÜçğıöşüâîû0-9';
+    const m=t.match(new RegExp('((?:['+W+']+\\.?\\s+){0,3}['+W+']+?)\\.?\\s*(Sokağı|Sokak|Sok\\.?|Sk\\.?|Caddesi|Cadde|Cad\\.?|Cd\\.?|Bulvarı|Blv\\.?)(?=[\\s.,:]|$)','i'));
+    if(!m)return '';
+    let st=m[1].replace(new RegExp('^.*?(?:Mahallesi|Mahalle|Mah\\.?|Mh\\.?)\\s+','i'),'').trim();
+    const door=(t.slice(m.index+m[0].length).match(/^[\s.,]*(?:No|Numara|Kapı)?\s*[:.]?\s*(\d+(?:\s?\/?\s?[A-Za-z](?![A-Za-zÇĞİÖŞÜçğıöşü:.]))?)/i)||[])[1]||'';
+    if(!st||!door)return '';
+    return (st+' '+m[2].replace(/\.$/,'')+(/^(?:sok|sk|cad|cd|blv)\.?$/i.test(m[2])?'.':'')+' No:'+door.replace(/\s/g,'')).replace(/\s+/g,' ');
+  }
   function parts(s){
     const c=canon(s),mh=(c.match(/ ([a-z0-9]+) mah /)||[])[1]||'';
     let seg=c;const i=seg.lastIndexOf(' mah ');if(i>=0)seg=seg.slice(i+4);
@@ -162,7 +172,8 @@
   function sendJob(data,done){
     const {q,org}=data;
     const id='tsY'+crypto.randomUUID(),until=Date.now()+ttl;
-    const url='https://yandex.com.tr'+(org||'/maps/?text='+encodeURIComponent(q));
+    // Arama Arnavutköy haritasında açılır; ilçe yazmadan doğru binayı bulur.
+    const url='https://yandex.com.tr'+(org||'/maps/107759/arnavutkoy/?ll=28.718771%2C41.226423&z=11&text='+encodeURIComponent(q));
     const openOrder=()=>Object.values(JSON.parse(localStorage.getItem('isemri_v1')||'{}')).some(o=>String(o?.no).trim()===data.no&&o.st==='open');
     if(data.tx){
       const old=GM_getValue(data.tx,{});
@@ -237,7 +248,7 @@
       // Projeli işler yalnız sarı Favoriler'e; Değişim ARIZA'ya.
       o.pr?lists[5]:type.includes('ariza')||type.includes('degisim')?lists[1]:type.includes('gerialim')?lists[2]:type.includes('kurulum')?lists[0]:'';
     const hint=L||noteAdr(o.adr,o.ac)?null:tsNoteHint(o.adr,o.ilce,o.ac);
-    if(list)return {q:q+(a.includes('arnavutkoy')?'':' Arnavutköy İstanbul'),name,list,automatic:true,smart:true,hint};
+    if(list)return {q:cleanQ(q)||(q+(a.includes('arnavutkoy')?'':' Arnavutköy İstanbul')),name,list,automatic:true,smart:true,hint};
   }
   // Otomatik eklenmeyen işin nedeni (iPhone bildirimi için).
   function skipWhy(o){
@@ -680,7 +691,7 @@
           if(job.mode==='org')return finish(cands.length?'İşyeri eşleşmedi':'İşyeri bulunamadı');
           const p=parts(job.q),mhName=(job.q.match(/([A-Za-zÇĞİÖŞÜçğıöşü]+)\s+(?:Mahallesi|Mah\.?|Mh\.?)/i)||[])[1]||'';
           const stName=(job.q.match(/((?:[A-Za-zÇĞİÖŞÜçğıöşü0-9]+\s+){0,3}[A-Za-zÇĞİÖŞÜçğıöşü0-9]+?)\s*(?:Sokağı|Sokak|Sok\.?|Sk\.?|Caddesi|Cadde|Cad\.?|Cd\.?)(?=[\s.,]|$)/i)||[])[0]||'';
-          const streetQ=p.street&&stName?(stName+(mhName?', '+mhName+' Mahallesi':'')+', Arnavutköy, İstanbul'):'';
+          const streetQ=cleanQ(job.q)||(p.street&&stName?((mhName?mhName+' Mah. ':'')+stName):'');
           return finish(cands.length?'Adres şüpheli':'Adres bulunamadı',{suspect:cands.length>0,streetQ,why:scored[0]?.why||'',cands:scored.slice(0,3).map(c=>c.title+(c.addr?' ('+c.addr+')':''))});
         }
         if(best.el){
