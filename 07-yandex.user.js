@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612211507
+// @version      5.59.202612211512
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -327,6 +327,42 @@
         drain();
       }catch{}
     });
+    // Kapanan işleri izle: açıkken listesiyle kaydedilir; 30 dk boyunca açık listede görünmezse Yandex kaydı silinir.
+    const watchKey='tsY-watch';
+    async function sweep(){
+      if(busy||!enabled()||!frame())return;
+      let orders;try{orders=JSON.parse(localStorage.getItem('isemri_v1')||'{}')}catch{return}
+      const open=Object.values(orders).filter(o=>o&&o.no&&o.st==='open');
+      if(!open.length)return;
+      const now=Date.now(),watch=GM_getValue(watchKey,{}),names=new Set(open.map(o=>key(o.isy)));
+      for(const o of open){const c=candidate(o),no=String(o.no).trim();if(c)watch[no]={name:c.name,list:c.list,last:now,tries:watch[no]?.tries||0};else if(watch[no])watch[no].last=now;}
+      const gone=[];
+      for(const no in watch){
+        const w=watch[no];
+        if(w.last===now)continue;
+        if(now-w.last>7*86400000||w.tries>=2){delete watch[no];continue}
+        if(now-w.last>=30*60000&&!names.has(key(w.name)))gone.push([no,w]);
+      }
+      GM_setValue(watchKey,watch);
+      if(!gone.length)return;
+      busy=true;report=[];
+      try{
+        for(const [no,w] of gone){
+          if(!enabled())break;
+          status='Kapanan iş siliniyor';show();
+          const r=await send({q:'',org:'/maps/107759/arnavutkoy/?bookmarks=true&mode=bookmarks',mode:'remove',name:w.name,list:w.list,automatic:true});
+          const cur=GM_getValue(watchKey,{});
+          if(r.message.startsWith('✓')){report.push({ok:true,line:'🗑️ '+w.name+' · '+r.message.replace(/^✓ /,'')});delete cur[no];}
+          else if(r.message==='Kayıt bulunamadı')delete cur[no];
+          else{if(cur[no])cur[no].tries=(cur[no].tries||0)+1;report.push({ok:false,line:'⛔ '+w.name+' silinemedi · '+r.message});}
+          GM_setValue(watchKey,cur);
+        }
+      }finally{
+        busy=false;status='';show();
+        if(report.length){bark('🗑️ Yandex · kapanan işler',report.map(r=>r.line).join('\n'));report=[];}
+      }
+    }
+    setTimeout(sweep,20000);setInterval(sweep,5*60000);
     return show;
   }
   function install(){
@@ -411,10 +447,42 @@
     if(!job.org&&!trusted&&/\bno ?\d/.test(norm(title))&&!matches(title,text(row)))return;
     return row;
   }
+  // Kapanan iş: notu işyeri adı olan kaydı listeden siler. Önce işin listesi, bulunamazsa diğer listeler.
+  async function removeRun(){
+    const order=[job.list,...lists.filter(l=>l!==job.list)];
+    const rowsWith=()=>all('.bookmark-snippet-view').filter(r=>!r.querySelector('textarea')&&key(text(r.querySelector('.bookmark-snippet-view__comment')))===key(job.name));
+    for(const list of order){
+      msg.textContent='Kapanan iş siliniyor · '+job.name+' · '+list;
+      const open=await wait(()=>all('h1,h2,h3,[role="heading"]').some(h=>key(text(h))===key(list))||exact(list),8000);
+      if(!open)continue;
+      if(!all('h1,h2,h3,[role="heading"]').some(h=>key(text(h))===key(list))){
+        await click(exact(list));
+        if(!await wait(()=>all('h1,h2,h3,[role="heading"]').some(h=>key(text(h))===key(list)),8000))continue;
+      }
+      await pause(1500);
+      const hits=rowsWith();
+      if(hits.length===1){
+        const row=hits[0],more=find('Daha fazla',row);
+        if(!more)return finish('Silinemedi · menü yok');
+        await click(more);
+        const del=await wait(()=>all('[role="menuitem"]').find(e=>key(text(e))==='sil'),3000);
+        if(!del)return finish('Silinemedi · Sil yok');
+        await click(del);
+        const confirm=await wait(()=>all('[role="dialog"] button,[class*="dialog"] button,[class*="modal"] button').find(b=>/^(sil|evet|tamam)$/.test(key(text(b)))),1500);
+        if(confirm)await click(confirm);
+        const gone=await wait(()=>!row.isConnected||!rowsWith().length,6000);
+        return finish(gone?'✓ Silindi · '+list:'Silme doğrulanamadı · '+list);
+      }
+      if(hits.length>1)return finish('Aynı notla birden çok kayıt · elle sil');
+      history.back();await pause(1200);
+    }
+    finish('Kayıt bulunamadı');
+  }
   async function run(){
     document.body.append(panel);
     const stop=document.createElement('button');stop.textContent='Durdur';stop.style.cssText=style+'margin-top:6px';
     stop.onclick=()=>finish('Durduruldu · Kaydı kontrol et');panel.append(stop);
+    if(job.mode==='remove')return removeRun();
     msg.textContent='Adres kontrol ediliyor · '+job.list;
     if(job.mode){
       // Akıllı mod: arama sonucunu (tek kart ya da liste) puanla, yalnız açık ara önde olanı aç.
