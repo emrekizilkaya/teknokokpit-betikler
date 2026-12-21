@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210049
+// @version      5.59.202612210758
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -3811,6 +3811,27 @@ items=(items||[]).filter(it=>!/^(cagriyonetimipos|cihazstokyonetimi|dokumanyonet
 
 /* Bölüm 27 */
 // Material defaults are per row. A technician's nonempty choice takes precedence.
+const jobSerialSelector='[data-tdk-serial-slot=field] input[type=text],input[id*="seri" i],input[id*="sernr" i],td[data-tdk551-material-label*="Seri" i] input[type=text]';
+function formatReceivedPosSerial(e){
+  const field=e.target;
+  if(e.type==='keydown'&&e.key!=='Enter'||e.isComposing||!field.matches?.('input')||!modeOn())return;
+  const row=field.closest('#pwMalzemeler [data-tdk551-material-grid][id$="_Alinan" i] tr[data-tdk551-material-row]');
+  if(!row||row.querySelector(jobSerialSelector)!==field)return;
+  const title=row.querySelector('[data-tdk551-material-cell=title]')?.textContent||row.cells[0]?.textContent;
+  if(authFold(title).replace(/[^a-z0-9]/g,'')!=='posokc')return;
+  const match=field.value.trim().match(/^(\d{3})[-*\s]?(\d{3})[-*\s]?(\d{3})$/);
+  if(!match)return;
+  const value=match.slice(1).join('*');
+  if(field.value!==value){
+    field.value=value;
+    if(e.type!=='input')field.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+}
+// Tek seferde tarama/yapıştırma veya klavyeli okuyucuda girişin sonu.
+document.addEventListener('input',e=>{
+  if(e.inputType==='insertFromPaste'||e.data?.length>=9)formatReceivedPosSerial(e);
+},true);
+for(const type of ['change','blur','keydown'])document.addEventListener(type,formatReceivedPosSerial,true);
 const jobTouched=new WeakSet();
 let cacheRaw,cacheKey,cacheOrder;
 function jobMaterialDefaults(){
@@ -3882,7 +3903,7 @@ function jobMaterialDefaults(){
       const serialCell=[...row.cells].find(cell=>/^seri(no|numarasi)?$/.test(norm(cell.getAttribute('data-tdk551-material-label'))));
       // Yalnız SAP'nin satırda metin olarak döndürdüğü seriyle çalış. Düzenlenen taslak seriyi kullanma.
       const returnedSerial=serialCell && !serialCell.querySelector('input,select,textarea') && serialCell.textContent.trim();
-      const serial=row.querySelector('[data-tdk-serial-slot=field] input[type=text],input[id*="seri" i],input[id*="sernr" i],td[data-tdk551-material-label*="Seri" i] input[type=text]');
+      const serial=row.querySelector(jobSerialSelector);
       // Seri satırda varsa (SAP metni, iş emrindeki seri veya yazılmış kutu) iş emrindeki modeli seç; teknisyen değiştirirse dokunma.
       const orderSerial=norm(deviceSerial);
       const hasSerial=returnedSerial&&/^[\w-]+$/.test(returnedSerial)||orderSerial.length>3&&norm(serialCell?.textContent).includes(orderSerial)||!!serial?.value?.trim();
