@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210043
+// @version      5.59.202612210046
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -646,6 +646,8 @@ function tkStart(doc,caption,percent){
   if(!layer){
     layer=doc.createElement('div');layer.id='tk-progress';layer.className='tk-intro';layer.setAttribute('role','status');try{if((doc.defaultView.localStorage.getItem('teknoser-theme')||'light')!=='dark')layer.classList.add('tk-light');}catch(_){layer.classList.add('tk-light');}
     layer.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#14191f;visibility:visible;display:block;color:#f3f6fb;font:14px system-ui;text-align:center';
+    // Ölçü bir kez seçilir ve oturum boyunca aynı kalır: giriş boyunca sayfa değişse de kart aynı boyda.
+    {let h=0;try{h=+sessionStorage.getItem('tk-intro-h')||0;if(!h){h=window.innerHeight||800;sessionStorage.setItem('tk-intro-h',String(h));}}catch(_){h=window.innerHeight||800;}if(h<=700)layer.classList.add('tk-h700');if(h<=490)layer.classList.add('tk-h490');}
     layer.innerHTML=`<style>
       html[data-tk-starting],html[data-tk-starting] body{overflow-x:hidden!important;overscroll-behavior-x:none!important}
       html[data-tk-starting]{background:#14191f!important}
@@ -658,7 +660,7 @@ function tkStart(doc,caption,percent){
       #tk-progress .tk-name{font:800 clamp(20px,6vw,27px) system-ui;letter-spacing:4px;color:#f5f6f8}
       #tk-progress .tk-name b{color:#98e6c5}#tk-progress .tk-center{background:#1b252e;border:1px solid #354752;border-radius:20px;padding:18px;box-sizing:border-box;top:50%}#tk-progress .tk-path{background:#30424a}@media(prefers-reduced-motion:reduce){#tk-progress *{animation:none!important;transition:none!important}}
       #tk-progress .tk-sub{color:#9da7b4;font:600 10px system-ui;letter-spacing:3px;margin-top:7px}
-      #tk-progress svg{display:block;margin:16px auto 5px;width:min(55%,185px);height:min(25dvh,174px)}
+      #tk-progress svg{display:block;margin:16px auto 5px;width:min(55%,185px);height:160px}
       #tk-progress .tk-waves{animation:tkPulse 1.45s ease-out infinite;transform-origin:center}
       #tk-progress .tk-scan{animation:tkScan 1.6s ease-in-out infinite alternate}
       #tk-progress .tk-path{height:5px;border-radius:8px;overflow:hidden;background:#313a44;margin:17px auto 12px}
@@ -679,7 +681,7 @@ function tkStart(doc,caption,percent){
       #tk-progress.tk-intro .tk-name{font:850 clamp(19px,7vw,27px)/1.2 system-ui;letter-spacing:3px;color:#f4f5f7}
       #tk-progress.tk-intro .tk-name b{font:inherit;color:#ff963f}
       #tk-progress.tk-intro .tk-sub{font:400 clamp(9px,3vw,11px)/1.3 system-ui;letter-spacing:clamp(1.5px,.75vw,3px);color:#9ca3af;margin-top:9px}
-      #tk-progress.tk-intro svg{width:240px;max-width:100%;height:auto;max-height:min(28vh,213px);margin:15px auto 0}
+      #tk-progress.tk-intro svg{width:240px;max-width:100%;height:auto;max-height:190px;margin:15px auto 0}
       #tk-progress .tk-device{animation:tkPosFloat 2s ease-in-out infinite}
       #tk-progress .tk-wave{animation:tkPosPulse 1.5s infinite}
       #tk-progress .tk-beam{animation:tkPosScan 1.8s infinite}
@@ -696,20 +698,21 @@ function tkStart(doc,caption,percent){
       #tk-progress .tk-log div:last-child{color:#62d9ad}
       #tk-progress .tk-auto{text-align:left;font:400 10px system-ui;color:#9ca6b5}
       #tk-progress .tk-auto span{color:#48c991}
-      @media(max-height:700px){
-        #tk-progress.tk-intro .tk-center{padding-block:16px}
-        #tk-progress.tk-intro svg{margin-top:6px;max-height:25vh}
-        #tk-progress.tk-intro .tk-amount{font-size:44px}
-        #tk-progress.tk-intro .tk-a{margin:5px 0 14px}
-        #tk-progress.tk-intro .tk-log{height:98px;margin:14px 0 12px;padding:10px;gap:6px}
+      /* Boyut, açılışta bir kez ekran yüksekliğine göre seçilir (adres çubuğu açılıp kapanınca kart oynamaz). */
+      @media all{
+        #tk-progress.tk-h700.tk-intro .tk-center{padding-block:16px}
+        #tk-progress.tk-h700.tk-intro svg{margin-top:6px;max-height:160px}
+        #tk-progress.tk-h700.tk-intro .tk-amount{font-size:44px}
+        #tk-progress.tk-h700.tk-intro .tk-a{margin:5px 0 14px}
+        #tk-progress.tk-h700.tk-intro .tk-log{height:98px;margin:14px 0 12px;padding:10px;gap:6px}
       }
-      @media(max-height:490px){
-        #tk-progress.tk-intro .tk-center{padding-block:8px}
-        #tk-progress.tk-intro .tk-log{height:64px;margin:8px 0;padding:5px;gap:2px}
-        #tk-progress.tk-intro .tk-amount{font-size:28px}
-        #tk-progress.tk-intro .tk-a{font-size:14px;margin:2px 0 6px}
-        #tk-progress.tk-intro .tk-sub{margin-top:2px}
-        #tk-progress.tk-intro svg{max-height:21vh}
+      @media all{
+        #tk-progress.tk-h490.tk-intro .tk-center{padding-block:8px}
+        #tk-progress.tk-h490.tk-intro .tk-log{height:64px;margin:8px 0;padding:5px;gap:2px}
+        #tk-progress.tk-h490.tk-intro .tk-amount{font-size:28px}
+        #tk-progress.tk-h490.tk-intro .tk-a{font-size:14px;margin:2px 0 6px}
+        #tk-progress.tk-h490.tk-intro .tk-sub{margin-top:2px}
+        #tk-progress.tk-h490.tk-intro svg{max-height:105px}
       }
       #tk-progress.tk-light{background:#edf3f0!important;color:#17332b!important}
       html[data-tk-starting]:has(#tk-progress.tk-light){background:#edf3f0!important}
@@ -786,7 +789,7 @@ function tkStart(doc,caption,percent){
         if(layer.hidden||!layer.isConnected)return;
         const elapsed=Math.max(0,Date.now()-layer._captionStart);
         const value=Math.min(99,Math.floor(100*(1-Math.pow(1+elapsed/6200,-2))));
-        get('.tk-amount').textContent=elapsed<6500?value+'%':'SAP yanıtı bekleniyor';
+        get('.tk-amount').textContent=value+'%';
         get('i').style.width=value+'%';
         layer._percentTimer=setTimeout(tick,elapsed<4500?100:300);
       };
