@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210032
+// @version      5.59.202612210043
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -283,7 +283,8 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
     // Kaydırma sırasında en çok 1 sn ertelenir; iç liste çerçevesinde metin (SLA sayacı) değişimi tetiklemez.
     let timer=0,lastScroll=0,since=0;
     const run=()=>{const now=performance.now(),q=now-lastScroll;if(q<250&&now-since<1000){timer=setTimeout(run,260-q);return;}timer=0;since=0;try{scan(document);}catch{}};
-    const later=()=>{if(!timer){since=performance.now();timer=setTimeout(run,200);}};
+    // İş emri sayfasında (sitenin kısmi yenilemesi) beklemeden boyanır; koyu ara hâl görünmez. Listede 200 ms toplanır.
+    const later=()=>{if(!timer){since=performance.now();timer=setTimeout(run,/isemridetaypos/i.test(location.pathname)?0:200);}};
     function watch(doc){
       if(seen.has(doc))return;seen.add(doc);
       new MutationObserver(later).observe(doc.documentElement,{childList:true,subtree:true,characterData:doc===document,attributes:true,attributeFilter:['class','hidden','open','data-ts-theme','aria-expanded','disabled']});
