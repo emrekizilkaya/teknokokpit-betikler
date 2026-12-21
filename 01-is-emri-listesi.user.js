@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210939
+// @version      5.59.202612211049
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -63,7 +63,8 @@
   // iPhone bildirimi (Bark): anahtar yalnız bu cihazın localStorage'ında ('ts-bark'); betikte ve depoda yok.
   // ntfy.sh tarayıcıdan gelen istekleri 403 ile reddettiği için Bark kullanılıyor (GET, yanıt okunmaz).
   function tsBark(key,title,body,urgent){try{if(!key)return;const u='https://api.day.app/'+encodeURIComponent(key)+'/'+encodeURIComponent(title)+'/'+encodeURIComponent(body||' ')+'?group=TEKNOSER'+(urgent?'&level=timeSensitive&sound=alarm':'');const i=new Image();i.referrerPolicy='no-referrer';i.src=u;}catch(e){}}
-  function tsBarkKey(v){const m=/api\.day\.app\/([A-Za-z0-9]{10,40})/.exec(v||'')||/^([A-Za-z0-9]{10,40})$/.exec(String(v||'').trim());return m?m[1]:'';}
+  // Tam adres ya da yalnız anahtar kabul edilir; büyük harf (Api.Day.App), boşluk, görünmez karakter, sondaki / veya parametreler sorun olmaz.
+  function tsBarkKey(v){const t=String(v||'').replace(/[\s\u00A0\u200B-\u200D\u2060\uFEFF]/g,'');return t.split(/[\/?#&=]/).find(x=>/^[A-Za-z0-9]{16,40}$/.test(x))||'';}
   // Kurulum bağlantısı: ...#ts-bark=<anahtar> açılınca anahtar bu cihaza kaydedilir; bağlantının diğer parçaları (ör. ts-mac-monitor) korunur.
   (function(){try{if(window.top!==window)return;const m=/[#&]ts-bark=([A-Za-z0-9]{10,40})/.exec(location.hash);if(!m)return;
     localStorage.setItem('ts-bark',m[1]);try{localStorage.removeItem('ts-ntfy');}catch(e){}
@@ -262,7 +263,7 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
         const p=document.createElement('button');p.type='button';p.dataset.tsPushSwitch='';p.setAttribute('role','switch');
         p.onclick=()=>{let t='';try{t=localStorage.getItem('ts-bark')||'';}catch{}
           if(t){if(confirm('iPhone bildirimi bu cihazda kapatılsın mı?')){try{localStorage.removeItem('ts-bark');}catch{}}}
-          else{const raw=prompt('Bark adresini yapıştır (https://api.day.app/...):','');if(raw!=null){const v=tsBarkKey(raw);if(v){try{localStorage.setItem('ts-bark',v);}catch{}tsBark(v,'TEKNOSER · Deneme','iPhone bildirimi açıldı');}else if(raw.trim())alert('Bark adresi tanınmadı.');}}
+          else{const raw=prompt('Bark adresini yapıştır (https://api.day.app/...):','');if(raw!=null){const v=tsBarkKey(raw);if(v){try{localStorage.setItem('ts-bark',v);}catch{}tsBark(v,'TEKNOSER · Deneme','iPhone bildirimi açıldı');}else if(raw.trim())alert('Bark adresi tanınmadı. Yalnız anahtarı yaz: api.day.app/ sonrasındaki harf-rakam dizisi. Girilen: '+raw.trim().slice(0,60));}}
           paintMode();};
         menu.append(p);changed=true;
       }
