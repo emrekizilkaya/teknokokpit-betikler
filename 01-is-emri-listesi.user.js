@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612211049
+// @version      5.59.202612211209
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -90,6 +90,34 @@
       return out;
     }
     return '';
+  }
+  // Açıklamada "adres:" yazmadan geçen başka ilçe ya da başka cadde/sokak (yarım yamalak yazılsa da) — uyarı içindir, haritayı değiştirmez.
+  function tsNoteHint(adr,ilce,ac){
+    var note=String(ac||'');if(!note)return null;
+    var fd=function(s){return String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');};
+    var N='Küçükçekmece,Büyükçekmece,Gaziosmanpaşa,Bahçelievler,Zeytinburnu,Sultanbeyli,Beylikdüzü,Sancaktepe,Başakşehir,Bayrampaşa,Arnavutköy,Eyüpsultan,Sultangazi,Kağıthane,Ataşehir,Ümraniye,Beşiktaş,Bakırköy,Çekmeköy,Esenyurt,Bağcılar,Güngören,Avcılar,Esenler,Kadıköy,Sarıyer,Silivri,Üsküdar,Maltepe,Beyoğlu,Çatalca,Adalar,Beykoz,Kartal,Pendik,Tuzla,Fatih,Şişli,Eyüp,Şile'.split(','),D=N.map(function(x){return fd(x).replace(/[^a-z]/g,'');});
+    var home=fd(ilce).replace(/[^a-z]/g,'')||'arnavutkoy',ha=fd(adr).replace(/[^a-z0-9]/g,'');
+    var phone=/(?:\+?90|0)?\s*\(?5\d{2}\)?[\s.\-]?\d{3}[\s.\-]?\d{2}[\s.\-]?\d{2}/g;
+    var segs=note.split(/[;\n|]+/);
+    for(var i=0;i<segs.length;i++){
+      var seg=segs[i],s=fd(seg);
+      if(/^\s*(?:tel\d*|telefon|gsm|cep|irtibat|yetkili|e-?posta|mail)\b/.test(s))continue;
+      var sp=s.replace(phone,' ').replace(/[^a-z0-9]+/g,' ').trim(),g=sp.replace(/ /g,''),hit='';
+      for(var j=0;j<D.length&&!hit;j++){
+        var d=D[j];
+        if(d===home||home.indexOf(d)>=0||ha.indexOf(d)>=0)continue;
+        var found=d.length>=7?g.indexOf(d)>=0:new RegExp('(?:^| )'+d+'(?: |$)').test(sp);
+        if(found&&!new RegExp(d+' ?(?:mahallesi|mah|mh|caddesi|cad|cd|sokagi|sokak|sok|sk|bulvari|blv)\\b').test(sp))hit=d;
+      }
+      var m=sp.match(/([a-z0-9]{3,}) (?:caddesi|cadde|cad|cd|sokagi|sokak|sok|sk|bulvari|blv) (?:no )?\d+/);
+      var other=m&&ha.indexOf(m[1])<0&&!/^\d+$/.test(m[1]);
+      if(!hit&&!other)continue;
+      var txt=seg.replace(phone,' ').replace(/\s+/g,' ').replace(/^[\s:,.\-\/]+|[\s,;:\-\/.]+$/g,'');
+      if(txt.length>140)txt=txt.slice(0,140)+'…';
+      if(txt.length<8)continue;
+      return {txt:txt,ilce:hit?N[D.indexOf(hit)]:''};
+    }
+    return null;
   }
 
   function tsPosYandexStreet(address,fallback){
@@ -1644,9 +1672,9 @@ function openCardJob(no) {
   APP=APP.replace('var bank=isBank(o);',()=>arnavutBranch.toString()+`
   var bank=isBank(o),localBranch=arnavutBranch(o.mus,o.ilce,o.ac,o.tip,bank);
   if(localBranch)o=Object.assign({},o,{adr:localBranch[2],ilce:localBranch[3]});`)
-    .replace('if(o.adr)h+=mapRow(', 'var _na=!bank&&!localBranch&&tsNoteAdr(o.adr,o.ac);if(localBranch)h+=mapRow(localBranch[2],true,localBranch[2],o.isy,localBranch[6]);else if(_na){h+=\'<div class="tsna" style="margin:8px 0 2px;padding:8px 10px;border-radius:10px;border:1px solid #fb923c;background:rgba(251,146,60,.16);font:800 14px/1.35 system-ui">⚠️ Açıklamada farklı adres\'+(o.adr?\'<small style="display:block;font-weight:600;opacity:.8">Kayıtlı: \'+esc(o.adr)+\'</small>\':\'\')+\'</div>\'+mapRow(sorgu(_na,o.ilce,o.isy),true,_na,o.isy);}else if(o.adr)h+=mapRow(')
-    .replace('<span class="newtag">Yeni iş</span>\':\'\')+', '<span class="newtag">Yeni iş</span>\':\'\')+(!isBank(o)&&tsNoteAdr(o.adr,o.ac)?\'<span class="newtag" style="background:rgba(251,146,60,.22)!important;color:#fb923c!important;-webkit-text-fill-color:#fb923c!important;border:1px solid #fb923c!important">Farklı adres</span>\':\'\')+')
-    .replace('function altAdr(o){', ()=>tsNoteAdr.toString()+'\nfunction altAdr(o){var _n=tsNoteAdr(o.adr,o.ac);if(_n)return _n;')
+    .replace('if(o.adr)h+=mapRow(', 'var _na=!bank&&!localBranch&&tsNoteAdr(o.adr,o.ac);var _nh=!_na&&!bank&&!localBranch&&tsNoteHint(o.adr,o.ilce,o.ac);if(_nh)h+=\'<div class="tsna" style="margin:8px 0 2px;padding:8px 10px;border-radius:10px;border:1px solid #fb923c;background:rgba(251,146,60,.16);font:800 14px/1.35 system-ui">⚠️ Açıklamada farklı adres olabilir\'+(_nh.ilce?\' · \'+esc(_nh.ilce):\'\')+\'<small style="display:block;font-weight:600;opacity:.85;margin-top:3px">\'+esc(_nh.txt)+\'</small><a href="https://yandex.com.tr/maps/?text=\'+encodeURIComponent(_nh.txt+(_nh.ilce?\' \'+_nh.ilce:\'\')+\' İstanbul\')+\'" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;color:#fb923c;font-weight:800">Bu adresi haritada ara ›</a></div>\';if(localBranch)h+=mapRow(localBranch[2],true,localBranch[2],o.isy,localBranch[6]);else if(_na){h+=\'<div class="tsna" style="margin:8px 0 2px;padding:8px 10px;border-radius:10px;border:1px solid #fb923c;background:rgba(251,146,60,.16);font:800 14px/1.35 system-ui">⚠️ Açıklamada farklı adres\'+(o.adr?\'<small style="display:block;font-weight:600;opacity:.8">Kayıtlı: \'+esc(o.adr)+\'</small>\':\'\')+\'</div>\'+mapRow(sorgu(_na,o.ilce,o.isy),true,_na,o.isy);}else if(o.adr)h+=mapRow(')
+    .replace('<span class="newtag">Yeni iş</span>\':\'\')+', '<span class="newtag">Yeni iş</span>\':\'\')+(!isBank(o)&&(tsNoteAdr(o.adr,o.ac)||tsNoteHint(o.adr,o.ilce,o.ac))?\'<span class="newtag" style="background:rgba(251,146,60,.22)!important;color:#fb923c!important;-webkit-text-fill-color:#fb923c!important;border:1px solid #fb923c!important">Farklı adres</span>\':\'\')+')
+    .replace('function altAdr(o){', ()=>tsNoteAdr.toString()+'\n'+tsNoteHint.toString()+'\nfunction altAdr(o){var _n=tsNoteAdr(o.adr,o.ac);if(_n)return _n;')
     .replace('function mapRow(q,big,label,ctext)', 'function mapRow(q,big,label,ctext,org)')
     .replace('if(bank){\n      var sb=', 'if(bank&&!localBranch){\n      var sb=')
     .replace('function yl(q)',()=>tsPosYandexStreet.toString()+'\nfunction yl(q)')
@@ -4914,7 +4942,7 @@ body :is(div,form,table){min-height:0!important}`;
     var title='TEKNOSER · '+(add.length>1?add.length+' yeni iş':'Yeni iş');
     var body=add.slice(0,4).map(function(o){return String(o.no).replace(/^0+/,'')+(nm(o)?' · '+nm(o):'')+(o.tip?' · '+o.tip:'');}).join('\n');
     try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body:body,tag:'ts-new-'+now,renotify:true});}catch(e){}
-    window.tsPush(title,add.map(function(o){return nm(o)||String(o.no).replace(/^0+/,'');}).join('\n'),'package');
+    window.tsPush(title,add.map(function(o){var d=!o.bank&&!/banka/i.test(String(o.tip||''))&&(tsNoteAdr(o.adr,o.ac)||tsNoteHint(o.adr,o.ilce,o.ac));return (nm(o)||String(o.no).replace(/^0+/,''))+(d?' · ⚠️ açıklamada farklı adres':'');}).join('\n'),'package');
     // 07 Yandex gibi başka betikler için: yeni iş numaraları (JSON metin; Firefox içerik betiği de okuyabilir).
     try{document.dispatchEvent(new CustomEvent('ts-new-jobs',{detail:JSON.stringify(add.map(function(o){return String(o.no).trim();}))}));}catch(e){}
     try{navigator.vibrate&&navigator.vibrate([250,120,250]);}catch(e){}

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612211113
+// @version      5.59.202612211209
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -160,6 +160,34 @@
     try{tab=GM_openInTab(url+'#'+id,{active:!data.automatic,insert:true})}catch{clear('Yandex açılamadı · Tekrar dene')}
   }
   const autoKey='tsY-auto',seenKey='tsY-recent';
+  // Açıklamada "adres:" yazmadan geçen başka ilçe ya da başka cadde/sokak (yarım yamalak yazılsa da) — uyarı içindir, haritayı değiştirmez.
+  function tsNoteHint(adr,ilce,ac){
+    var note=String(ac||'');if(!note)return null;
+    var fd=function(s){return String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');};
+    var N='Küçükçekmece,Büyükçekmece,Gaziosmanpaşa,Bahçelievler,Zeytinburnu,Sultanbeyli,Beylikdüzü,Sancaktepe,Başakşehir,Bayrampaşa,Arnavutköy,Eyüpsultan,Sultangazi,Kağıthane,Ataşehir,Ümraniye,Beşiktaş,Bakırköy,Çekmeköy,Esenyurt,Bağcılar,Güngören,Avcılar,Esenler,Kadıköy,Sarıyer,Silivri,Üsküdar,Maltepe,Beyoğlu,Çatalca,Adalar,Beykoz,Kartal,Pendik,Tuzla,Fatih,Şişli,Eyüp,Şile'.split(','),D=N.map(function(x){return fd(x).replace(/[^a-z]/g,'');});
+    var home=fd(ilce).replace(/[^a-z]/g,'')||'arnavutkoy',ha=fd(adr).replace(/[^a-z0-9]/g,'');
+    var phone=/(?:\+?90|0)?\s*\(?5\d{2}\)?[\s.\-]?\d{3}[\s.\-]?\d{2}[\s.\-]?\d{2}/g;
+    var segs=note.split(/[;\n|]+/);
+    for(var i=0;i<segs.length;i++){
+      var seg=segs[i],s=fd(seg);
+      if(/^\s*(?:tel\d*|telefon|gsm|cep|irtibat|yetkili|e-?posta|mail)\b/.test(s))continue;
+      var sp=s.replace(phone,' ').replace(/[^a-z0-9]+/g,' ').trim(),g=sp.replace(/ /g,''),hit='';
+      for(var j=0;j<D.length&&!hit;j++){
+        var d=D[j];
+        if(d===home||home.indexOf(d)>=0||ha.indexOf(d)>=0)continue;
+        var found=d.length>=7?g.indexOf(d)>=0:new RegExp('(?:^| )'+d+'(?: |$)').test(sp);
+        if(found&&!new RegExp(d+' ?(?:mahallesi|mah|mh|caddesi|cad|cd|sokagi|sokak|sok|sk|bulvari|blv)\\b').test(sp))hit=d;
+      }
+      var m=sp.match(/([a-z0-9]{3,}) (?:caddesi|cadde|cad|cd|sokagi|sokak|sok|sk|bulvari|blv) (?:no )?\d+/);
+      var other=m&&ha.indexOf(m[1])<0&&!/^\d+$/.test(m[1]);
+      if(!hit&&!other)continue;
+      var txt=seg.replace(phone,' ').replace(/\s+/g,' ').replace(/^[\s:,.\-\/]+|[\s,;:\-\/.]+$/g,'');
+      if(txt.length>140)txt=txt.slice(0,140)+'…';
+      if(txt.length<8)continue;
+      return {txt:txt,ilce:hit?N[D.indexOf(hit)]:''};
+    }
+    return null;
+  }
   function candidate(o){
     if(!o||o.st!=='open'||!o.isy||(!o.adr&&!o.ac))return;
     // Açıklamada kayıtlı adresten farklı "güncel adres" varsa o kullanılır (kartın üstündeki "Farklı adres").
@@ -171,7 +199,8 @@
     if(/banka|sube/.test(type)||/\b(?:sube\w*|bankadan|iptal)\b/.test(note))return;
     const list=type.includes('kurulum')&&/^(fns|zrt)\b/.test(norm(o.mus))?lists[3]:
       type.includes('ariza')?lists[1]:type.includes('gerialim')||o.pr?lists[2]:type.includes('kurulum')?lists[0]:'';
-    if(list)return {q:q+(a.includes('arnavutkoy')?'':' Arnavutköy İstanbul'),name,list,automatic:true,smart:true};
+    const hint=noteAdr(o.adr,o.ac)?null:tsNoteHint(o.adr,o.ilce,o.ac);
+    if(list)return {q:q+(a.includes('arnavutkoy')?'':' Arnavutköy İstanbul'),name,list,automatic:true,smart:true,hint};
   }
   function setupAuto(){
     const pending=new Set();
@@ -234,6 +263,8 @@
           const job=candidate(Object.values(orders).find(o=>String(o?.no).trim()===no));
           if(!job){status='Karttan kontrol et';show();continue}
           seen[no]=now;GM_setValue(seenKey,seen);
+          // Açıklamada başka ilçe/cadde geçiyorsa tahmin etme: eklemeden Bark ile sor.
+          if(job.hint){const t=job.hint.txt+(job.hint.ilce?' '+job.hint.ilce:'');bark('⚠️ Farklı adres olabilir · '+job.name,t,'https://yandex.com.tr/maps/?text='+encodeURIComponent(t+' İstanbul'));status='Farklı adres olabilir · elle ekle';show();continue}
           status='Gönderiliyor';show();
           status=await smartSend(job);
           if(!status.startsWith('✓')){
