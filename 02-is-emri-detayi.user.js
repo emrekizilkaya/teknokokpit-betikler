@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612212034
+// @version      5.59.202612212100
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -1181,7 +1181,9 @@ onLayout(appointmentClocks);
 function prepareStart(check=false){
   const pane=document.getElementById('pwGenel');
   if(!modeOn()||!visible(pane)||document.documentElement.hasAttribute('data-tdk-appointment'))return true;
-  const clock=kind=>pane.querySelector('input[id$="time_islem'+kind+'saati_dateInput"],input[id$="time_islem'+kind+'saati"]');
+  // Telerik gizli tarih alanını önce koyar. Virgüllü seçici DOM sırasını izler.
+  const clock=kind=>pane.querySelector('input[id$="time_islem'+kind+'saati_dateInput"]')||
+    pane.querySelector('input[id$="time_islem'+kind+'saati"]:not(.rdfd_):not([type=hidden])');
   const start=clock('baslama'),end=clock('bitis');
   if(!start||!end||start.disabled||!start.getClientRects().length)return true;
   const time=v=>/^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(String(v||'').trim());
