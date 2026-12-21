@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612211532
+// @version      5.59.202612211822
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -75,15 +75,16 @@
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(say,300),{once:true});else say();
   }catch(e){}})();
 
-  // iPhone widget (Scriptable): yalnız Mac'te ve #ts-mac-monitor=on ile açılmış cihazda. Özet yerel sunucuya gider
-  // (09 - iPhone Widget/widget-sunucu.py), o da iCloud'daki Scriptable klasörüne yazar. Telefonda hiçbir şey yapmaz.
+  // iPhone widget (Scriptable): yalnız Mac'te ve #ts-mac-monitor=on ile açılmış cihazda. Özet localStorage 'ts-widget'
+  // anahtarına yazılır; Mac'teki 09 - iPhone Widget/widget-sunucu.py Firefox'un kayıt dosyasından okuyup iCloud'a koyar.
+  // (Firefox yerel ağ koruması sayfadan 127.0.0.1'e isteği engellediği için ağ kullanılmaz.) Telefonda hiçbir şey yapmaz.
   (function(){try{if(window.top!==window)return;const ua=navigator.userAgent;
     if(/Android|iPhone|iPad|iPod|Mobile/i.test(ua)||!/Macintosh/.test(ua)||navigator.maxTouchPoints>1)return;
     if(localStorage.getItem('ts-mac-monitor')!=='1')return;
     let last='',lastT=0,timer=0,pend=null;
-    const send=()=>{timer=0;if(!pend)return;const d=pend,key=JSON.stringify(Object.assign({},d,{t:0}));
+    const send=()=>{timer=0;if(!pend)return;const key=JSON.stringify(Object.assign({},pend,{t:0}));
       if(key===last&&Date.now()-lastT<120000)return;last=key;lastT=Date.now();
-      fetch('http://127.0.0.1:5680/teknoser',{method:'POST',mode:'no-cors',body:JSON.stringify(d)}).catch(()=>{last='';});};
+      try{localStorage.setItem('ts-widget',JSON.stringify(pend));}catch(e){last='';}};
     window.tsWidgetSend=function(d){pend=d;if(!timer)timer=setTimeout(send,1500);};
     setInterval(()=>{if(pend){pend.t=Date.now();send();}},150000);
   }catch(e){}})();
