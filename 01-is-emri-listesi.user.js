@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612211954
+// @version      5.59.202612212015
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -210,6 +210,7 @@ function modeOn() { return detailModeAtOpen === null || detailModeAtOpen === und
 if (window.top !== window) return;
 function installPortalTheme(){
   const root=document.documentElement, key='teknoser-theme';
+  const job=/\/(?:popup)?isemridetaypos(?:bankalar)?\.aspx$/i.test(location.pathname);
   if(document.getElementById('ts-portal-theme'))return;
   const style=document.createElement('style');style.id='ts-portal-theme';
   style.textContent=`@media screen {
@@ -244,6 +245,7 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
     return {id:d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()+(dark?'-d':'-l'),theme:dark?'dark':'light'};
   }
   function read(){
+    if(job)return 'light';
     try{
       const s=slot();
       if(localStorage.getItem(slotKey)!==s.id){localStorage.setItem(slotKey,s.id);localStorage.setItem(key,s.theme);}
@@ -290,7 +292,7 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
   function installMenus(){
     let changed=false;
     for(const menu of document.querySelectorAll(menuSelector)){
-      if(!menu.querySelector('[data-ts-theme-switch]')){
+      if(!job&&!menu.querySelector('[data-ts-theme-switch]')){
         const b=document.createElement('button');b.type='button';b.dataset.tsThemeSwitch='';b.setAttribute('role','switch');
         b.onclick=()=>{try{localStorage.setItem(slotKey,slot().id);localStorage.setItem(key,theme==='dark'?'light':'dark');}catch{return;}apply();};
         menu.append(b);changed=true;
@@ -373,11 +375,11 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
     }
     const darkNeutral=c=>c&&c[3]>=.45&&Math.max(c[0],c[1],c[2])-Math.min(c[0],c[1],c[2])<48&&lum(c)<.1;
     const lightOf=(c,field)=>{if(field)return 'rgb(255,255,255)';const g=(c[0]+c[1]+c[2])/3,v=Math.min(255,Math.round(234+g*.45));return 'rgb('+(v-3)+','+v+','+(v-2)+')';};
-    function lightPaint(doc,w){
+    function lightPaint(doc,w,part){
       const memo=new Map();
       const skipUp=el=>{if(!el||el===doc.documentElement)return false;let r=memo.get(el);if(r!==undefined)return r;const cs=w.getComputedStyle(el);
         r=(cs.position==='fixed'&&!(el.offsetWidth>=w.innerWidth*.9&&el.offsetHeight>=w.innerHeight*.8))||/invert\(/.test(cs.filter)||el.hasAttribute('data-ts-rd-skip')||skipUp(el.parentElement);memo.set(el,r);return r;};
-      for(const el of [doc.documentElement,doc.body,...doc.body.getElementsByTagName('*')]){
+      for(const el of part===doc.body?[doc.documentElement,doc.body,...doc.body.getElementsByTagName('*')]:[part,...part.getElementsByTagName('*')]){
         if(SKIP.test(el.tagName)||el.dataset.tsLp)continue;
         const cs=w.getComputedStyle(el);if(cs.display==='none')continue;
         const bg=rgb(cs.backgroundColor),img=cs.backgroundImage||'none',gr=/gradient/.test(img)?rgb(img):null;
@@ -392,14 +394,14 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
         if(dbd)lpSet(el,'border-color','tsLpD','#c9d8d1');
       }
     }
-    function scan(doc){
+    function scan(doc,part=doc.body){
       const w=doc.defaultView;if(!w||!doc.body)return;
       watch(doc);
-      if(document.documentElement.dataset.tsTheme!=='light'){for(const e of doc.querySelectorAll('[data-ts-rd]'))undo(e);for(const e of doc.querySelectorAll('[data-ts-lp]'))lpUndo(e);}
+      if(root.dataset.tsTheme!=='light'||(job&&root.hasAttribute('data-job-native'))){for(const e of doc.querySelectorAll('[data-ts-rd]'))undo(e);for(const e of doc.querySelectorAll('[data-ts-lp]'))lpUndo(e);}
       else{
-        try{lightPaint(doc,w);}catch{}
+        try{lightPaint(doc,w,part);}catch{}
         const memo=new Map();
-        for(const el of doc.body.getElementsByTagName('*')){
+        for(const el of part===doc.body?part.getElementsByTagName('*'):[part,...part.getElementsByTagName('*')]){
           if(SKIP.test(el.tagName)||el.closest?.('[data-ts-rd-skip]'))continue;
           const field=/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
           if(field?NOFIELD.test(el.type||''):!hasText(el))continue;
@@ -425,23 +427,47 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
           el.style.setProperty('-webkit-text-fill-color',css(raw),'important');
         }
       }
-      for(const f of doc.querySelectorAll('iframe')){try{const d=f.contentDocument;if(d&&d!==doc)scan(d);}catch{}}
+      for(const f of part.querySelectorAll('iframe')){try{const d=f.contentDocument;if(d&&d!==doc)scan(d);}catch{}}
     }
     // Kaydırma sırasında ve hemen sonrasında ölçüm yapılmaz (kasma); metin (SLA sayacı) değişimi tetiklemez.
     // Kaydırma sırasında en çok 1 sn ertelenir; iç liste çerçevesinde metin (SLA sayacı) değişimi tetiklemez.
     let timer=0,lastScroll=0,since=0;
-    const run=()=>{const now=performance.now(),q=now-lastScroll;if(q<250&&now-since<1000){timer=setTimeout(run,260-q);return;}timer=0;since=0;try{scan(document);}catch{}};
-    // İş emri sayfasında (sitenin kısmi yenilemesi) beklemeden boyanır; koyu ara hâl görünmez. Listede 200 ms toplanır.
-    const later=()=>{if(!timer){since=performance.now();timer=setTimeout(run,/isemridetaypos/i.test(location.pathname)?0:200);}};
+    // Detayda değişen paneli bir kez tara. Saat ve sayaç metni tüm formu taratmasın.
+    const dirty=new Set();
+    const run=()=>{
+      const now=performance.now(),q=now-lastScroll;
+      if(q<250&&now-since<1000){timer=setTimeout(run,260-q);return;}
+      timer=0;since=0;
+      const parts=[...dirty];dirty.clear();
+      try{
+        if(!parts.length||parts.includes(document.body))scan(document);
+        else for(const part of parts)if(part.isConnected)scan(document,part);
+      }catch{}
+    };
+    const later=records=>{
+      if(job){
+        if(Array.isArray(records)){
+          for(const m of records){
+            if(m.type==='childList'&&![...m.addedNodes].some(n=>n.nodeType===1))continue;
+            const el=m.target;
+            if(el.ownerDocument!==document||el===root){dirty.add(document.body);break;}
+            if(el.closest('#ts-job-opening,#ts-job-update,#tdk-upload-status'))continue;
+            dirty.add(el.closest('#pwGenel,#pwDurumDetay,#pwDosyalar,#pwBankalar,#pwMalzemeler,#pwYrdMalzemeler,#pwEksikAriza,#tdk-quick,#tdk-topnav,[role=dialog],.sweet-alert,.swal2-popup')||document.body);
+          }
+          if(!dirty.size)return;
+        }else dirty.add(document.body);
+      }
+      if(!timer){since=performance.now();timer=setTimeout(run,job?0:200);}
+    };
     function watch(doc){
       if(seen.has(doc))return;seen.add(doc);
-      new MutationObserver(later).observe(doc.documentElement,{childList:true,subtree:true,characterData:doc===document,attributes:true,attributeFilter:['class','hidden','open','data-ts-theme','aria-expanded','disabled']});
+      new MutationObserver(later).observe(doc.documentElement,{childList:true,subtree:true,characterData:!job&&doc===document,attributes:true,attributeFilter:['class','hidden','open','data-ts-theme','data-job-native','aria-expanded','disabled']});
       doc.addEventListener('scroll',()=>{lastScroll=performance.now();},{capture:true,passive:true});
-      doc.addEventListener('click',()=>setTimeout(later,200),true);
+      if(!job)doc.addEventListener('click',()=>setTimeout(later,200),true);
       doc.defaultView?.addEventListener('load',later);
     }
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
-    setInterval(later,6000);
+    if(!job)setInterval(later,6000);
   })();
 }
 
@@ -761,12 +787,10 @@ function showJobLoading(doc){
   const root=doc.documentElement;
   const host=doc.createElement('div');
   host.id='ts-job-opening';
-  let dark=document.documentElement.dataset.tsTheme==='dark';
-  try{if(!document.documentElement.dataset.tsTheme)dark=localStorage.getItem('teknoser-theme')==='dark';}catch{}
-  host.style.cssText='position:fixed!important;inset:0!important;display:grid!important;place-items:center!important;visibility:visible!important;z-index:2147483647!important;overflow:auto!important;background:'+(dark?'#181f22':'#edf3f0')+'!important';
+  host.style.cssText='position:fixed!important;inset:0!important;display:grid!important;place-items:center!important;visibility:visible!important;z-index:2147483647!important;overflow:auto!important;background:#edf3f0!important';
   const panel=host.attachShadow({mode:'open'});
   panel.innerHTML=`<style>
-    section{box-sizing:border-box;width:94vw;max-width:420px;overflow-wrap:anywhere;font:650 17px/1.4 system-ui;text-align:center;padding:12px 0;color:${dark?'#e1f7ee':'#17382d'}}
+    section{box-sizing:border-box;width:94vw;max-width:420px;overflow-wrap:anywhere;font:650 17px/1.4 system-ui;text-align:center;padding:12px 0;color:#17382d}
     strong{display:block;font-size:26px;letter-spacing:1px;margin-bottom:8px}
     progress{display:block;width:260px;max-width:70vw;height:10px;accent-color:#2e956f;margin:14px auto 6px}
     b{display:block;font:700 14px system-ui;opacity:.8}
