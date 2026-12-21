@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210838
+// @version      5.59.202612210840
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -132,8 +132,15 @@
       const job=candidate({st:'open',tip:'Kurulum',ilce:'Arnavutköy',adr,isy:'Örnek iş · Kurulum testi'});
       if(!job){status='Test için açık adres ve No gerekli';show();return}
       const topic=localStorage.getItem('ts-ntfy');
-      let push='Bildirim ayarı yok';
-      if(topic){
+      let push=topic?'Bildirim atlandı':'Bildirim ayarı yok';
+      const notify=confirm('Bu örnek için bildirim de gönderilsin mi?');
+      if(notify&&typeof Notification!=='undefined'&&Notification.permission==='granted'){
+        try{
+          new Notification('TEKNOSER · Yeni iş (TEST)',{body:job.name+' · '+job.q,tag:'ts-demo'});
+          push='Masaüstü bildirimi gönderildi';
+        }catch{}
+      }
+      if(topic&&notify){
         try{
           const res=await fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({
             topic,title:'TEKNOSER · Yeni iş (TEST)',message:job.name+' · '+job.q,priority:4,tags:['package']
@@ -289,7 +296,18 @@
     const h=await wait(heading,15000);
     if(!h)return finish('Tek adres bulunamadı · Karttan tekrar dene');
     const title=text(h);
-    const auto=matches(title,h.parentElement.parentElement.innerText||'');
+    const auto=await wait(()=>{
+      let area=h.parentElement;
+      for(let i=0;area&&area!==document.body&&i<6;i++,area=area.parentElement){
+        const full=area.innerText||'';
+        if(full.length>900)break;
+        if(matches(title,full))return true;
+      }
+      return all('[class*="address"],[class*="subtitle"]').some(e=>{
+        const line=text(e);
+        return line.length<250&&norm(line).startsWith(norm(title)+' ')&&matches(title,line);
+      });
+    },3500);
     if(job.automatic&&(!auto||!GM_getValue(autoKey,false)))return finish('Adres veya otomatik aktarım kontrolü gerekiyor');
     if(!auto){
       msg.textContent='Adresi karşılaştır · '+job.q+' → '+title+' · '+job.list;
