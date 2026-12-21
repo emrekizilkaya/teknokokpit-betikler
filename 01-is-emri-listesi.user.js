@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210014
+// @version      5.59.202612210032
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -128,7 +128,7 @@ html[data-ts-theme=light] body #tdk-search input[type=search]{background:#fff!im
 html[data-ts-theme=light] body #tdk-search input[type=search]::placeholder{color:#5d7a70!important}
 html[data-ts-theme=light] body #tdk-search span{color:#2f7d61!important}
 html[data-ts-theme=light] body #tdk-search>button:not([role=switch]){background:#dff1e8!important;color:#17332b!important;border-color:#9fcdb6!important}
-html[data-ts-theme=light] body #tdk-search>button[aria-checked=false]>span{background:#b9c7c1!important;box-shadow:inset 0 1px 3px rgba(0,0,0,.18)!important}html[data-ts-theme=light] body #tdk-topnav{filter:invert(1) hue-rotate(180deg) brightness(.86) contrast(1.12)}/* Açık tema: üst bar ters çevirme filtresi yerine gerçek renklerle (aynı görünüm, daha hafif). */html[data-ts-theme=light] body #tdk-topnav#tdk-topnav{filter:none!important;background:#b3c9c4!important;color:#a3c0b6!important;border-color:#a3c0b6!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav>a,html[data-ts-theme=light] body #tdk-topnav#tdk-topnav>a *{color:#0b3a28!important;-webkit-text-fill-color:#0b3a28!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav>a svg :is(path,polygon,rect,text){fill:#0b3a28!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav button{background:#9db9b1!important;color:#000100!important;border-color:#83a097!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav #tk-sim-open svg{stroke:#002d5b!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav #tk-stock-open svg{stroke:#002b0e!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav button:nth-of-type(4) svg{stroke:#441500!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav #ts-map-open svg{stroke:#003311!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav button:nth-of-type(6) svg{stroke:#000!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav :is(img,video,canvas,picture,[style*=background-image]){filter:none!important}
+html[data-ts-theme=light] body #tdk-search>button[aria-checked=false]>span{background:#b9c7c1!important;box-shadow:inset 0 1px 3px rgba(0,0,0,.18)!important}html[data-ts-theme=light] body #tdk-topnav{filter:invert(1) hue-rotate(180deg) brightness(.86) contrast(1.12)}/* Açık tema: üst bar ters çevirme filtresi yerine gerçek renklerle (aynı görünüm, daha hafif). */html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav{filter:none!important;background:#b3c9c4!important;color:#a3c0b6!important;border-color:#a3c0b6!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav>a,html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav>a *{color:#0b3a28!important;-webkit-text-fill-color:#0b3a28!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav>a svg :is(path,polygon,rect,text){fill:#0b3a28!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav button{background:#9db9b1!important;color:#000100!important;border-color:#83a097!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav #tk-sim-open svg{stroke:#002d5b!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav #tk-stock-open svg{stroke:#002b0e!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav button:nth-of-type(4) svg{stroke:#441500!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav #ts-map-open svg{stroke:#003311!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav button:nth-of-type(6) svg{stroke:#000!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav :is(img,video,canvas,picture,[style*=background-image]){filter:none!important}
 html[data-ts-theme=light] body #tdk-topnav :is(img,video,canvas,picture,[style*=background-image]){filter:invert(1) hue-rotate(180deg)!important}
 html[data-ts-theme=dark]{color-scheme:dark;--ts-page:#171d20;--ts-panel:#23302f;--ts-text:#edf6f1;--ts-border:#51655d}
 html[data-ts-theme][data-ts-theme] body{background-color:var(--ts-page)!important;color:var(--ts-text)!important}
@@ -280,18 +280,19 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
       for(const f of doc.querySelectorAll('iframe')){try{const d=f.contentDocument;if(d&&d!==doc)scan(d);}catch{}}
     }
     // Kaydırma sırasında ve hemen sonrasında ölçüm yapılmaz (kasma); metin (SLA sayacı) değişimi tetiklemez.
-    let timer=0,lastScroll=0;
-    const run=()=>{timer=0;const q=performance.now()-lastScroll;if(q<500){timer=setTimeout(run,520-q);return;}try{scan(document);}catch{}};
-    const later=()=>{if(!timer)timer=setTimeout(run,450);};
+    // Kaydırma sırasında en çok 1 sn ertelenir; iç liste çerçevesinde metin (SLA sayacı) değişimi tetiklemez.
+    let timer=0,lastScroll=0,since=0;
+    const run=()=>{const now=performance.now(),q=now-lastScroll;if(q<250&&now-since<1000){timer=setTimeout(run,260-q);return;}timer=0;since=0;try{scan(document);}catch{}};
+    const later=()=>{if(!timer){since=performance.now();timer=setTimeout(run,200);}};
     function watch(doc){
       if(seen.has(doc))return;seen.add(doc);
-      new MutationObserver(later).observe(doc.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','open','data-ts-theme','aria-expanded','disabled']});
+      new MutationObserver(later).observe(doc.documentElement,{childList:true,subtree:true,characterData:doc===document,attributes:true,attributeFilter:['class','hidden','open','data-ts-theme','aria-expanded','disabled']});
       doc.addEventListener('scroll',()=>{lastScroll=performance.now();},{capture:true,passive:true});
       doc.addEventListener('click',()=>setTimeout(later,200),true);
       doc.defaultView?.addEventListener('load',later);
     }
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
-    setInterval(later,15000);
+    setInterval(later,6000);
   })();
 }
 
