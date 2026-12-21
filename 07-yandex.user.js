@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210742
+// @version      5.59.202612210754
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -27,6 +27,7 @@
   const ttl=5*60*1000;
   const addresses=['/maps/org/denizbank/1311872975','/maps/org/garanti_bbva/5744525634'];
   const style='font:600 14px system-ui;color:#adf6df;background:#1d3333;border:1px solid #507f74;border-radius:11px;padding:10px;box-sizing:border-box;';
+  const contact=s=>/(?:\d[ .()-]*){10}|@|\b(?:gsm|tel|telefon|yetkili|cep)\d*\b/i.test(s);
   function choose(card){
     const type=key(text(card.querySelector('.tbar .tb')));
     if(card.classList.contains('onc'))return lists[3];
@@ -82,31 +83,107 @@
         if(!ev.isTrusted||!section.isConnected||!doc.defaultView?.frameElement?.isConnected)return;
         const q=query.value.trim(),name=note.value.trim();
         if(!q||!name||!lists.includes(dest.value))return;
-        if(/(?:\d[ .()-]*){10}|@|\b(?:gsm|tel|telefon|yetkili)\b/i.test(q+' '+name)){
+        if(contact(q+' '+name)){
           send.textContent='İletişim bilgilerini çıkar';return;
         }
-        const id='tsY'+crypto.randomUUID(),until=Date.now()+ttl;
-        const url='https://yandex.com.tr'+(org||'/maps/?text='+encodeURIComponent(q));
-        GM_setValue(id,{until,q,name,list:dest.value,org:org||''});
         cancel.onclick();btn.disabled=true;btn.textContent='Yandex bekleniyor…';
-        const clear=message=>{clearInterval(timer);GM_deleteValue(id);btn.disabled=false;btn.textContent=message};
-        const timer=setInterval(()=>{
-          const answer=GM_getValue(id);
-          if(answer?.result)clear(answer.result);
-          else if(!answer||Date.now()>until)clear('Süre doldu · Yandex’i kontrol et');
-        },1000);
-        try{GM_openInTab(url+'#'+id,{active:true,insert:true})}catch{clear('Yandex açılamadı · Tekrar dene')}
+        sendJob({q,name,list:dest.value,org:org||''},message=>{btn.disabled=false;btn.textContent=message});
       };
     };
   }
+  function sendJob(data,done){
+    const {q,org}=data;
+    const id='tsY'+crypto.randomUUID(),until=Date.now()+ttl;
+    const url='https://yandex.com.tr'+(org||'/maps/?text='+encodeURIComponent(q));
+    GM_setValue(id,{until,...data});
+    const clear=message=>{clearInterval(timer);GM_deleteValue(id);done(message)};
+    const timer=setInterval(()=>{
+      const answer=GM_getValue(id);
+      if(answer?.result)clear(answer.result);
+      else if(!answer||Date.now()>until)clear('Süre doldu · Yandex’i kontrol et');
+    },1000);
+    try{GM_openInTab(url+'#'+id,{active:!data.automatic,insert:true})}catch{clear('Yandex açılamadı · Tekrar dene')}
+  }
+  const autoKey='tsY-auto',seenKey='tsY-recent';
+  function candidate(o){
+    if(!o||o.st!=='open'||!o.isy||!o.adr)return;
+    const type=key(o.tip),q=String(o.adr).trim(),name=String(o.isy).trim();
+    const a=norm(q),district=norm(o.ilce),note=norm(o.ac);
+    if(!name||!q||name.length>120||q.length>250||contact(q+' '+name+' '+(o.ac||'')))return;
+    if((district&&!district.includes('arnavutkoy'))||(!district&&!a.includes('arnavutkoy')))return;
+    if(!/\b(?:sokak|sokagi|sok|sk|cadde|caddesi|cd|cad)\b/.test(a)||!/\bno ?\d+[a-z]?\b/.test(a)||/\d\s*\/\s*\d/.test(q))return;
+    if(/banka|sube/.test(type)||/\b(?:banka\w*|sube\w*|adres\w*|mahallesi|mah|sokak|sok|sk|cadde\w*|cad|cd|konum|iptal)\b/.test(note))return;
+    const list=type.includes('kurulum')&&/^(fns|zrt)\b/.test(norm(o.mus))?lists[3]:
+      type.includes('ariza')?lists[1]:type.includes('gerialim')||o.pr?lists[2]:type.includes('kurulum')?lists[0]:'';
+    if(list)return {q:q+(a.includes('arnavutkoy')?'':' Arnavutköy İstanbul'),name,list,automatic:true};
+  }
+  function setupAuto(){
+    const pending=new Set();
+    let busy=false,status='';
+    const enabled=()=>GM_getValue(autoKey,false)===true&&sessionStorage.getItem('tdk_tab_mode_557')!=='off';
+    const frame=()=>document?.querySelector('#tdk-box iframe')?.contentDocument;
+    function show(){
+      const doc=frame(),list=doc?.getElementById('list');
+      if(!list)return;
+      let b=doc.getElementById('tsY-auto');
+      if(!b){
+        b=doc.createElement('button');b.id='tsY-auto';b.type='button';
+        b.style.cssText=style+'width:100%;margin:5px 0;min-height:42px;white-space:normal';
+        b.onclick=e=>{
+          if(!e.isTrusted)return;
+          const on=!enabled();
+          if(on&&!confirm('Yeni işlerin adres ve işyeri adını Yandex listelerine otomatik gönder? Şube, iletişim bilgisi veya belirsiz adres içeren işler elle kontrol edilir.'))return;
+          GM_setValue(autoKey,on);if(!on)pending.clear();
+          status='';show();
+        };
+        list.before(b);
+      }
+      const title='Yandex otomatik · '+(enabled()?'Açık':'Kapalı')+(status?' · '+status:'');
+      if(text(b)!==title)b.textContent=title;
+    }
+    async function drain(){
+      if(busy)return;
+      busy=true;
+      try{
+        while(pending.size&&enabled()&&frame()){
+          const no=pending.values().next().value;pending.delete(no);
+          const now=Date.now(),seen=GM_getValue(seenKey,{});
+          for(const k in seen)if(now-seen[k]>30*86400000)delete seen[k];
+          if(seen[no])continue;
+          const orders=JSON.parse(localStorage.getItem('isemri_v1')||'{}');
+          const job=candidate(Object.values(orders).find(o=>String(o?.no).trim()===no));
+          if(!job){status='Karttan kontrol et';show();continue}
+          seen[no]=now;GM_setValue(seenKey,seen);
+          status='Gönderiliyor';show();
+          status=await new Promise(resolve=>sendJob(job,resolve));
+          if(!status.startsWith('✓')){
+            const saved=GM_getValue(seenKey,{});delete saved[no];GM_setValue(seenKey,saved);
+          }
+          show();
+        }
+      }catch{status='Karttan kontrol et';show()}finally{busy=false;pending.clear()}
+    }
+    document.addEventListener('ts-new-jobs',ev=>{
+      if(!enabled()||!frame()||typeof ev.detail!=='string')return;
+      try{
+        const ids=JSON.parse(ev.detail);
+        if(!Array.isArray(ids)||ids.length>15)return;
+        const known=JSON.parse(localStorage.getItem('ts-known-jobs')||'{}');
+        for(const no of ids)if(/^\d{1,30}$/.test(no)&&Math.abs(Date.now()-known[no])<60000)pending.add(String(no));
+        drain();
+      }catch{}
+    });
+    return show;
+  }
   function install(){
+    const show=setupAuto();
     let current,observer;
     const scan=()=>{
       const doc=document.querySelector('#tdk-box iframe')?.contentDocument;
       if(current===doc)return;
       observer?.disconnect();current=doc;
       if(!doc)return;
-      const update=()=>doc.querySelectorAll('#list .map-section').forEach(mount);
+      const update=()=>{show();doc.querySelectorAll('#list .map-section').forEach(mount)};
       observer=new MutationObserver(update);observer.observe(doc,{childList:true,subtree:true});update();
     };
     setInterval(scan,1200);scan();
@@ -137,7 +214,7 @@
     close.onclick=()=>panel.remove();panel.append(close);
   }
   function check(){
-    if(stopped||Date.now()>job.until||!GM_getValue(id))throw Error('Aktarım durdu');
+    if(stopped||Date.now()>job.until||!GM_getValue(id)||(job.automatic&&!GM_getValue(autoKey,false)))throw Error('Aktarım durdu');
   }
   async function wait(fn,ms=10000){
     const end=Date.now()+ms;
@@ -189,6 +266,7 @@
     if(!h)return finish('Tek adres bulunamadı · Karttan tekrar dene');
     const title=text(h);
     const auto=matches(title,h.parentElement.parentElement.innerText||'');
+    if(job.automatic&&(!auto||!GM_getValue(autoKey,false)))return finish('Adres veya otomatik aktarım kontrolü gerekiyor');
     if(!auto){
       msg.textContent='Adresi karşılaştır · '+job.q+' → '+title+' · '+job.list;
       const ok=document.createElement('button');ok.textContent='Bu konumu kaydet';ok.style.cssText=style;panel.append(ok);
