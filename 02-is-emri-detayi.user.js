@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612212015
+// @version      5.59.202612212034
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -418,8 +418,8 @@ function stylePortalNotices(){
   html[data-ts-theme=light] body #tdk-status-dialog#tdk-status-dialog::backdrop{background:rgba(20,40,30,.12)!important}
   html[data-ts-theme=light] body :is(.rwOverlay,.rwModalBackground,.TelerikModalOverlay){background:rgba(20,40,30,.12)!important;opacity:1!important}
 
-  html[data-tdk-files-active] body #tdk-quick#tdk-quick>div:last-child>button:is(#tdk-geri,#tdk-ileri){display:none!important}
-  html[data-tdk-files-active] body #tdk-quick#tdk-quick>div:last-child>button#tdk-term{grid-column:1/-1!important;width:100%!important;max-width:none!important;flex:1!important}
+  html[data-tdk-files-active] body #tdk-quick#tdk-quick>div>button:is(#tdk-geri,#tdk-ileri){display:none!important}
+  html[data-tdk-files-active] body #tdk-quick#tdk-quick>div>button#tdk-term{grid-column:1/-1!important;width:100%!important;max-width:none!important;flex:1!important}
   html body.tdk-info-panel,html body .tdk-info-panel.tdk-info-panel.tdk-info-panel{
     background:#20282b!important;border:1px solid #40544f!important;border-top:3px solid #89dab5!important;
     color:#f2f7f5!important;border-radius:17px!important;padding:18px!important;box-shadow:0 14px 38px #0005!important;
@@ -672,7 +672,12 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
     armShortcut(stepNav.shortcut.kind,stepNav.shortcut.until);
   document.addEventListener('click',e=>{
     if(shortcut&&e.isTrusted){
-      if(e.target.closest('#ts-files-next')){e.preventDefault();e.stopImmediatePropagation();return;}
+      // Beklerken panel dokunmayı almaz. Aynı yere ikinci dokunuş alttaki forma düşebilir.
+      const busy=document.documentElement.hasAttribute('data-ts-busy')||flowBusy();
+      if(e.target.closest('#ts-files-next')||(busy&&e.target.closest('#tdk-ileri,#pw_gonext'))){
+        e.preventDefault();e.stopImmediatePropagation();return;
+      }
+      if(busy&&!e.target.closest('a,button,input,select,textarea,label,[role=button],[role=tab],[onclick]'))return;
       cancelShortcut();
     }
   },true);
@@ -682,12 +687,11 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
     if(e.target.id==='ddlDurumDetay_pwDurumDetay'&&successStatus(e.target))armShortcut('status');
   },true);
   window.addEventListener('pagehide',cancelShortcut);
-  // Durum Detay / İleri-Geri sonrası yenilemede boş perde yok (kullanıcı isteği): sayfa doğrudan görünür.
-  // Ama sitenin eski görünümü bir an parlamasın: düzen oturana kadar (en çok 1 sn) yalnız tema zemini görünür; yazı/çubuk yok.
+  // Eski görünümü gizlerken alanların ölçülmesini engelleme. Özet kartı görünürlüğü kontrol eder.
   const stepHide=()=>{
     const r=document.documentElement;
     const st=document.createElement('style');st.id='ts-step-hide';
-    st.textContent='html[data-ts-step-hide]{background:#edf3f0!important}html[data-ts-step-hide] body{visibility:hidden!important}';
+    st.textContent='html[data-ts-step-hide]{background:#edf3f0!important}html[data-ts-step-hide] body{opacity:0!important;pointer-events:none!important;transition:none!important}';
     (document.head||r).append(st);r.setAttribute('data-ts-step-hide','');
     return ()=>{r.removeAttribute('data-ts-step-hide');st.remove();};
   };
@@ -715,8 +719,7 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
   function ready(){
     if(ended)return;
     ensureViewport();
-    // Perde, düzen yerine oturana kadar kalır: sabit alan hazır + (mobilde) özet kartı çizildi + 150 ms DOM değişmedi.
-    // Böylece kartların koyu/açık ara hâli ve düğmelerin yer değiştirmesi görünmez. Üst sınır 2,5 sn.
+    // Adım geçişinde üst alan ve özet kartı hazır olur olmaz aç. İlk açılışta düzenin oturmasını da bekle.
     const deadline=performance.now()+(stepNav?1000:1800);let quietSince=performance.now(),laidAt=0;
     const mo=new MutationObserver(muts=>{if(muts.some(m=>m.type==='childList'||m.type==='attributes'))quietSince=performance.now();});
     try{mo.observe(document.body||document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','open']});}catch(_){}
@@ -2664,6 +2667,7 @@ function attachClosePrint(manager) {
     dest.appendChild(box); jobHide(src);
   }
   function paint() {
+    if(document.documentElement.dataset.tsTheme==='light')return;
     var els = document.body.querySelectorAll('div,table,td,tr,th,form,section,header,nav,ul,li,span,p,center');
     for (var i = 0; i < els.length; i++) {
       var e = els[i]; if (e.getAttribute('data-tdk-c')) continue; e.setAttribute('data-tdk-c', '1');
@@ -3038,6 +3042,7 @@ function slaSt(o,now){
   }
   function light(el) { var m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g); return m && m.length >= 3 && (m[3] === undefined || +m[3] > 0.5) && +m[0] > 200 && +m[1] > 200 && +m[2] > 200; }
   function fixLight() {
+    if(document.documentElement.dataset.tsTheme==='light')return;
     [].forEach.call(document.querySelectorAll('.controls-panel input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=image]),.controls-panel textarea,.controls-panel div[id^="input"],.controls-panel span[id^="input"]'), function (e) {
       if (e.getAttribute('data-tdk-l') || e.classList.contains('tdk-df')) return;
       e.setAttribute('data-tdk-l', '1');
