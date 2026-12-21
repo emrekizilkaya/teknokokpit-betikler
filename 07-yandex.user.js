@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612211954
+// @version      5.59.202612212022
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -216,6 +216,8 @@
     if(!name||!q||q.length<8||name.length>120||q.length>250||contact(q+' '+name))return;
     if((district&&!district.includes('arnavutkoy'))||(!district&&!a.includes('arnavutkoy')))return;
     if(/banka|sube/.test(type)||/\b(?:sube\w*|bankadan|iptal)\b/.test(note))return;
+    // Açıklamada "sahada ok" yazan iş eklenmez; skipWhy ile Bark'ta bildirilir.
+    if(/\bsahada\s*ok\b/.test(note))return;
     const list=type.includes('kurulum')&&/^(fns|zrt)\b/.test(norm(o.mus))?lists[3]:
       // Projeli işler yalnız sarı Favoriler'e; Değişim ARIZA'ya.
       o.pr?lists[5]:type.includes('ariza')||type.includes('degisim')?lists[1]:type.includes('gerialim')?lists[2]:type.includes('kurulum')?lists[0]:'';
@@ -231,6 +233,7 @@
     if(contact(q+' '+o.isy))return 'adreste telefon/iletişim var';
     if((district&&!district.includes('arnavutkoy'))||(!district&&!norm(q).includes('arnavutkoy')))return 'Arnavutköy dışı'+(o.ilce?' ('+o.ilce+')':'');
     if(/banka|sube/.test(type)||/\b(?:sube\w*|bankadan|iptal)\b/.test(norm(o.ac)))return 'banka şubesi/iptal';
+    if(/\bsahada\s*ok\b/.test(norm(o.ac)))return 'açıklamada sahada OK';
     return (o.tip||'bu iş türü')+' için liste yok';
   }
   function setupAuto(){
