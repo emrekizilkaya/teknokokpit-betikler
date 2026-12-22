@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612221843
+// @version      5.59.202612222104
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -399,14 +399,17 @@
       save(q);
     }
     async function drain(){
-      const q=loadQueue();
+      let q=loadQueue();
       collect(q);
       if(!q.items.length){notify(q);return}
       if(!online()||!frame()){status=online()?'Liste bekleniyor':'İnternet bekleniyor';show();return}
       // Yeni işleri önce al. Beklemeye alınan iş, bu turda ikinci kez çalışmaz.
       const batch=[...q.items].sort((a,b)=>Number(!!a.tries)-Number(!!b.tries));
-      for(const item of batch){
+      for(const original of batch){
         if(!enabled()||!online()||!frame())break;
+        const current=i=>i.tx===original.tx&&i.tries===original.tries;
+        let item=q.items.find(current);
+        if(!item)continue;
         const ord=findOrder(item.no),tx=GM_getValue(item.tx,{});
         if(tx.confirmed || Date.now()-GM_getValue(seenKey,{})[item.no]<30*86400000){
           complete(q,item,'ok');continue;
@@ -443,6 +446,11 @@
         if(tx.review){complete(q,item,'review','⚠️ '+job.name+' · '+tx.review);continue}
         status='Gönderiliyor';show();
         const result=await smartSend({...job,tx:item.tx,no:item.no});
+        // Başka sekme bu sırada işi bitirmiş veya yeni bir iş almış olabilir.
+        // Eski kuyruğu geri yazma, yalnız aynı denemenin sonucunu işle.
+        q=loadQueue();
+        item=q.items.find(current);
+        if(!item)continue;
         status=result;
         const after=GM_getValue(item.tx,{});
         if(!after.review&&(after.confirmed||result.startsWith('✓'))){
@@ -463,7 +471,8 @@
       if(busy||!enabled()||!/SapIsEmriDownloadAndList\.aspx$/i.test(location.pathname))return;
       busy=true;
       try{
-        await navigator.locks.request(lock,{ifAvailable:true},async owner=>{
+        let running;
+        await navigator.locks.request(lock,{ifAvailable:true},owner=>{
           if(!owner||!enabled())return;
           if(task===drain){
             const q=loadQueue();
@@ -478,8 +487,10 @@
               delete q.resume; delete q.block; save(q);
             }
           }
-          await task();
+          return running=task();
         });
+        // Firefox içerik betiğinde kilit çağrısı erken dönse de ikinci tarama başlamasın.
+        await running;
       }catch{status='Sıra kontrol edilemedi · tekrar denenecek'}
       finally{busy=false;show()}
     }
