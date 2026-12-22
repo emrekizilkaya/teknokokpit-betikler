@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612221647
+// @version      5.59.202612221843
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -215,7 +215,7 @@
         try{if(!openOrder())clear('Açık iş bekleniyor')}catch{clear('Liste bekleniyor')}
       }
     },1000);
-    try{tab=GM_openInTab(url+'#'+id,{active:!data.automatic&&!data.lookup,insert:true})}catch{clear('Yandex açılamadı · Tekrar dene')}
+    try{tab=GM_openInTab(url+'#'+id,{active:!data.lookup,insert:true})}catch{clear('Yandex açılamadı · Tekrar dene')}
   }
   const autoKey='tsY-auto',seenKey='tsY-recent';
   // Açıklamada "adres:" yazmadan geçen başka ilçe ya da başka cadde/sokak (yarım yamalak yazılsa da) — uyarı içindir, haritayı değiştirmez.
