@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612222300
+// @version      5.59.202612222309
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -381,14 +381,14 @@
       }
       for(const no of events)add(no);
       // "İptal/şube" kelimesi yüzünden elenmiş, hâlâ açık işleri bir kez geri al.
-      if(!q.branches){
+      if(q.branches!==2){
         const all=readOrders();let wait=!Object.keys(all).length;
         for(const o of Object.values(all)){
           const no=String(o?.no||'').trim();
           if(o?.st!=='open'||!(feed[no]>=from)||!(/banka|sube/.test(key(o.tip))||/\b(?:sube\w*|bankadan|iptal)\b/.test(norm(o.ac))))continue;
           if(branchOf(o)===undefined)wait=true;else if(candidate(o))add(no);
         }
-        if(!wait){q.branches=1;save(q)}
+        if(!wait){q.branches=2;save(q)}
       }
       const last=Object.values(feed).reduce((max,t)=>Math.max(max,t),q.through);
       if(events.size||last!==q.through){

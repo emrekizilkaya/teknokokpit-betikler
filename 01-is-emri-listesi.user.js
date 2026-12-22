@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612222308
+// @version      5.59.202612222309
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -4078,7 +4078,9 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
         }
         return !!title && (same && (titleHit || !specific && title===district) || !district && titleHit);
       });
-      if (!specific && !hasRoad && matches.length && branchPoints.some(([b,n,,p])=>compact(b)===compact(matches[0][0]) && compact(p)===district && n!==matches[0][1])) matches.length=0;
+      // Şube adı yazmıyorsa Arnavutköy'de merkez şube seçilir (kullanıcı kararı, 2026-12-23). Hadımköy/havalimanı geçiyorsa tahmin yok.
+      const center=district==='arnavutkoy' && !/hadimkoy|havaliman|havaalan|\bthy\b/.test(note);
+      if (!center && !specific && !hasRoad && matches.length && branchPoints.some(([b,n,,p])=>compact(b)===compact(matches[0][0]) && compact(p)===district && n!==matches[0][1])) matches.length=0;
       // Belirsiz şubede üye işyerine veya ilçe merkezine yönlendirme.
       o.adr='';o.ilce='';
       if (matches.length===1) {
