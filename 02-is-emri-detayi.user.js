@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612221009
+// @version      5.59.202612222358
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -102,7 +102,7 @@ if(!loginPage && (homePage || listPage)){
   document.addEventListener('click',function(e){
     if(!e.isTrusted || !e.target.closest)return;
     var el=e.target.closest('a,button,[role="menuitem"],[onclick],li');
-    if(el && !el.closest('[data-ts-exit]') && /^(oturumu kapat|oturumdan cikis yap|cikis yap|guvenli cikis|cikis)$/.test(authFold(el.textContent))){
+    if(el && /^(oturumu kapat|oturumdan cikis yap|cikis yap|guvenli cikis|cikis)$/.test(authFold(el.textContent))){
       try{sessionStorage.removeItem('tdk_auto_login_try548');}catch(err){}
     }
   },true);
@@ -314,7 +314,6 @@ function switchJob(on){
     document.querySelectorAll('[data-extra-open] .ts-extra-close').forEach(b=>b.click());
     document.getElementById('tdk-status-dialog')?.close();
     document.querySelectorAll('.ts-shade,.ts-close button').forEach(b=>{if(b.isConnected)b.click()});
-    document.getElementById('tdk-topnav-drawer')?.remove();
     for(const [el,[val,p]] of jobInline)if(el.isConnected&&el.style.display==='none')el.style.setProperty('display',val,p);
     jobInline.clear();
   }
@@ -1675,7 +1674,7 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
   function fold(s) { return String(s || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
   document.addEventListener('click', function (e) {
     var el = e.target && e.target.closest ? e.target.closest('a,button,input,li,span') : null;
-    if (!el || el.closest('[data-ts-exit]')) return;
+    if (!el) return;
     if (/^(cikis|cikis yap|oturumu kapat|logout|log out|sign out)$/.test(fold(el.textContent || el.value))) ss(K_OUT, String(Date.now()));
   }, true);
   var path = location.pathname;
@@ -3420,7 +3419,6 @@ function slaSt(o,now){
   if (!/popupisemridetaypos|isemridetaypos/i.test(location.pathname)) return;
 
   function nf(x) { return String(x || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/\s+/g, ' ').trim(); }
-  function tx(x) { return String(x || '').replace(/\s+/g, ' ').trim(); }
 
   function hideOrigMenu() {
     function isProtected(el) {
@@ -3471,123 +3469,6 @@ function slaSt(o,now){
         }
       }
     }
-  }
-
-  function tsSignOut(){
-  if(!confirm('Oturumu kapatmak istiyor musun?'))return;
-  const links=Array.from(document.querySelectorAll('a[href],a[onclick],button,input[type=button],input[type=submit],input[type=image]'))
-    .filter(a=>!a.closest('[data-ts-exit],#tdk-box,#tdk-topnav,#tk-stock-menu,[role=dialog]')&&!a.matches(':disabled,[aria-disabled=true]'));
-  const native=links.find(a=>a.origin===location.origin&&/\/logout\.aspx$/i.test(a.pathname))||
-    links.find(a=>/^(oturumdan çıkış yap|oturumu kapat|çıkış yap|güvenli çıkış|logout)$/i.test((a.textContent||a.value||a.alt||a.title||'').trim().toLocaleLowerCase('tr'))&&
-      (a.tagName!=='A'||a.onclick||/^javascript:__doPostBack\(/i.test(a.getAttribute('href')||'')||
-       (a.origin===location.origin&&!/^(?:#|$)/.test(a.getAttribute('href')||'')&&a.pathname!==location.pathname)));
-  const stamp=String(Date.now());
-  try{localStorage.removeItem('ts-sim-day-v1');localStorage.setItem('ts-signed-out',stamp);}catch{}
-  try{
-    sessionStorage.setItem('tdkLogout',stamp);
-    ['tk-list-opened','tk-intro-start','tdk_auto_login_try548','tdk_manual_pos_once','tdkReturn','tdkLast','tdkFresh','tdk_authenticated_home_to_pos','tdk_first_planning_refresh_v557'].forEach(k=>sessionStorage.removeItem(k));
-  }catch{}
-  document.dispatchEvent(new Event('ts-logout-start'));
-  if(native)native.click();
-  else location.assign('/TEKNODESK/Logout.aspx');
-}
-function readMenu() {
-    var all = document.querySelectorAll('a,span,li,div,td,p'), t = null, i;
-    for (i = 0; i < all.length && !t; i++) { var e = all[i]; if (e.closest('#tdk-topnav') || e.children.length > 2) continue; if (nf(e.textContent) === 'cagri yonetimi pos') t = e; }
-    if (!t) return null;
-    var c = t; while (c && c !== document.body && nf(c.textContent).indexOf('oturumu kapat') < 0) c = c.parentElement;
-    if (!c || c === document.body) return null;
-    var out = [];
-    [].forEach.call(c.querySelectorAll('li'), function (li) {
-      var p = li.parentElement && li.parentElement.closest('li'); if (p && c.contains(p)) return;
-      var a0 = li.querySelector('a'), title = a0 ? tx(a0.textContent) : tx((li.firstElementChild || li).textContent);
-      if (!title) return;
-      var subs = [].map.call(li.querySelectorAll('ul a,ol a'), function (a) { return { t: tx(a.textContent), a: a }; }).filter(function (x) { return x.t; });
-      out.push({ t: title, a: a0, subs: subs });
-    });
-    if (!out.length) [].forEach.call(c.querySelectorAll('a'), function (a) { var t2 = tx(a.textContent); if (t2) out.push({ t: t2, a: a, subs: [] }); });
-    return out;
-  }
-  function closeDrawer() { var d = document.getElementById('tdk-topnav-drawer'); if (d) d.remove(); }
-  function openDrawer() {
-    if (document.getElementById('tdk-topnav-drawer')) { closeDrawer(); return; }
-    var items = null; try { items = readMenu(); } catch (e) {}
-    var dr = document.createElement('div');
-    dr.id = 'tdk-topnav-drawer';
-    dr.style.cssText = 'position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.6);display:flex;justify-content:flex-end';
-    var pn = document.createElement('div');
-    pn.style.cssText = 'width:min(88%,340px);height:100%;overflow-y:auto;background:#262624;border-left:1px solid #46453f;padding:10px 10px 24px;box-sizing:border-box;font-family:system-ui,sans-serif';
-    var hd = document.createElement('div');
-    hd.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin:2px 2px 10px;color:#d97757;font:900 13px system-ui,sans-serif;letter-spacing:.1em';
-    hd.innerHTML = '<span>MENÜ</span>';
-    var xb = document.createElement('button'); xb.type = 'button'; xb.textContent = '✕';
-    xb.style.cssText = 'width:40px;height:40px;border:1px solid #46453f;border-radius:12px;background:#30302e;color:#f0eee6;font:800 18px system-ui;cursor:pointer';
-    xb.addEventListener('click', closeDrawer); hd.appendChild(xb); pn.appendChild(hd);
-    var inbox=document.createElement('button');inbox.type='button';inbox.textContent='↓  Gelen transferler';
-    inbox.style.cssText='width:100%;padding:13px;margin-bottom:10px;color:#ffce8b;font-weight:750;text-align:left';
-    inbox.onclick=function(){closeDrawer();document.querySelector('#tdk-topnav [aria-label="Gelen onay bekleyen transferler"]')?.click();};pn.append(inbox);
-function stockSerial(open){
- const a=[...document.links].find(a=>/stok\s+seri\s+sorgula/i.test(a.textContent.trim().toLowerCase()));
- try{
- const key='ts-serial-route';
- if(a&&a.origin===location.origin&&/\/forms\/\w+\.aspx$/i.test(a.pathname))localStorage.setItem(key,a.pathname+a.search);
- if(!open)return;
- if(a)return a.click();
- const path=localStorage.getItem(key);
- if(/^\/teknodesk\/sapcontent\/forms\/\w+\.aspx(\?|$)/i.test(path))return location.assign(path);
- }catch{}
- if(open)alert('Seri sorgulama bağlantısı bulunamadı. Önce iş listesini açın.');
-}
-stockSerial(false);
-const normalizeMenu=s=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/ı/g,'i').replace(/[^a-z0-9]/g,'');
-const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px';pn.append(grid);
-inbox.remove();
-[['POS terminal sorgulama',()=>location.assign('/TEKNODESK/SAPCONTENT/Forms/SAPIncidentReportTerminalSearchPOS.aspx')],['Stok transfer et','StockAssign'],['Gelen onay bekleyen',inbox.onclick],['Stok türü değiştir','StockTurDegistir'],['Seriyi depona çek','StockDeponaCek'],['Stok listele',()=>document.getElementById('tk-stock-open')?.click()],['Stok seri sorgula',()=>stockSerial(true)],['Gönderilmiş onay bekleyen','StockReportSendList'],['E-İrsaliye','StockReportEIrsaliye']].forEach(([title,act],i)=>{
-const b=document.createElement('button');b.type='button';b.textContent=title;
-b.style.cssText='padding:9px!important;min-height:48px;text-align:left;font:700 13px system-ui;border-radius:10px;--tdk-acc:'+(['#0f766e','#2f6db5','#b26a12','#7a4fc4','#23885c','#1f7fae','#c0405a','#a7741d','#1d8a83'][i]||'#15803d')+';background:var(--tdk-mbg,#223137)!important;color:var(--tdk-mfg,'+(['#7de2dc','#a3ccff','#ffca83','#cbafff','#90edc0','#98dbff','#fcaab6','#ffdba6','#7de2dc'][i]||'#86efac')+')!important';
-b.onclick=()=>{closeDrawer();if(typeof act==='function')act();else location.assign('/TEKNODESK/SAPCONTENT/Forms/'+act+'.aspx?opentype=new')};grid.append(b);
-});
-items=(items||[]).filter(it=>!/^(cagriyonetimipos|cihazstokyonetimi|dokumanyonetimi|dokumanlar|onaybekleyendokumanlar|oturumukapat|okcsatisyonetimi|versiyondegistir|ayarlar|sayimyonetimi|musteribazindaposipport|firmabazindasapstoklistele|projebazindastokdegistir)/.test(normalizeMenu(it.t))).map(it=>({...it,subs:it.subs.filter(s=>!/^(dokumanyonetimi|dokumanlar|onaybekleyendokumanlar|oturumukapat|cagriyonetimi|musteribazindaposipport|firmabazindasapstoklistele|projebazindastokdegistir|okcsatisyonetimi|versiyondegistir|ayarlar|sayimyonetimi)/.test(normalizeMenu(s.t)))}));
-    var ROW = 'display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;box-sizing:border-box;text-align:left;padding:13px 14px;margin:0 0 6px;border-radius:12px;border:1px solid #46453f;background:#30302e;color:#f0eee6;font:700 15px system-ui,sans-serif;cursor:pointer';
-    if (!items || !items.length) {
-      var basic = [
-        { t: 'İş Emirleri', url: '/TEKNODESK/SAPCONTENT/Forms/SapIsEmriDownloadAndList.aspx?operationtype=POS' },
-        { t: 'Stok Listele', url: null }
-      ];
-      basic.forEach(function (it) {
-        var b = document.createElement('button'); b.type = 'button'; b.textContent = it.t;
-        b.style.cssText = ROW;
-        b.addEventListener('click', function () { closeDrawer(); if(it.url)location.assign(it.url);else document.querySelector('#tk-stock-open')?.click(); });
-        pn.appendChild(b);
-      });
-    } else items.forEach(function (it) {
-      var b = document.createElement('button'); b.type = 'button';
-      b.style.cssText = ROW;
-      b.innerHTML = '<span></span><i style="font-style:normal;color:#d97757;font-weight:900">' + (it.subs.length ? '▾' : '') + '</i>';
-      b.firstChild.textContent = it.t; pn.appendChild(b);
-      var sub = null;
-      if (it.subs.length) {
-        sub = document.createElement('div'); sub.style.cssText = 'display:none;margin:0 0 8px 10px;padding-left:8px;border-left:3px solid #d97757';
-        it.subs.forEach(function (s) {
-          var sb = document.createElement('button'); sb.type = 'button'; sb.textContent = s.t;
-          sb.style.cssText = ROW + ';font-weight:600;font-size:14px;background:#262624';
-          sb.addEventListener('click', function () { closeDrawer(); try { s.a.click(); } catch (e) {} });
-          sub.appendChild(sb);
-        });
-        pn.appendChild(sub);
-      }
-      b.addEventListener('click', function () {
-        if (sub) { var on = sub.style.display === 'none'; sub.style.display = on ? 'block' : 'none'; b.lastChild.textContent = on ? '▴' : '▾'; return; }
-        closeDrawer(); try { if (it.a) it.a.click(); } catch (e) {}
-      });
-    });
-    const exitButton=document.createElement('button');
-      exitButton.type='button';exitButton.dataset.tsExit='1';exitButton.textContent='Oturumu Kapat';
-      exitButton.style.cssText=ROW+';color:var(--tdk-exit,#ff8a80)!important;border-color:#7a3b37';
-      exitButton.onclick=tsSignOut;pn.appendChild(exitButton);
-      dr.appendChild(pn);
-    dr.addEventListener('click', function (e) { if (e.target === dr) closeDrawer(); });
-    document.body.appendChild(dr);
   }
 
   function detailBarcodeDevice() {
@@ -3649,7 +3530,9 @@ items=(items||[]).filter(it=>!/^(cagriyonetimipos|cihazstokyonetimi|dokumanyonet
     bMn.title = 'Menü';
     bMn.style.cssText = 'flex:none;width:48px;height:44px;padding:0;border-radius:12px;border:0;background:linear-gradient(135deg,#e58a6a,#c96442);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.3)';
     bMn.innerHTML = '<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"><path d="M4 7h18M4 13h18M4 19h18"/></svg>';
-    bMn.addEventListener('click', openDrawer);
+    bMn.setAttribute('aria-haspopup','dialog');
+    // Menü 01'de tek yerde durur (tsMenu).
+    bMn.addEventListener('click', function () { if (document.dispatchEvent(new CustomEvent('ts-menu',{cancelable:true}))) alert('Menü için 01 İş Emri Listesi modülünü güncelle.'); });
 
     var brand=document.createElement('a');
     brand.innerHTML='<svg width="27" height="27" viewBox="0 0 32 32" aria-hidden="true"><path fill="#97e7c4" d="M2 5h28l-4 6h-8l-6 16H5l6-16H2z"/></svg>TEKNOSER';
@@ -3697,21 +3580,6 @@ items=(items||[]).filter(it=>!/^(cagriyonetimipos|cihazstokyonetimi|dokumanyonet
     @media(max-width:420px){#tdk-topnav>a{font-size:14px!important;gap:3px!important}#tdk-topnav>a svg{width:20px}}
     @media(max-width:360px){html body #tdk-topnav#tdk-topnav{gap:4px!important;padding:5px 6px!important}#tdk-topnav>a{font-size:13px!important}}
     @media(max-width:315px){#tdk-topnav>a{font-size:0!important}#tdk-topnav>a svg{width:27px}}
-    html body :is(.tdk-drw,#tdk-topnav-drawer)>div{background:#17242b!important;border-left:1px solid #415962!important}
-    html body :is(.tdk-drw,#tdk-topnav-drawer)>div>div:first-child{color:#afdbc9!important;font-size:15px!important}
-    html body :is(.tdk-drw,#tdk-topnav-drawer) button{background:#24353e!important;border:1px solid #405761!important;box-shadow:none!important;border-radius:10px!important;font-size:14px!important}
-    html body :is(.tdk-drw,#tdk-topnav-drawer) button span:last-child{color:#92d4cb!important}
-    html body :is(.tdk-drw,#tdk-topnav-drawer) button:active{background:#38515d!important}
-    html[data-ts-theme=light] body :is(.tdk-drw,#tdk-topnav-drawer){background:rgba(20,40,30,.16)!important;--tdk-mbg:#fff;--tdk-mfg:#17332b;--tdk-exit:#b3261e}
-    html[data-ts-theme=light] body :is(.tdk-drw,#tdk-topnav-drawer)>div{background:#edf3f0!important;border-left:1px solid #c9d8d2!important;box-shadow:-6px 0 24px #1a3a2a1f!important}
-    html[data-ts-theme=light] body :is(.tdk-drw,#tdk-topnav-drawer)>div>div:first-child{color:#2f7d61!important}
-    html[data-ts-theme=light] body :is(.tdk-drw,#tdk-topnav-drawer) button{background:#fff!important;color:#17332b!important;-webkit-text-fill-color:currentColor!important;border:1px solid #c9dcd3!important}
-    html[data-ts-theme=light] body :is(.tdk-drw,#tdk-topnav-drawer) button[style*="--tdk-acc"]{border-left:4px solid var(--tdk-acc)!important}
-    html[data-ts-theme=light] body :is(.tdk-drw,#tdk-topnav-drawer) button :is(span:last-child,i){color:#2f7d61!important}
-    html[data-ts-theme=light] body :is(.tdk-drw,#tdk-topnav-drawer) button:active{background:#dff1e8!important}
-    html[data-ts-theme=light] body :is(.tdk-drw,#tdk-topnav-drawer) button[data-ts-exit]{color:#b3261e!important;border-color:#e6b8b3!important}
-    html[data-ts-theme=light] body :is(.tdk-drw,#tdk-topnav-drawer) div[style*="border-left"]{border-left-color:#9fcdb6!important}
-    html[data-ts-theme=light][data-ts-theme] body button[data-ts-theme-switch][data-ts-theme-switch]{background:#dff1e8!important;color:#17332b!important;-webkit-text-fill-color:#17332b!important;border:1px solid #9fcdb6!important}
     html body #tdk-topnav#tdk-topnav button:active{filter:brightness(.86)}
     `;
     document.head.appendChild(navStyle);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Servis Formu
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210049
+// @version      5.59.202612222358
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @description  Servis formu, dosya yükleme, fiş önizlemesi ve yazdırma.
@@ -155,24 +155,6 @@ function serviceValue(doc, label) {
 function serviceNumber(doc) {
   return serviceValue(doc,/^(?:Servis Formu\s*[-–]\s*)?Bildirim No\s*:$/i);
 }
-function tsSignOut(){
-  if(!confirm('Oturumu kapatmak istiyor musun?'))return;
-  const links=Array.from(document.querySelectorAll('a[href],a[onclick],button,input[type=button],input[type=submit],input[type=image]'))
-    .filter(a=>!a.closest('[data-ts-exit],#tdk-box,#tdk-topnav,#tk-stock-menu,[role=dialog]')&&!a.matches(':disabled,[aria-disabled=true]'));
-  const native=links.find(a=>a.origin===location.origin&&/\/logout\.aspx$/i.test(a.pathname))||
-    links.find(a=>/^(oturumdan çıkış yap|oturumu kapat|çıkış yap|güvenli çıkış|logout)$/i.test((a.textContent||a.value||a.alt||a.title||'').trim().toLocaleLowerCase('tr'))&&
-      (a.tagName!=='A'||a.onclick||/^javascript:__doPostBack\(/i.test(a.getAttribute('href')||'')||
-       (a.origin===location.origin&&!/^(?:#|$)/.test(a.getAttribute('href')||'')&&a.pathname!==location.pathname)));
-  const stamp=String(Date.now());
-  try{localStorage.removeItem('ts-sim-day-v1');localStorage.setItem('ts-signed-out',stamp);}catch{}
-  try{
-    sessionStorage.setItem('tdkLogout',stamp);
-    ['tk-list-opened','tk-intro-start','tdk_auto_login_try548','tdk_manual_pos_once','tdkReturn','tdkLast','tdkFresh','tdk_authenticated_home_to_pos','tdk_first_planning_refresh_v557'].forEach(k=>sessionStorage.removeItem(k));
-  }catch{}
-  document.dispatchEvent(new Event('ts-logout-start'));
-  if(native)native.click();
-  else location.assign('/TEKNODESK/Logout.aspx');
-}
 function setupServiceForm() {
   var doc=document, success='Servis Formu Başarılı Şekilde Yüklenmiştir.';
   function serviceRememberKey(){var n=serviceNumber(doc);return n?'tdk_service_form_added_559_'+n:'';}
@@ -189,6 +171,7 @@ html.tdk-service #tdk-service-head h1{color:#a8eed2;font-size:21px}
 html.tdk-service #divServisForm #fileUploader{border:1px dashed #55716c!important;background:#202c34!important;border-radius:14px!important;padding:12px!important}
 html.tdk-service #divServisForm :focus-visible{outline:2px solid #98e4c5;outline-offset:2px}
 #tdk-service-head{padding:8px 0 18px;border-bottom:1px solid #48625d;margin-bottom:16px}
+#tdk-service-menu{float:right;display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;margin:0 0 0 10px;padding:0;background:#203d35;color:#e6f6ef;border:1px solid #39574e;border-radius:10px;cursor:pointer}
 #tdk-service-head small{display:block;color:#b4cbc4;font:650 12px system-ui}
 #tdk-service-head h1{font:700 clamp(24px,5vw,32px)/1.15 system-ui;margin:4px 0 8px;color:#fff}
 #tdk-service-meta{font:750 clamp(16px,4vw,19px)/1.4 system-ui;color:#dbebe5;overflow-wrap:anywhere}
@@ -262,6 +245,7 @@ html[data-ts-theme=light] #divServisForm #fileUploader input.ruButton.ruButton{b
 html[data-ts-theme=light].tdk-service,html[data-ts-theme=light].tdk-service body,html[data-ts-theme=light] #divServisForm{background:#edf3f0!important;color:#17332b!important}
 html[data-ts-theme=light].tdk-service #tdk-service-head{background:#fff!important;border-color:#c9dcd3!important}
 html[data-ts-theme=light].tdk-service #tdk-service-head h1{color:#1f6b50!important}
+html[data-ts-theme=light] #tdk-service-menu{background:#fff!important;color:#17332b!important;border-color:#c9dcd3!important}
 html[data-ts-theme=light] #tdk-service-head small{color:#4d6a61!important}
 html[data-ts-theme=light] #tdk-service-meta{color:#26473c!important}
 html[data-ts-theme=light].tdk-service #divServisForm #fileUploader{background:#fff!important;border-color:#9fcdb6!important}
@@ -273,7 +257,6 @@ html[data-ts-theme=light] #tdk-service-status{background:#fff7ed!important;color
 #tdk-service-close{display:flex!important;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;width:100%;min-height:44px;margin:26px 0 6px;padding:0 16px;background:transparent;color:#f08b7f;border:1.5px solid #a65343;border-radius:12px;font:700 15px system-ui;cursor:pointer}
 #tdk-service-close::before{content:"✕";font-weight:900}
 html[data-ts-theme=light] #tdk-service-close{background:#fff!important;color:#b42318!important;border-color:#f1a59b!important}
-html[data-ts-theme=light] #tdk-service-head [data-ts-exit]{background:#fff!important;color:#b42318!important;border-color:#f1a59b!important}
 html[data-ts-theme=light] #tdk-service-status[data-result=success]{background:#e6f6ec!important;color:#14532d!important;border-color:#86d0a4!important}
 html[data-ts-theme=light] #tdk-service-status[data-result=error]{background:#fdecea!important;color:#8a1c12!important;border-color:#eba79c!important}
 html[data-ts-theme=light] #tdk-service-caption{color:#17332b!important}
@@ -459,13 +442,18 @@ html[data-ts-theme=light] #tdk-service-status:empty{background:transparent!impor
     var head=form.querySelector('#tdk-service-head');
     if(!head){
       head=ui('header','tdk-service-head');var brand=doc.createElement('small'),title=doc.createElement('h1'),meta=doc.createElement('div');
-      brand.textContent='TEKNOSER';title.textContent='Servis Formu';meta.id='tdk-service-meta';const exitButton=doc.createElement('button');
-      exitButton.type='button';exitButton.dataset.tsExit='1';exitButton.textContent='Oturumu Kapat';
-      exitButton.style.cssText='float:right;background:#223438;color:#ff948b;border:1px solid #80504c;padding:10px;border-radius:8px;font-weight:700';
-      exitButton.onclick=tsSignOut;
+      brand.textContent='TEKNOSER';title.textContent='Servis Formu';meta.id='tdk-service-meta';
+      const menuButton=ui('button','tdk-service-menu');menuButton.type='button';menuButton.title='Menü';
+      menuButton.setAttribute('aria-label','Menü');menuButton.setAttribute('aria-haspopup','dialog');
+      menuButton.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+      // Menü 01'de tek yerde durur (tsMenu). Aktarım sürerken sayfadan çıkılmasın.
+      menuButton.onclick=()=>{
+        if(locked||transferring){report('Aktarım sürüyor. Tamamlandığında menüyü açabilirsiniz.');return;}
+        if(doc.dispatchEvent(new CustomEvent('ts-menu',{cancelable:true})))alert('Menü için 01 İş Emri Listesi modülünü güncelle.');
+      };
       const back=ui('button','tdk-service-close');back.type='button';back.textContent='Servis Formunu Kapat';
       back.onclick=()=>{if(locked||transferring){report('Aktarım sürüyor. Tamamlandığında formu kapatabilirsiniz.');return;}returnFromServiceForm();};
-      head.append(exitButton,brand,title,meta);form.prepend(head);form.append(back);
+      head.append(menuButton,brand,title,meta);form.prepend(head);form.append(back);
     }
     var name=serviceValue(doc,/^Üye İş\s*yeri Adı\s*:$/i),number=serviceNumber(doc);
     var line=[name,number?'Bildirim No '+number:''].filter(Boolean).join(' · '),meta=head.querySelector('#tdk-service-meta');

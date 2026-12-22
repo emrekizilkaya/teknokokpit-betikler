@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612222351
+// @version      5.59.202612222358
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -310,35 +310,14 @@ const plainPages={
  sayimduzenle:'Sayım düzenle',sayimtutanakekle:'Sayım tutanağı ekle'
 };
 const tsModeOn=()=>{try{return window.__tsPreferredModeOn?window.__tsPreferredModeOn():sessionStorage.getItem('tdk_tab_mode_557')!=='off';}catch{return true;}};
-function tsSignOut(){
-  if(!confirm('Oturumu kapatmak istiyor musun?'))return;
-  const links=Array.from(document.querySelectorAll('a[href],a[onclick],button,input[type=button],input[type=submit],input[type=image]'))
-    .filter(a=>!a.closest('[data-ts-exit],#tdk-box,#tdk-topnav,#tk-stock-menu,[role=dialog]')&&!a.matches(':disabled,[aria-disabled=true]'));
-  const native=links.find(a=>a.origin===location.origin&&/\/logout\.aspx$/i.test(a.pathname))||
-    links.find(a=>/^(oturumdan çıkış yap|oturumu kapat|çıkış yap|güvenli çıkış|logout)$/i.test((a.textContent||a.value||a.alt||a.title||'').trim().toLocaleLowerCase('tr'))&&
-      (a.tagName!=='A'||a.onclick||/^javascript:__doPostBack\(/i.test(a.getAttribute('href')||'')||
-       (a.origin===location.origin&&!/^(?:#|$)/.test(a.getAttribute('href')||'')&&a.pathname!==location.pathname)));
-  const stamp=String(Date.now());
-  try{localStorage.removeItem('ts-sim-day-v1');localStorage.setItem('ts-signed-out',stamp);}catch{}
-  try{
-    sessionStorage.setItem('tdkLogout',stamp);
-    ['tk-list-opened','tk-intro-start','tdk_auto_login_try548','tdk_manual_pos_once','tdkReturn','tdkLast','tdkFresh','tdk_authenticated_home_to_pos','tdk_first_planning_refresh_v557'].forEach(k=>sessionStorage.removeItem(k));
-  }catch{}
-  document.dispatchEvent(new Event('ts-logout-start'));
-  if(native)native.click();
-  else location.assign('/TEKNODESK/Logout.aspx');
-}
 function mountNav(toggle,isStock){
   if(document.getElementById('tdk-topnav'))return;
   if(!document.querySelector('meta[name=viewport]')){
     const meta=document.createElement('meta');meta.name='viewport';meta.content='width=device-width, initial-scale=1';document.head.append(meta);
   }
   const base='/TEKNODESK/SAPCONTENT/Forms/';
-  const bar=document.createElement('nav'),drawer=document.createElement('div'),style=document.createElement('style');
+  const bar=document.createElement('nav'),style=document.createElement('style');
   bar.id='tdk-topnav';bar.setAttribute('aria-label','TEKNOSER');
-  drawer.id='tk-stock-menu';drawer.hidden=true;
-  drawer.innerHTML='<section><strong>Stok ve transferler</strong></section>';
-  const menu=drawer.firstChild;
   function button(parent,title,fn){
     const b=document.createElement('button');b.type='button';b.title=title;b.setAttribute('aria-label',title);
     b.textContent=title;b.onclick=fn;parent.append(b);return b;
@@ -346,7 +325,7 @@ function mountNav(toggle,isStock){
   const brand=document.createElement('a');brand.href=base+'SapIsEmriDownloadAndList.aspx?operationtype=POS';
   brand.setAttribute('aria-label','TEKNOSER · İş emirleri');bar.append(brand);
   function route(stock){
-    const matches=a=>!a.closest('#tdk-topnav,#tk-stock-menu')&&(stock?norm(a.textContent)==='stoklistele':/^gelenonaybekleyentransfer/.test(norm(a.textContent)));
+    const matches=a=>!a.closest('#tdk-topnav')&&(stock?norm(a.textContent)==='stoklistele':/^gelenonaybekleyentransfer/.test(norm(a.textContent)));
     const link=Array.from(document.links).find(matches);
     const urls=[link?.href];
     try{urls.push(sessionStorage.getItem(stock?'tk-stock-url':'tk-incoming-url'));}catch(_){}
@@ -369,49 +348,16 @@ function mountNav(toggle,isStock){
   const sim=button(bar,'Hızlı SIM Merkezi',()=>{if(document.dispatchEvent(new CustomEvent('tk-open-sim',{cancelable:true})))alert('04 Stok Merkezi modülünü etkinleştir.');});
   const bBc=button(bar,'Barkod',()=>window.__tdkOpenBc?window.__tdkOpenBc({}):alert('04 Stok Merkezi modülünü etkinleştir.'));
   const bSt=button(bar,'Stok Listele',()=>route(true)),incoming=button(bar,'Gelen onay bekleyen transferler',()=>route(false));
-  const bMn=button(bar,'Menü',()=>open(drawer.hidden));
+  // Menü 01'de tek yerde durur (tsMenu). 'view' menüdeki TEKNOSER anahtarını bu sayfanın kendi görünüm geçişine bağlar.
+  const view={toggle,on:()=>isStock?!document.getElementById('tdk-stock').hidden:/(^| )(tk-ops|ts-plain)( |$)/.test(document.documentElement.className)};
+  const bMn=button(bar,'Menü',()=>{if(document.dispatchEvent(new CustomEvent('ts-menu',{cancelable:true,detail:{view}})))alert('Menü için 01 İş Emri Listesi modülünü güncelle.');});
+  bMn.setAttribute('aria-haspopup','dialog');
   bMn.innerHTML='<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
   brand.innerHTML='<svg width="27" height="27" viewBox="0 0 32 32" aria-hidden="true"><path fill="#97e7c4" d="M2 5h28l-4 6h-8l-6 16H5l6-16H2z"/></svg>TEKNOSER';
   bBc.innerHTML='<svg width="26" height="24" viewBox="0 0 26 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M2 8V3h5m12 0h5v5M2 16v5h5m12 0h5v-5M6 7v10m4-10v10m6-10v10m4-10v10"/><path stroke="#93eac2" d="M13 7v10"/></svg>';
   sim.innerHTML='<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#9ccfff" stroke-width="1.8"><path d="M5 3h9l5 5v13H5z"/><rect x="8" y="10" width="8" height="8" rx="1"/><path d="M12 10v8M8 14h8"/></svg>';
   bSt.innerHTML='<svg width="23" height="23" viewBox="0 0 24 24" stroke="#a0e3c5" stroke-width="1.7" fill="none" stroke-linejoin="round"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M7 4.8l9 5"/></svg>';
   incoming.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffce8b" stroke-width="2" stroke-linejoin="round"><path d="M12 2v12m-5-5 5 5 5-5M3 12v8h18v-8"/></svg>';
-  function open(on){
-    drawer.hidden=!on;bMn.setAttribute('aria-expanded',String(on));
-    if(on){view.textContent=(isStock?document.getElementById('tdk-stock').hidden:!/(^| )(tk-ops|ts-plain)( |$)/.test(document.documentElement.className))?'TEKNOSER’e dön':'Orijinal ekran';menu.querySelector('button').focus();}
-    else bMn.focus();
-  }
-  bMn.setAttribute('aria-controls',drawer.id);bMn.setAttribute('aria-expanded','false');
-  drawer.onclick=e=>{if(e.target===drawer)open(false);};
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!drawer.hidden)open(false);});
-  const item=(name,fn)=>button(menu,name,()=>{open(false);fn();});
-  item('İş emirleri',()=>brand.click());
-function stockSerial(open){
- const a=[...document.links].find(a=>/stok\s+seri\s+sorgula/i.test(a.textContent.trim().toLowerCase()));
- try{
- const key='ts-serial-route';
- if(a&&a.origin===location.origin&&/\/forms\/\w+\.aspx$/i.test(a.pathname))localStorage.setItem(key,a.pathname+a.search);
- if(!open)return;
- if(a)return a.click();
- const path=localStorage.getItem(key);
- if(/^\/teknodesk\/sapcontent\/forms\/\w+\.aspx(\?|$)/i.test(path))return location.assign(path);
- }catch{}
- if(open)alert('Seri sorgulama bağlantısı bulunamadı. Önce iş listesini açın.');
-}
-stockSerial(false);
-  item('Stok transfer et',()=>location.assign(base+'StockAssign.aspx?opentype=new')).style.setProperty('color','var(--tdk-mfg,#a3ccff)','important');
-  item('Gelen onay bekleyen',()=>route(false)).style.setProperty('color','var(--tdk-mfg,#ffca83)','important');
-  item('Stok türü değiştir',()=>location.assign(base+'StockTurDegistir.aspx?opentype=new')).style.setProperty('color','var(--tdk-mfg,#cbafff)','important');
-  item('Seriyi depona çek',()=>location.assign(base+'StockDeponaCek.aspx?opentype=new')).style.setProperty('color','var(--tdk-mfg,#90edc0)','important');
-  item('Stok listele',()=>route(true)).style.setProperty('color','var(--tdk-mfg,#98dbff)','important');
-  item('Stok seri sorgula',()=>stockSerial(true)).style.setProperty('color','var(--tdk-mfg,#fcaab6)','important');
-  item('Gönderilmiş onay bekleyen',()=>location.assign(base+'StockReportSendList.aspx?opentype=new')).style.setProperty('color','var(--tdk-mfg,#ffdba6)','important');
-  item('E-İrsaliye',()=>location.assign(base+'StockReportEIrsaliye.aspx?opentype=new')).style.setProperty('color','var(--tdk-mfg,#7de2dc)','important');
-const shortcuts=document.createElement('div');shortcuts.className='ts-shortcuts';shortcuts.append(...Array.from(menu.querySelectorAll('button')).slice(1));menu.append(shortcuts);
-
-  const view=item('Orijinal ekran',toggle);
-  const exitButton=item('Oturumu Kapat',tsSignOut);
-  exitButton.dataset.tsExit='1';exitButton.style.setProperty('color','var(--tdk-exit,#ff8a80)','important');
   style.textContent=`
   @media screen{
     html.tk-shelf body{padding-top:54px!important;margin:0!important}
@@ -419,30 +365,16 @@ const shortcuts=document.createElement('div');shortcuts.className='ts-shortcuts'
     html.tk-shelf #tdk-topnav{position:fixed!important;inset:0 0 auto!important;height:54px!important;display:grid!important;grid-template-columns:minmax(0,1fr) repeat(5,clamp(34px,10vw,42px));align-items:center;gap:4px;padding:6px;box-sizing:border-box;background:#122924;border-bottom:1px solid #427061;z-index:2147483000}
     #tdk-topnav>a{display:flex;align-items:center;gap:4px;font:800 clamp(12px,3.7vw,17px) system-ui;color:#b5f5db;letter-spacing:-.5px;text-decoration:none}
     #tdk-topnav>a svg{width:clamp(18px,5vw,27px);flex:none}
-    #tdk-topnav button,#tk-stock-menu button{box-sizing:border-box;padding:0;margin:0;min-width:0;width:100%;display:flex;align-items:center;justify-content:center;height:40px;border-radius:10px;background:#203d35;color:#e6f6ef;border:1px solid #39574e;cursor:pointer}
-    #tk-stock-menu:not([hidden]){display:flex;justify-content:flex-end;position:fixed;inset:54px 0 0;z-index:2147483001;background:#0008}
-    #tk-stock-menu section{box-sizing:border-box;width:min(92%,340px);overflow:auto;background:#17242b;padding:16px 12px;font:700 16px system-ui;color:#afdbc9}
-    #tk-stock-menu button{background:#24353e;font:650 14px system-ui;margin-top:8px;justify-content:flex-start;text-align:left;padding:11px;height:auto;min-height:44px}
-#tk-stock-menu .ts-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:6px}#tk-stock-menu .ts-shortcuts button{border-radius:12px;line-height:1.28;padding:9px;min-height:52px;overflow-wrap:anywhere}#tk-stock-menu button:focus-visible{outline:2px solid #a1e5cd;outline-offset:1px}
-    #tk-stock-menu button:last-child{color:#ffce8b}
-    #tdk-topnav button:active,#tk-stock-menu button:active{background:#38515d}
+    #tdk-topnav button{box-sizing:border-box;padding:0;margin:0;min-width:0;width:100%;display:flex;align-items:center;justify-content:center;height:40px;border-radius:10px;background:#203d35;color:#e6f6ef;border:1px solid #39574e;cursor:pointer}
+    #tdk-topnav button:active{background:#38515d}
     html[data-ts-theme=light] body #tdk-topnav button[title="Hızlı SIM Merkezi"] svg{stroke:#002d5b!important}
     html[data-ts-theme=light] body #tdk-topnav button[title="Stok Listele"] svg{stroke:#002b0e!important}
     html[data-ts-theme=light] body #tdk-topnav button[title="Barkod"] svg path+path{stroke:#0b5a3c!important}
-    html[data-ts-theme=light] body #tk-stock-menu:not([hidden]){background:rgba(20,40,30,.16)!important;--tdk-mfg:#17332b;--tdk-exit:#b3261e}
-    html[data-ts-theme=light] body #tk-stock-menu section{background:#edf3f0!important;color:#2f7d61!important;border-left:1px solid #c9d8d2;box-shadow:-6px 0 24px #1a3a2a1f}
-    html[data-ts-theme=light] body #tk-stock-menu button{background:#fff!important;color:#17332b;-webkit-text-fill-color:currentColor!important;border:1px solid #c9dcd3!important}
-    html[data-ts-theme=light] body #tk-stock-menu .ts-shortcuts button{border-left-width:4px!important}
-    html[data-ts-theme=light] body #tk-stock-menu .ts-shortcuts button:nth-child(1){border-left-color:#2f6db5!important}html[data-ts-theme=light] body #tk-stock-menu .ts-shortcuts button:nth-child(2){border-left-color:#b26a12!important}html[data-ts-theme=light] body #tk-stock-menu .ts-shortcuts button:nth-child(3){border-left-color:#7a4fc4!important}html[data-ts-theme=light] body #tk-stock-menu .ts-shortcuts button:nth-child(4){border-left-color:#23885c!important}html[data-ts-theme=light] body #tk-stock-menu .ts-shortcuts button:nth-child(5){border-left-color:#1f7fae!important}html[data-ts-theme=light] body #tk-stock-menu .ts-shortcuts button:nth-child(6){border-left-color:#c0405a!important}html[data-ts-theme=light] body #tk-stock-menu .ts-shortcuts button:nth-child(7){border-left-color:#a7741d!important}html[data-ts-theme=light] body #tk-stock-menu .ts-shortcuts button:nth-child(8){border-left-color:#1d8a83!important}
-    html[data-ts-theme=light] body #tk-stock-menu button:active{background:#dff1e8!important}
-    html[data-ts-theme=light] body #tk-stock-menu button[data-ts-exit]{border-color:#e6b8b3!important}
-    html[data-ts-theme=light] body #tk-stock-menu button:focus-visible{outline-color:#2f8f6a}
     @media(max-width:319px){#tdk-topnav>a{font-size:0}}
   }
-  #tk-stock-menu[hidden]{display:none!important}
-  @media print{#tdk-topnav,#tk-stock-menu,#tk-ops{display:none!important}}`;
+  @media print{#tdk-topnav,#tk-ops{display:none!important}}`;
   document.head.append(style);document.documentElement.classList.add('tk-shelf');
-  document.body.prepend(bar,drawer);
+  document.body.prepend(bar);
 }
 // Yeni görünüm kurulurken eski sayfa başlıklarını bir kareliğine bile gösterme.
 let serialPath='';try{serialPath=localStorage.getItem('ts-serial-route')?.split('?')[0]||''}catch{}
@@ -812,7 +744,6 @@ listing.onclick=()=>{if(!pending&&lastList?.isConnected&&!listing.disabled)lastL
       root.classList.toggle('tk-shelf',on);try{sessionStorage.setItem('ts-native-view:'+file,on?'0':'1');}catch(_){}
       switcher.textContent='TEKNOSER  '+(on?'ON':'OFF');
       switcher.setAttribute('aria-checked',String(on));
-      const menu=document.getElementById('tk-stock-menu');if(menu)menu.hidden=true;
     }
     header.hidden=!on;
     const dispatch=document.getElementById('tk-dispatch-skin');
@@ -923,7 +854,7 @@ listing.onclick=()=>{if(!pending&&lastList?.isConnected&&!listing.disabled)lastL
     #ts-ops-switch{position:fixed!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;left:50%;transform:translateX(-50%);z-index:2147483001;display:flex;align-items:center;gap:9px;border-radius:25px;background:#1d282b;color:#f2fbfa;border:1px solid #49645d;box-shadow:0 4px 14px #0004;padding:0 16px;min-height:42px;font:800 12px system-ui;white-space:pre;cursor:pointer}
     #ts-ops-switch:after{content:"";background:#98a6aa;border-radius:50%;width:11px;height:11px}
     #ts-ops-switch[aria-checked=true]:after{background:#80eab8}
-    html.ts-ops-page:not(.tk-ops) :is(#tdk-topnav,#tk-stock-menu,#tk-ops){display:none!important}
+    html.ts-ops-page:not(.tk-ops) :is(#tdk-topnav,#tk-ops){display:none!important}
     html.tk-ops.ts-ops-page body{padding:54px 0 calc(80px + env(safe-area-inset-bottom))!important}
     html.tk-ops.ts-ops-page body :is(.navbar,.navbar-header,.navbar-toggle,.page-header.navbar,.page-logo,.page-sidebar,.page-sidebar-wrapper,.sidebar,.sidebar-toggler,.menu-toggler,.breadcrumb,.page-bar,.navbar-brand,.page-header-fixed-placeholder,.page-header-menu,.page-header-top,.top-menu,.navbar-collapse,.page-footer,.nav-list,.sidebar-menu,header:has(.logo),.navbar-brand,.header:has(.menu-toggler),.page-header:has(.page-logo),.topbar:has(.navbar-toggle),.logo:has(img),img[src*="teknodesk" i],img[alt*="teknodesk" i]){display:none!important}
 
