@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612222200
+// @version      5.59.202612222204
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -5025,15 +5025,17 @@ body :is(div,form,table){min-height:0!important}`;
     }
     if(fresh.length)box.open=true;
   }
+  // Randevu önerisi gün boyu çalışır; sınır her zaman sıradaki 10:30'dur (gece yarısı ertesi güne atlamaz).
+  function nextMorning(now){var d=new Date(now);if(d.setHours(10,30,0,0)<=now)d.setDate(d.getDate()+1);return d.getTime();}
   function check(){
     var all=read('isemri_v1')||{},fired=read(KEY)||{},now=Date.now(),changed=false;
-    var day=new Date(now),evening=day.getHours()>=18&&preferredModeOn(),rows=[];
-    var midnight=day.setHours(24,0,0,0),cutoff=day.setHours(10,30,0,0),booked=evening?read('ts-not-closed')||{}:{};
+    var day=new Date(now),suggest=preferredModeOn(),rows=[];
+    var midnight=day.setHours(24,0,0,0),cutoff=nextMorning(now),booked=suggest?read('ts-not-closed')||{}:{};
     Object.keys(fired).forEach(function(k){if(now-fired[k]>2*86400000){delete fired[k];changed=true;}});
     Object.keys(all).forEach(function(id){
       var o=all[id];if(!o||o.st==='done'||!o.se)return;
       var end=Number(o.se)+(o.he?0:86399000),left=(end-now)/60000;if(!(left>0))return;
-      if(evening&&end<cutoff&&o.st==='open'&&!booked[o.no||id]){
+      if(suggest&&end<cutoff&&o.st==='open'&&!booked[o.no||id]){
         var no=String(o.no||id),key='appointment:'+no+':'+end,at=new Date(end);
         var when=(end<midnight?'Bugün ':'Yarın ')+String(at.getHours()).padStart(2,'0')+':'+String(at.getMinutes()).padStart(2,'0');
         rows.push({id:no,end:end,when:when,name:String(o.isy||o.mus||'').trim().slice(0,60)||no.replace(/^0+/,''),fresh:!fired[key]});
