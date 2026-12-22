@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612222335
+// @version      5.59.202612222342
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1986,9 +1986,10 @@ function openCardJob(no) {
     qs.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6.7"/><path d="M15 15l6 6"/></svg>';
     qs.style.cssText='position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#95d8bf;pointer-events:none;display:flex';
     var qx = document.createElement('button');
-    qx.type='button';qx.textContent='✕';qx.setAttribute('aria-label','Aramayı temizle');qx.hidden=!qi.value;
-    qx.style.cssText='position:absolute;right:4px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:50%;background:#2a4a42;color:#cfeee2;font:700 15px/1 system-ui;cursor:pointer;padding:0';
-    qi.style.paddingRight='42px';
+    qx.type='button';qx.innerHTML='<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" style="display:block;margin:auto"><circle cx="10" cy="10" r="10" fill="#8fb3a7"/><path d="M6.7 6.7l6.6 6.6M13.3 6.7l-6.6 6.6" fill="none" stroke="#132622" stroke-width="1.9" stroke-linecap="round"/></svg>';qx.setAttribute('aria-label','Aramayı temizle');qx.hidden=!qi.value;
+    // Dokunma alanı 44px; görünen yalnız ortadaki 20px daire (#tdk-box button{min-height:44px} daireyi uzatmasın).
+    qx.style.cssText='position:absolute;right:0;top:50%;transform:translateY(-50%);width:44px;height:44px;margin:0;border:0;border-radius:11px;background:none;box-shadow:none;cursor:pointer;padding:0';
+    qi.style.paddingRight='44px';
     qi.addEventListener('input',function(){qx.hidden=!qi.value});
     qx.addEventListener('click',function(){qi.value='';qx.hidden=true;qi.dispatchEvent(new Event('input',{bubbles:true}));qi.focus()});
     qw.append(qi,qs,qx);sr.append(qw);
@@ -3434,7 +3435,7 @@ function startList(toggle, firstPlanning) {
     return buttons.length===1?buttons[0]:null;
   };
   var css = document.createElement('style');
-  css.textContent = '#tdk-box button{min-height:44px}';
+  css.textContent = '#tdk-box button{min-height:44px}#tdk-search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}';
   document.head.appendChild(css); nodes.add(css);
   session.mount = function (box, data) {
     session.header = data.header;
