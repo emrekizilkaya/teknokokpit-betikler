@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612222249
+// @version      5.59.202612222252
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -5226,9 +5226,9 @@ body :is(div,form,table){min-height:0!important}`;
   function appointmentNotice(rows){
     var title='Randevu Önerisi',box=document.getElementById('ts-appointment'),search=document.getElementById('tdk-search');
     if(!rows.length){if(box)box.remove();return;}
-    rows.sort(function(a,b){return a.end-b.end;});
+    rows.sort(function(a,b){return a.lim-b.lim;});
     var fresh=rows.filter(function(r){return r.fresh;});
-    function line(r){return r.when+' · '+r.name;}
+    function line(r){return r.when+' · '+r.name+(r.okc?' · '+r.okc:'');}
     if(fresh.length){
       var body=fresh.map(line).join('\n');
       try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body:body,tag:'ts-appointment-'+fresh[0].id});}catch(e){}
@@ -5253,7 +5253,32 @@ body :is(div,form,table){min-height:0!important}`;
   }
   // Randevu önerisi gün boyu çalışır; sınır her zaman sıradaki 10:30'dur (gece yarısı ertesi güne atlamaz).
   function nextMorning(now){var d=new Date(now);if(d.setHours(10,30,0,0)<=now)d.setDate(d.getDate()+1);return d.getTime();}
+  // ÖKC işlerinde (tür, banka veya cihaz kodunda OKC) randevu yalnız 09:30–20:00 arasında girilebilir.
+  function isOkc(o){return /okc/.test([o.tip,o.mus,o.mc,o.mk,o.md].join(' ').toLocaleLowerCase('tr').replace(/ö/g,'o'));}
+  function clockAt(t,h,m){return new Date(t).setHours(h,m,0,0);}
+  function okcOpen(t){return t>=clockAt(t,9,30)&&t<clockAt(t,20,0);}
+  // SLA bitmeden randevu girilebilecek son an: gece/sabah biten işte önceki 20:00.
+  function okcLimit(end){
+    if(end>=clockAt(end,20,0))return clockAt(end,20,0);
+    if(end>clockAt(end,9,30))return end;
+    var d=new Date(end);d.setDate(d.getDate()-1);return d.setHours(20,0,0,0);
+  }
+  function okcText(end,now){
+    if(okcOpen(now))return okcLimit(end)<end?'ÖKC: randevuyu en geç 20:00\'de gir':'ÖKC';
+    return okcLimit(end)>now?'ÖKC: randevu girişi 09:30\'da açılır':'ÖKC: randevu girişi kapalı (09:30–20:00)';
+  }
+  // 20:00'de giriş kapanmadan 60/30/5 dk kala, SLA'sı ertesi girişten önce dolacak ÖKC işleri tek bildirimde.
+  function okcClosing(rows,th,left){
+    if(!rows.length)return;
+    var title='TEKNOSER · ÖKC randevu '+th+' dk',head='Randevu girişi '+left+' dk sonra kapanıyor (20:00)';
+    var lines=rows.map(function(r){return r.name+' · SLA '+r.when;});
+    try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body:head+'\n'+lines.join('\n'),tag:'ts-okc-close',renotify:true});}catch(e){}
+    for(var i=0;i<lines.length;i+=6)window.tsPush(title,head+'\n'+lines.slice(i,i+6).join('\n'),'rotating_light');
+    try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400]);}catch(e){}
+    toast(head+' · '+rows.length+' ÖKC işi: '+rows.map(function(r){return r.name;}).join(', '));
+  }
   function check(){
+    var closing=[],closeTh=0,closeLeft=0;
     var all=read('isemri_v1')||{},fired=read(KEY)||{},now=Date.now(),changed=false;
     var day=new Date(now),suggest=preferredModeOn(),rows=[];
     var midnight=day.setHours(24,0,0,0),cutoff=nextMorning(now),booked=suggest?read('ts-not-closed')||{}:{};
@@ -5261,22 +5286,32 @@ body :is(div,form,table){min-height:0!important}`;
     Object.keys(all).forEach(function(id){
       var o=all[id];if(!o||o.st==='done'||!o.se)return;
       var end=Number(o.se)+(o.he?0:86399000),left=(end-now)/60000;if(!(left>0))return;
-      if(suggest&&end<cutoff&&o.st==='open'&&!booked[o.no||id]){
+      var okc=isOkc(o),waiting=o.st==='open'&&!booked[o.no||id];
+      if(suggest&&end<cutoff&&waiting){
         var no=String(o.no||id),key='appointment:'+no+':'+end,at=new Date(end);
         var when=(end<midnight?'Bugün ':'Yarın ')+String(at.getHours()).padStart(2,'0')+':'+String(at.getMinutes()).padStart(2,'0');
-        rows.push({id:no,end:end,when:when,name:String(o.isy||o.mus||'').trim().slice(0,60)||no.replace(/^0+/,''),fresh:!fired[key]});
-        if(!fired[key]){fired[key]=now;changed=true;}
+        // Giriş kapalıyken bildirilen ÖKC işi, saat açılınca bir kez daha bildirilir.
+        var mark=okc&&!okcOpen(now)?key+':kapali':key,fresh=!fired[key]&&!fired[mark],lim=okc?okcLimit(end):end;
+        var row={id:no,end:end,lim:lim,when:when,name:String(o.isy||o.mus||'').trim().slice(0,60)||no.replace(/^0+/,''),okc:okc?okcText(end,now):'',fresh:fresh};
+        rows.push(row);
+        if(fresh){fired[mark]=now;changed=true;}
+        if(okc&&okcOpen(now)&&lim<end){
+          var cl=(lim-now)/60000,ct=TH.filter(function(m){return cl<=m;}).pop(),ck=no+':'+lim+':okc:'+ct;
+          if(ct!=null&&!fired[ck]){fired[ck]=now;changed=true;closing.push(row);closeTh=ct;closeLeft=Math.ceil(cl);}
+        }
       }
       var th=TH.filter(function(m){return left<=m;}).pop();if(th==null)return;
       var k=(o.no||id)+':'+end+':'+th;if(fired[k])return;
       fired[k]=now;changed=true;
       var name=String(o.isy||o.mus||'').trim(),msg='SLA '+Math.ceil(left)+' dk içinde bitiyor · '+String(o.no||'').replace(/^0+/,'')+(name?' · '+name:'');
+      var shut=okc&&waiting&&!okcOpen(now)?' · '+okcText(end,now):'';msg+=shut;
       try{if(window.Notification&&Notification.permission==='granted')new Notification('TEKNOSER · SLA '+th+' dk',{body:msg,tag:'ts-sla-'+(o.no||id),renotify:true});}catch(e){}
-      window.tsPush('TEKNOSER · SLA '+th+' dk',(name||String(o.no||'').replace(/^0+/,''))+' · '+Math.ceil(left)+' dk kaldı','rotating_light');
+      window.tsPush('TEKNOSER · SLA '+th+' dk',(name||String(o.no||'').replace(/^0+/,''))+' · '+Math.ceil(left)+' dk kaldı'+shut,'rotating_light');
       try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400]);}catch(e){}
       toast(msg);
     });
     if(changed)try{localStorage.setItem(KEY,JSON.stringify(fired));}catch(e){}
+    okcClosing(closing,closeTh,closeLeft);
     appointmentNotice(rows);
     newJobs(all);
   }
