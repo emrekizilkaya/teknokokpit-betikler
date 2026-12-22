@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612222248
+// @version      5.59.202612222300
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -1019,7 +1019,8 @@
         &&same()&&pressed(bookmark())==='false'&&!checkbox('Favoriler'))await click(bookmark());
     if(fresh&&!await wait(()=>checkbox(job.list),2500)&&same()&&pressed(bookmark())==='true'&&!checkbox('Favoriler'))await click(bookmark());
     const target=await wait(()=>checkbox(job.list),6000);
-    if(!target && (find('Giriş yap')||find('Oturum aç')))return finish('Yandex girişi gerekli');
+    // Düğme metni "Giriş yap veya hesap oluştur"; tam eşleşme oturumun kapandığını kaçırıyordu.
+    if(!target && all(controls).some(e=>/^(?:girisyap|oturumac)/.test(key(label(e)))))return finish('Yandex girişi gerekli');
     if(!target||!same()||checked(target)===null)return finish('Yandex listesi doğrulanamadı');
     if(job.mode==='resume'&&!checked(target))await wait(()=>checked(checkbox(job.list)),2200);
     const current=checkbox(job.list);
