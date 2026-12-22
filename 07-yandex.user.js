@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612220538
+// @version      5.59.202612220744
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -328,6 +328,11 @@
       }
       const title='Yandex otomatik · '+(enabled()?'Açık':'Kapalı')+(waiting?' · '+waiting+' bekliyor':'')+(status?' · '+status:'');
       if(text(b)!==title)b.textContent=title;
+      // Üzerine gelince bekleyen işler: işyeri adı · iş emri no · neden.
+      try{
+        const tip=loadQueue().items.map(i=>{const o=findOrder(String(i.no));return '• '+String(o?.isy||'?').trim()+' · '+i.no+(i.reason?' · '+i.reason:'');}).join('\n');
+        const full=tip?'Bekleyen işler:\n'+tip:'';if(b.title!==full)b.title=full;
+      }catch{}
     }
     // 01 yalnız numara ve zamanı bırakır. Kalıcı sıra tek bir iş listesi sekmesinde işlenir.
     const queueKey='tsY-queue-v1',feedKey='ts-new-feed-v1',startKey='tsY-enabled-from';
