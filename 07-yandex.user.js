@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612222309
+// @version      5.59.202612222333
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -109,8 +109,8 @@
     return '';
   }
   // Bark (anahtar teknodesk'te localStorage 'ts-bark'; 01 ile aynı). GET + no-referrer.
-  function bark(title,body,url){try{const k=localStorage.getItem('ts-bark');if(!k)return;const i=new Image();i.referrerPolicy='no-referrer';
-    i.src='https://api.day.app/'+encodeURIComponent(k)+'/'+encodeURIComponent(title)+'/'+encodeURIComponent(body||' ')+'?group=TEKNOSER'+(url?'&url='+encodeURIComponent(url):'');}catch{}}
+  function bark(title,body,url,kind){try{const k=localStorage.getItem('ts-bark');if(!k)return;const i=new Image();i.referrerPolicy='no-referrer';
+    i.src='https://api.day.app/'+encodeURIComponent(k)+'/'+encodeURIComponent(title)+'/'+encodeURIComponent(body||' ')+'?group=TEKNOSER&icon='+encodeURIComponent('https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/simge-'+(kind||'is')+'.png')+(url?'&url='+encodeURIComponent(url):'');}catch{}}
   function choose(card){
     const type=key(text(card.querySelector('.tbar .tb')));
     if(card.classList.contains('onc'))return lists[3];
@@ -322,7 +322,7 @@
           push='Masaüstü bildirimi gönderildi';
         }catch{}
       }
-      if(topic&&notify){bark('📦 TEKNOSER · Yeni iş (TEST)',job.name+' · '+job.q);push='Bildirim gönderildi';}
+      if(topic&&notify){bark('📦 '+job.name+' · Yeni iş (TEST)','📍 '+job.q);push='Bildirim gönderildi';}
       status=push+' · Yandex bekleniyor';show();
       smartSend(job).then(result=>{status=push+' · '+result;show()});
     }
@@ -410,7 +410,7 @@
     function notify(q){
       if(!online()||!q.changed)return;
       const totals=[q.ok?'✅ '+q.ok+' iş eklendi':'',q.items.length?'⏳ '+q.items.length+' iş bekliyor, tekrar denenecek':'',q.review?'⚠️ '+q.review+' iş kontrol bekliyor':''].filter(Boolean);
-      if(totals.length)bark('🗺️ TEKNOSER · Yandex',totals.concat(q.lines).join('\n'),'https://yandex.com.tr/maps/?bookmarks=true');
+      if(totals.length)bark('🗺️ Yandex listesi',totals.concat(q.lines).join('\n'),'https://yandex.com.tr/maps/?bookmarks=true',q.review?'uyari':'is');
       q.ok=q.review=0;q.lines=[];q.changed=false;save(q);
     }
     function defer(q,item,result){
