@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612212100
+// @version      5.59.202612221009
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -620,6 +620,10 @@ if (!listPage && !modeOn()) {
 // Applies before the parser paints the legacy navigation, including full postbacks.
 if(detailPopup && /\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pathname) && modeOn()){
   const skin=jobStyle();
+  const lightPane='html[data-ts-theme=light]:not([data-job-native]) body ';
+  const parts=lightPane+':is(#pwYrdMalzemeler,#pwEksikAriza)';
+  const aux=lightPane+'#pwYrdMalzemeler#pwYrdMalzemeler';
+  const fault=lightPane+'#pwEksikAriza#pwEksikAriza';
   skin.textContent=`@media screen{
     /* Yeni WebForms panelleri ilk kareden itibaren açık. Renkli eylemler ve uyarılar korunur. */
     html[data-ts-theme=light]:not([data-job-native]){color-scheme:light;background:#edf3f0!important}
@@ -639,6 +643,38 @@ if(detailPopup && /\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pathname) &
       box-sizing:border-box!important;flex:0 0 calc(50% - 4px)!important;width:calc(50% - 4px)!important;max-width:calc(50% - 4px)!important;min-width:0!important}
     html[data-ts-theme=light]:not([data-job-native]) body #sap_incident_screen #pwGenel #tdk-saatgir{
       color:#143628!important;background:#98e4c4!important;border-color:#8ccab2!important}
+    /* Kısmi yenilemede ham tablo ve dönüştürülen kart aynı karede açık kalsın. */
+    ${parts} :is(.RadGrid,.rgHeaderDiv,.rgDataDiv,.rgMasterTable,[data-tdk-yrd-group]),
+    ${parts} .rgMasterTable td:not([data-tdk-yrd-cell]),
+    ${parts} input[data-tdk-material-v547]+label{
+      background:#fff!important;color:#17332e!important;border-color:#c4d7d3!important;box-shadow:none!important}
+    ${parts} input[data-tdk-material-v547]:not(:checked)+label::before{background:#a2b9b1!important}
+    ${parts} input[data-tdk-material-v547]:checked+label::before{background:#237855!important}
+    ${parts} .rgMasterTable :is(th,.rgHeader),
+    ${fault} :is(legend,h3,h4,[id*=baslik i],[data-ts-fault-title],.ts-fault-title),
+    ${fault} [data-ts-fault-list] tr>:is(th,.rgHeader),
+    ${aux} :is(#div_verilen_yardimci_malzeme,[data-tdk-yrd-heading]),
+    ${aux} button.ts-rare{
+      background:#e1f4ec!important;color:#0b6249!important;border-color:#9fcdb6!important;box-shadow:none!important}
+    ${fault} [data-ts-fault-list] tr>td:not(.rgHeader){
+      background:#fff!important;color:#17332e!important;border-color:#c4d7d3!important}
+    ${fault} :is(.rgMasterTable,[data-ts-fault-list]) tr>td:has(input[type=checkbox]:checked){
+      background:#ffeadc!important;color:#703c20!important}
+    ${aux} #div_alinan_yardimci_malzeme{
+      background:#fff1e7!important;color:#753b22!important;border-color:#e7ad8c!important}
+    ${aux} .rgMasterTable:not([data-tk-material]){table-layout:fixed!important;width:100%!important}
+    ${aux} .rgMasterTable :is(input[type=number],input[type=text],select){
+      min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+    ${aux} tr[data-tdk-yrd-row] button[data-tdk-qty-one]{border-color:#e7ad8c!important}
+    ${aux} tr[data-tdk-adapter] button[data-tdk-qty-one]{border-color:#84bbae!important}
+    ${aux} tr[data-tdk-yrd-row]>td[data-tdk-yrd-cell]{
+      background:transparent!important;color:#17332e!important}
+    ${aux} :is(button.tdk-status-trigger,select option,.rcbInputCell,.rcbArrowCell){
+      background:#f4f9f7!important;color:#17332e!important;-webkit-text-fill-color:currentColor!important;
+      border-color:#9fcdb6!important;box-shadow:none!important}
+    ${aux} tr[data-tk-required]>td[data-tdk-yrd-cell=condition] button.tdk-status-trigger,
+    ${aux} tr[data-tk-required]>td[data-tdk-yrd-cell=condition]::before{
+      color:#8c3b13!important;border-color:#cb733d!important}
     html:not([data-job-native]) body #pwDosyalar #ts-files-next{
       display:block!important;width:100%!important;min-height:48px!important;margin:10px 0!important;box-sizing:border-box!important;
       border:1px solid #186247!important;border-radius:12px!important;background:#176c50!important;color:#fff!important;-webkit-text-fill-color:#fff!important;
@@ -5698,6 +5734,10 @@ setInterval(jobMaterialDefaults,850);
     var observer=activeObserver(function(records){
       var panel=document.getElementById(paneId); if(!panel)return;
       if(records.some(function(r){
+        // Kendi düğmelerimizin etiketleri değişince bütün tabloyu tekrar kurma.
+        if(r.target.closest?.('.tdk-status-trigger,.ts-rare,[data-job-mirror]'))return false;
+        if(r.addedNodes.length && !r.removedNodes.length && Array.from(r.addedNodes).every(n=>
+          n.matches?.('.tdk-status-trigger,.ts-rare,[data-tdk-qty-one],[data-job-mirror]')))return false;
         return panel===r.target || panel.contains(r.target) || Array.from(r.addedNodes).some(function(n){
           return n===panel || (n.nodeType===1 && n.contains(panel));
         });
@@ -6560,9 +6600,11 @@ html body #tdk-sla#tdk-sla#tdk-sla .sla.fut .slar{background:#233b55!important;c
 html body #tdk-sla#tdk-sla#tdk-sla .sla .slar b{font:800 18px system-ui!important;white-space:nowrap!important;font-variant-numeric:tabular-nums!important;color:inherit!important}
 html body #tdk-sla#tdk-sla#tdk-sla .sla .slar small{font:700 11px system-ui!important;color:inherit!important}
 @media(max-width:430px){html body #tdk-sla#tdk-sla#tdk-sla .sla.sla{grid-template-columns:1fr!important}html body #tdk-sla#tdk-sla#tdk-sla .sla .slag .slr{grid-template-columns:1fr auto auto!important}html body #tdk-sla#tdk-sla#tdk-sla .sla .slar{flex-direction:row!important;justify-content:space-between!important;padding:5px 10px!important}}  }`;
+  let lastFaultPane=null;
   function faultLayout(){
     const pane=document.getElementById('pwEksikAriza');
-    if(!pane)return;
+    if(!pane||pane===lastFaultPane)return;
+    lastFaultPane=pane;
     for(const item of pane.querySelectorAll('div,span,label,b,strong,legend,h2,h3,h4,td')){
       if(item.children.length>3||item.querySelector('input,button,select,table'))continue;
       if(/^eksik(?:ve)?arizalimalzemeler$/.test(authFold(item.textContent).replace(/[^a-z]/g,''))&&!item.parentElement.closest('[data-ts-fault-title]')){
@@ -6608,6 +6650,7 @@ html body #tdk-sla#tdk-sla#tdk-sla .sla .slar small{font:700 11px system-ui!impo
     statusFrame=requestAnimationFrame(()=>{statusFrame=0;topNotice();faultLayout()});
   }
   const statusObserver=new MutationObserver(changes=>{
+    if(lastFaultPane&&changes.some(c=>lastFaultPane.contains(c.target)))lastFaultPane=null;
     if(changes.some(c=>!c.target.closest?.('#ts-detail-notice')&&
       ((c.target.nodeType===3?c.target.parentElement:c.target)?.closest?.('#pwEksikAriza,[role=alert],.alert-danger,[id*=lbl i]')||Array.from(c.addedNodes).some(n=>n.nodeType===1&&
       (n.matches('#pwEksikAriza,[role=alert],.alert-danger,[id*=lbl i],span[style*=color i],font[color]')||n.querySelector('#pwEksikAriza,[role=alert],.alert-danger'))))))refreshStatus();

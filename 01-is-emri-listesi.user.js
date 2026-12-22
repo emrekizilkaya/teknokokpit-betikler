@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612220523
+// @version      5.59.202612221009
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -968,7 +968,7 @@ function tkStart(doc,caption,percent){
       };
       tick();
     }
-    const captions=['Giriş yapılıyor','İşler listeleniyor','Ekran hazırlanıyor'];
+    const captions=['Giriş yapılıyor','İşler listeleniyor',/\/SapIsEmriDownloadAndList\.aspx$/i.test(doc.location.pathname)?'Tüm kayıtlar doğrulanıyor':'Ekran hazırlanıyor'];
     function showCaption(){
       if(layer.hidden||!layer.isConnected)return;
       const elapsed=Math.max(0,Date.now()-layer._captionStart);
@@ -2379,8 +2379,8 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
     const record=d=>{if(!d||!d.rows.length)return '';const op=d.ortak&&d.ortak.some(Boolean);return [d.head.join('\t')+(op?'\tOrtak POS':'')].concat(d.rows.map((r,i)=>r.join('\t')+(op?'\t'+(d.ortak[i]?'Evet':''):''))).join('\n');};
     const manager=()=>window.Sys?.WebForms?.PageRequestManager?.getInstance?.();
     const allLabel=v=>/^(tum kayitlar|tum isler)$/.test(nf(v));
-    const retryWait=[2500,4500,8000,12000];
-    let receivedAll=false, requestedPageSize=false;
+    const retryWait=[2500,3000,3500,4000];
+    let receivedAll=false, requestedPageSize=false, recovering=false;
     function progress(){
       if(done){done=false;level=-1;}
       releaseStage();entryStep('İşler listeleniyor',72);
@@ -2403,23 +2403,38 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
     function clearAttempts(){
       tries=0;try{sessionStorage.removeItem(planKey);}catch{}
     }
-    function failure(message){
+    function failure(message,canRetry=false){
       failed=true;waiting=null;stable=null;valid=false;lastError=message;
-      dismissEntry();
-      const retry=()=>{
-        clearAttempts();assignmentFloor=0;failed=false;started=Date.now();lastError='';receivedAll=false;progress();
+      const retry=(automatic=false)=>{
+        if(!session.active||signedOut())return;
+        if(automatic)tries=retryWait.length-1;
+        else {clearAttempts();assignmentFloor=0;}
+        failed=false;started=Date.now();lastError='';receivedAll=false;requestedPageSize=false;progress();
         const choice=selectAllPlanning(null,false,true);
-        if(choice)requestAll(choice,extract());else location.assign(location.href.split('#')[0]);
+        if(choice)requestAll(choice,extract(),automatic);else location.assign(location.href.split('#')[0]);
       };
-      stage(message,'Listeyi yeniden getir',retry);
-      // Yavaş bağlantıda ara sıra olur: dakikada bir kez kendiliğinden yeniden dener (sonsuz döngü yok).
-      try{const k='ts-list-autoretry',t=+(sessionStorage.getItem(k)||0);
-        if(Date.now()-t>60000&&!/hata|bulunamadi|bulunamadı|baslatilamadi|başlatılamadı/i.test(message)){sessionStorage.setItem(k,String(Date.now()));session.timeout(()=>{if(failed&&session.active&&!signedOut())retry();},1200);}
+      // Geçici doğrulama hatasında uyarıyı göstermeden önce tek bir ek sorgu.
+      try{
+        const k='ts-list-autoretry',t=Number(sessionStorage.getItem(k));
+        if(canRetry&&!session.userPlan&&Date.now()-t>60000){
+          sessionStorage.setItem(k,String(Date.now()));recovering=true;
+          session.timeout(()=>{
+            recovering=false;
+            if(!failed||signedOut())return;
+            if(stageBlocked()||hasEntryForm()||session.userPlan||manager()?.get_isInAsyncPostBack?.()||posDialogs().length){
+              failed=false;sync();return;
+            }
+            retry(true);
+          },180);
+          return;
+        }
       }catch{}
+      dismissEntry();
+      stage(message,'Listeyi yeniden getir',()=>retry());
     }
-    function requestAll(choice,d){
+    function requestAll(choice,d,recovery=false){
       if(!session.active||waiting||signedOut())return;
-      if(tries>=retryWait.length){failure('Tüm kayıtlar doğrulanamadı. Eksik liste gösterilmedi.');return;}
+      if(tries>=retryWait.length){failure('Tüm kayıtlar doğrulanamadı. Eksik liste gösterilmedi.',true);return;}
       const select=choice.el,original=select.selectedIndex,refresh=session.planningRefresh(select);
       const before=record(d),oldGrid=d?.table||d?.header;
       stable=null;valid=false;tries++;
@@ -2428,13 +2443,17 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
       progress();
       select.selectedIndex=choice.index;
       try{
-        // Önce SAP'nin seçime bağlı sorgusunu çalıştır. İkinci denemede yalnız Yenile'yi kullan.
-        if(refresh&&nativeUsable(refresh)&&(original===choice.index||tries>1||!select.onchange&&!select.getAttribute('onchange')))refresh.click();
+        // Yenile filtreyi geri alırsa SAP'nin devredilmiş change olayını da dene.
+        const directChange=!!(select.onchange||select.getAttribute('onchange'));
+        const useRefresh=original===choice.index || (recovery||tries%2===1 ? !directChange : directChange);
+        if(refresh&&nativeUsable(refresh)&&useRefresh)refresh.click();
         else select.dispatchEvent(new Event('change',{bubbles:true}));
+        if(!prm&&waiting)session.timeout(sync,60);
       }catch{failure('Sorgu başlatılamadı.');}
     }
     function sync(){
       if(!session.active||signedOut())return;
+      bindManager();
       if(hasEntryForm()){
         dismissEntry();releaseStage();
         if(!session.loginStarted){session.loginStarted=true;startEntryLogin(session.abort.signal);}
@@ -2442,7 +2461,7 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
       }
       if(handlePosNotice(session)){if(posDialogs().some(n=>!acknowledgedNotices.has(n)))dismissEntry();if(!valid&&assignmentHint)assignmentFloor=assignmentHint;return;}
       if(stageBlocked()){dismissEntry();releaseStage();return;}
-      if(failed){if(!document.getElementById('ts-entry'))failure(lastError);return;}
+      if(failed){if(!recovering&&!document.getElementById('ts-entry'))failure(lastError);return;}
       const now=Date.now();
       const busy=manager()?.get_isInAsyncPostBack?.()||[...document.querySelectorAll('.RadAjaxLoadingPanel,[aria-busy=true]')].some(e=>!e.closest('#tdk-box,#ts-entry')&&nativeUsable(e));
       if(busy){if(waiting)waiting.busy=true;stable=null;if(now-(waiting?.at||started)>20000&&!valid)failure('SAP yanıtı gecikti. Liste doğrulanamadı.');return;}
@@ -2456,7 +2475,7 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
           if(now-waiting.at<retryWait[Math.min(retryWait.length-1,Math.max(0,tries-1))])return;
           waiting=null;
           if(choice&&tries<retryWait.length)return requestAll(choice,d);
-          return failure('Tüm kayıtlar için yeni yanıt alınamadı.');
+          return failure('Tüm kayıtlar için yeni yanıt alınamadı.',true);
         }
         if(!data&&!empty&&now-waiting.at<8000)return;
         receivedAll=!!choice && allLabel(selected?.textContent) && (changed||waiting.answered||waiting.busy);
@@ -2503,7 +2522,7 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
       if(missingTotal||(total!=null&&total!==rowCount)||(!valid&&assignmentFloor>rowCount)){
         if(!stable||stable.data!==data||stable.total!==total)stable={data,total,at:now};
         if(now-stable.at>retryWait[Math.min(tries,retryWait.length-1)]){
-          if(choice&&tries<retryWait.length)requestAll(choice,d);else failure('SAP kayıt sayısıyla gelen satır sayısı uyuşmuyor.');
+          if(choice&&tries<retryWait.length)requestAll(choice,d);else failure('SAP kayıt sayısıyla gelen satır sayısı uyuşmuyor.',true);
         }
         return;
       }
@@ -2511,7 +2530,7 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
         stable={data,total,at:now};session.timeout(sync,140);return;
       }
       if(now-stable.at<100)return;
-      if(!valid){clearAttempts();assignmentFloor=0;try{sessionStorage.removeItem('ts-job-hint');}catch{}}
+      if(!valid){openingObserver.disconnect();clearAttempts();assignmentFloor=0;try{sessionStorage.removeItem('ts-job-hint');}catch{}}
       valid=true;session.firstPlanning=false;
       if(!data){
         dismissEntry();stage('Gösterilecek iş emri yok.','Yenile',()=>{valid=false;started=Date.now();if(choice)requestAll(choice,d);else sync();});return;
@@ -2529,16 +2548,32 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
       session.userPlan=false;failed=false;started=Date.now();clearAttempts();requestAll(choice,extract());
     };
     session.checkList=sync;
-    const prm=manager();
-    if(prm?.add_endRequest){
-      const end=(_,args)=>{
-        if(!session.active||signedOut())return;
-        if(waiting&&args?.get_error?.()){failure('SAP sorgusunda hata oluştu.');return;}
-        if(waiting)waiting.answered=true;
-        session.timeout(sync,0);
-      };
-      prm.add_endRequest(end);session.abort.signal.addEventListener('abort',()=>prm.remove_endRequest?.(end),{once:true});
+    // Bazı açılışlarda WebForms DOMContentLoaded sonrasında kuruluyor.
+    let prm=null,queued=false;
+    function checkSoon(){
+      if(queued)return;
+      queued=true;session.timeout(()=>{queued=false;sync();},0);
     }
+    function end(_,args){
+      if(!session.active||signedOut())return;
+      if(waiting&&args?.get_error?.()){failure('SAP sorgusunda hata oluştu.');return;}
+      if(waiting)waiting.answered=true;
+      checkSoon();
+    }
+    function bindManager(){
+      const current=manager();
+      if(!current?.add_endRequest||current===prm)return;
+      prm?.remove_endRequest?.(end);prm=current;prm.add_endRequest(end);
+    }
+    // WebForms olayı gelmezse yeni tabloyu 700 ms'lik taramayı beklemeden doğrula.
+    const openingObserver=new MutationObserver(records=>{
+      if(valid||failed||queued)return;
+      if(records.some(r=>r.target.closest?.('.RadGrid,table')||Array.from(r.addedNodes).some(n=>
+        n.nodeType===1&&(n.matches('table,.RadGrid,.rgNoRecords')||n.querySelector('table,.RadGrid,.rgNoRecords')))))checkSoon();
+    });
+    openingObserver.observe(document.body,{childList:true,subtree:true});
+    window.addEventListener('load',checkSoon,{once:true,signal:session.abort.signal});
+    session.abort.signal.addEventListener('abort',()=>{openingObserver.disconnect();prm?.remove_endRequest?.(end);},{once:true});
     document.addEventListener('change',e=>{if(e.isTrusted&&e.target===selectAllPlanning(null,false,true)?.el)session.userPlan=true;},{signal:session.abort.signal,capture:true});
     session.interval(sync,700);
     sync();
