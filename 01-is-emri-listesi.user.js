@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612222204
+// @version      5.59.202612222209
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -2379,6 +2379,7 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
     box.appendChild(sr);
     box.appendChild(f);
     if (session) session.mount(box, d); else document.body.appendChild(box);
+    session?.eirsBar?.();
   }
 
   // Otomatik açılış: liste hazırsa ve elle kapatılmadıysa paneli sessizce aç
@@ -2496,7 +2497,7 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
         if(!session.loginStarted){session.loginStarted=true;startEntryLogin(session.abort.signal);}
         return;
       }
-      if(handlePosNotice(session)){if(posDialogs().some(n=>!acknowledgedNotices.has(n)))dismissEntry();if(!valid&&assignmentHint)assignmentFloor=assignmentHint;return;}
+      if(handlePosNotice(session)){if(posDialogs().some(n=>!acknowledgedNotices.has(n)))dismissEntry();if(!valid&&assignmentHint)assignmentFloor=assignmentHint;if(valid||posDialogs().some(n=>!acknowledgedNotices.has(n)))return;}
       if(stageBlocked()){dismissEntry();releaseStage();return;}
       if(failed){if(!recovering&&!document.getElementById('ts-entry'))failure(lastError);return;}
       const now=Date.now();
@@ -2627,6 +2628,7 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
     session.interval(sync,700);
     // Açılışta (ör. uyarı kapanınca) 700 ms'lik taramayı bekleme.
     session.interval(()=>{if(!valid&&!failed)sync();},200);
+    scanWaybillNotice();
     sync();
 
 
@@ -3040,21 +3042,15 @@ function tsDay(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanb
     return false;
   }
   function clr() { try { sessionStorage.removeItem(KEY); } catch (e) {} }
-  function show() {
-    if (document.getElementById('tdk-eirs')) return;
-    try { sessionStorage.setItem(KEY, day); } catch (e) {}
-    var w = document.createElement('div');
-    w.id = 'tdk-eirs'; owned(w);
-    w.style.cssText = 'position:fixed;left:12px;right:12px;bottom:14px;z-index:2147483000;display:flex;gap:8px';
-    var b = document.createElement('a');
-    b.href = URL; b.target = '_blank'; b.rel = 'noopener';
-    b.innerHTML = '📄 E-İRSALİYE OLUŞTUR <span style="font-size:12px;font-weight:600;opacity:.85">(yeni sekme)</span>';
-    b.style.cssText = 'flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;font:800 17px system-ui,sans-serif;color:#fff;text-decoration:none;border-radius:16px;background:linear-gradient(135deg,#ff922b,#e8590c);border:2px solid #fff;box-shadow:0 0 0 2px #7a2e00,0 6px 16px rgba(0,0,0,.35)';
+  function wire(b,done){
     const pending='ts-ei-attempt:'+tsDay();
     let start=0;
-    try{start=Number(sessionStorage.getItem('ts-ei-notice'));if(localStorage.getItem(pending))start=0}catch{}
     function fresh(){return !!start&&Date.now()>=start&&Date.now()-start<120000&&pending==='ts-ei-attempt:'+tsDay()}
-    if(fresh()){b.textContent='E-İrsaliye · Listele ve Gönder';setTimeout(()=>{if(b.isConnected)b.textContent='E-İrsaliye sayfasını aç'},Math.max(1,start+120000-Date.now()))}
+    function load(){
+      try{start=Number(sessionStorage.getItem('ts-ei-notice'));if(localStorage.getItem(pending))start=0}catch{}
+      if(fresh()){b.textContent='E-İrsaliye · Listele ve Gönder';setTimeout(()=>{if(b.isConnected)b.textContent='E-İrsaliye sayfasını aç'},Math.max(1,start+120000-Date.now()))}
+    }
+    load();
     b.addEventListener('click',function(e){
       if(!e.isTrusted||!document.documentElement.hasAttribute('data-ts-notices'))return;
       try{
@@ -3065,8 +3061,50 @@ function tsDay(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanb
         }
         sessionStorage.removeItem('ts-ei-notice');
       }catch{}
-      start=0;clr();setTimeout(()=>w.remove(),250);
+      start=0;clr();setTimeout(done,250);
     });
+    return load;
+  }
+  // Liste ekranında alttaki büyük düğme yerine aramanın altında tek satır. Gönderme ancak metin açılıp düğmeye basılınca.
+  function bar(){
+    const search=document.getElementById('tdk-search');
+    if(!search||document.getElementById('ts-eirs')||!eirsMissing())return;
+    let hidden='';try{hidden=localStorage.getItem('ts-eirs-hide');}catch{}
+    if(hidden===tsDay())return;
+    const box=document.createElement('details');box.id='ts-eirs';box.className='tdk-keep';
+    box.innerHTML='<style>#ts-eirs{flex:none;background:#3a2e17;color:#ffe3a6;border-bottom:1px solid #7a5a24;font:600 13px/1.45 system-ui}'+
+      '#ts-eirs summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;box-sizing:border-box;padding:8px 12px;cursor:pointer;font-weight:750;list-style:none}#ts-eirs summary::-webkit-details-marker{display:none}'+
+      '#ts-eirs summary b{flex:none;opacity:.85}#ts-eirs p{margin:0;padding:0 12px 10px;font-weight:500}#ts-eirs .ts-er{display:flex;gap:8px;padding:0 12px 12px}'+
+      '#ts-eirs :is(a,button){display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:11px;font:750 14px system-ui;text-decoration:none;cursor:pointer}'+
+      '#ts-eirs a{flex:1;background:#ffc766;color:#2f2003}#ts-eirs button{padding:0 14px;background:transparent;border:1px solid #8a6a31;color:inherit}'+
+      'html[data-ts-theme=light] #ts-eirs{background:#fff4dc;color:#633f00;border-color:#ecd3a0}html[data-ts-theme=light] #ts-eirs button{border-color:#d9b872}</style>'+
+      '<summary><span>Bugünün e-irsaliyesi oluşturulmadı</span><b>Aç</b></summary>'+
+      '<p>Cihazlarınızı aldıktan sonra, yola çıkmadan önce E-İrsaliye Gönder ekranından irsaliyenizi oluşturunuz. Aksi takdirde cezai sorumluluğu tarafınıza aittir.</p>'+
+      '<div class="ts-er"><a>E-İrsaliye sayfasını aç</a><button type="button">Bugün gizle</button></div>';
+    const link=box.querySelector('a'),label=box.querySelector('b');
+    link.href=URL;link.target='_blank';link.rel='noopener';
+    const load=wire(link,()=>{eirsMissing('');box.remove();});
+    box.querySelector('summary').addEventListener('click',e=>{
+      // Uyarının okunduğu an, metnin açıldığı andır.
+      if(e.isTrusted&&!box.open){try{sessionStorage.setItem('ts-ei-notice',String(Date.now()));}catch{}load();}
+    });
+    box.addEventListener('toggle',()=>{label.textContent=box.open?'Kapat':'Aç';});
+    box.querySelector('button').onclick=()=>{try{localStorage.setItem('ts-eirs-hide',tsDay());}catch{}box.remove();};
+    search.after(box);
+  }
+  if(session){session.eirsBar=bar;bar();}
+  function show() {
+    if (session && eirsMissing()) { bar(); return; }
+    if (document.getElementById('tdk-eirs')) return;
+    try { sessionStorage.setItem(KEY, day); } catch (e) {}
+    var w = document.createElement('div');
+    w.id = 'tdk-eirs'; owned(w);
+    w.style.cssText = 'position:fixed;left:12px;right:12px;bottom:14px;z-index:2147483000;display:flex;gap:8px';
+    var b = document.createElement('a');
+    b.href = URL; b.target = '_blank'; b.rel = 'noopener';
+    b.innerHTML = '📄 E-İRSALİYE OLUŞTUR <span style="font-size:12px;font-weight:600;opacity:.85">(yeni sekme)</span>';
+    b.style.cssText = 'flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;font:800 17px system-ui,sans-serif;color:#fff;text-decoration:none;border-radius:16px;background:linear-gradient(135deg,#ff922b,#e8590c);border:2px solid #fff;box-shadow:0 0 0 2px #7a2e00,0 6px 16px rgba(0,0,0,.35)';
+    wire(b,()=>w.remove());
     var x = document.createElement('button');
     x.type = 'button'; x.textContent = '✕'; x.title = 'Gizle';
     x.style.cssText = 'width:54px;font:800 18px system-ui,sans-serif;color:#fff;background:#495057;border:2px solid #fff;border-radius:16px;box-shadow:0 0 0 2px #212529';
@@ -3457,10 +3495,29 @@ function startupNotice(text){
   if(/^uzerinize atanmis is emri bulunamamistir[.,;:!\s]*(?:lutfen veri al yapiniz[.! ]*)?$/.test(message))return {};
   const count=message.match(/^(\d+)\s*adet uzerinize atanmis is emri mevcuttur[.,;:\s]*(?:\d+\s*adet planlanmis cagri bulunmaktadir[. !]*)?$/);
   if(count)return {count:Number(count[1])};
-  if(/^\d{4}-\d{2}-\d{2} tarihine ait e\s*[-–]?\s*irsaliye olusturmadiniz[.! ]*$/.test(message))return {};
+  // Yalnız bilinen metnin tamamı ve bugünün tarihi. Site metni değiştirirse pencere yine kullanıcıya kalır.
+  const waybill=message.match(/^\[?(\d{4}-\d{2}-\d{2})\]? tarihine ait e\s*[-–]?\s*irsaliye olusturmadiniz[.! ]*(?:cihazlarinizi aldiktan sonra, yola cikmadan once e\s*[-–]?\s*irsaliye gonder ekranindan irsaliyenizi olusturunuz[.! ]*aksi tak[td]irde cezai sorumlulugu tarafiniza aittir[.! ]*)?$/);
+  if(waybill&&waybill[1]===tsToday())return {eirs:waybill[1]};
   return null;
 }
+function tsToday(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
+function eirsMissing(day){
+  // Bugünün e-irsaliyesi eksik mi? day verilirse yazar, '' siler.
+  try{
+    if(day)localStorage.setItem('ts-eirs-missing',day);else if(day==='')localStorage.removeItem('ts-eirs-missing');
+    return localStorage.getItem('ts-eirs-missing')===tsToday();
+  }catch{return false;}
+}
+function scanWaybillNotice(){
+  // Uyarı yalnız sayfa ilk açılırken gelir. Pencere çizilmeden listeye geçilse de hatırlatma kaybolmasın.
+  if(!listPage||!modeOn())return;
+  const plan=document.getElementById('ddlPlanlama'),first=plan&&Array.from(plan.options).find(o=>o.defaultSelected);
+  const call=Array.from(document.scripts,n=>n.src?null:n.textContent.match(/sweetalert_warning\(\s*'([^']*irsaliye[^']*)'/i)).find(Boolean);
+  if(call){const info=startupNotice(call[1]);if(info?.eirs)eirsMissing(info.eirs);}
+  else if(first&&/^planlanmis$/.test(authFold(first.textContent)))eirsMissing('');
+}
 function rememberStartupNotice(info){
+  if(info.eirs)eirsMissing(info.eirs);
   if(info.count===undefined)return;
   assignmentHint=info.count;
   try{sessionStorage.setItem('ts-job-hint',JSON.stringify({at:Date.now(),count:assignmentHint}));}catch{}
