@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612220744
+// @version      5.59.202612221647
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -35,6 +35,7 @@
   const text=e=>(e?.textContent||'').trim();
   const pause=ms=>new Promise(r=>setTimeout(r,ms));
   const ttl=5*60*1000;
+  const cardPath=/^\/maps\/(?:org|(?:\d+\/[^/]+\/)?(?:house|geo|street))\//;
   const addresses=['/maps/org/denizbank/1311872975','/maps/org/garanti_bbva/5744525634'];
   const style='font:600 14px system-ui;color:#adf6df;background:#1d3333;border:1px solid #507f74;border-radius:11px;padding:10px;box-sizing:border-box;';
   const contact=s=>/(?:\d[ .()-]*){10}|@|\b(?:gsm|tel|telefon|yetkili|cep)\d*\b/i.test(s);
@@ -496,7 +497,7 @@
       const tx=job.tx&&GM_getValue(job.tx,{});
       // Kayıt aşamasına gelmiş bir işte başka aday arama. Yalnız aynı yer ve listeyi kontrol et.
       if(tx?.path){
-        if(tx.list!==job.list||!/^\/maps\/(org|\d+\/[^/]+\/(house|geo|street))\//.test(tx.path))return 'Kayıt hedefi değişti · elle kontrol et';
+        if(tx.list!==job.list||!cardPath.test(tx.path))return 'Kayıt hedefi değişti · elle kontrol et';
         return (await send({...job,org:tx.path,mode:'resume',title:tx.title,streetOnly:tx.streetOnly,
           name:job.name+(tx.streetOnly?' · adres şüpheli':'')})).message;
       }
@@ -692,7 +693,7 @@
   const initialPath=location.pathname;
   function cardPoint(){
     const path=location.pathname;
-    if(!/^\/maps\/(?:org|\d+\/[^/]+\/(?:house|geo|street))\//.test(path))return;
+    if(!cardPath.test(path))return;
     const canonical=document.querySelector('link[rel="canonical"]')?.href||document.querySelector('meta[property="og:url"]')?.content;
     if(canonical ? new URL(canonical,location.href).pathname.replace(/\/$/,'')!==path.replace(/\/$/,'') : path!==initialPath)return;
     const image=document.querySelector('meta[property="og:image"]')?.content;
@@ -810,17 +811,16 @@
       trusted=true;
     }else if(job.mode){
       // Akıllı mod: arama sonucunu (tek kart ya da liste) puanla, yalnız açık ara önde olanı aç.
-      const orgCard=()=>location.pathname.includes('/maps/org/')&&heading();
+      const cardOpen=()=>cardPath.test(location.pathname)&&heading();
+      const empty=()=>/\b(?:sonuc bulunamadi|(?:hic)?bir sey bulunamadi|sonuc yok)\b/.test(norm(document.body.innerText));
       const snippets=()=>all('.search-snippet-view__body');
-      const settled=await wait(()=>(job.mode==='org'?orgCard():heading())||snippets().length,12000);
+      const settled=await wait(()=>cardOpen()||snippets().length||empty(),12000);
       if(!settled){
-        if(/sonuc bulunamadi|hicbir sey bulunamadi|sonuc yok/.test(norm(document.body.innerText)))
-          return finish(job.mode==='org'?'İşyeri bulunamadı':'Adres bulunamadı');
         return finish('Yandex bağlantısı bekleniyor');
       }
       await pause(800);
       const target=job.mode==='org'?job.addr:job.q;
-      const cands=[],cardOpen=()=>/\/maps\/(?:org|\d+\/[^/]+\/(?:house|geo|street))\//.test(location.pathname)&&heading();
+      const cands=[];
       if(!cardOpen()&&snippets().length)for(const b of snippets()){
         const t=text(b.querySelector('[class*="__title"]')),ad=text(b.querySelector('[class*="__address"],[class*="__subtitle"]'));
         if(t)cands.push({el:b,title:t,addr:ad,biz:!!(b.closest('._type_business')||b.querySelector('a[href*="/maps/org/"]'))});
@@ -828,8 +828,7 @@
         const t=text(heading()),ad=text(document.querySelector('.business-contacts-view__address-link,[class*="toponym-card-title-view__description"],[class*="card-title-view__description"]'));
         cands.push({el:null,title:t,addr:ad,biz:location.pathname.includes('/maps/org/')});
       }
-      if(!cands.length&&!/sonuc bulunamadi|hicbir sey bulunamadi|sonuc yok/.test(norm(document.body.innerText)))
-        return finish('Yandex bağlantısı bekleniyor');
+      if(!cands.length)return finish(!empty()?'Yandex bağlantısı bekleniyor':job.mode==='org'?'İşyeri bulunamadı':'Adres bulunamadı');
       if(job.mode==='street'){
         const want=parts(job.q).street,c=cands[0];
         if(!c||!want||!key(c.title+' '+c.addr).includes(want)||!inArn(c.title+' '+c.addr))return finish('Sokak bulunamadı');
@@ -867,7 +866,7 @@
           const path=location.pathname;
           if(best.streetOnly && !/\/(?:street|geo)\//.test(path))return finish('Koordinat yok');
           if(!best.streetOnly && /\/street\//.test(path))return finish('Koordinat yok');
-          if(!/^\/maps\/(?:org|\d+\/[^/]+\/(?:house|geo|street))\//.test(path))return finish('Koordinat yok');
+          if(!cardPath.test(path))return finish('Koordinat yok');
           const point=cardPoint();
           return finish(point?'Konum bulundu':'Koordinat yok',{point,path,title:best.title,streetOnly:best.streetOnly});
         }
@@ -898,18 +897,24 @@
       if(!await wait(()=>yes,120000))return finish('Adres onaylanmadı');
       ok.remove();
     }
-    const same=()=>text(heading())===title;
+    const targetPath=location.pathname,same=()=>location.pathname===targetPath&&text(heading())===title;
     if(!same())return finish('Adres değişti · Durduruldu');
     msg.textContent=job.list+' listesi kontrol ediliyor';
-    const bookmark=()=>find('Kaydedilenler')||all('[class*="bookmark-control"],[class*="bookmark-button"]').find(e=>e.matches('button,[role=button]'));
+    const bookmark=()=>all('button,[role=button]').find(e=>key(label(e))===key('Kaydedilenler'))||find('Kaydedilenler')||all('[class*="bookmark-control"],[class*="bookmark-button"]').find(e=>e.matches('button,[role=button]'));
+    // İlk kart Firefox'ta düğmeye tıklanabilmesinden önce görünebilir.
+    await wait(()=>document.readyState==='complete'&&find('Kullanıcı profili'),4000);
+    await pause(900);
     const b=await wait(bookmark);
     if(!b||!same())return finish('Kaydet düğmesi bulunamadı');
     check();
     // İlk kaydetme tıklamasından ÖNCE hedefi sakla. Sonuç kaybolursa aynı kart yeniden açılır.
     transaction({path:location.pathname,title,list:job.list,streetOnly:job.mode==='street'||!!job.streetOnly});
-    const fresh=b.getAttribute('aria-pressed')==='false'||b.getAttribute('aria-checked')==='false';
+    const pressed=el=>el?.getAttribute('aria-pressed')??el?.getAttribute('aria-checked');
+    const fresh=pressed(b)==='false';
     await click(b);
-    if(!await wait(()=>checkbox(job.list),2500)&&fresh&&same()&&bookmark()?.getAttribute('aria-pressed')==='true')await click(bookmark());
+    if(fresh&&!await wait(()=>checkbox(job.list)||pressed(bookmark())==='true',3500)
+        &&same()&&pressed(bookmark())==='false'&&!checkbox('Favoriler'))await click(bookmark());
+    if(fresh&&!await wait(()=>checkbox(job.list),2500)&&same()&&pressed(bookmark())==='true'&&!checkbox('Favoriler'))await click(bookmark());
     const target=await wait(()=>checkbox(job.list),6000);
     if(!target && (find('Giriş yap')||find('Oturum aç')))return finish('Yandex girişi gerekli');
     if(!target||!same()||checked(target)===null)return finish('Yandex listesi doğrulanamadı');
