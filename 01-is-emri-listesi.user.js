@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612212109
+// @version      5.59.202612220459
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -3881,7 +3881,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   }
   function applyPoint(o,p) {
     if (o.bank || !valid(p) || p.a<=41.02 || p.a>=41.44 || p.o<=28.44 || p.o>=28.99) return false;
-    o.fixed={lat:p.a,lon:p.o,lv:1,label:'Yandex · doğrulanan adres',route:true};
+    o.fixed={lat:p.a,lon:p.o,lv:1,label:p.street?'Yandex · Sokak tahmini':'Yandex · doğrulanan adres',route:!p.street};
     return true;
   }
   function prepareLocation(o,hint) {
@@ -3891,7 +3891,8 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       !/bankadan\s+randevulu|(?:sube\w*|bankadan)\s+(?:degil|alinmayacak)|isyerinden\s+alinacak/.test(note) &&
       (/bankadangerialim|subeden|bankasubesi/.test(type) || branch && (/gerialim/.test(type)||/sube\s*(?:no)?\s*[:.]?\s*\d+|sube.*(?:teslim|alin|cihaz)|(?:teslim|cihaz).*sube/.test(note)));
     const local=o.bank && arnavutBranch(o.mus,o.ilce,o.ac,o.tip,true);
-    if(local){
+    const suffix=note.match(/(?:fatih|eski edirne)[^;\d]{0,36}(?:39|1414)\s*\/?\s*([a-z])\b/)?.[1];
+    if(local && (!suffix||suffix==='a')){
       o.bank=true; o.branch=local[0]+' · '+local[1]; o.adr=local[2]; o.ilce=local[3]; o.org=local[6];
       o.fixed={lat:local[4],lon:local[5],lv:1,label:'Şube konumu',route:true};
       return;
@@ -3960,7 +3961,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       .replace(/\s+/g,' ').trim();
     // Tek başına kopmuş son harf ve ayraçlar (örn. DENEM E CD 44 0).
     a=a.replace(/([\p{L}]{3,})\s+([\p{L}])(?=\s+(?:Caddesi|Sokak|Sok|Sk|Bulvarı|Blv)\b)/giu,'$1$2');
-    const text=tsPosYandexStreet(a,'') || tsPosYandexStreet(o.cleanQ,'');
+    const text=tsPosYandexStreet(o.cleanQ,'') || tsPosYandexStreet(a,'');
     const m=/^(.+) (Sokak|Cadde|Bulvar)(?: (.+))?$/.exec(text);
     if (!m || /@|(?:\d[\s().-]*){7}/.test(text) || (o.isy && fold(text).includes(fold(o.isy)))) return;
     const road=m[1]+' '+({Sokak:'Sokak',Cadde:'Caddesi',Bulvar:'Bulvarı'})[m[2]];
@@ -3969,7 +3970,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     if (!o.ilce && district) o.ilce=district;
     if (/[^\p{L} .-]/u.test(district)) return;
     const region=[district,fold(district)==='arnavutkoy'?'İstanbul':'','Türkiye'].filter(Boolean).join(', ');
-    if (!o.fixed) {
+    if (!o.fixed?.route) {
       o.arnavut=fold(district)==='arnavutkoy';
       o.mapSearch=o.arnavut?o.street:o.street+', '+region;
     }
