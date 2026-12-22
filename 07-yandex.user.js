@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612222220
+// @version      5.59.202612222248
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -248,22 +248,38 @@
     }
     return null;
   }
+  // Cihaz şubeden alınacaksa 01 hangi şube olduğunu söyler (iş haritasıyla aynı kural).
+  // null: işyerine gidilecek; undefined: 01 yanıt vermedi; org boş: şube açıklamadan anlaşılmadı.
+  function branchOf(o){
+    if(!/banka|sube/.test(key(o.tip))&&!/\b(?:sube\w*|bankadan|bankasindan)\b/.test(norm(o.ac)))return null;
+    let r;const read=e=>{try{r=JSON.parse(e.detail)}catch{}};
+    document.addEventListener('ts-branch',read);
+    try{document.dispatchEvent(new CustomEvent('ts-branch-query',{detail:JSON.stringify({mus:o.mus,isy:o.isy,ilce:o.ilce,adr:o.adr,ac:o.ac,tip:o.tip,pr:o.pr})}))}
+    finally{document.removeEventListener('ts-branch',read)}
+    return r;
+  }
   function candidate(o){
     if(!o||o.st!=='open'||!o.isy||(!o.adr&&!o.ac))return;
+    // Bankadan alınacak cihazda işyerinin değil şubenin yeri kaydedilir; not yine işyeri adıdır.
     // Açıklamada kayıtlı adresten farklı "güncel adres" varsa o kullanılır (kartın üstündeki "Farklı adres").
-    const L=learned(o);
-    const type=key(o.tip),q=String(L?L.q:noteAdr(o.adr,o.ac)||o.adr||'').trim(),name=String(o.isy).trim();
-    const a=norm(q),district=norm(o.ilce),note=norm(o.ac);
+    const br=branchOf(o);
+    if(br===undefined||br&&!br.org)return;
+    const L=br?null:learned(o);
+    const type=key(o.tip),q=String(br?br.adr:L?L.q:noteAdr(o.adr,o.ac)||o.adr||'').trim(),name=String(o.isy).trim();
+    const a=norm(q),district=norm(br?br.ilce:o.ilce),note=norm(o.ac);
     // Yandex'e yalnız adres ve işyeri adı gider; iletişim bilgisi içerenler gönderilmez.
-    if(!name||!q||q.length<8||name.length>120||q.length>250||contact(q+' '+name))return;
+    if(!name||!br&&(!q||q.length<8)||name.length>120||q.length>250||contact(q+' '+name))return;
     // Öğrenilen adres kullanıcı teyitli: ilçe kontrolü atlanır.
     if(!L&&((district&&!district.includes('arnavutkoy'))||(!district&&!a.includes('arnavutkoy'))))return;
-    if(/banka|sube/.test(type)||/\b(?:sube\w*|bankadan|iptal)\b/.test(note))return;
     // Açıklamada "sahada ok" yazan iş eklenmez; skipWhy ile Bark'ta bildirilir.
     if(/\bsahada\s*ok\b/.test(note))return;
     const list=type.includes('kurulum')&&/^(fns|zrt)\b/.test(norm(o.mus))?lists[3]:
       // Projeli işler yalnız sarı Favoriler'e; Değişim ARIZA'ya.
       o.pr?lists[5]:type.includes('ariza')||type.includes('degisim')?lists[1]:type.includes('gerialim')?lists[2]:type.includes('kurulum')?lists[0]:'';
+    if(list&&br){
+      const org=new URL(br.org).pathname.replace(/\/$/,'');
+      return {q:q||br.branch,name,list,automatic:true,smart:true,org,bank:br.branch.split(' · ')[0],branch:br.branch};
+    }
     const hint=L||noteAdr(o.adr,o.ac)?null:tsNoteHint(o.adr,o.ilce,o.ac);
     if(list)return {q:cleanQ(q)||(q+(a.includes('arnavutkoy')?'':' Arnavutköy İstanbul')),name,list,automatic:true,smart:true,hint};
   }
@@ -271,11 +287,12 @@
   function skipWhy(o){
     if(!o)return 'iş listede bulunamadı';
     if(o.st!=='open')return '';
-    const type=key(o.tip),q=String(noteAdr(o.adr,o.ac)||o.adr||'').trim(),district=norm(o.ilce);
+    const br=branchOf(o);
+    if(br&&!br.org&&(!br.ilce||norm(br.ilce).includes('arnavutkoy')))return 'hangi banka şubesi olduğu anlaşılmadı';
+    const ilce=br?br.ilce:o.ilce,q=String(br?br.adr||br.branch:noteAdr(o.adr,o.ac)||o.adr||'').trim(),district=norm(ilce);
     if(!o.isy||!q||q.length<8)return 'adres eksik';
     if(contact(q+' '+o.isy))return 'adreste telefon/iletişim var';
-    if((district&&!district.includes('arnavutkoy'))||(!district&&!norm(q).includes('arnavutkoy')))return 'Arnavutköy dışı'+(o.ilce?' ('+o.ilce+')':'');
-    if(/banka|sube/.test(type)||/\b(?:sube\w*|bankadan|iptal)\b/.test(norm(o.ac)))return 'banka şubesi/iptal';
+    if((district&&!district.includes('arnavutkoy'))||(!district&&!norm(q).includes('arnavutkoy')))return 'Arnavutköy dışı'+(ilce?' ('+ilce+')':'');
     if(/\bsahada\s*ok\b/.test(norm(o.ac)))return 'açıklamada sahada OK';
     return (o.tip||'bu iş türü')+' için liste yok';
   }
@@ -322,7 +339,7 @@
         b.onclick=e=>{
           if(!e.isTrusted)return;
           const on=!enabled();
-          if(on&&!confirm('Yeni işlerin adres ve işyeri adını Yandex listelerine otomatik gönder? Şube, iletişim bilgisi veya belirsiz adres içeren işler elle kontrol edilir.'))return;
+          if(on&&!confirm('Yeni işlerin adres ve işyeri adını Yandex listelerine otomatik gönder? Bankadan alınacaklar şubenin yeriyle eklenir. İletişim bilgisi veya belirsiz adres içeren işler elle kontrol edilir.'))return;
           if(on)localStorage.setItem(startKey,String(Date.now()));
           GM_setValue(autoKey,on);if(on)wake();
           status='';show();
@@ -363,6 +380,16 @@
         if(t>=from&&t>q.through)add(no);
       }
       for(const no of events)add(no);
+      // "İptal/şube" kelimesi yüzünden elenmiş, hâlâ açık işleri bir kez geri al.
+      if(!q.branches){
+        const all=readOrders();let wait=!Object.keys(all).length;
+        for(const o of Object.values(all)){
+          const no=String(o?.no||'').trim();
+          if(o?.st!=='open'||!(feed[no]>=from)||!(/banka|sube/.test(key(o.tip))||/\b(?:sube\w*|bankadan|iptal)\b/.test(norm(o.ac))))continue;
+          if(branchOf(o)===undefined)wait=true;else if(candidate(o))add(no);
+        }
+        if(!wait){q.branches=1;save(q)}
+      }
       const last=Object.values(feed).reduce((max,t)=>Math.max(max,t),q.through);
       if(events.size||last!==q.through){
         q.through=last;save(q);events.clear();
@@ -441,6 +468,7 @@
         }
         if(item.due>Date.now())continue;
         const job=candidate(ord);
+        if(!job&&branchOf(ord)===undefined){defer(q,item,'Şube bilgisi bekleniyor · 01 betiğini güncelle');continue}
         if(!job||job.hint){
           const why=job?.hint?'açıklamada farklı adres: '+job.hint.txt:skipWhy(ord);
           complete(q,item,'review','⚠️ '+String(ord.isy||'İş')+' · '+why);continue;
@@ -456,7 +484,7 @@
         status=result;
         const after=GM_getValue(item.tx,{});
         if(!after.review&&(after.confirmed||result.startsWith('✓'))){
-          complete(q,item,'ok','✅ '+job.name+' → '+job.list+(/not eklenmedi|not doğrulanamadı|notu elle/.test(result)?' (not yok)':''));
+          complete(q,item,'ok','✅ '+job.name+' → '+job.list+(job.branch?' · '+job.branch:'')+(/not eklenmedi|not doğrulanamadı|notu elle/.test(result)?' (not yok)':''));
         }else if(after.review||/şüpheli|Adres bulunamadı|Sokak bulunamadı|Kayıtlı not korundu|Durduruldu ·|hedefi değişti/i.test(result)){
           complete(q,item,'review','⚠️ '+job.name+' · '+(after.review||result));
         }else{
@@ -514,6 +542,8 @@
         return (await send({...job,org:tx.path,mode:'resume',title:tx.title,streetOnly:tx.streetOnly,
           name:job.name+(tx.streetOnly?' · adres şüpheli':'')})).message;
       }
+      // Şubenin Yandex kartı belli; arama yapmadan onu aç.
+      if(job.org)return (await send(job)).message;
       const r1=await send({...job,mode:'org',addr:job.q,q:job.name+' Arnavutköy'});
       if(r1.message.startsWith('✓'))return r1.message+' · işyeri';
       if(!/^(Adres şüpheli|Adres bulunamadı|İşyeri eşleşmedi|İşyeri bulunamadı)$/.test(r1.message))return r1.message;
@@ -547,14 +577,14 @@
       let orders;try{orders=JSON.parse(localStorage.getItem('isemri_v1')||'{}')}catch{return}
       const open=Object.values(orders).filter(o=>o&&o.no&&o.st==='open');
       if(!open.length)return;
-      const now=Date.now(),watch=GM_getValue(watchKey,{}),names=new Set(open.map(o=>key(o.isy)));
-      for(const o of open){const c=candidate(o),no=String(o.no).trim();if(c&&!queued.has(no))watch[no]={name:c.name,list:c.list,last:now,tries:watch[no]?.tries||0};else if(watch[no])watch[no].last=now;}
+      const now=Date.now(),watch=GM_getValue(watchKey,{}),names=new Set(open.map(o=>key(o.isy))),busy=new Set();
+      for(const o of open){const c=candidate(o),no=String(o.no).trim();if(c?.org)busy.add(c.org);if(c&&!queued.has(no))watch[no]={name:c.name,list:c.list,org:c.org,last:now,tries:watch[no]?.tries||0};else if(watch[no])watch[no].last=now;}
       const gone=[];
       for(const no in watch){
         const w=watch[no];
         if(w.last===now||queued.has(no))continue;
         if(now-w.last>7*86400000||w.tries>=2){delete watch[no];continue}
-        if(now-w.last>=30*60000&&!names.has(key(w.name)))gone.push([no,w]);
+        if(now-w.last>=30*60000&&!names.has(key(w.name))&&!busy.has(w.org))gone.push([no,w]);
       }
       GM_setValue(watchKey,watch);
       if(!gone.length)return;
@@ -627,7 +657,7 @@
     const name=String(o.isy||'').trim();
     const dist=known||!o.ilce?'arnavutkoy':norm(o.ilce);
     const eligible=!!q && !contact(q) && (known||dist==='arnavutkoy'&&!!o.ilce||OTHER_D.includes(dist)||!o.ilce&&norm(raw).includes('arnavutkoy')) &&
-      !/banka|sube/.test(key(o.tip)) && !/\b(?:sube\w*|bankadan|iptal)\b/.test(norm(o.ac)) &&
+      branchOf(o)===null &&
       (known||updated||!tsNoteHint(o.adr,o.ilce,o.ac));
     const mh=parts(raw).mh;
     // Başka ilçede ilçe adı öne yazılır; kapı numarasından sonra bir şey gelmez.
@@ -798,7 +828,7 @@
   const street=s=>norm(s).replace(/\b(sokagi|sokak|sk)\b/g,'sok').replace(/\b(caddesi|cadde|cd)\b/g,'cad').replace(/\b(mahallesi|mh)\b/g,'mah');
   function matches(title,full){
     if(job.org)return location.pathname.split('/').includes(job.org.split('/').pop())&&
-      key(title).includes(job.org.includes('denizbank')?'denizbank':'garanti');
+      key(title).includes(job.bank?key(job.bank):job.org.includes('denizbank')?'denizbank':'garanti');
     const t=street(title),q=street(job.q);
     const m=t.match(/^(.+? (?:sok|cad|bulvari|blv)) (?:no )?(\d+ ?[a-z]?)$/);
     if(!m||!inArn(full))return false;
