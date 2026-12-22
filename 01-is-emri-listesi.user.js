@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612220459
+// @version      5.59.202612220523
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1062,6 +1062,13 @@ if(!tsTransferOff()&&preferredModeOn()&&/^\/TEKNODESK\/SAPCONTENT\/Forms\/(?:Sto
 })();
 // Otomatik giriş anahtarı (localStorage 'ts-auto-login'): giriş/çıkış ve yenilemede değişmez; varsayılan açık.
 function tsAutoLoginOn(){try{return localStorage.getItem('ts-auto-login')!=='0';}catch{return true;}}
+// Masaüstü Mac Firefox'ta giriş ve POS menüsü aynı görünürlük kuralını kullanır.
+function waitForEntryTab(){
+  if(!document.hidden)return false;
+  const ua=navigator.userAgent;
+  return !/Macintosh/.test(ua)||!/Firefox\//.test(ua)||/Mobile|iPad|iPhone|Android/.test(ua)||
+    navigator.maxTouchPoints>1||!preferredModeOn()||!tsAutoLoginOn()||signedOut();
+}
 function signedOut(){
   try{if(localStorage.getItem('ts-signed-out'))return true;}catch{}
   try{return Date.now()-Number(sessionStorage.getItem('tdkLogout'))<120000;}catch{return false;}
@@ -1405,7 +1412,7 @@ function startEntryLogin(signal) {
   }
   function trySavedLogin() {
     if (signal.aborted || (!loginPage && !modeOn()) || (signedOut() && !(loginPage && tsAutoLoginOn()))) { stopLoginPoll(); return; }
-    if (document.visibilityState === 'hidden' || manuallyEditing || !tsAutoLoginOn()) return;
+    if (waitForEntryTab() || manuallyEditing || !tsAutoLoginOn()) return;
     var u=loginField('txtUsername'), p=loginField('txtPassword'), b=loginButton(), form=b&&b.form;
     if (!u || !p || p.type!=='password' || !form || u.form!==form || p.form!==form ||
         u.disabled || p.disabled || !nativeUsable(b) ||
@@ -1444,6 +1451,8 @@ function startEntryLogin(signal) {
   document.addEventListener('visibilitychange',function(){
     if(loginPoll!==null)trySavedLogin();
   },{signal:signal});
+  // 08 aynı formu ikinci kez göndermesin. Elle giriş ve hata durumunda da sahiplik 01'de kalır.
+  if(loginPage||hasEntryForm())document.documentElement.setAttribute('data-ts-entry-login','');
   loginPoll=window.setInterval(trySavedLogin,350);
   trySavedLogin();
 }
@@ -3519,7 +3528,7 @@ function maybeOpenAuthenticatedHome(signal) {
   }
   function check(){
     if(signedOut()||didOpen||signal.aborted||Date.now()-started>40000){if(timer!==null)window.clearInterval(timer);return;}
-    if(document.visibilityState==='hidden'){started=Date.now();return;}
+    if(waitForEntryTab()){started=Date.now();return;}
     if(entryBlocked(document)){
       if(preferredModeOn()){
         const alerts=posDialogs();
