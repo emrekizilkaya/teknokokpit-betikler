@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612220459
+// @version      5.59.202612220538
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -175,7 +175,7 @@
     };
   }
   function sendJob(data,done,active=()=>true){
-    const {q,org}=data;
+    const {q,org}=data,started=Date.now();
     const id='tsY'+crypto.randomUUID(),until=Date.now()+(data.lookup?35000:ttl);
     // Arama Arnavutköy haritasında açılır; ilçe yazmadan doğru binayı bulur.
     const url='https://yandex.com.tr'+(org||'/maps/107759/arnavutkoy/?ll=28.718771%2C41.226423&z=11&text='+encodeURIComponent(q));
@@ -205,6 +205,8 @@
       const answer=GM_getValue(id);
       if(data.lookup && (!active() || tab?.closed))clear('Arama durdu');
       else if(answer?.result)clear(answer.result,answer.extra);
+      // Yandex betiği işi alınca geçici kayıttaki sorguyu kaldırır.
+      else if(data.tx && answer?.q && Date.now()-started>=45000)clear('Yandex sekmesi yanıt vermedi');
       else if(!answer||Date.now()>until)clear('Süre doldu · Yandex’i kontrol et');
       else if(data.tx&&(navigator.onLine===false||!GM_getValue(autoKey,false)||sessionStorage.getItem('tdk_tab_mode_557')==='off'))clear('Bağlantı bekleniyor');
       else if(data.tx&&tab?.closed)clear('Yandex açılamadı · Tekrar dene');
@@ -337,6 +339,7 @@
       localStorage.setItem(queueKey,JSON.stringify(q));
       waiting=q.items.length;
     };
+    const pendingStatus=q=>q.items.length?(online()?(q.block||q.items.find(i=>i.reason)?.reason||'Tekrar denenecek'):'İnternet bekleniyor'):'';
     const events=new Set(); // 01'in önceki sürümünden gelen olaylar
     if(enabled()&&!localStorage.getItem(startKey))localStorage.setItem(startKey,String(Date.now()-60000));
     function collect(q){
@@ -375,12 +378,28 @@
       if(totals.length)bark('🗺️ TEKNOSER · Yandex',totals.concat(q.lines).join('\n'),'https://yandex.com.tr/maps/?bookmarks=true');
       q.ok=q.review=0;q.lines=[];q.changed=false;save(q);
     }
+    function defer(q,item,result){
+      if(!item.tries)q.changed=true;
+      // Tek bir sorunlu iş diğerlerini süresiz bekletmesin.
+      q.items.splice(q.items.indexOf(item),1);q.items.push(item);
+      item.tries++;
+      item.reason=result.slice(0,100);
+      item.due=Date.now()+Math.min(300000,15000*2**Math.min(item.tries-1,5));
+      // Yalnız ortak erişim sorunları tüm kuyruğu bekletir.
+      if(!online()||/Yandex girişi gerekli|Yandex arama sınırı|Yandex doğrulama istiyor/i.test(result)){
+        q.block=online()?item.reason:'İnternet bekleniyor';
+        q.resume=Date.now()+(/arama sınırı|doğrulama/i.test(result)?300000:60000);
+      }
+      save(q);
+    }
     async function drain(){
       const q=loadQueue();
       collect(q);
       if(!q.items.length){notify(q);return}
       if(!online()||!frame()){status=online()?'Liste bekleniyor':'İnternet bekleniyor';show();return}
-      for(const item of [...q.items]){
+      // Yeni işleri önce al. Beklemeye alınan iş, bu turda ikinci kez çalışmaz.
+      const batch=[...q.items].sort((a,b)=>Number(!!a.tries)-Number(!!b.tries));
+      for(const item of batch){
         if(!enabled()||!online()||!frame())break;
         const ord=findOrder(item.no),tx=GM_getValue(item.tx,{});
         if(tx.confirmed || Date.now()-GM_getValue(seenKey,{})[item.no]<30*86400000){
@@ -396,8 +415,19 @@
         if(ord.st==='done'){complete(q,item,'closed');continue}
         if(ord.st!=='open')continue;
         if(item.missing){delete item.missing;save(q)}
-        if(tx.active&&tx.until>Date.now()&&!GM_getValue(tx.active)?.result)break;
-        if(tx.active)GM_deleteValue(tx.active);
+        // Yenilemeden sonra aynı hedefi ikinci kez açma. Başlamamış sekmenin
+        // süresini, kaydı devam eden bir sekmenin süresinden ayrı tut.
+        if(tx.active){
+          const answer=GM_getValue(tx.active);
+          const silent=answer?.q && Date.now()>=tx.until-ttl+45000;
+          if(!answer?.result && tx.until>Date.now() && !silent)continue;
+          GM_deleteValue(tx.active);
+          GM_setValue(item.tx,{...tx,active:null,until:0});
+          if(!answer?.result){
+            defer(q,item,silent?'Yandex sekmesi yanıt vermedi':'Yandex işlemi zaman aşımına uğradı');
+            continue;
+          }
+        }
         if(item.due>Date.now())continue;
         const job=candidate(ord);
         if(!job||job.hint){
@@ -414,20 +444,12 @@
         }else if(after.review||/şüpheli|Adres bulunamadı|Sokak bulunamadı|Kayıtlı not korundu|Durduruldu ·|hedefi değişti/i.test(result)){
           complete(q,item,'review','⚠️ '+job.name+' · '+(after.review||result));
         }else{
-          if(!item.tries)q.changed=true;
-          // Tek bir sorunlu iş diğerlerini süresiz bekletmesin.
-          q.items.splice(q.items.indexOf(item),1);q.items.push(item);
-          item.tries++;
-          item.due=Date.now()+Math.min(300000,15000*2**Math.min(item.tries-1,5));
-          save(q);
-          // İnternet var görünse bile Yandex erişilemiyorsa peş peşe sekme açma.
-          if(!online()||/Süre doldu|bağlantı|Yandex açılamadı|Yandex girişi/i.test(result)){
-            q.resume=item.due;save(q);break;
-          }
+          defer(q,item,result);
+          break;
         }
         show();
       }
-      status=q.items.length?(online()?'Tekrar denenecek':'İnternet bekleniyor'):'';
+      status=pendingStatus(q);
       notify(q);
     }
     const lock='tsY-auto-worker-v1';
@@ -439,8 +461,16 @@
           if(!owner||!enabled())return;
           if(task===drain){
             const q=loadQueue();
-            if(reconnect){for(const item of q.items)item.due=0;delete q.resume;save(q)}
-            else if(q.resume>Date.now()){collect(q);return}
+            if(reconnect && (!q.block||q.block==='İnternet bekleniyor')){
+              for(const item of q.items)item.due=0;
+              delete q.resume; delete q.block; save(q);
+            }
+            if(q.resume){
+              collect(q);
+              // Önceki sürüm tek işin bekleme süresini de q.resume içine yazıyordu.
+              if(q.resume>Date.now() && q.block){status=pendingStatus(q);return}
+              delete q.resume; delete q.block; save(q);
+            }
           }
           await task();
         });
@@ -758,8 +788,10 @@
     document.body.append(panel);
     const stop=document.createElement('button');stop.textContent='Durdur';stop.style.cssText=style+'margin-top:6px';
     stop.onclick=()=>finish('Durduruldu · Kaydı kontrol et');panel.append(stop);
-    if(job.lookup && globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.responseStatus===429)
+    if(globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.responseStatus===429)
       return finish('Yandex arama sınırı · Arama durdu');
+    if(document.querySelector('form[action*="checkcaptcha"],.CheckboxCaptcha,.SmartCaptcha-Overlay'))
+      return finish('Yandex doğrulama istiyor · Arama durdu');
     if(job.lookup && job.mode==='point'){
       if(!await wait(heading,12000)||location.pathname!==job.org||text(heading())!==job.title)return finish('Koordinat yok');
       const point=cardPoint();return finish(point?'Konum bulundu':'Koordinat yok',{point,streetOnly:job.streetOnly});
@@ -874,7 +906,8 @@
     await click(b);
     if(!await wait(()=>checkbox(job.list),2500)&&fresh&&same()&&bookmark()?.getAttribute('aria-pressed')==='true')await click(bookmark());
     const target=await wait(()=>checkbox(job.list),6000);
-    if(!target||!same()||checked(target)===null)return finish('Yandex girişi veya liste seçimi gerekiyor');
+    if(!target && (find('Giriş yap')||find('Oturum aç')))return finish('Yandex girişi gerekli');
+    if(!target||!same()||checked(target)===null)return finish('Yandex listesi doğrulanamadı');
     if(job.mode==='resume'&&!checked(target))await wait(()=>checked(checkbox(job.list)),2200);
     const current=checkbox(job.list);
     if(!same()||checked(current)===null)return finish('Liste kontrolü tekrar denenecek');
