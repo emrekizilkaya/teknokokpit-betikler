@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Stok Merkezi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612210049
+// @version      5.59.202612222351
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @description  Stok Merkezi için mobil görünüm.
@@ -754,6 +754,17 @@ function sfBank(){
     html.tk-stock-source :is(.page-bar,.page-breadcrumb,.breadcrumb):not(:has(input,button,select,[role=alert])){display:none!important}
     html.tk-stock-source :is(.rcbScroll,.rcbList,.RadComboBoxDropDown){background:#1d2a33!important;color:#edf7f5!important;max-height:min(40vh,310px)!important;height:auto!important;overflow-y:auto!important}
     #tdk-stock header strong{color:#a8eed2}#tdk-stock article{border-radius:14px;background:#212b30}#tdk-stock :is(input,button,select){border-radius:10px}#tdk-stock :focus-visible{outline:2px solid #98e4c5;outline-offset:2px}
+    /* Zemin, başlık ve düğmeler diğer sayfalarla (01, 05) aynı renklerde. */
+    html body #tdk-stock#tdk-stock{background:var(--ts-page,#171d20)!important}
+    #tdk-stock#tdk-stock header{background:var(--ts-page,#171d20);border-color:#394e59}
+    #tdk-stock#tdk-stock :is(button,select,input):not(.primary,[aria-pressed=true],#tk-query){background:#26333a;border-color:#394e59;color:#eaf5f1}
+    #tdk-stock#tdk-stock :is(input,select){background:#131e25}
+    #tdk-stock#tdk-stock button[aria-pressed=true],#tdk-stock#tdk-stock .primary{background:#a1cafa;color:#14253d;border-color:#a1cafa}
+    #tdk-stock#tdk-stock article{border-top-color:#394e59;border-right-color:#394e59;border-bottom-color:#394e59}
+    #tdk-stock#tdk-stock #tk-branch{background:#212b30;border-color:#394e59}
+    #tdk-stock#tdk-stock :is(small,#tk-msg){color:#b9d2c7}
+    html[data-ts-theme=light] #tdk-stock#tdk-stock header strong{color:#25785a}
+    html[data-ts-theme=light] #tdk-stock#tdk-stock article code{color:#17332b}
   }`;
   panel.innerHTML=`<header><div><div class="line"><strong>Stok merkezi</strong></div>
     <div class="line" style="margin-top:8px"><button type="button" id="tk-advanced">Sorgu filtreleri</button><button type="button" style="flex:1" class="primary" id="tk-list">Stok listele</button></div>
