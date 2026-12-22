@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612221009
+// @version      5.59.202612221642
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -4943,12 +4943,48 @@ body :is(div,form,table){min-height:0!important}`;
     t.style.cssText='position:fixed;left:12px;right:12px;bottom:16px;z-index:2147483600;padding:14px 16px;border-radius:14px;background:#fff7ed;color:#7c2d12;border:2px solid #fb923c;font:750 15px/1.35 system-ui;box-shadow:0 8px 24px #0003';
     t.onclick=function(){t.remove();};document.body.append(t);setTimeout(function(){t.remove();},20000);
   }
+  function appointmentNotice(rows){
+    var title='Randevu Önerisi',box=document.getElementById('ts-appointment'),search=document.getElementById('tdk-search');
+    if(!rows.length){if(box)box.remove();return;}
+    rows.sort(function(a,b){return a.end-b.end;});
+    var fresh=rows.filter(function(r){return r.fresh;});
+    function line(r){return r.when+' · '+r.name;}
+    if(fresh.length){
+      var body=fresh.map(line).join('\n');
+      try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body:body,tag:'ts-appointment-'+fresh[0].id});}catch(e){}
+      // Bark GET adresi uzamasın. Hiçbir işi özetten düşürme.
+      for(var i=0;i<fresh.length;i+=6)window.tsPush(title,fresh.slice(i,i+6).map(line).join('\n'));
+    }
+    if(!search)return;
+    if(!box){
+      box=document.createElement('details');box.id='ts-appointment';box.className='tdk-keep';
+      box.style.cssText='flex:none;background:#192b2b;color:#edf9f5;border-bottom:1px solid #395552;font:600 13px/1.45 system-ui';
+      var head=document.createElement('summary'),list=document.createElement('div');
+      head.style.cssText='color:#98f1ce;padding:10px 12px;cursor:pointer;font-weight:750';
+      list.style.cssText='max-height:20vh;overflow:auto;white-space:pre-line;overflow-wrap:anywhere;padding:0 12px 9px;line-height:1.7';
+      box.append(head,list);search.after(box);
+    }
+    var text=rows.map(line).join('\n');
+    if(box.lastElementChild.textContent!==text){
+      box.firstElementChild.textContent=title+' · '+rows.length+' iş';
+      box.lastElementChild.textContent=text;
+    }
+    if(fresh.length)box.open=true;
+  }
   function check(){
     var all=read('isemri_v1')||{},fired=read(KEY)||{},now=Date.now(),changed=false;
+    var day=new Date(now),evening=day.getHours()>=18&&preferredModeOn(),rows=[];
+    var midnight=day.setHours(24,0,0,0),cutoff=day.setHours(10,30,0,0),booked=evening?read('ts-not-closed')||{}:{};
     Object.keys(fired).forEach(function(k){if(now-fired[k]>2*86400000){delete fired[k];changed=true;}});
     Object.keys(all).forEach(function(id){
       var o=all[id];if(!o||o.st==='done'||!o.se)return;
-      var end=o.he?o.se:o.se+86399000,left=(end-now)/60000;if(left<=0)return;
+      var end=Number(o.se)+(o.he?0:86399000),left=(end-now)/60000;if(!(left>0))return;
+      if(evening&&end<cutoff&&o.st==='open'&&!booked[o.no||id]){
+        var no=String(o.no||id),key='appointment:'+no+':'+end,at=new Date(end);
+        var when=(end<midnight?'Bugün ':'Yarın ')+String(at.getHours()).padStart(2,'0')+':'+String(at.getMinutes()).padStart(2,'0');
+        rows.push({id:no,end:end,when:when,name:String(o.isy||o.mus||'').trim().slice(0,60)||no.replace(/^0+/,''),fresh:!fired[key]});
+        if(!fired[key]){fired[key]=now;changed=true;}
+      }
       var th=TH.filter(function(m){return left<=m;}).pop();if(th==null)return;
       var k=(o.no||id)+':'+end+':'+th;if(fired[k])return;
       fired[k]=now;changed=true;
@@ -4959,6 +4995,7 @@ body :is(div,form,table){min-height:0!important}`;
       toast(msg);
     });
     if(changed)try{localStorage.setItem(KEY,JSON.stringify(fired));}catch(e){}
+    appointmentNotice(rows);
     newJobs(all);
   }
   // Yeni iş: listede ilk kez görülen açık iş için bildirim. İlk çalışmada mevcut işler yalnız kaydedilir; liste boşsa karşılaştırma yapılmaz.
