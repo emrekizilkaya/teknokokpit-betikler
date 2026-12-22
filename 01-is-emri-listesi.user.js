@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612221642
+// @version      5.59.202612222200
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -923,8 +923,7 @@ function tkStart(doc,caption,percent){
       layer.style.setProperty('height',h+'px','important');
     }
     layer._release=()=>{
-      clearTimeout(layer._percentTimer);
-      clearTimeout(layer._captionTimer);
+      clearInterval(layer._tick);layer._tick=null;
       view.removeEventListener('resize',fit);vv?.removeEventListener('resize',fit);vv?.removeEventListener('scroll',fit);
       doc.documentElement.removeAttribute('data-tk-starting');
     };
@@ -940,49 +939,7 @@ function tkStart(doc,caption,percent){
   const get=s=>layer.querySelector(s);
   get('.tk-center').style.top='50%';
   get('.tk-name').hidden=false;get('.tk-sub').hidden=false;
-  clearTimeout(layer._captionTimer);
-  const log=get('.tk-log');
-  log.hidden=false;
-  {
-    // Bu saat yalnızca metni değiştirir. Sayfalar arası geçişte başa sarma.
-    if(!layer._captionStart){
-      const now=Date.now();
-      let start=now;
-      try{
-        const store=doc.defaultView.sessionStorage;
-        const prior=Number(store.getItem('tk-intro-start'));
-        if(percent>0&&prior>0&&now>=prior&&now-prior<45000)start=prior;
-        store.setItem('tk-intro-start',String(start));
-      }catch(_){}
-      layer._captionStart=start;
-    }
-    if(!layer._percentTimer){
-      // Yalnızca görsel ilerleme. Sonuç hazır olduğunda dismissEntry beklemeden kapatır.
-      const tick=()=>{
-        if(layer.hidden||!layer.isConnected)return;
-        const elapsed=Math.max(0,Date.now()-layer._captionStart);
-        const value=Math.min(99,Math.floor(100*(1-Math.pow(1+elapsed/6200,-2))));
-        get('.tk-amount').textContent=value+'%';
-        get('i').style.width=value+'%';
-        layer._percentTimer=setTimeout(tick,elapsed<4500?100:300);
-      };
-      tick();
-    }
-    const captions=['Giriş yapılıyor','İşler listeleniyor',/\/SapIsEmriDownloadAndList\.aspx$/i.test(doc.location.pathname)?'Tüm kayıtlar doğrulanıyor':'Ekran hazırlanıyor'];
-    function showCaption(){
-      if(layer.hidden||!layer.isConnected)return;
-      const elapsed=Math.max(0,Date.now()-layer._captionStart);
-      const index=Math.min(2,Math.floor(elapsed/1000));
-      get('.tk-a').textContent=captions[index];
-      for(let i=log.childElementCount;i<=index;i++){
-        const line=doc.createElement('div');
-        line.textContent='› '+captions[i];
-        log.append(line);
-      }
-      if(index<2)layer._captionTimer=setTimeout(showCaption,(index+1)*1000-elapsed);
-    }
-    showCaption();
-  }
+  get('.tk-log').hidden=false;
   clearTimeout(layer._timer);
   layer._timer=setTimeout(()=>{
     if(!layer.isConnected||layer.hidden)return;
@@ -1252,6 +1209,67 @@ let returning=false;
 if(listPage){
   try{returning=sessionStorage.getItem('tk-list-opened')==='1';}catch(_){}
 }
+// Açılış yüzdesi: her aşama, bu cihazdaki son sürelerine göre kendi payını doldurur; sayfalar arasında geri gitmez.
+const introCap={login:20,home:40,list:60,sap:92,veri:92,check:98},introName={login:'Giriş',home:'Ana sayfa',list:'Liste sayfası',sap:'SAP sorgusu',veri:'Veri Al',check:'Kontrol'};
+let intro=null,introMs=null;
+function introState(){
+  if(intro)return intro;
+  const now=Date.now();
+  try{
+    introMs=JSON.parse(localStorage.getItem('ts-open-ms'))||{};
+    const old=JSON.parse(sessionStorage.getItem('tk-intro-state')),start=Number(sessionStorage.getItem('tk-intro-start'));
+    if(old&&old.start===start&&now>=start&&now-start<45000&&Array.isArray(old.log))intro=old;
+  }catch{}
+  introMs=introMs||{};
+  // Liste doğrudan açıldıysa sayfanın sunucudan beklendiği süre de sayılsın.
+  const born=Math.round(performance.timeOrigin),begin=listPage&&document.readyState==='loading'&&now-born<15000?born:now;
+  return intro=intro||{start:begin,val:0,from:0,phase:'',at:begin,text:'',log:[]};
+}
+function introValue(st){
+  const cap=introCap[st.phase]||0,tau=(introMs[st.phase]||(st.phase==='sap'?900:2000))/2;
+  return Math.max(st.val,st.from+(cap-st.from)*(1-Math.exp(-(Date.now()-st.at)/tau)));
+}
+function introSec(ms){return (ms/1000).toFixed(1).replace('.',',')+' sn';}
+function introPhase(phase,text){
+  if(!startup||startup.hidden||done)return;
+  const st=introState(),now=Date.now();
+  // SAP yanıtı tam sayfa olarak gelirse aynı bekleme yeni sayfada da sürer.
+  if(phase==='list'&&(st.phase==='sap'||st.phase==='veri'))phase=st.phase;
+  else st.text=text;
+  if(st.phase!==phase){
+    st.val=st.from=introValue(st);
+    if(st.phase){
+      const ms=now-st.at;if(ms>=100)st.log.push([st.phase,ms]);
+      introMs[st.phase]=Math.round(Math.min(12000,Math.max(300,((introMs[st.phase]||ms)+ms)/2)));
+    }
+    st.at=st.phase?now:st.start;st.phase=phase;
+  }
+  try{
+    sessionStorage.setItem('tk-intro-start',String(st.start));sessionStorage.setItem('tk-intro-state',JSON.stringify(st));
+    localStorage.setItem('ts-open-ms',JSON.stringify(introMs));
+  }catch{}
+  introPaint();
+  if(!startup._tick)startup._tick=setInterval(introPaint,120);
+}
+function introPaint(){
+  if(!startup||startup.hidden||!startup.isConnected||!intro)return;
+  const st=intro,sec=Math.floor((Date.now()-st.at)/1000),value=Math.floor(introValue(st))+'%';
+  const line=st.text+(sec?' · '+sec+' sn':''),set=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
+  set(startup.querySelector('.tk-amount'),value);startup.querySelector('.tk-path i').style.width=value;
+  set(startup.querySelector('.tk-a'),line);
+  const box=startup.querySelector('.tk-log'),rows=st.log.map(l=>'✓ '+introName[l[0]]+' · '+introSec(l[1])).concat('› '+line);
+  while(box.childElementCount>rows.length)box.lastChild.remove();
+  rows.forEach((text,i)=>set(box.children[i]||box.appendChild(document.createElement('div')),text));
+}
+function introEnd(){
+  if(intro?.phase)try{
+    const now=Date.now();
+    // Son açılışın aşama süreleri: yavaşlık olursa nerede geçtiği buradan okunur.
+    localStorage.setItem('ts-open-last',JSON.stringify({at:now,total:now-intro.start,phases:intro.log.concat([[intro.phase,now-intro.at]])}));
+  }catch{}
+  intro=null;
+  try{sessionStorage.removeItem('tk-intro-state');}catch{}
+}
 function entryStep(label,percent){
   if(signedOut()||percent<12||!preferredModeOn()||done||percent<=level)return;
   level=percent;
@@ -1259,6 +1277,9 @@ function entryStep(label,percent){
   startup=tkStart(document,label,percent);
   startup.querySelector('button').onclick=dismissEntry;
   startup._end=dismissEntry;
+  if(loginPage)introPhase('login','Giriş yapılıyor');
+  else if(!listPage)introPhase('home',percent>=38?'İş listesine geçiliyor':'Ana sayfa açılıyor');
+  else if(percent<72)introPhase('list','Liste sayfası yükleniyor');
   clearTimeout(startup._timer);
   startup._timer=setTimeout(()=>{
     if(!listPage)return dismissEntry();
@@ -1272,6 +1293,7 @@ function dismissEntry(){
     sessionStorage.removeItem('tk-intro-start');
     if(listPage)sessionStorage.setItem('tk-list-opened','1');
   }catch(_){}
+  introEnd();
   done=true;
   clearTimeout(noticeTimer);clearTimeout(manualTimer);
   entryObserver?.disconnect();
@@ -2380,7 +2402,14 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
     const manager=()=>window.Sys?.WebForms?.PageRequestManager?.getInstance?.();
     const allLabel=v=>/^(tum kayitlar|tum isler)$/.test(nf(v));
     const retryWait=[2500,3000,3500,4000];
-    let receivedAll=false, requestedPageSize=false, recovering=false;
+    let receivedAll=false, requestedPageSize=false, recovering=false, switched=false, way='';
+    try{way=JSON.parse(sessionStorage.getItem(planKey)||'null')?.way||'';}catch{}
+    function settle(){waiting?.off?.();waiting=null;}
+    function watchLeave(w){
+      // Sayfa değişmeye başladıysa yeniden basmak SAP sorgusunu iptal edip baştan başlatır.
+      const leave=()=>{w.nav=true;};
+      window.addEventListener('beforeunload',leave);w.off=()=>window.removeEventListener('beforeunload',leave);
+    }
     function progress(){
       if(done){done=false;level=-1;}
       releaseStage();entryStep('İşler listeleniyor',72);
@@ -2392,7 +2421,8 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
         const m=pager.match(/(?:toplam|total(?: of)?|\bof)\s*[:(]?\s*([\d.]+)/)||pager.match(/([\d.]+)\s*(?:kayit|oge|items?)/);
         if(m)return Number(m[1].replace(/\./g,''));
       }
-      const scope=grid?.parentElement||document;
+      // Sitenin "İş Emirleri(24)" başlığı tablonun dışında, aynı formdadır.
+      const scope=grid?.closest('form')||grid?.parentElement||document;
       for(const el of scope.querySelectorAll('h1,h2,h3,h4,h5,legend,.panel-title,.portlet-title,span,b,strong,label')){
         if(el.closest('#tdk-box,#ts-entry,script,style')||el.childElementCount>2||!el.getClientRects().length)continue;
         const match=nf(el.textContent).match(/^(?:pos\s+)?(?:is emirleri|tum isler|tum kayitlar)(?:\s*[-·]\s*pos)?\s*[:(]\s*([\d.]+)\s*\)?$/);
@@ -2401,10 +2431,10 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
       return null;
     }
     function clearAttempts(){
-      tries=0;try{sessionStorage.removeItem(planKey);}catch{}
+      tries=0;switched=false;way='';try{sessionStorage.removeItem(planKey);}catch{}
     }
     function failure(message,canRetry=false){
-      failed=true;waiting=null;stable=null;valid=false;lastError=message;
+      failed=true;settle();stable=null;valid=false;lastError=message;
       const retry=(automatic=false)=>{
         if(!session.active||signedOut())return;
         if(automatic)tries=retryWait.length-1;
@@ -2439,15 +2469,22 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
       const before=record(d),oldGrid=d?.table||d?.header;
       stable=null;valid=false;tries++;
       waiting={before,table:oldGrid,first:oldGrid?.tBodies?.[0]?.rows[0],at:Date.now(),busy:false};
-      try{sessionStorage.setItem(planKey,JSON.stringify({last:waiting.at,attempts:tries}));}catch{}
-      progress();
+      const mine=waiting;watchLeave(mine);
+      // Sitede Yenile = Veri Al: SAP'den yaklaşık 2 sn'de çeker ve filtreyi "Planlanmış"a geri alır. Yalnız kullanıcı
+      // yenilerken bir kez basılır; filtre değişimi ise 0,4 sn sürer. Filtrenin kendi olayı yoksa sırayla denenir.
+      const directChange=!!(select.onchange||select.getAttribute('onchange')),last=way;
+      if(original===choice.index)way='refresh';
+      else if(directChange)way=last==='change'&&(switched||tries>2)?'refresh':'change';
+      else way=recovery||tries%2===1?'refresh':'change';
+      if(!refresh||!nativeUsable(refresh))way='change';
+      try{sessionStorage.setItem(planKey,JSON.stringify({last:waiting.at,attempts:tries,way}));}catch{}
+      progress();introPhase(way==='refresh'?'veri':'sap',(way==='refresh'?'SAP’den veri alınıyor':'SAP yanıtı bekleniyor')+(tries>1?' · '+tries+'. deneme':''));
       select.selectedIndex=choice.index;
       try{
-        // Yenile filtreyi geri alırsa SAP'nin devredilmiş change olayını da dene.
-        const directChange=!!(select.onchange||select.getAttribute('onchange'));
-        const useRefresh=original===choice.index || (recovery||tries%2===1 ? !directChange : directChange);
-        if(refresh&&nativeUsable(refresh)&&useRefresh)refresh.click();
+        if(way==='refresh')refresh.click();
         else select.dispatchEvent(new Event('change',{bubbles:true}));
+        if(original===choice.index)mine.same=true;
+        if(waiting===mine)session.timeout(sync,480);
         if(!prm&&waiting)session.timeout(sync,60);
       }catch{failure('Sorgu başlatılamadı.');}
     }
@@ -2472,14 +2509,20 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
       if(waiting){
         const changed=data!==waiting.before||!!d?.table&&(d.table!==waiting.table||d.table.tBodies[0]?.rows[0]!==waiting.first);
         if(!changed&&!waiting.answered&&!(waiting.busy&&totalFor(d)===d?.rows.length)){
-          if(now-waiting.at<retryWait[Math.min(retryWait.length-1,Math.max(0,tries-1))])return;
-          waiting=null;
+          const age=now-waiting.at;
+          if(waiting.nav){if(age<30000)return;}
+          // Hiç istek çıkmadıysa bekleme, bir kez hemen diğer yolu dene.
+          else if(!waiting.busy&&!waiting.page&&!waiting.same&&!switched&&age>=450)switched=true;
+          else if(age<retryWait[Math.min(retryWait.length-1,Math.max(0,tries-1))])return;
+          settle();
           if(choice&&tries<retryWait.length)return requestAll(choice,d);
           return failure('Tüm kayıtlar için yeni yanıt alınamadı.',true);
         }
-        if(!data&&!empty&&now-waiting.at<8000)return;
+        // Veri Al listeyi boşaltıp filtreyi geri alır; yanıt geldiyse 8 sn'yi doldurmadan filtreye geç.
+        const reset=waiting.answered&&choice&&!allLabel(selected?.textContent);
+        if(!data&&!empty&&!reset&&now-waiting.at<8000)return;
         receivedAll=!!choice && allLabel(selected?.textContent) && (changed||waiting.answered||waiting.busy);
-        waiting=null;
+        settle();
       }
       if(choice&&!allLabel(selected?.textContent)){
         if(!session.userPlan&&selected&&nf(selected.textContent)==='planlanmis'){
@@ -2514,22 +2557,28 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
           const opt=options.find(o=>o.selected)||options[0];
           if(opt&&!opt.selected){
             requestedPageSize=true;stable=null;size.selectedIndex=opt.index;
-            waiting={before:data,table:d?.table,first:d?.table?.tBodies[0]?.rows[0],at:now,busy:false};
-            progress();size.dispatchEvent(new Event('change',{bubbles:true}));return;
+            waiting={before:data,table:d?.table,first:d?.table?.tBodies[0]?.rows[0],at:now,busy:false,page:true};
+            watchLeave(waiting);progress();introPhase('sap','Tüm sayfalar isteniyor');size.dispatchEvent(new Event('change',{bubbles:true}));return;
           }
         }
       }
-      if(missingTotal||(total!=null&&total!==rowCount)||(!valid&&assignmentFloor>rowCount)){
+      if(missingTotal||(total!=null&&total!==rowCount)||(total==null&&!valid&&assignmentFloor>rowCount)){
         if(!stable||stable.data!==data||stable.total!==total)stable={data,total,at:now};
+        if(!valid)introPhase(intro?.phase==='veri'?'veri':'sap',total!=null?rowCount+'/'+total+' iş geldi, kalanı bekleniyor':rowCount+' iş geldi, toplam bekleniyor');
         if(now-stable.at>retryWait[Math.min(tries,retryWait.length-1)]){
           if(choice&&tries<retryWait.length)requestAll(choice,d);else failure('SAP kayıt sayısıyla gelen satır sayısı uyuşmuyor.',true);
         }
         return;
       }
-      if(!stable||stable.data!==data||stable.total!==total){
-        stable={data,total,at:now};session.timeout(sync,140);return;
+      // Sayı tutuyorsa ve yanıt geldiyse ikinci bir bekleme gerekmez.
+      const exact=!valid&&rowCount>0&&total===rowCount&&(receivedAll||serverSelected);
+      if(!exact){
+        if(!stable||stable.data!==data||stable.total!==total){
+          stable={data,total,at:now};session.timeout(sync,140);return;
+        }
+        if(now-stable.at<100)return;
       }
-      if(now-stable.at<100)return;
+      if(!valid)introPhase('check',rowCount+' iş geldi, kartlar hazırlanıyor');
       if(!valid){openingObserver.disconnect();clearAttempts();assignmentFloor=0;try{sessionStorage.removeItem('ts-job-hint');}catch{}}
       valid=true;session.firstPlanning=false;
       if(!data){
@@ -2576,6 +2625,8 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
     session.abort.signal.addEventListener('abort',()=>{openingObserver.disconnect();prm?.remove_endRequest?.(end);},{once:true});
     document.addEventListener('change',e=>{if(e.isTrusted&&e.target===selectAllPlanning(null,false,true)?.el)session.userPlan=true;},{signal:session.abort.signal,capture:true});
     session.interval(sync,700);
+    // Açılışta (ör. uyarı kapanınca) 700 ms'lik taramayı bekleme.
+    session.interval(()=>{if(!valid&&!failed)sync();},200);
     sync();
 
 
@@ -3538,7 +3589,7 @@ function maybeOpenAuthenticatedHome(signal) {
       sessionStorage.setItem(key,String(Date.now()));
       sessionStorage.removeItem('tdk_first_planning_refresh_v557');
     }catch(e){didOpen=true;return;}
-    didOpen=true;action();
+    didOpen=true;introPhase('list','Liste sayfası yükleniyor');action();
   }
   function entryBlocked(doc){
     if(doc.querySelector('input[type="password"]'))return true;
@@ -3600,6 +3651,9 @@ function maybeOpenAuthenticatedHome(signal) {
     if(signed){try { sessionStorage.removeItem('tdk_auto_login_try548'); }catch(e){}}
     var direct=choose(pool,opensPos);
     if(direct){dispatch(function(){direct.click();});return;}
+    // Menü kapalıyken bağlantı sayfada hazırsa menünün açılmasını bekleme.
+    var closed=signed&&defaultEntry&&preferredModeOn()&&pool.find(function(e){return e.matches('a[href]')&&opensPos(e);});
+    if(closed){dispatch(function(){location.assign(closed.href);});return;}
     var group=choose(pool,exact('cagri yonetimi pos'));
     if(group && !stepDone.call && group.getAttribute('aria-expanded')!=='true' &&
        !pool.some(function(el){return exact('pos uzerimdeki isler')(el)&&nativeUsable(el);})){
@@ -3637,7 +3691,7 @@ function maybeOpenAuthenticatedHome(signal) {
       dispatch(function(){location.assign(posPath);});
     }
   }
-  timer=window.setInterval(check,450);
+  timer=window.setInterval(check,200);
   check();
   return didOpen;
 }
