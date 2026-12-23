@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232158
+// @version      5.59.202612232159
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -59,7 +59,8 @@
   // Başka ilçede ilçe adı aramanın başına yazılır; adres karşılaştırması ilçesiz yapılır.
   const withPlace=(q,job)=>(!job.dist||job.dist==='arnavutkoy'?'':job.place+' ')+q;
   // ÖKC'de cihaz geri alınıyorsa (hurda) GERİALİM, kurulumsa KURULUM, kalanı (arıza, banka ilave) ARIZA.
-  const listOf=type=>type.includes('ariza')||type.includes('degisim')?lists[1]:/gerialim|hurda/.test(type)?lists[2]:
+  // Malzeme işleri de ARIZA'ya (kullanıcı kararı, 2026-12-24).
+  const listOf=type=>/ariza|degisim|malzeme/.test(type)?lists[1]:/gerialim|hurda/.test(type)?lists[2]:
     type.includes('kurulum')?lists[0]:type.startsWith('okc')?lists[1]:'';
   // Yandex sorgusu: "<Cadde/Sokak> No:<kapı>" (mahalle adı Yandex'i başka ilçeye götürüyor: İstiklal Mah. → Beyoğlu). Kapıdan sonrası (daire, posta kodu, il, ilçe) atılır; ilçe yazılmaz (kullanıcı isteği).
   // Son yol adını tut. Aynı adreste önce cadde, sonra sokak yazılabiliyor.
@@ -294,7 +295,8 @@
     if(!name||!br&&(!q||q.length<8)||name.length>120||q.length>250||contact((!br&&cleanQ(q)||q)+' '+name))return;
     // Öğrenilen adres kullanıcı teyitli: ilçe kontrolü atlanır.
     const home=L?homeOf('',L.q)||HOME[0]:homeOf(br?br.ilce:o.ilce,q);
-    if(!home)return;
+    // Adı açıkça yazan şube başka ilçede de olsa eklenir.
+    if(!home&&!br)return;
     // Açıklamada "sahada ok" yazan iş eklenmez; skipWhy ile Bark'ta bildirilir.
     if(/\bsahada\s*ok\b/.test(note))return;
     const list=type.includes('kurulum')&&/^(fns|zrt)\b/.test(norm(o.mus))?lists[3]:
@@ -305,7 +307,7 @@
       return {q:q||br.branch,name,list,automatic:true,smart:true,org,bank:br.branch.split(' · ')[0],branch:br.branch};
     }
     const hint=L||noteAdr(o.adr,o.ac)?null:tsNoteHint(o.adr,o.ilce,o.ac);
-    if(list)return {q:cleanQ(q)||(q+(norm(q).includes(home.dist)?'':' '+home.place+' İstanbul')),name,list,automatic:true,smart:true,hint,...home};
+    if(list)return {q:cleanQ(q)||(q+(norm(q).includes(home.dist)?'':' '+home.place+' İstanbul')),name,list,automatic:true,smart:true,hint,alt:(a=>a&&!contact(a)?a:'')(roadParts(q,1)?.road),...home};
   }
   // Otomatik eklenmeyen işin nedeni (iPhone bildirimi için).
   function skipWhy(o){
@@ -421,6 +423,9 @@
       waiting=q.items.length;
     }
     function complete(q,item,kind,line){
+      q.done=Date.now();
+      // Kendiliğinden yeniden denenen iş için aynı uyarı her seferinde gönderilmez, yalnız son denemede.
+      if(kind==='review'&&item.again&&item.again<RETRY.length){kind='again';line='';}
       if(kind==='ok'){
         const seen=GM_getValue(seenKey,{}),now=Date.now();
         for(const k in seen)if(now-seen[k]>30*86400000)delete seen[k];
@@ -429,7 +434,7 @@
       }else if(kind==='review')q.review++;
       if(line&&q.lines.length<6)q.lines.push(line.slice(0,120));
       q.items.splice(q.items.indexOf(item),1);
-      q.changed=true;save(q);GM_deleteValue(item.tx);
+      if(kind!=='again')q.changed=true;save(q);GM_deleteValue(item.tx);
     }
     function notify(q){
       if(!online()||!q.changed)return;
@@ -632,8 +637,13 @@
       const x=r2.extra||{};
       if(x.suspect&&x.streetQ&&enabled()){
         const r3=await send({...job,mode:'street',addr:x.streetQ,q:withPlace(x.streetQ,job),name:job.name+' · adres şüpheli'});
-        if(!r3.message.startsWith('✓'))return r3.message;
-        return r3.message.startsWith('✓')?'Sokağa pin kondu · adres şüpheli':'Adres şüpheli · Yandex’i kontrol et';
+        if(r3.message.startsWith('✓'))return 'Sokağa pin kondu · adres şüpheli';
+        if(!job.alt||!/^Adres/.test(r3.message))return r3.message;
+      }
+      // Sokağı Yandex tanımıyorsa adreste ondan önce yazan caddeye, uyarı notuyla pin konur.
+      if(job.alt&&enabled()&&online()&&/^Adres (?:şüpheli|bulunamadı)/.test(r2.message)){
+        const r4=await send({...job,mode:'street',addr:job.alt,q:withPlace(job.alt,job),name:job.name+' · adres şüpheli'});
+        return r4.message.startsWith('✓')?'Caddeye pin kondu · adres şüpheli':/^Adres/.test(r4.message)?r2.message:r4.message;
       }
       return r2.message;
     }
@@ -648,6 +658,59 @@
         wake();
       }catch{}
     });
+    // Açık olduğu hâlde listede olmayan iş yeniden sıraya girer; isimsiz kayıt için not taraması başlar.
+    // Bir kez listede görülen ya da eklenen iş tekrar eklenmez: kullanıcı silmiş veya taşımış olabilir.
+    const fixKey='tsY-fix-v1',RETRY=[0,6*3600000,24*3600000];
+    async function repair(){
+      if(!online()||!frame())return;
+      let q=loadQueue();const now=Date.now(),fix=GM_getValue(fixKey,{});
+      if(q.items.length||now-(q.done||0)<600000||now<(fix.wait||0))return;
+      const jobs=fix.jobs||{},blank=fix.blank||{},seen=GM_getValue(seenKey,{});
+      const open=[];
+      for(const o of Object.values(readOrders())){
+        const no=String(o?.no||'').trim(),c=/^\d{1,30}$/.test(no)&&candidate(o);
+        if(c&&!c.hint)open.push({no,c,name:key(c.name),sign:key(c.list+' '+(c.org||c.q))});
+      }
+      if(!open.length)return;
+      const mark=()=>{
+        const items=GM_getValue(placesKey,{})?.items||[],lost=[];
+        if(!items.length)return {lost,items,empty:true};
+        for(const j of open){
+          if(jobs[j.no]?.ok||now-seen[j.no]<30*86400000)continue;
+          const twin=x=>x.name===j.name&&x.c.list===j.c.list;
+          const need=new Set(open.filter(twin).map(x=>x.sign)).size;
+          const have=items.filter(e=>key(e.list)===key(j.c.list)&&[j.name,j.name+'adressupheli'].includes(key(e.note))).length;
+          if(have>=need){jobs[j.no]={ok:now};continue}
+          const r=jobs[j.no]?.sign===j.sign?jobs[j.no]:null;
+          if(!r||r.n<RETRY.length&&now-r.t>=RETRY[r.n])lost.push({...j,n:(r?.n||0)+1});
+        }
+        return {lost,items};
+      };
+      let x=mark();
+      // Eski kayda bakıp karar verme; önce Yandex'teki listeleri tazele.
+      const age=GM_getValue(placesKey,{})?.t||0;
+      if((x.lost.length||x.empty)&&(now-age>600000||age<(q.done||0))){
+        const r=await send({lookup:true,mode:'lists',q:'',name:'Listeler',org:'/maps/107759/arnavutkoy/?bookmarks=true&mode=bookmarks'});
+        if(!r.message.startsWith('✓')){GM_setValue(fixKey,{jobs,blank,wait:Date.now()+1800000});return}
+        x=mark();
+      }
+      const alive=new Set(open.map(j=>j.no));
+      for(const no in jobs)if(!alive.has(no)&&now-(jobs[no].ok||jobs[no].t)>30*86400000)delete jobs[no];
+      q=loadQueue();
+      for(const j of x.lost){
+        if(q.items.some(i=>i.no===j.no))continue;
+        q.items.push({no:j.no,tx:'tsY-tx-'+crypto.randomUUID(),tries:0,due:0,again:j.n});
+        jobs[j.no]={sign:j.sign,n:j.n,t:now};
+      }
+      if(x.lost.length)save(q);
+      const mine=lists.slice(0,5).map(key),named=x.items.filter(e=>!e.note&&mine.includes(key(e.list))).map(e=>key(e.list+' '+e.title+' '+e.addr));
+      if(named.some(k=>!blank[k])){
+        const n=GM_getValue(notesKey,{});
+        if(!n.due)GM_setValue(notesKey,{...n,due:Date.now(),tries:0});
+      }
+      GM_setValue(fixKey,{jobs,blank:Object.fromEntries(named.map(k=>[k,1])),wait:0});
+      if(x.lost.length)setTimeout(wake,1000);
+    }
     // Kapanan işleri izle: açıkken listesiyle kaydedilir; 30 dk boyunca açık listede görünmezse Yandex kaydı silinir.
     const watchKey='tsY-watch';
     async function sweep(){
@@ -731,6 +794,7 @@
     setInterval(()=>work(locate),10000);
     setTimeout(()=>work(sweep),20000);setInterval(()=>work(sweep),5*60000);
     setInterval(()=>work(fixNotes),30000);
+    setInterval(()=>work(repair),120000);
     return show;
   }
   // Harita için aynı adres kuralları. Sıraya, Favoriler'e ve bildirimlere dokunmaz.

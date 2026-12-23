@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232158
+// @version      5.59.202612232159
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -3838,7 +3838,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     ["QNB", "İstanbul Havalimanı", "", "Arnavutköy", 41.26006, 28.74357, "qnb/147802763834"],
     ["Yapı Kredi", "THY İstanbul Havalimanı", "", "Arnavutköy", 41.2492, 28.737, "yapi_kredi/109619702214"],
     ["Kuveyt Türk", "Arnavutköy", "Fatih Cd. No:21/A", "Arnavutköy", 41.18521, 28.74035, "kuveyt_turk_arnavutkoy_subesi/1768802316"],
-    ["Kuveyt Türk", "Hadımköy Yolu Ticari", "Akçaburgaz Mah. Hadımköy Yolu Cad. No:202", "Esenyurt", 41.07898, 28.62574]
+    ["Kuveyt Türk", "Hadımköy Yolu Ticari", "Akçaburgaz Mah. Hadımköy Yolu Cad. No:202", "Esenyurt", 41.07898, 28.62574, "kuveyt_tu_rk/1735817346"]
   ];
   const compact=s=>fold(s).replace(/[^a-z0-9]/g,'');
   // Yeri bulunamayan iş de haritada görünsün diye mahalle ve ilçe ortaları (OpenStreetMap). Yol tarifi verilmez.
