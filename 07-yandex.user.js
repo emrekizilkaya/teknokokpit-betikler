@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232252
+// @version      5.59.202612232253
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -207,7 +207,7 @@
   }
   // Bark (anahtar teknodesk'te localStorage 'ts-bark'; 01 ile aynı). GET + no-referrer.
   function bark(title,body,url,kind){try{const k=localStorage.getItem('ts-bark');if(!k)return;const i=new Image();i.referrerPolicy='no-referrer';
-    i.src='https://api.day.app/'+encodeURIComponent(k)+'/'+encodeURIComponent(title)+'/'+encodeURIComponent(body||' ')+'?group=TEKNOSER&icon='+encodeURIComponent('https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/simge-'+(kind||'is')+'.png')+(url?'&url='+encodeURIComponent(url):'');}catch{}}
+    i.src='https://api.day.app/'+encodeURIComponent(k)+'/'+encodeURIComponent(title)+'/'+encodeURIComponent(body||' ')+'?group=TEKNOSER&icon='+encodeURIComponent('https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/simge-'+(kind||'is')+'.png')+'&sound=alarm'+(url?'&url='+encodeURIComponent(url):'');}catch{}}
   function choose(card){
     const part=s=>text(card.querySelector('.tbar '+s)),no=card.querySelector('.bno')?.dataset?.c;
     let o;try{o=JSON.parse(localStorage.getItem('isemri_v1')||'{}')[no]}catch{}
@@ -507,8 +507,8 @@
     }
     function notify(q){
       if(!online()||!q.changed)return;
-      const totals=[q.ok?'✅ '+q.ok+' iş eklendi':'',q.items.length?'⏳ '+q.items.length+' iş bekliyor, tekrar denenecek':'',q.review?'⚠️ '+q.review+' iş kontrol bekliyor':''].filter(Boolean);
-      if(totals.length)bark('🗺️ Yandex listesi',totals.concat(q.lines).join('\n'),'https://yandex.com.tr/maps/?bookmarks=true',q.review?'uyari':'is');
+      const lines=q.lines.filter(l=>!l.startsWith('✅'));
+      if(q.review||lines.length)bark('⚠️ Yandex · kontrol et',(q.review?['⚠️ '+q.review+' iş kontrol bekliyor']:[]).concat(lines).join('\n'),'https://yandex.com.tr/maps/?bookmarks=true','uyari');
       q.ok=q.review=0;q.lines=[];q.changed=false;save(q);
     }
     function defer(q,item,result){
@@ -517,6 +517,8 @@
       q.items.splice(q.items.indexOf(item),1);q.items.push(item);
       item.tries++;
       item.reason=result.slice(0,100);
+      // Geçici aksaklık sessizce yeniden denenir. Beşinci denemede de kaydedilemeyen iş bir kez bildirilir.
+      if(item.tries===5&&q.lines.length<6){q.changed=true;q.lines.push(('⏳ '+String(findOrder(item.no)?.isy||item.no).trim()+' hâlâ kaydedilemedi · '+item.reason).slice(0,120));}
       item.due=Date.now()+Math.min(300000,15000*2**Math.min(item.tries-1,5));
       // Yalnız ortak erişim sorunları tüm kuyruğu bekletir.
       if(!online()||/Yandex girişi gerekli|Yandex arama sınırı|Yandex doğrulama istiyor/i.test(result)){
@@ -584,7 +586,8 @@
         if(!after.review&&(after.confirmed||result.startsWith('✓'))){
           const same=result.match(/kayıtlı not korundu · (.+?)(?: · işyeri)?$/)?.[1],open=noNote.test(result);
           if(open)GM_setValue(notesKey,{due:Date.now()+60000,tries:0});
-          complete(q,item,'ok','✅ '+job.name+' → '+job.list+(job.branch?' · '+job.branch:'')+(same?' (aynı yerde: '+same+')':open?' (not yazılamadı, tekrar denenecek)':''));
+          // Kaydedilen iş bildirilmez, yeni iş bildirimini 01 gönderir. Yalnız başka işin kaydıyla aynı yere düşen iş söylenir: haritada kendi adı görünmez.
+          complete(q,item,'ok',same?'📌 '+job.name+' ayrı kaydedilemedi · aynı yerde '+same+' var':'');
         }else if(after.review||/şüpheli|Adres bulunamadı|Sokak bulunamadı|Kayıtlı not korundu|Durduruldu ·|hedefi değişti/i.test(result)){
           complete(q,item,'review','⚠️ '+job.name+' · '+(after.review||result));
         }else{
@@ -624,9 +627,9 @@
       status='';show();
       const tries=failed?(n.tries||0)+1:0;
       GM_setValue(notesKey,{due:failed?Date.now()+(tries<4?tries*600000:86400000):0,tries,last:lines.concat(later).slice(0,20)});
-      // Tekrar denenecek hatayı her seferinde bildirme; yazılan notu hemen bildir.
-      const all=lines.concat(!failed||tries===4?later:[]).map(l=>l.slice(0,120));
-      if(all.length)bark('📝 Yandex notları',all.slice(0,8).join('\n')+(all.length>8?'\n+'+(all.length-8)+' satır':''),'https://yandex.com.tr/maps/?bookmarks=true',lines.length?'is':'uyari');
+      // Yazılan not bildirilmez. Tekrar denenecek hata da her seferinde değil, son denemede bildirilir.
+      const all=(!failed||tries===4?later:[]).map(l=>l.slice(0,120));
+      if(all.length)bark('📝 Yandex notları',all.slice(0,8).join('\n')+(all.length>8?'\n+'+(all.length-8)+' satır':''),'https://yandex.com.tr/maps/?bookmarks=true','uyari');
     }
     const lock='tsY-auto-worker-v1',beatKey='tsY-worker-beat';let stuck=0;
     // Liste yenilenince Safari motoru eski sayfayı kilidiyle birlikte dondurabiliyor. Sayfadan çıkarken kilit bırakılır.
@@ -806,14 +809,14 @@
           status='Kapanan iş siliniyor';show();
           const r=await send({q:'',org:'/maps/107759/arnavutkoy/?bookmarks=true&mode=bookmarks',mode:'remove',name:w.name,list:RENAMED[w.list]||w.list,automatic:true});
           const cur=GM_getValue(watchKey,{});
-          if(r.message.startsWith('✓')){report.push({ok:true,line:'🗑️ '+w.name+' · '+r.message.replace(/^✓ /,'')});delete cur[no];}
+          if(r.message.startsWith('✓'))delete cur[no]; // başarılı silme bildirilmez
           else if(r.message==='Kayıt bulunamadı')delete cur[no];
           else{if(cur[no])cur[no].tries=(cur[no].tries||0)+1;report.push({ok:false,line:'⛔ '+w.name+' silinemedi · '+r.message});}
           GM_setValue(watchKey,cur);
         }
       }finally{
         status='';show();
-        if(report.length){bark('🗑️ Yandex · kapanan işler',report.map(r=>r.line).join('\n'));report=[];}
+        if(report.length){bark('⛔ Yandex · silinemeyen işler',report.map(r=>r.line).join('\n'),'https://yandex.com.tr/maps/?bookmarks=true','uyari');report=[];}
       }
     }
     // İş haritası: konumu bilinmeyen açık işleri sırayla Yandex'te arar. Her turda tek iş; yeni iş kaydı bekletilmez.

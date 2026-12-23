@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232252
+// @version      5.59.202612232253
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -64,7 +64,7 @@
   // ntfy.sh tarayıcıdan gelen istekleri 403 ile reddettiği için Bark kullanılıyor (GET, yanıt okunmaz).
   // Yuvarlak simge türü söyler: 'is' mint, 'sla' kırmızı (sesli), 'uyari' sarı. Dosyalar simgeler/ klasöründen yayinla.sh ile çıkar.
   const TS_SIMGE='https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/simge-';
-  function tsBark(key,title,body,kind){try{if(!key)return;const u='https://api.day.app/'+encodeURIComponent(key)+'/'+encodeURIComponent(title)+'/'+encodeURIComponent(body||' ')+'?group=TEKNOSER&icon='+encodeURIComponent(TS_SIMGE+(kind||'is')+'.png')+(kind==='sla'?'&level=timeSensitive&sound=alarm':'');const i=new Image();i.referrerPolicy='no-referrer';i.src=u;}catch(e){}}
+  function tsBark(key,title,body,kind){try{if(!key)return;const u='https://api.day.app/'+encodeURIComponent(key)+'/'+encodeURIComponent(title)+'/'+encodeURIComponent(body||' ')+'?group=TEKNOSER&icon='+encodeURIComponent(TS_SIMGE+(kind==='banka'?'is':kind||'is')+'.png')+(kind==='sla'?'&level=timeSensitive&sound=alarm':kind==='banka'?'&level=timeSensitive&sound=bell':'&sound=alarm');const i=new Image();i.referrerPolicy='no-referrer';i.src=u;}catch(e){}}
   // Tam adres ya da yalnız anahtar kabul edilir; büyük harf (Api.Day.App), boşluk, görünmez karakter, sondaki / veya parametreler sorun olmaz.
   function tsBarkKey(v){const t=String(v||'').replace(/[\s\u00A0\u200B-\u200D\u2060\uFEFF]/g,'');return t.split(/[\/?#&=]/).find(x=>/^[A-Za-z0-9]{16,40}$/.test(x))||'';}
   // Kurulum bağlantısı: ...#ts-bark=<anahtar> açılınca anahtar bu cihaza kaydedilir; bağlantının diğer parçaları (ör. ts-mac-monitor) korunur.
@@ -5389,7 +5389,19 @@ body :is(div,form,table){min-height:0!important}`;
     try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body:body,tag:'ts-new-'+now,renotify:true});}catch(e){}
     var other=function(o){return !o.bank&&!/banka/i.test(String(o.tip||''))&&(tsNoteAdr(o.adr,o.ac)||tsNoteHint(o.adr,o.ilce,o.ac))?'⚠️ açıklamada farklı adres':'';};
     var called=function(o){return nm(o)||String(o.no).replace(/^0+/,'');};
-    if(add.length===1)window.tsPush('📦 '+shortName(called(add[0]))+' · Yeni iş',(fullName(called(add[0]))+[typeText(add[0].tip),other(add[0])].filter(Boolean).join('\n')).trim(),'is');
+    // Bankadan gerialım ayrı ve farklı sesle bildirilir: cihaz işyerinden değil şubeden alınır.
+    var fromBank=function(o){return /bankadan\s*geri\s*alim/.test(String(o.tip||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i'));};
+    var branchName=function(o){
+      var r;var got=function(e){try{r=JSON.parse(e.detail);}catch(x){}};
+      try{document.addEventListener('ts-branch',got);document.dispatchEvent(new CustomEvent('ts-branch-query',{detail:JSON.stringify({mus:o.mus,isy:o.isy,ilce:o.ilce,adr:o.adr,ac:o.ac,tip:o.tip,mc:o.mc,pr:o.pr})}));}catch(x){}
+      try{document.removeEventListener('ts-branch',got);}catch(x){}
+      return r&&r.branch?'📍 '+r.branch:'❔ şube belli değil, açıklamaya bak';
+    };
+    var bank=add.filter(fromBank);add=add.filter(function(o){return !fromBank(o);});
+    if(bank.length===1)window.tsPush('🏦 Bankadan gerialım',called(bank[0])+'\n'+branchName(bank[0]),'banka');
+    else if(bank.length)window.tsPush('🏦 '+bank.length+' bankadan gerialım',bank.slice(0,8).map(function(o){return called(o)+' · '+branchName(o);}).join('\n')+(bank.length>8?'\n➕ '+(bank.length-8)+' iş daha':''),'banka');
+    if(!add.length){}
+    else if(add.length===1)window.tsPush('📦 '+shortName(called(add[0]))+' · Yeni iş',(fullName(called(add[0]))+[typeText(add[0].tip),other(add[0])].filter(Boolean).join('\n')).trim(),'is');
     else window.tsPush('📦 '+add.length+' yeni iş',add.slice(0,8).map(function(o){var t=typeText(o.tip).split(' ');return (t[0]||'📋')+' '+[called(o),t.slice(1).join(' '),other(o)].filter(Boolean).join(' · ');}).join('\n')+(add.length>8?'\n➕ '+(add.length-8)+' iş daha':''),'is');
     try{navigator.vibrate&&navigator.vibrate([250,120,250]);}catch(e){}
     toast(title+' — '+body.replace(/\n/g,' | '));
