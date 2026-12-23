@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232253
+// @version      5.59.202612232259
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -4131,7 +4131,8 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     return base;
   }
   // İğne, işin Yandex listesindeki simge ve renkle çizilir. 07 kapalıysa aynı kuralla (07 listFor) iş türü ve bankadan seçilir.
-  const GLYPH={'construction-tool':'<path d="M7.8 8.3c2.4-1.4 5-1.5 7.3-.8l3.1.9v2.5h-2.6l-1.1-.6v1h-3.3V9.7c-1.2-.4-2.2-.3-3.4.2z"/><path d="M11.5 12.1h2.7l.5 6.7h-3.7z"/>',
+  const GLYPH={'mobile-phones':'<path fill-rule="evenodd" d="M9.2 5.4h1.6v1.7h5a1.2 1.2 0 0 1 1.2 1.2v9.9a1.4 1.4 0 0 1-1.4 1.4h-5a1.4 1.4 0 0 1-1.4-1.4zM10.7 8.7v3.4h4.8V8.7zM10.7 13.4v1.2h1.2v-1.2zM12.5 13.4v1.2h1.2v-1.2zM14.3 13.4v1.2h1.2v-1.2zM10.7 15.7v1.2h1.2v-1.2zM12.5 15.7v1.2h1.2v-1.2zM14.3 15.7v1.2h1.2v-1.2z"/>',
+    'construction-tool':'<path d="M7.8 8.3c2.4-1.4 5-1.5 7.3-.8l3.1.9v2.5h-2.6l-1.1-.6v1h-3.3V9.7c-1.2-.4-2.2-.3-3.4.2z"/><path d="M11.5 12.1h2.7l.5 6.7h-3.7z"/>',
     'auto-parts':'<path d="M18.3 9.3l-2 2-1.5-.4-.4-1.5 2-2a3.4 3.4 0 0 0-4.3 4.3l-4.2 4.2a1.5 1.5 0 0 0 2.2 2.2l4.2-4.2a3.4 3.4 0 0 0 4-4.6z"/><path d="M7.7 8.4l1-1 2.2 1.3 1.2 1.5-1.5 1.5-1.6-1.2zM14.2 15.3l1.1-1.1 3 3a.9.9 0 0 1-1.2 1.2z"/>',
     grass:'<path d="M12.1 18.7c-.4-4.3 0-8 1.3-11.5 1.2 3.5 1.3 7.2.8 11.5zM10.9 18.7c-1.9-1.9-3-4.4-3.2-7.7 2.3 1.9 3.6 4.4 3.8 7.7zM15.1 18.7c.1-3.3 1.3-5.8 3.4-7.7-.1 3.3-1.1 5.8-2.9 7.7z"/>',
     banks:'<path d="M13 6.9l5.6 3.1v1.3H7.4V10zM8.5 12.2h1.8v3.5H8.5zM12.1 12.2h1.8v3.5h-1.8zM15.7 12.2h1.8v3.5h-1.8zM7.4 16.6h11.2v1.7H7.4z"/>',
@@ -4146,7 +4147,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     if (o.pr) return 'country:#9c8b7c';
     if (/okc/.test(compact([o.tip,o.mus,o.mc].join(' ')))) return 'atm:#4cbae5';
     if (/ariza|degisim|kurulum/.test(type)) return /^(?:zrt|ziraat)\b(?!\s*kat)/.test(bank)?'grass:#f56151':/^(?:fns|qnb|finans(?:bank)?)\b/.test(bank)?'banks:#9b50e5':
-      /^(?:ykb|yapi\s*kredi)\b/.test(bank)?'school:#3d8af5':/kurulum/.test(type)?'construction-tool:#50ba3d':'auto-parts:#ff8b52';
+      /^(?:ykb|yapi\s*kredi)\b/.test(bank)?'school:#3d8af5':/kurulum/.test(type)?'mobile-phones:#50ba3d':'auto-parts:#ff8b52';
     return /gerialim|hurda/.test(type)?'trash:#69bfaa':'auto-parts:#ff8b52';
   }
   // Canlı haritada <img> olarak da kullanılır; biçimi bu yüzden kendi içindedir. cls: ic liste simgesi, map canlı harita, boş sabit harita.
