@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612230528
+// @version      5.59.202612230628
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -31,6 +31,11 @@
     return LEARN.find(e=>(e.isy&&norm(e.isy)===isy)&&(!e.adr||raw.includes(norm(e.adr))))||
       LEARN.find(e=>!e.isy&&e.adr&&raw.includes(norm(e.adr)))||null;
   }
+  // Kullanıcının Yandex'e elle kaydettiği, adı ve adresi işle tutmayan yerler: not ve İş haritası konumu bu karta göre bulunur. adr: işin adresinde geçen parça.
+  const PLACED=[
+    {isy:'SINIRLI SORUMLU BAHCESEHIR KARMA',adr:'RUMİ CADDESİ',org:'/maps/org/baykar_fen_lisesi/41152133630',point:{a:41.080516,o:28.663844}},
+  ];
+  const placed=o=>PLACED.find(e=>norm(e.isy)===norm(o&&o.isy)&&norm(o&&o.adr).includes(norm(e.adr)))||null;
   const key=x=>norm(x).replace(/ /g,'');
   const text=e=>(e?.textContent||'').trim();
   const pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -499,14 +504,14 @@
       notify(q);
     }
     // Notsuz kayıtta hangi iş olduğu görünmez. Not yazılamayan her kayıttan sonra ve bu sürüme geçince bir kez listeler taranır.
-    const notesKey='tsY-notes-v3',noNote=/not eklenmedi|not doğrulanamadı|notu elle|not alanını/;
+    const notesKey='tsY-notes-v4',noNote=/not eklenmedi|not doğrulanamadı|notu elle|not alanını/;
     async function fixNotes(){
       const n=GM_getValue(notesKey,{due:1,tries:0});
       if(!n.due||n.due>Date.now()||!online()||!frame()||loadQueue().items.some(i=>i.due<=Date.now()))return;
       const jobs={};
       for(const o of Object.values(readOrders())){
         const c=candidate(o);
-        if(c&&!c.hint)(jobs[c.list]=jobs[c.list]||[]).push({name:c.name,q:c.q,org:c.org,raw:learned(o)?.q||noteAdr(o.adr,o.ac)||o.adr});
+        if(c&&!c.hint)(jobs[c.list]=jobs[c.list]||[]).push({name:c.name,q:c.q,org:c.org||placed(o)?.org,raw:learned(o)?.q||noteAdr(o.adr,o.ac)||o.adr});
       }
       if(!Object.keys(jobs).length)return;
       const lines=[],later=[];let failed=false;
@@ -655,7 +660,7 @@
       for(const o of Object.values(readOrders())){
         if(o?.st!=='open'||!o.no)continue;
         const x=plan(o),n=String(o.no).trim();
-        if(!x?.eligible)continue;
+        if(!x?.eligible||placed(o))continue;
         if(saved[n]?.signature===x.signature&&now-saved[n].t<30*86400000)continue;
         if(tried[n]?.signature===x.signature&&now-tried[n].t<86400000)continue;
         no=n;p=x;break;
@@ -735,7 +740,7 @@
       for(const o of orders()){
         const p=plan(o);if(!p)continue;
         const rec=saved[o.no];
-        const point=rec?.signature===p.signature && Date.now()-rec.t<30*86400000?rec.point:null;
+        const point=placed(o)?.point||(rec?.signature===p.signature && Date.now()-rec.t<30*86400000?rec.point:null);
         hints[o.no]={q:p.q,learned:p.learned,eligible:p.eligible,point};
       }
       document.dispatchEvent(new CustomEvent('ts-map-hints',{detail:JSON.stringify(hints)}));
