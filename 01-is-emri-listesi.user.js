@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232251
+// @version      5.59.202612232252
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -4130,14 +4130,28 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     for (let z=14;z>12;z--) { const c=most(z); if (c.length>=base.length*.9) return c; }
     return base;
   }
-  // İğne, işin Yandex listesindeki simge ve renkle çizilir. 07 kapalıysa iş türünün bilinen simgesi kullanılır.
-  const GLYPH={medicine:'<path d="M8.8 8h2.5v3.7h3.4V8h2.5v10h-2.5v-4.1h-3.4V18H8.8z"/>',
+  // İğne, işin Yandex listesindeki simge ve renkle çizilir. 07 kapalıysa aynı kuralla (07 listFor) iş türü ve bankadan seçilir.
+  const GLYPH={'construction-tool':'<path d="M7.8 8.3c2.4-1.4 5-1.5 7.3-.8l3.1.9v2.5h-2.6l-1.1-.6v1h-3.3V9.7c-1.2-.4-2.2-.3-3.4.2z"/><path d="M11.5 12.1h2.7l.5 6.7h-3.7z"/>',
+    'auto-parts':'<path d="M18.3 9.3l-2 2-1.5-.4-.4-1.5 2-2a3.4 3.4 0 0 0-4.3 4.3l-4.2 4.2a1.5 1.5 0 0 0 2.2 2.2l4.2-4.2a3.4 3.4 0 0 0 4-4.6z"/><path d="M7.7 8.4l1-1 2.2 1.3 1.2 1.5-1.5 1.5-1.6-1.2zM14.2 15.3l1.1-1.1 3 3a.9.9 0 0 1-1.2 1.2z"/>',
+    grass:'<path d="M12.1 18.7c-.4-4.3 0-8 1.3-11.5 1.2 3.5 1.3 7.2.8 11.5zM10.9 18.7c-1.9-1.9-3-4.4-3.2-7.7 2.3 1.9 3.6 4.4 3.8 7.7zM15.1 18.7c.1-3.3 1.3-5.8 3.4-7.7-.1 3.3-1.1 5.8-2.9 7.7z"/>',
+    banks:'<path d="M13 6.9l5.6 3.1v1.3H7.4V10zM8.5 12.2h1.8v3.5H8.5zM12.1 12.2h1.8v3.5h-1.8zM15.7 12.2h1.8v3.5h-1.8zM7.4 16.6h11.2v1.7H7.4z"/>',
+    school:'<g fill="none" stroke="#fff" stroke-width="1.2"><circle cx="13" cy="11.8" r="4.5"/><path d="M8.5 11.8h9M13 7.3c-2.7 2.7-2.7 6.3 0 9 2.7-2.7 2.7-6.3 0-9M13 16.3v2.4M10.4 18.7h5.2"/></g>',
+    country:'<path d="M8.3 7.2h1.5v11.6H8.3zM10.5 7.9h7.6l-1.6 2.7 1.6 2.7h-7.6z"/>',
+    atm:'<path fill-rule="evenodd" d="M7 9h12v8H7zM13 10.7a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 0 0 0-4.6zM8.3 12.1v1.8h1.1v-1.8zM16.6 12.1v1.8h1.1v-1.8z"/>',
     trash:'<path d="M8 8.1h3.1l.6-1.1h2.6l.6 1.1H18v1.5H8zM8.9 10.6h8.2l-.6 7.3c-.1.6-.5 1-1.1 1h-4.8c-.6 0-1-.4-1.1-1z"/>',
     mark:'<path d="M9.4 7.6h7.2v10.9L13 15.9l-3.6 2.6z"/>',
     ask:'<path d="M9.5 10.3C9.5 8.3 11 7 13.1 7c2 0 3.4 1.2 3.4 2.9 0 2.5-2.6 2.3-2.6 4.3v.4H12v-.5c0-2.5 2.5-2.5 2.5-4.1 0-.7-.6-1.2-1.4-1.2-.9 0-1.5.5-1.6 1.5zM11.9 15.8H14v2.2h-2.1z"/>'};
+  function listIcon(o) {
+    const type=compact(o.tip), bank=fold(o.mus).trim();
+    if (o.pr) return 'country:#9c8b7c';
+    if (/okc/.test(compact([o.tip,o.mus,o.mc].join(' ')))) return 'atm:#4cbae5';
+    if (/ariza|degisim|kurulum/.test(type)) return /^(?:zrt|ziraat)\b(?!\s*kat)/.test(bank)?'grass:#f56151':/^(?:fns|qnb|finans(?:bank)?)\b/.test(bank)?'banks:#9b50e5':
+      /^(?:ykb|yapi\s*kredi)\b/.test(bank)?'school:#3d8af5':/kurulum/.test(type)?'construction-tool:#50ba3d':'auto-parts:#ff8b52';
+    return /gerialim|hurda/.test(type)?'trash:#69bfaa':'auto-parts:#ff8b52';
+  }
   // Canlı haritada <img> olarak da kullanılır; biçimi bu yüzden kendi içindedir. cls: ic liste simgesi, map canlı harita, boş sabit harita.
   function pinSVG(o,cls,on) {
-    const type=compact(o.tip), [icon,color]=(/^\w+:#[0-9a-f]{6}$/i.test(o.icon)?o.icon:/gerialim|hurda/.test(type)?'trash:#69bfaa':/kurulum/.test(type)?'medicine:#b43dcc':'auto_parts:#198cff').split(':');
+    const [icon,color]=(/^[\w-]+:#[0-9a-f]{6}$/i.test(o.icon)?o.icon:listIcon(o)).split(':');
     const level=urgency(o,Date.now());
     return '<svg xmlns="http://www.w3.org/2000/svg" class="'+(cls||'')+'" viewBox="'+(cls==='map'?'-3 -3 32 38':'0 0 26 33')+'" aria-hidden="true">'+
       '<path class="body-p" d="M13 32.5 7 23.4a12 12 0 1 1 12 0z" fill="'+color+'" stroke-linejoin="round" '+(on?'stroke="#17332b" stroke-width="3"':'stroke="#fff" stroke-width="1.6"')+
