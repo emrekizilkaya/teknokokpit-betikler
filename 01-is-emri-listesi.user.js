@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232331
+// @version      5.59.202612232332
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -4078,8 +4078,8 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     frame.heard=true; setLive(true);
     if (d.xy) follow(d.xy);
     else if (d.ready) { view.on=true; drawPins(); }
-    else if (d.tap!=null) tapJob(view.jobs[Math.floor(d.tap)]);
-    else if (d.over!==undefined) { view.over=d.over==null?null:view.jobs[Math.floor(d.over)]?.no||null; drawPins(); }
+    else if (d.tap!=null) tapJob(view.jobs[d.tap]);
+    else if (d.over!==undefined) { view.over=view.jobs[d.over]?.no||null; drawPins(); }
     else if (d.esc) close();
   }
   // İlk bildirim beklenen görünümü tutmalı; tutmazsa sıra değişmiştir, kendi hesabımız geçerli kalır.
@@ -4143,7 +4143,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   function listIcon(o) {
     const type=compact(o.tip), bank=fold(o.mus).trim();
     if (o.pr) return 'country:#9c8b7c';
-    if (/okc/.test(compact([o.tip,o.mus,o.mc].join(' ')))) return 'atm:#676767';
+    if (/okc/.test(compact([o.tip,o.mus,o.mc].join(' ')))) return 'atm:#4cbae5';
     if (/ariza|degisim|kurulum/.test(type)) return /^(?:zrt|ziraat)\b(?!\s*kat)/.test(bank)?'grass:#f56151':/^(?:fns|qnb|finans(?:bank)?)\b/.test(bank)?'banks:#9b50e5':
       /^(?:ykb|yapi\s*kredi)\b/.test(bank)?'school:#3d8af5':/kurulum/.test(type)?'mobile-phones:#50ba3d':'auto-parts:#ff8b52';
     return /gerialim|hurda/.test(type)?'trash:#69bfaa':'auto-parts:#ff8b52';
@@ -4180,42 +4180,12 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     try { localStorage.setItem('ts_map_icons',JSON.stringify(shapes)); } catch(e) {}
     render();
   }
-  // Öncelikli iş: QNB ve Yapı Kredi kurulumu; iş listesindeki "QNB / YKB kurulum" uyarısıyla (installJob) aynı kural.
-  const prior=o=>/kurulum/.test(compact(o.tip)) && /^(?:fns|qnb|finans|ykb|yapi(?:ve)?kredi)/.test(compact(o.mus));
-  // ÖKC'de randevu 09:30–20:00 arasında girilir: gece ya da sabah biten SLA'da son an önceki 20:00'dir (bildirimlerdeki okcLimit ile aynı).
-  function deadline(o) {
-    const end=slaEnd(o), d=new Date(end), at=(h,m)=>new Date(end).setHours(h,m,0,0);
-    if (!end || !/okc/.test(compact([o.tip,o.mus,o.mc].join(' ')))) return end;
-    if (end>=at(20,0)) return at(20,0);
-    if (end>at(9,30)) return end;
-    d.setDate(d.getDate()-1); return d.setHours(20,0,0,0);
-  }
-  // Sayaç son 2 saatte çıkar; kalan süreyi, yoksa 0 verir.
-  function countdown(o,now) { const left=deadline(o)-now; return left>0&&left<=7200000?left:0; }
-  // İğnenin yanındaki etiket: ÖNCELİKLİ ve altında sayaç (son 30 dakikada kırmızı). Eni sabittir, dakika değişince iğneler oynamaz.
-  function badge(o) {
-    const left=countdown(o,Date.now()), m=Math.floor(left/60000), caps=[];
-    if (prior(o)) caps.push(['ÖNCELİKLİ',64,'#ffcf40','#17332b']);
-    if (left) caps.push([m<60?m+' dk':Math.floor(m/60)+':'+String(m%60).padStart(2,'0'),37,m<30?'#d32020':'#e06a00','#fff']);
-    return caps.length?{caps,w:caps[0][1],h:caps.length*15.5-1.5}:null;
-  }
-  const badgeSVG=({b,side})=>'<svg xmlns="http://www.w3.org/2000/svg" width="'+b.w+'" height="'+b.h+'" viewBox="0 0 '+b.w+' '+b.h+'" aria-hidden="true">'+b.caps.map(([t,w,bg,fg],i)=>{
-    const x=side<0?b.w-w:0, y=i*15.5;
-    return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="14" rx="5" fill="'+bg+'"/><text x="'+(x+w/2)+'" y="'+(y+10.4)+'" text-anchor="middle" fill="'+fg+'" style="font:800 9.5px system-ui">'+t+'</text>';
-  }).join('')+'</svg>';
-  // Etiketin haritadaki yeri; side: 1 iğnenin sağı, -1 solu.
-  function badgeBox(p,side=p.side) {
-    const gap=p.sel?18.75:12.5;
-    return {x:p.x+(side<0?-gap-p.b.w:gap),y:p.y-(p.sel?4.25:0)-p.b.h/2,w:p.b.w,h:p.b.h};
-  }
-  const cross=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
   // Canlı haritada <img> olarak da kullanılır; biçimi bu yüzden kendi içindedir. cls: ic liste simgesi, map canlı harita, boş sabit harita.
   function pinSVG(o,cls,on) {
     const [icon,color]=iconOf(o);
-    // Etiketinde sayacı olan iğneye ayrıca nokta konmaz.
-    const level=cls!=='ic'&&countdown(o,Date.now())?'':urgency(o,Date.now());
+    const level=urgency(o,Date.now());
     return '<svg xmlns="http://www.w3.org/2000/svg" class="'+(cls||'')+'" viewBox="'+(cls==='map'?'-3 -3 32 38':'0 0 26 33')+'" aria-hidden="true">'+
-      '<path class="body-p" d="M13 32.5 7 23.4a12 12 0 1 1 12 0z" fill="'+color+'" stroke-linejoin="round" '+(on?'stroke="#17332b" stroke-width="3"':prior(o)?'stroke="#ffc21f" stroke-width="2.6"':'stroke="#fff" stroke-width="1.6"')+
+      '<path class="body-p" d="M13 32.5 7 23.4a12 12 0 1 1 12 0z" fill="'+color+'" stroke-linejoin="round" '+(on?'stroke="#17332b" stroke-width="3"':'stroke="#fff" stroke-width="1.6"')+
       (cls==='ic'||o.pos?.route?'':' stroke-dasharray="3.2 2.2" fill-opacity=".82"')+'/><g fill="#fff">'+(o.pos?glyph(icon):GLYPH.ask)+'</g>'+
       (level?'<circle cx="22.5" cy="4" r="4.2" fill="'+(level==='over'?'#d32020':'#f08a00')+'" stroke="#fff" stroke-width="1.6"/>':'')+'</svg>';
   }
@@ -4224,31 +4194,17 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   // Yandex sağ üstteki düğmeyi 400, sol alttakini yaklaşık 470 pikselden dar haritada kısaltır (ölçüldü, 2026-12-24).
   function spread(pins,w,h) {
     const W=25, H=28, top=x=>x<150||x>w-(w<400?95:200)?62:16, low=x=>h-(x<(w<457?56:185)?66:42), right=y=>w-(Math.abs(y-h/2)<70?56:16);
-    const head=p=>p.sel?{x:p.x-20,y:p.y-24,w:40,h:46}:{x:p.x-13,y:p.y-13,w:26,h:30};
-    const push=(a,b,k,o,d,j)=>{ const m=(o/2+.1)*(d<0||!d&&j%2?-1:1); a[k]-=a.fix?0:b.fix?2*m:m; b[k]+=b.fix?0:a.fix?2*m:m; };
-    // Etiket sağda durur; solda daha az iğneyi örtüyorsa ya da sağda haritadan taşıyorsa sola geçer.
-    for (const p of pins) if (p.b && !p.side) {
-      const cost=s=>{ const r=badgeBox(p,s); return pins.filter(q=>q!==p&&cross(r,head(q))).length+(r.x<4||r.x+r.w>right(p.y)+12?9:0); };
-      p.side=cost(-1)<cost(1)?-1:1;
-    }
     for (let n=0;n<90;n++) {
       let hit=false;
       for (let i=0;i<pins.length;i++) for (let j=i+1;j<pins.length;j++) {
         const a=pins[i], b=pins[j], big=a.sel||b.sel?1.32:1, dx=b.x-a.x, dy=b.y-a.y, ox=W*big-Math.abs(dx), oy=H*big-Math.abs(dy);
-        if (a.fix&&b.fix) continue;
-        if (ox>0 && oy>0) { hit=true; const k=ox/W<=oy/H?'x':'y'; push(a,b,k,k==='x'?ox:oy,k==='x'?dx:dy,j); }
-        // Etiketler öteki iğneleri ve birbirini örtmez.
-        for (const f of [()=>a.b&&[badgeBox(a),head(b)],()=>b.b&&[head(a),badgeBox(b)],()=>a.b&&b.b&&[badgeBox(a),badgeBox(b)]]) {
-          const r=f(); if (!r || !cross(...r)) continue;
-          const [p,q]=r, ex=q.x+q.w/2-p.x-p.w/2, ey=q.y+q.h/2-p.y-p.h/2, sx=(p.w+q.w)/2-Math.abs(ex), sy=(p.h+q.h)/2-Math.abs(ey);
-          hit=true; sx<sy?push(a,b,'x',sx,ex,j):push(a,b,'y',sy,ey,j);
-        }
+        if (ox<=0 || oy<=0 || a.fix&&b.fix) continue;
+        hit=true;
+        const k=ox/W<=oy/H?'x':'y', d=k==='x'?dx:dy, m=((k==='x'?ox:oy)/2+.1)*(d<0||!d&&j%2?-1:1);
+        a[k]-=a.fix?0:b.fix?2*m:m; b[k]+=b.fix?0:a.fix?2*m:m;
       }
       for (const p of pins) if (p.keep) {
         p.x=Math.max(16,Math.min(right(p.y),p.x)); p.y=Math.max(top(p.x),Math.min(low(p.x),p.y));
-        if (!p.b) continue;
-        const r=badgeBox(p), end=p.side<0?r.x:r.x+r.w;
-        p.x+=p.side<0?Math.max(0,4-end):Math.min(0,right(p.y)+12-end); p.y=Math.max(top(end),Math.min(low(end),p.y));
       }
       if (!hit && n) break;
     }
@@ -4260,7 +4216,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     const free=Math.abs((view.fit?.k??1)-1)>.03||view.list.some(o=>o.no===view.sel&&spot(o));
     const pins=view.list.filter(spot).map(o=>{
       const p=laid(spot(o),w,h), sel=o.no===view.sel;
-      return {o,sel,b:badge(o),fix:sel,keep:!free&&!off(p,w,h),tx:p.x,ty:p.y,x:p.x,y:p.y-(sel?25:19.5)};
+      return {o,sel,fix:sel,keep:!free&&!off(p,w,h),tx:p.x,ty:p.y,x:p.x,y:p.y-(sel?25:19.5)};
     });
     spread(pins,w,h);
     // Buradan sonrası şu anki görünüme göre.
@@ -4273,7 +4229,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     const cx=w/2, cy=h/2, out=p=>off({x:p.tx,y:p.ty},w,h);
     const list=pins.filter(p=>out(p)&&off(px(spot(p.o),view.frame,w,h),w,h)).map(p=>{
       const dx=p.tx-cx, dy=p.ty-cy, t=Math.min((cx-16)/Math.max(1,Math.abs(dx)),(cy-(dy<0?16:42))/Math.max(1,Math.abs(dy)));
-      return {...p,edge:true,keep:true,side:0,turn:Math.round(Math.atan2(dy,dx)*180/Math.PI-90),x:cx+dx*t,y:cy+dy*t};
+      return {...p,edge:true,keep:true,turn:Math.round(Math.atan2(dy,dx)*180/Math.PI-90),x:cx+dx*t,y:cy+dy*t};
     });
     // Harita elle oynatılmadıysa içerideki iğnelerin de üstüne binmez.
     spread([...(away()?[]:pins.filter(p=>!out(p)).map(p=>({...p,fix:true,keep:false}))),...list],w,h);
@@ -4293,10 +4249,8 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
         i=d.indexOf(Math.min(...d)); x=q.x-all[i].x; y=q.y-all[i].y;
       }
       const ex=x+(p.sel?0:p.x-p.tx), ey=y+(p.sel?0:p.y+19.5-p.ty);
-      const look=v=>{ if (!looks.includes(v)) looks.push(v); return looks.indexOf(v); }, z=p.sel?3:p.b?2:1, job=view.jobs.indexOf(p.o);
-      // Etiketin kimliği iş sırası + 0,5'tir: ona dokunmak da işi seçer. Önce gelir ki iğnenin altında kalsın.
-      if (p.b) { const b=badgeBox(p); list.push([job+.5,i+n,r(ex+b.x-p.x),r(ey+b.y-(p.sel?p.ty:p.y+19.5)),b.w,b.h,look(badgeSVG(p)),z]); }
-      list.push([job,i+n,r(ex-16*s),r(ey-35.5*s),32*s,38*s,look(svg),z,...(moved(p)?[i,r(x),r(y),r(ex),r(ey-5.5)]:[])]);
+      if (!looks.includes(svg)) looks.push(svg);
+      list.push([view.jobs.indexOf(p.o),i+n,r(ex-16*s),r(ey-35.5*s),32*s,38*s,looks.indexOf(svg),p.sel?2:1,...(moved(p)?[i,r(x),r(y),r(ex),r(ey-5.5)]:[])]);
     }
     const all=JSON.stringify(looks), msg=JSON.stringify(list);
     if (msg===view.sent && all===view.looks) return;
@@ -4320,7 +4274,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   // Seçili ya da üstüne gelinen işin adı, öteki iğneleri örtmeyen yana yazılır.
   function tagHTML(p,pins,w,name) {
     const s=p.sel?1.5:1, tx=p.sel?p.tx:p.x, ty=p.sel?p.ty:p.y+19.5, W=Math.min(260,w*.72,name.length*7.8+20), side=tx+16*s+W/2, y=ty-19.5*s;
-    const cost=([x,y])=>(x-W/2<4||x+W/2>w-4?9:0)+(y<50&&x-W/2<130?9:0)+9*pins.filter(q=>q.b&&cross(badgeBox(q),{x:x-W/2,y:y-12,w:W,h:24})).length+pins.filter(q=>q!==p&&Math.abs(q.x-x)<W/2+14&&Math.abs(q.y+3-y)<30).length;
+    const cost=([x,y])=>(x-W/2<4||x+W/2>w-4?9:0)+(y<50&&x-W/2<130?9:0)+pins.filter(q=>q!==p&&Math.abs(q.x-x)<W/2+14&&Math.abs(q.y+3-y)<30).length;
     const at=[[side,y],[2*tx-side,y],[tx,ty-43*s],[tx,ty+17]].reduce((a,b)=>cost(b)<cost(a)?b:a);
     return '<span class="tag" style="left:'+at.map(v=>v.toFixed(1)).join('px;top:')+'px">'+esc(name)+'</span>';
   }
@@ -4328,14 +4282,13 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   function pinHTML(inside,side,w,h) {
     let lines='', tags='';
     const name=o=>o.bank?'Banka · '+(o.branch||o.isy||o.no):o.isy||o.no;
-    const tail=(p,y)=>{ const b=badgeBox(p); return '<span class="bdg" style="left:'+(b.x-p.x+13).toFixed(1)+'px;top:'+(b.y-y+13).toFixed(1)+'px">'+badgeSVG(p)+'</span>'; };
     for (const p of inside) if (p.sel || view.on&&p.o.no===view.over) tags+=tagHTML(p,inside,w,name(p.o));
     const html=[...(view.on?[]:inside.filter(p=>p.tx>-24&&p.ty>-4&&p.tx<w+24&&p.ty<h+50)),...side].map(p=>{
       const {o,sel,edge}=p, y=sel?p.ty-19.5:p.y;
       if (moved(p)) lines+='<path d="M'+p.tx.toFixed(1)+' '+p.ty.toFixed(1)+'L'+p.x.toFixed(1)+' '+(p.y+14).toFixed(1)+'"/><circle cx="'+p.tx.toFixed(1)+'" cy="'+p.ty.toFixed(1)+'" r="2.6"/>';
       const pick=view.picking&&o.stop?' data-pick="'+esc(o.stop)+'" aria-pressed="'+view.picked.has(o.stop)+'"':'';
       return '<button type="button" class="pin'+(sel?' sel':'')+(edge?' edge':'')+(pick&&view.picked.has(o.stop)?' on':'')+
-        '" style="left:'+p.x.toFixed(1)+'px;top:'+y.toFixed(1)+'px'+(edge?';--turn:'+p.turn+'deg':'')+'" data-job="'+esc(o.no)+'"'+pick+' title="'+esc(name(o))+'" aria-label="'+esc(name(o)+', '+(o.tip||'iş')+(p.b?', '+(prior(o)?'öncelikli, ':'')+slaText(o,Date.now()):'')+(edge?', harita dışında':'')+(o.pos?.route?'':', yaklaşık yer'))+'">'+pinSVG(o,'',pick&&view.picked.has(o.stop))+(p.b?tail(p,y):'')+'</button>';
+        '" style="left:'+p.x.toFixed(1)+'px;top:'+y.toFixed(1)+'px'+(edge?';--turn:'+p.turn+'deg':'')+'" data-job="'+esc(o.no)+'"'+pick+' title="'+esc(name(o))+'" aria-label="'+esc(name(o)+', '+(o.tip||'iş')+(edge?', harita dışında':'')+(o.pos?.route?'':', yaklaşık yer'))+'">'+pinSVG(o,'',pick&&view.picked.has(o.stop))+'</button>';
     }).join('');
     return (lines?'<svg class="lines" aria-hidden="true">'+lines+'</svg>':'')+html+tags;
   }
@@ -4445,8 +4398,6 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       #ts-map .pin.edge svg>:not(.body-p){transform:rotate(calc(-1*var(--turn)));transform-origin:13px 13px}
       #ts-map .pin.sel{z-index:3}
       #ts-map .pin.sel svg{transform:scale(1.5);transform-origin:13px 32.5px}
-      #ts-map .pin .bdg{position:absolute;z-index:-1}
-      #ts-map .pin .bdg svg,#ts-map .pin .bdg svg>:not(.body-p){width:auto;height:auto;transform:none}
       #ts-map .lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:#17332b;stroke:#17332b;stroke-width:1.4}
       #ts-map .tag{position:absolute;z-index:3;max-width:min(260px,72%);transform:translate(-50%,-50%);padding:3px 9px;border-radius:9px;background:#fff;color:#17332b;font:700 12px/18px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 5px #0006;pointer-events:none;animation:ts-map-tag .1s .08s both}
       @keyframes ts-map-tag{from{opacity:0}}
@@ -4496,8 +4447,8 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     `;
     document.head.appendChild(st);
   }
-  function urgency(o, now) { var e = slaEnd(o); if (!e) return ''; var left = e - now; return left < 0 ? 'over' : left < 7200000 || countdown(o, now) ? 'soon' : ''; }
-  function slaText(o, now) { var e = slaEnd(o); if (!e) return 'SLA yok'; var left = e - now; return left < 0 ? 'SLA aşıldı ' + fmtLeft(left) : 'SLA ' + fmtLeft(left) + (deadline(o) < e && countdown(o, now) ? ' · randevu en geç 20:00' : ''); }
+  function urgency(o, now) { var e = slaEnd(o); if (!e) return ''; var left = e - now; return left < 0 ? 'over' : left < 7200000 ? 'soon' : ''; }
+  function slaText(o, now) { var e = slaEnd(o); if (!e) return 'SLA yok'; var left = e - now; return left < 0 ? 'SLA aşıldı ' + fmtLeft(left) : 'SLA ' + fmtLeft(left); }
   // Aynı binadaki işler tek duraktır. Sokak tahminleri yalnız adres de aynıysa birleşir.
   function makeStops(list) {
     const stops=[];
