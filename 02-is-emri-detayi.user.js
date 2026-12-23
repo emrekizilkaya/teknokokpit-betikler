@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612230506
+// @version      5.59.202612230516
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -358,6 +358,8 @@ function stylePortalNotices(){
     display:block!important;width:100%!important;min-height:44px!important;border:1px solid #8fbda6!important;
     border-radius:10px!important;background:#cfeadb!important;color:#17392a!important;font:700 14px system-ui!important;margin:8px 0!important
   }`;
+  // Sayfanın genel açık tema kuralları çok kimlikli; kutu rengi onların üstünde kalsın.
+  const mrcBox='#pwYrdMalzemeler'.repeat(9)+' tr[data-ts-mrc]';
   style.textContent+=` 
 
   html body .tdk-info-panel.tdk-info-panel.tdk-info-panel.tdk-info-panel :is(h1,h2,h3,h4,.rwTitle,.modal-title,.swal-title,.swal2-title,.swal-text,p,.rwAlertMessage,.rwAlertText,.modal-body,.swal2-html-container,.tdk-info-preview):not(button),
@@ -444,6 +446,11 @@ function stylePortalNotices(){
   html[data-ts-theme=light]:not([data-job-native]) body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler tr[data-tdk-adapter]{background:#dff3e8!important;border:1px solid #4fae84!important;border-left:6px solid #1f8a5c!important}
   html[data-ts-theme=light]:not([data-job-native]) body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler tr[data-tdk-adapter]>td:first-child{color:#0b5d40!important;-webkit-text-fill-color:#0b5d40!important}
   html[data-ts-theme=light]:not([data-job-native]) body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler tr[data-tdk-adapter]>td:first-child:before{color:#1f8a5c!important}
+  /* Malzeme Saha işinde kurulan MRC kutusu tümüyle sarı (iş emri sayfası hep açık temadadır). */
+  html:not([data-job-native]) body ${mrcBox}{background:#ffd873!important;border:2px solid #b97d0e!important;box-shadow:none!important}
+  html:not([data-job-native]) body ${mrcBox}>td[data-tdk-yrd-cell]{color:#3d2a00!important;-webkit-text-fill-color:#3d2a00!important}
+  html:not([data-job-native]) body ${mrcBox}>td :is(button.tdk-status-trigger,input[type=text],input[type=number]){background:#fffaf0!important;border-color:#b97d0e!important;color:#2f2000!important;-webkit-text-fill-color:#2f2000!important}
+  html:not([data-job-native]) body ${mrcBox}>td button[data-tdk-qty-one]{background:#6b4700!important;border-color:#6b4700!important;color:#ffe9b3!important;-webkit-text-fill-color:#ffe9b3!important}
   /* Açık tema: Diğer malzemeler penceresi. */
   html[data-ts-theme=light]:not([data-job-native]) body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler table[data-ts-open][data-tk-material]{background:#f4f8f6!important;border-color:#b9d6cb!important;filter:none!important}
   html[data-ts-theme=light]:not([data-job-native]) body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler table[data-ts-open]>caption.ts-close{background:#f4f8f6!important}
@@ -5414,9 +5421,9 @@ setInterval(jobMaterialDefaults,850);
     siteBank=folded(read('inputMusteri')||siteRecord.mus);
   }
   const isGaranti=text=>/garanti|(?:^|[^a-z])gar(?:[^a-z]|$)/.test(folded(text));
+  const isMrc=row=>/^mrc(?:malzeme(?:si|leri)?)?(?:0?1)?$/.test(folded(row.cells[0].textContent).replace(/[^a-z0-9]/g,''));
   const touchedModels=new Set();
   function defaultMrc(row){
-    if(!/^mrc(?:malzeme(?:si|leri)?)?(?:0?1)?$/.test(folded(row.cells[0].textContent).replace(/[^a-z0-9]/g,'')))return;
     const busy=()=>window.Sys?.WebForms?.PageRequestManager?.getInstance?.()?.get_isInAsyncPostBack?.();
     const field=row.querySelector('[data-tdk-yrd-cell=material] select');
     if(!field||field.matches(':disabled,[readonly]')||!row.getClientRects().length||siteBank&&!isGaranti(siteBank)||busy())return;
@@ -5617,8 +5624,10 @@ setInterval(jobMaterialDefaults,850);
       mark(grid,'data-tdk-yrd-grid',kind);
       mark(grid,'data-tdk-yrd-cards','');
       mark(table,'data-tk-material','');
+      const mrc=siteJob&&!/alinan/.test(folded(grid.id))?rows.filter(r=>r.hasAttribute('data-tdk-yrd-row')&&isMrc(r)):[];
+      rows.forEach(r=>r.toggleAttribute('data-ts-mrc',mrc.includes(r)));
       if(!siteJob)rows.filter(r=>r.hasAttribute('data-tdk-adapter')).forEach(defaultAmount);
-      else if(!/alinan/.test(folded(grid.id)))rows.filter(r=>r.hasAttribute('data-tdk-yrd-row')).forEach(defaultMrc);
+      else mrc.forEach(defaultMrc);
       groupExtras(table,grid,rows);
     });
   }
