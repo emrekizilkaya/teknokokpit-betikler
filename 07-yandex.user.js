@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612230510
+// @version      5.59.202612230525
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -499,7 +499,7 @@
       notify(q);
     }
     // Notsuz kayıtta hangi iş olduğu görünmez. Not yazılamayan her kayıttan sonra ve bu sürüme geçince bir kez listeler taranır.
-    const notesKey='tsY-notes-v1',noNote=/not eklenmedi|not doğrulanamadı|notu elle|not alanını/;
+    const notesKey='tsY-notes-v2',noNote=/not eklenmedi|not doğrulanamadı|notu elle|not alanını/;
     async function fixNotes(){
       const n=GM_getValue(notesKey,{due:1,tries:0});
       if(!n.due||n.due>Date.now()||!online()||!frame()||loadQueue().items.some(i=>i.due<=Date.now()))return;
@@ -525,7 +525,7 @@
       }
       status='';show();
       const tries=failed?(n.tries||0)+1:0;
-      GM_setValue(notesKey,{due:failed?Date.now()+(tries<4?tries*600000:86400000):0,tries});
+      GM_setValue(notesKey,{due:failed?Date.now()+(tries<4?tries*600000:86400000):0,tries,last:lines.concat(later).slice(0,20)});
       // Tekrar denenecek hatayı her seferinde bildirme; yazılan notu hemen bildir.
       const all=lines.concat(!failed||tries===4?later:[]).map(l=>l.slice(0,120));
       if(all.length)bark('📝 Yandex notları',all.slice(0,8).join('\n')+(all.length>8?'\n+'+(all.length-8)+' satır':''),'https://yandex.com.tr/maps/?bookmarks=true',lines.length?'is':'uyari');
@@ -907,6 +907,12 @@
   const noteOf=r=>{const c=field(r)?null:r.querySelector('.bookmark-snippet-view__comment');return String(c?.innerText??text(c)).trim()};
   const titled=(r,title)=>Array.from(r.querySelectorAll('a,span,div')).some(x=>norm(text(x))===norm(title));
   const rowTitle=r=>text(r.querySelector('[class*="__title"]'))||text(r.querySelector('a,span'));
+  // Satırda ad ile adres art arda durur. Ad ayıklanmazsa "Mah." yazmayan adres iki kez okunup tanınmaz.
+  const rowAddr=(r,title)=>{
+    const lines=String(r.innerText||'').split('\n').map(x=>x.trim()).map(x=>title&&x.startsWith(title)&&norm(x.slice(title.length)).includes(norm(title))?x.slice(title.length).trim():x)
+      .filter(x=>x&&norm(x)!==norm(title));
+    return lines.find(x=>norm(x).includes(norm(title)))||lines.join(' ');
+  };
   // Adresi tam tutmayan kayıtta notun sonuna "adres şüpheli" eklenir.
   const noteIs=(note,name)=>[key(name),key(name+' adres şüpheli')].includes(key(note));
   const countNote=(title,name)=>!listing()?0:rows().filter(r=>!field(r)&&titled(r,title)&&(noteOf(r)===name||all('button,[role=button],span,div',r).some(el=>text(el)===name))).length;
@@ -972,7 +978,7 @@
       if(!row)break;
       seen.add(row);
       const title=rowTitle(row);
-      const addr=text(row.querySelector('[class*="__address"],[class*="__subtitle"]'))||row.innerText||'';
+      const addr=rowAddr(row,title);
       const org=new URL(row.querySelector('a[href*="/maps/org/"]')?.getAttribute('href')||'/',location.href).pathname.split('/');
       const place=org.length>3||norm(addr).includes(norm(title))?addr:title+' '+addr;
       const street=[],hits=left.filter(j=>{
