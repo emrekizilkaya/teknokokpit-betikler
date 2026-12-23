@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232249
+// @version      5.59.202612232318
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -377,10 +377,10 @@ const stokDefter=window.tsStokDefter=(()=>{
   function run(){
     const h=new Date().getHours(),now=Date.now();
     let last={};try{last=JSON.parse(localStorage.getItem(TRY))||{};}catch{}
-    if(busy||h<7||h>=22||now-touched<15000||!tsModeOn()||now-stokDefter.last('r')<2*HOUR||now-(last.t||0)<(last.e?HOUR:HOUR/6))return;
+    if(busy||h<7||h>=22||now-touched<15000||!tsModeOn()||now-stokDefter.last('r')<2*HOUR||now-(last.t||0)<(last.e&&last.e!=='bağlantı'?HOUR:HOUR/6))return;
     const link=[...document.links].find(a=>norm(a.textContent)==='stoklistele'&&a.origin===location.origin&&PATH.test(a.pathname));
-    if(!link)return;
     const note=e=>{try{localStorage.setItem(TRY,JSON.stringify({t:Date.now(),e}));}catch{}};
+    if(!link)return note('bağlantı');
     busy=true;note('');
     const fr=document.createElement('iframe');
     fr.setAttribute('sandbox','allow-same-origin allow-scripts allow-forms');fr.setAttribute('aria-hidden','true');fr.tabIndex=-1;
@@ -570,7 +570,7 @@ const esitBirlestir=(()=>{
     if(!d.g)note({g:await find(t),e:'',h:''});
     d=state();
     const r=await call(t,'/gists/'+d.g,{etag:!fresh&&hash(str(local()))===d.h?d.e:''});
-    if(r.status===304)return note({ok:Date.now(),err:'',wait:0});
+    if(r.status===304)return note({ok:Date.now(),err:'',wait:0,ag:0});
     const f=(await r.json()).files?.[FILE];let text=f?.content||'';
     if(f?.truncated){try{text=await(await fetch(f.raw_url,{cache:'no-store',credentials:'omit'})).text();}catch{throw fail('ag',6e4);}}
     const far=fresh||!text||text==='-'?null:await unseal(text,s);
@@ -579,7 +579,7 @@ const esitBirlestir=(()=>{
     const near=local(),all=merge(far,near);store(all,near);
     const send=!far||str(all)!==str(far);
     if(send)await call(t,'/gists/'+d.g,{method:'PATCH',body:{files:{[FILE]:{content:await seal(all,s)}}}});
-    if(token()===t)note({h:hash(str(all)),e:send?'':r.headers.get('etag')||'',ok:Date.now(),err:'',wait:0});
+    if(token()===t)note({h:hash(str(all)),e:send?'':r.headers.get('etag')||'',ok:Date.now(),err:'',wait:0,ag:0});
   }
   let busy=null,seen='';
   function sync(hand,fresh){
@@ -588,7 +588,8 @@ const esitBirlestir=(()=>{
     const go=async()=>{
       note({at:Date.now()});
       try{await run(t,fresh);}
-      catch(e){if(token()===t)note({err:e.code||'bozuk',wait:Date.now()+(e.wait||6e4),...(e.code==='yok'?{g:'',e:'',h:''}:{})});}
+      // Sayfa değişirken istek yarıda kesilir; tek kopma hata gösterilmeden hemen yeniden denenir.
+      catch(e){const net=e.code==='ag'?(state().ag||0)+1:0,soft=net===1&&!hand;if(token()===t)note({ag:net,err:soft?state().err||'':e.code||'bozuk',wait:Date.now()+(soft?1000:e.wait||6e4),...(e.code==='yok'?{g:'',e:'',h:''}:{})});}
       seen='';view?.();
     };
     const lock=navigator.locks?.request?navigator.locks.request('ts-esitle',hand?{}:{ifAvailable:true},l=>l||hand?go():undefined):go();
@@ -699,9 +700,9 @@ function mountNav(toggle,isStock){
     if(link){link.click();return;}
     alert('Bağlantı bulunamadı. TEKNOSER logosundan iş emirlerini açıp menüyü tekrar dene.');
   }
-  const sim=button(bar,'Hızlı SIM Merkezi',()=>{if(document.dispatchEvent(new CustomEvent('tk-open-sim',{cancelable:true})))alert('04 Stok Merkezi modülünü etkinleştir.');});
   const bBc=button(bar,'Barkod',()=>window.__tdkOpenBc?window.__tdkOpenBc({}):alert('04 Stok Merkezi modülünü etkinleştir.'));
-  const bSt=button(bar,'Stok Listele',()=>route(true));
+  // Çubukta görünmez; ☰ menüdeki "Stok listele" bu düğmeyi kullanır.
+  const bSt=button(bar,'Stok Listele',()=>route(true));bSt.style.setProperty('display','none','important');
   // Transfer ekranındayken sayfa yeniden açılmaz, eklenen malzemeler kalır.
   const bTr=button(bar,'Stok transfer et',()=>{if(file==='stockassign')scrollTo(0,0);else location.assign(base+'StockAssign.aspx?opentype=new');}),incoming=button(bar,'Gelen onay bekleyen transferler',()=>route(false));
   // Menü 01'de tek yerde durur (tsMenu). 'view' menüdeki TEKNOSER anahtarını bu sayfanın kendi görünüm geçişine bağlar.
@@ -711,21 +712,17 @@ function mountNav(toggle,isStock){
   bMn.innerHTML='<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
   brand.innerHTML='<svg width="27" height="27" viewBox="0 0 32 32" aria-hidden="true"><path fill="#97e7c4" d="M2 5h28l-4 6h-8l-6 16H5l6-16H2z"/></svg>TEKNOSER';
   bBc.innerHTML='<svg width="26" height="24" viewBox="0 0 26 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M2 8V3h5m12 0h5v5M2 16v5h5m12 0h5v-5M6 7v10m4-10v10m6-10v10m4-10v10"/><path stroke="#93eac2" d="M13 7v10"/></svg>';
-  sim.innerHTML='<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#9ccfff" stroke-width="1.8"><path d="M5 3h9l5 5v13H5z"/><rect x="8" y="10" width="8" height="8" rx="1"/><path d="M12 10v8M8 14h8"/></svg>';
-  bSt.innerHTML='<svg width="23" height="23" viewBox="0 0 24 24" stroke="#a0e3c5" stroke-width="1.7" fill="none" stroke-linejoin="round"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M7 4.8l9 5"/></svg>';
   bTr.id='ts-transfer-open';bTr.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d3bbff" stroke-width="1.8" stroke-linejoin="round"><path d="M2 6h12v10H2zM14 10h4l4 3.5V16h-8z"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/></svg>';
   incoming.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffce8b" stroke-width="2" stroke-linejoin="round"><path d="M12 2v12m-5-5 5 5 5-5M3 12v8h18v-8"/></svg>';
   style.textContent=`
   @media screen{
     html.tk-shelf body{padding-top:54px!important;margin:0!important}
     html.tk-shelf #tdk-stock{top:54px!important}
-    html.tk-shelf #tdk-topnav{position:fixed!important;inset:0 0 auto!important;height:54px!important;display:grid!important;grid-template-columns:minmax(0,1fr) repeat(6,clamp(31px,9vw,42px));align-items:center;gap:4px;padding:6px;box-sizing:border-box;background:#122924;border-bottom:1px solid #427061;z-index:2147483000}
+    html.tk-shelf #tdk-topnav{position:fixed!important;inset:0 0 auto!important;height:54px!important;display:grid!important;grid-template-columns:minmax(0,1fr) repeat(4,clamp(34px,10.6vw,42px));align-items:center;gap:4px;padding:6px;box-sizing:border-box;background:#122924;border-bottom:1px solid #427061;z-index:2147483000}
     #tdk-topnav>a{display:flex;align-items:center;gap:4px;font:800 clamp(12px,3.7vw,17px) system-ui;color:#b5f5db;letter-spacing:-.5px;text-decoration:none}
     #tdk-topnav>a svg{width:clamp(18px,5vw,27px);flex:none}
     #tdk-topnav button{box-sizing:border-box;padding:0;margin:0;min-width:0;width:100%;display:flex;align-items:center;justify-content:center;height:40px;border-radius:10px;background:#203d35;color:#e6f6ef;border:1px solid #39574e;cursor:pointer}
     #tdk-topnav button:active{background:#38515d}
-    html[data-ts-theme=light] body #tdk-topnav button[title="Hızlı SIM Merkezi"] svg{stroke:#002d5b!important}
-    html[data-ts-theme=light] body #tdk-topnav button[title="Stok Listele"] svg{stroke:#002b0e!important}
     html[data-ts-theme=light] body #tdk-topnav button[title="Stok transfer et"] svg{stroke:#3f1d8a!important}
     html[data-ts-theme=light] body #tdk-topnav button[title="Barkod"] svg path+path{stroke:#0b5a3c!important}
     @media(max-width:319px){#tdk-topnav>a{font-size:0}}

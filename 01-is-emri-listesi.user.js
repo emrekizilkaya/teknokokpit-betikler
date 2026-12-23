@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232310
+// @version      5.59.202612232318
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -2029,11 +2029,8 @@ function openCardJob(no) {
     brand.title='İş emirleri';
     brand.href='/TEKNODESK/SAPCONTENT/Forms/SapIsEmriDownloadAndList.aspx?operationtype=POS';
     brand.style.cssText+=';text-decoration:none;min-height:40px;white-space:nowrap';
-    const sim=document.createElement('button');sim.id='tk-sim-open';sim.type='button';
-    sim.setAttribute('aria-label','Hızlı SIM Merkezi');sim.title='Hızlı SIM Merkezi';
-    sim.innerHTML='<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#9ccfff" stroke-width="1.8"><path d="M5 3h9l5 5v13H5z"/><rect x="8" y="10" width="8" height="8" rx="1"/><path d="M12 10v8M8 14h8"/></svg>';
-    sim.onclick=()=>{if(document.dispatchEvent(new CustomEvent('tk-open-sim',{cancelable:true})))alert('Hızlı SIM için 04 Stok Merkezi modülünü güncelleyin.');};
-    bSt.id='tk-stock-open';bSt.title='Stok Listele';bSt.setAttribute('aria-label','Stok Listele');
+    // Çubukta görünmez; ☰ menüdeki "Stok listele" bu düğmeyi kullanır.
+    bSt.style.setProperty('display','none','important');bSt.id='tk-stock-open';bSt.title='Stok Listele';bSt.setAttribute('aria-label','Stok Listele');
     bSt.innerHTML='<svg width="23" height="23" viewBox="0 0 24 24" stroke="#a0e3c5" stroke-width="1.7" fill="none" stroke-linejoin="round"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M7 4.8l9 5"/></svg>';
     yeTxt('Yenile');bYe.title='Listeyi yenile';bYe.setAttribute('aria-label',bYe.title);
     bYe.style.cssText='flex:none;display:flex;gap:4px;align-items:center;background:#35413e;color:#c9f5db;border:1px solid #526760;border-radius:9px;height:39px;padding:0 7px;font:700 12px system-ui';
@@ -2063,16 +2060,16 @@ function openCardJob(no) {
     transferB.title='Stok transfer et';transferB.setAttribute('aria-label',transferB.title);
     transferB.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d3bbff" stroke-width="1.8" stroke-linejoin="round"><path d="M2 6h12v10H2zM14 10h4l4 3.5V16h-8z"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/></svg>';
     transferB.onclick=()=>location.assign('/TEKNODESK/SAPCONTENT/Forms/StockAssign.aspx?opentype=new');
-    bar.append(brand,sim,bBc,bSt,transferB,incoming,mapB,bMn);
+    bar.append(brand,bBc,bSt,transferB,incoming,mapB,bMn);
     var navStyle=document.createElement('style');
     navStyle.textContent=`
-    html body #tdk-topnav#tdk-topnav{display:grid!important;grid-template-columns:minmax(0,1fr) repeat(7,clamp(28px,8.3vw,42px));align-items:center;gap:4px 5px!important;background:#122924!important;padding:4px 9px 8px!important;box-sizing:border-box!important;height:auto!important;border-bottom:1px solid #427061!important;position:sticky!important;top:0!important}
+    html body #tdk-topnav#tdk-topnav{display:grid!important;grid-template-columns:minmax(0,1fr) repeat(5,clamp(34px,10.6vw,42px));align-items:center;gap:4px 5px!important;background:#122924!important;padding:4px 9px 8px!important;box-sizing:border-box!important;height:auto!important;border-bottom:1px solid #427061!important;position:sticky!important;top:0!important}
     html body #tdk-topnav#tdk-topnav button{display:flex!important;align-items:center;justify-content:center;flex:1 1 0!important;min-width:0!important;width:100%!important;padding:0!important;margin:0!important;height:40px!important;min-height:40px!important;box-shadow:none!important;border-radius:10px!important;background:#203d35!important;border:1px solid #39574e!important;color:#e6f6ef!important;font:700 13px system-ui!important;letter-spacing:0!important}
     html body #tdk-topnav#tdk-topnav nav button:first-child{background:#98dfba!important;color:#122e24!important}
     #tdk-topnav>a svg{flex:none}
     @media(max-width:420px){#tdk-topnav>a{font-size:14px!important;gap:3px!important}#tdk-topnav>a svg{width:20px}}
     @media(max-width:360px){html body #tdk-topnav#tdk-topnav{gap:4px!important;padding:5px 6px!important}#tdk-topnav>a{font-size:13px!important}}
-    @media(max-width:345px){#tdk-topnav>a{font-size:0!important}#tdk-topnav>a svg{width:27px}}
+    @media(max-width:315px){#tdk-topnav>a{font-size:0!important}#tdk-topnav>a svg{width:27px}}
     html body #tdk-topnav#tdk-topnav button:active{filter:brightness(.86)}
     `;
     navStyle.id='tdk-nav-skin';
