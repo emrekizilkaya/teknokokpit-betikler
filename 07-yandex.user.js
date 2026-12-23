@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612230628
+// @version      5.59.202612230632
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -227,7 +227,8 @@
   const autoKey='tsY-auto',seenKey='tsY-recent';
   // Açıklamada "adres:" yazmadan geçen başka ilçe ya da başka cadde/sokak (yarım yamalak yazılsa da) — uyarı içindir, haritayı değiştirmez.
   function tsNoteHint(adr,ilce,ac){
-    var note=String(ac||'');if(!note)return null;
+    // E-postadaki ilçe adı adres değildir ("zeytinburnu…@…").
+    var note=String(ac||'').replace(/[\w.+\-]+@[\w.\-]+?\.(?:com|net|org|gov|edu|[a-z]{2})(?:\.tr)?/gi,' ');if(!note)return null;
     var fd=function(s){return String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');};
     var N='Küçükçekmece,Büyükçekmece,Gaziosmanpaşa,Bahçelievler,Zeytinburnu,Sultanbeyli,Beylikdüzü,Sancaktepe,Başakşehir,Bayrampaşa,Arnavutköy,Eyüpsultan,Sultangazi,Kağıthane,Ataşehir,Ümraniye,Beşiktaş,Bakırköy,Çekmeköy,Esenyurt,Bağcılar,Güngören,Avcılar,Esenler,Kadıköy,Sarıyer,Silivri,Üsküdar,Maltepe,Beyoğlu,Çatalca,Adalar,Beykoz,Kartal,Pendik,Tuzla,Fatih,Şişli,Eyüp,Şile'.split(','),D=N.map(function(x){return fd(x).replace(/[^a-z]/g,'');});
     var home=fd(ilce).replace(/[^a-z]/g,'')||'arnavutkoy',ha=fd(adr).replace(/[^a-z0-9]/g,'');
@@ -504,7 +505,7 @@
       notify(q);
     }
     // Notsuz kayıtta hangi iş olduğu görünmez. Not yazılamayan her kayıttan sonra ve bu sürüme geçince bir kez listeler taranır.
-    const notesKey='tsY-notes-v4',noNote=/not eklenmedi|not doğrulanamadı|notu elle|not alanını/;
+    const notesKey='tsY-notes-v5',noNote=/not eklenmedi|not doğrulanamadı|notu elle|not alanını/;
     async function fixNotes(){
       const n=GM_getValue(notesKey,{due:1,tries:0});
       if(!n.due||n.due>Date.now()||!online()||!frame()||loadQueue().items.some(i=>i.due<=Date.now()))return;
