@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232242
+// @version      5.59.202612232245
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -2152,7 +2152,7 @@ if(!table.querySelector('tr[data-tk-record]:not([data-ts-summary-row]),a,button,
 const paged=[...tables].some(t=>(t.closest('.RadGrid')||t).querySelector('.rgPager a:not(.rgCurrentPage)'));
     put(count,(found||partial?(paged?'Bu sayfa · ':'')+devices.toLocaleString('tr-TR')+' cihaz · '+sims.toLocaleString('tr-TR')+' SIM':form.querySelector('.rgNoRecords,[data-tk-empty]')?'Stok kaydı yok.':'Stok özeti için stokları listeleyin.')+(partial?' · Eksik adetler toplama alınmadı.':''));
   }
-  // Stok transferinde en üstteki durum şeridi: gönderildi mi, gönderilmedi mi. Yazı sitenin "İşlem Sonucu" sütunundan gelir.
+  // Stok transferi ve stok türü değiştirmede en üstteki durum şeridi: gönderildi mi, gönderilmedi mi. Yazı sitenin "İşlem Sonucu" sütunundan gelir.
   const SENT='ts-gonderildi';
   let sentAt=0,sentBusy=false,sentLost=false,sentLast=false,sentRows=-1;
   // Gönderme sayfayı tümden yenilerse bilgi bir kez yeni sayfaya taşınır. Ekran sonradan açılırsa taşınmaz.
@@ -2171,25 +2171,29 @@ const paged=[...tables].some(t=>(t.closest('.RadGrid')||t).querySelector('.rgPag
       const k=!t||/beklemede|bekliyor/.test(t)?'wait':/hata|basarisiz|yapilamadi|bulunamadi|gecersiz|error/.test(t)?'bad':/basari|tamamlandi|kaydedildi/.test(t)||text.includes('-->')?'ok':'other';
       n[k]++;if(k==='bad'||k==='other')msgs.push(text);
     }
-    const all=n.ok+n.bad+n.wait+n.other,again='Tekrar göndermeden önce Gönderilen transferler’e bak.';
+    const all=n.ok+n.bad+n.wait+n.other,donus=file==='stockturdegistir',again=donus?'Tekrar göndermeden önce Stok Listele’den malzemenin türüne bak.':'Tekrar göndermeden önce Gönderilen transferler’e bak.';
     const site=[...new Set(msgs)].slice(0,2).join(' · ').slice(0,220);
     const count=[n.ok&&n.ok+' başarılı',n.bad&&n.bad+' hatalı',n.other&&n.other+' belirsiz',n.wait&&n.wait+' bekliyor'].filter(Boolean).join(' · ');
     let d='',title='',sub='';
     if(sentLast&&!pending){if(sentRows<0)sentRows=all;else if(all>sentRows)sentLast=false;}
     if(pending&&sentBusy){d='busy';title='GÖNDERİLİYOR…';sub='Yanıt bekleniyor, ekranı kapatma.';}
     else if(sentLost){d='bad';title='SONUÇ BELLİ DEĞİL';sub='Yanıt alınamadı. '+again;}
-    else if(!all){if(sentLast){d='other';title='LİSTE BOŞALDI';sub='Gönderme isteği yapıldı. Sonucu Gönderilen transferler’den kontrol et.';}}
+    else if(!all){if(sentLast){d='other';title='LİSTE BOŞALDI';sub='Gönderme isteği yapıldı. Sonucu '+(donus?'Stok Listele':'Gönderilen transferler')+'’den kontrol et.';}}
     else if(n.ok===all){d='ok';title='GÖNDERİLDİ';sub=all+' malzemenin işlemi başarılı.';}
     else if(n.ok){d='other';title='BİR KISMI GÖNDERİLDİ';sub=count+(site?'. '+site:'');}
     else if(n.bad){d='bad';title='GÖNDERİLEMEDİ';sub=(all>1?count+'. ':'')+site;}
     else if(n.other){d='other';title='SONUCU KONTROL ET';sub=site;}
     else if(sentLast){d='other';title='SONUÇ GELMEDİ';sub='Gönderme isteği yapıldı, site hâlâ “İşlem Beklemede” diyor. '+again;}
-    else{d='wait';title='HENÜZ GÖNDERİLMEDİ';sub=all+' malzeme bekliyor. Göndermek için SAP’a gönder’e bas.';}
+    else{
+      // Yeni türü seçilmemiş malzeme, sitenin kutusundaki türle gider; göndermeden önce söylenir.
+      const bos=donus?rows.filter(row=>{const t=newTur(row);return t&&!t.opts.some(o=>o.selected);}).length:0;
+      d='wait';title='HENÜZ GÖNDERİLMEDİ';sub=all+' malzeme bekliyor. '+(bos?(all===1?'Yeni':bos+' malzemenin yeni')+' türü seçilmedi.':'Göndermek için SAP’a gönder’e bas.');
+    }
     bar.hidden=!d;if(bar.dataset.d!==d)bar.dataset.d=d;
     put(bar.querySelector('b'),title);put(bar.querySelector('span'),sub);
   }
   function report(){
-    if(file==='stockassign'){
+    if(assign){
       sendState();const n=document.querySelectorAll('form td[data-ts-role=check] input[type=checkbox]:checked').length;
       put(status,n?n+' satır seçildi':'');return;
     }
@@ -2197,7 +2201,7 @@ const paged=[...tables].some(t=>(t.closest('.RadGrid')||t).querySelector('.rgPag
     const results=Array.from(document.querySelectorAll('form td[data-tk-col]')).filter(td=>norm(td.dataset.tkCol)==='islemsonucu').map(td=>td.textContent.trim()).filter(Boolean);
     const messages=[...new Set(results)].slice(0,3).join(' · ');
     const empty=Array.from(document.querySelectorAll('form .rgNoRecords,form td[colspan]')).some(el=>/no records to display|kriterinize gore cihaz bulunamadi/.test(authFold(el.textContent)));
-    const text=pending?'İşlem sürüyor…':[(selected?selected+' satır seçildi':''),messages,empty&&!(file==='stockassign'&&document.querySelector('form .rgNoRecords,form [data-tk-empty]'))?'Sorguda kayıt bulunamadı.':''].filter(Boolean).join(' · ');
+    const text=pending?'İşlem sürüyor…':[(selected?selected+' satır seçildi':''),messages,empty?'Sorguda kayıt bulunamadı.':''].filter(Boolean).join(' · ');
     if(desk&&!pending&&!messages){if(status.textContent)status.textContent='';return;}if(status.textContent!==text)status.textContent=text;
   }
   document.addEventListener('change',e=>{if(e.isTrusted&&e.target.matches?.('tr select'))delete turMap[e.target.closest('tr').dataset.tsQty];if(assign)schedule();report();refreshBoard();if(desk)schedule();});
@@ -2205,14 +2209,12 @@ const paged=[...tables].some(t=>(t.closest('.RadGrid')||t).querySelector('.rgPag
     if(!root.classList.contains('tk-ops'))return;
     const b=event.target.closest?.('[data-tk-action=commit]');
     // Ekleme, silme gibi yeni bir işlem önceki gönderimin bilgisini kapatır; sitenin onay penceresindeki dokunuş kapatmaz.
-    if(file==='stockassign'&&!b&&event.isTrusted&&event.target.closest?.('#ts-pick button,[data-tk-action],td[data-ts-role=control] :is(a,input[type=image],img)'))markSent(false);
+    if(assign&&!b&&event.isTrusted&&event.target.closest?.('#ts-pick button,[data-tk-action],td[data-ts-role=control] :is(a,input[type=image],img)'))markSent(false);
     if(!b)return;
     if(pending){event.preventDefault();event.stopImmediatePropagation();return;}
     if(norm(b.value||b.textContent)==='sapgonder'){
-      if(file==='stockassign'){markSent(true);return;}
-      const choices=Array.from(document.querySelectorAll('td[data-tk-col] select')).filter(s=>norm(s.closest('td').dataset.tkCol)==='yenitur');
-      const labels=choices.map(s=>s.selectedOptions[0]?.textContent.trim()).filter(Boolean);
-      status.textContent=(labels.length?'Yeni tür · '+[...new Set(labels)].join(', ')+' · ':'')+'Sonucu tablodan kontrol et.';
+      if(assign)markSent(true);
+      else status.textContent='Sonucu tablodan kontrol et.';
     }
   },true);
   let queued=false,connected=false;
@@ -2227,7 +2229,7 @@ const paged=[...tables].some(t=>(t.closest('.RadGrid')||t).querySelector('.rgPag
       const sent=sentBusy;pending=false;sentBusy=false;sentAt=0;
       if(sent){if(args.get_error?.())sentLost=true;else sentLast=true;try{sessionStorage.removeItem(SENT);}catch{}}
       if(form)paintAssign(form);refreshBoard();
-      if(args.get_error?.()){if(file==='stockassign'){report();return;}if(bulk)selectionError='Seçim doğrulanamadı. Kabul gönderilmedi.';status.textContent='Yanıt alınamadı. Tekrar göndermeden önce işlem sonucunu kontrol et.';return;}
+      if(args.get_error?.()){if(assign){report();return;}if(bulk)selectionError='Seçim doğrulanamadı. Kabul gönderilmedi.';status.textContent='Yanıt alınamadı. Tekrar göndermeden önce işlem sonucunu kontrol et.';return;}
       schedule();
     });
   }
