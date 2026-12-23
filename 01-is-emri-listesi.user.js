@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612230632
+// @version      5.59.202612230739
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -4628,7 +4628,9 @@ html[data-ts-theme=light] #ts-gk-load{background:#fff;color:#17332b;border-color
 html[data-ts-theme=light] #ts-gk-load .b{background:#e6f0ec}
 html[data-ts-theme=light] #ts-gk-load .s{color:#4d6b60}
 @media (prefers-reduced-motion:reduce){#ts-gk-load .b i{transition:none}}
-html,body,form{overflow:auto!important;height:auto!important;max-height:none!important;touch-action:auto!important;-webkit-overflow-scrolling:touch}
+html,body,form{height:auto!important;max-height:none!important;touch-action:auto!important}
+/* Yalnız html kayar: body kaydırma kutusu olursa sitenin overscroll-behavior:none kuralı parmakla kaydırmayı kilitliyor. */
+html{overflow-x:hidden!important;overflow-y:auto!important}html:not(#_) body,html:not(#_) body form{overflow:visible!important}
 body{position:static!important;pointer-events:auto!important}
 [data-ts-gk-site=""]{display:none!important}
 html.ts-gk-mine [data-ts-gk-hide],html.ts-gk-mine [data-ts-gk-site],html.ts-gk-mine #ts-gk-list,html.ts-gk-mine #ts-gk-bar .days{display:none!important}
@@ -4640,6 +4642,7 @@ html.ts-gk-mine body :is([data-ts-gk-hide],[data-ts-gk-site]):not(#ts-gk-bar):no
 #ts-gk-list .m{grid-column:1;font:650 13px/1.35 system-ui;color:#9fc3b8;overflow-wrap:anywhere}
 #ts-gk-list .d{grid-column:1;display:flex;flex-wrap:wrap;gap:4px 10px;font:600 12px/1.35 system-ui;color:#9fc3b8}
 #ts-gk-list .go{grid-column:2;grid-row:1/span 3;display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:12px;background:#16a34a;color:#fff;-webkit-text-fill-color:#fff;font:800 14px system-ui;white-space:nowrap}
+html body #ts-gk-list#ts-gk-list .go{background-color:#15803d!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
 html[data-ts-theme=light] #ts-gk-list .card{background:#fff;border-color:#c6dbd2;color:#17332b}
 html[data-ts-theme=light] #ts-gk-list .m,html[data-ts-theme=light] #ts-gk-list .d,html[data-ts-theme=light] #ts-gk-list .cnt{color:#4d6b60}
 `;

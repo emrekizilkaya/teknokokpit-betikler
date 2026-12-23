@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612222358
+// @version      5.59.202612230739
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -401,6 +401,8 @@ function tsPlainStyle(){
 html.ts-plain{--p-bg:var(--ts-page,#171d20);--p-card:#212b30;--p-tx:var(--ts-text,#edf6f1);--p-bd:#394e59;--p-in:#131e25;--p-mut:#b9d2c7;--p-ln:#a1cafa;--p-hd:#a8eed2;color-scheme:dark}
 html.ts-plain[data-ts-theme=light]{--p-card:var(--ts-panel,#fff);--p-bd:var(--ts-border,#adc6bb);--p-in:#fff;--p-mut:#456257;--p-ln:#1f5f9e;--p-hd:#25785a;color-scheme:light}
 html.ts-plain,html.ts-plain body{background:var(--p-bg)!important;color:var(--p-tx)!important;margin:0!important;font:14px/1.4 system-ui!important;overflow-x:hidden!important}
+/* body kaydırma kutusu olursa sitenin overscroll-behavior:none kuralı parmakla kaydırmayı kilitliyor; yalnız html kayar. */
+html.ts-plain body{overflow:visible!important}
 html.ts-plain #wrapper>nav.navbar-static-top,html.ts-plain .navbar-static-side,html.ts-plain .banner:not(:has(input,button,select,textarea)){display:none!important}
 #ts-plain-head{padding:12px 12px 8px;font:750 18px/1.25 system-ui;color:var(--p-hd)}
 html.ts-plain.tk-ops #tk-ops{background:transparent!important;border-bottom:0!important;padding:12px 12px 8px!important}

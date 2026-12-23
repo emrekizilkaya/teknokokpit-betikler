@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612230516
+// @version      5.59.202612230739
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -213,6 +213,17 @@ function tsMarkNotClosed(why){
     n[no]={t:now,why:why};localStorage.setItem('ts-not-closed',JSON.stringify(n));
     var m=JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')||{};if(m[no]){delete m[no];localStorage.setItem('ts-closed-mine',JSON.stringify(m));}}catch(e){}
 }
+// Hem kapanış adımı hem başarı penceresi kullanır; bu yüzden iki bölümün de gördüğü yerde durur.
+function appointmentVisible(){
+  const type=document.querySelector('select[id$="ddlDurumDetay_pwDurumDetay"]');
+  if(/randevu/.test(authFold(type?.selectedOptions[0]?.textContent)))return true;
+  return [...document.querySelectorAll('form .controls-panel, form [id*="randevu" i]')].some(el=>
+    el.getClientRects().length&&getComputedStyle(el).visibility==='visible'&&
+    (/randevu/.test(authFold(el.id))||/^randevu (?:tarih|saat|neden|sebeb)/.test(authFold(el.querySelector('label')?.textContent||el.firstElementChild?.textContent))));
+}
+// Servis formu düğmesi, Bitir'e basılan veya kapandığı bilinen işte kapanıştan sonra da görünür kalsın.
+function tsMarkFinish(no){no=String(no||'').trim();if(/^\d{6,14}$/.test(no))try{sessionStorage.setItem('ts-bitir:'+no,String(Date.now()));}catch(e){}}
+function tsWasFinished(no){try{if(sessionStorage.getItem('ts-bitir:'+no))return true;const m=JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')||{};return !!(m[no]||m[no.replace(/^0+/,'')]);}catch(e){return false;}}
 function tsRememberClosed(no){no=String(no||'').trim();if(!/^\d{6,14}$/.test(no))return;try{var nc=JSON.parse(localStorage.getItem('ts-not-closed')||'{}')||{};if(nc[no]){delete nc[no];localStorage.setItem('ts-not-closed',JSON.stringify(nc));}}catch(e){}try{const m=JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')||{};const name=(document.querySelector('[id$="inputIsyeriAdi"],[id$="input_isyeriadi"]')||{}).value||(m[no]&&m[no].name)||'';const v=s=>String((document.querySelector(s)||{}).value||'').trim();const dd=document.querySelector('select[id$="ddlDurumDetay_pwDurumDetay"]');const durum=dd&&dd.selectedIndex>=0?String(dd.options[dd.selectedIndex].text||'').trim():'';const old=m[no]||{};m[no]={t:Date.now(),src:'kapat',name:String(name).trim().slice(0,80),term:v('[id$="inputTerminalNo"]')||v('[id$="inputTerminalNumarasi"]')||v('[id$="input_terminalno"]')||old.term||'',durum:old.durum||'',printed:old.printed||0};localStorage.setItem('ts-closed-mine',JSON.stringify(m));}catch(e){}}
 // Servis formu YENİ SEKMEDE açılır (dokunuşun içinde, gecikmesiz). Engellenirse aynı sekmeye yedek yönlendirme.
 // Az önce dokunuşla açıldıysa sitenin ikinci açma isteği yutulur (çift sekme olmasın).
@@ -1094,13 +1105,6 @@ window.__tdkOpenJob = function (no) {
 const editedClocks=new WeakSet(),filledClocks=new WeakSet();
 // Otomatik doldurma her alan için en çok iki kez (geri gönderimde yeniden oluşan öğeler sonsuz döngü kurmasın).
 function autoFillSpent(el,kind){try{const no=(document.querySelector('[id$="inputBildirimNo"]')||{}).value||location.search;const k='tdk-af:'+no+':'+(el.id||el.name||kind);const n=+(sessionStorage.getItem(k)||0);if(n>=2)return true;sessionStorage.setItem(k,String(n+1));return false;}catch(e){return false;}}
-function appointmentVisible(){
-  const type=document.querySelector('select[id$="ddlDurumDetay_pwDurumDetay"]');
-  if(/randevu/.test(authFold(type?.selectedOptions[0]?.textContent)))return true;
-  return [...document.querySelectorAll('form .controls-panel, form [id*="randevu" i]')].some(el=>
-    el.getClientRects().length&&getComputedStyle(el).visibility==='visible'&&
-    (/randevu/.test(authFold(el.id))||/^randevu (?:tarih|saat|neden|sebeb)/.test(authFold(el.querySelector('label')?.textContent||el.firstElementChild?.textContent))));
-}
 function clockName(el){
   const key=authFold(el.id+' '+(el.name||'')).replace(/[^a-z]/g,'');
   const row=el.closest('.controls-panel');
@@ -1498,7 +1502,7 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
     kb.type = 'button'; kb.id = 'tdk-kapat';
     kb.innerHTML = '<span style="font-size:17px">✔</span> İŞİ KAPAT';
     kb.style.cssText = 'display:none;flex:.5 1 0;min-width:0;height:46px;padding:4px 6px;border:0;border-radius:12px;background:#98e4c4;color:#112f24;font:800 15px/1.15 system-ui,sans-serif;box-shadow:none;cursor:pointer;align-items:center;justify-content:center;gap:4px;text-align:center';
-    kb.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); var c = closingAction(); if (!c || c!==kb._action || kb.disabled) return; kb.disabled=true; setTimeout(function(){kb.disabled=false;},1400); try { if (window.__tdkKapatStart) window.__tdkKapatStart(); } catch (x) {} c.click(); });
+    kb.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); var c = closingAction(); if (!c || c!==kb._action || kb.disabled) return; kb.disabled=true; setTimeout(function(){kb.disabled=false;},1400); tsMarkFinish((document.querySelector('[id$="inputBildirimNo"]')||{}).value||bildirim()); window.__tsSfOpened=null; try { if (window.__tdkKapatStart) window.__tdkKapatStart(); } catch (x) {} c.click(); });
     row.appendChild(tb); row.appendChild(kb); row.appendChild(gb); row.appendChild(nb);
     // Üye/terminal kutusu her adımda düğmelerin altında sabit dursun.
     bar.appendChild(row); bar.appendChild(ids);
@@ -1534,17 +1538,17 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
         else if(!slot.isConnected)document.getElementById('tk-complete').after(slot);
         if(kb.parentNode!==slot)slot.append(kb);
       }else if(slot){document.getElementById('tk-complete').append(kb);slot.remove();}
-      // Servis formu yazdır: yalnız İşi Kapat düğmesinin göründüğü kapanış adımında, onun hemen altında. Diğer adımlarda gizli.
+      // Servis formu yazdır: kapanış adımında İşi Kapat düğmesinin altında, iş kapandıktan sonra da aynı yerde. Diğer adımlarda gizli.
       // Gerçek <a target=_blank>: dokununca açılır pencere engeline takılmadan yeni sekmede açılır.
       (function(){
         var no=String((document.querySelector('[id$="inputBildirimNo"]')||{}).value||new URLSearchParams(location.search).get('bildirimno')||'').trim();
         var sf=document.getElementById('ts-sf-print');
-        if(!/^\d{6,14}$/.test(no)||!atEnd){if(sf)sf.style.display='none';return;}
-        var href='https://teknodesk.teknosergroup.com/TEKNODESK/SAPCONTENT/popup/pages/popupPrintServiceForm.aspx?bildirimno='+encodeURIComponent(no);
+        if(!/^\d{6,14}$/.test(no)||!atEnd&&!tsWasFinished(no)){if(sf)sf.style.display='none';return;}
+        var href=location.origin+'/TEKNODESK/SAPCONTENT/popup/pages/popupPrintServiceForm.aspx?bildirimno='+encodeURIComponent(no);
         if(!sf){
           sf=document.createElement('a');sf.id='ts-sf-print';sf.target='_blank';sf.rel='opener';
           sf.innerHTML='<span aria-hidden="true">🖨</span> Servis formu yazdır';
-          sf.style.cssText='grid-column:1/-1;grid-row:3;order:99;flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;width:100%;min-height:48px;margin:8px 0 0;padding:0 14px;border-radius:12px;background:#16a34a;color:#fff;-webkit-text-fill-color:#fff;font:800 15px system-ui,sans-serif;text-decoration:none';
+          sf.style.cssText='grid-column:1/-1;grid-row:3;order:99;flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;width:100%;min-height:48px;margin:8px 0 0;padding:0 14px;border-radius:12px;background:#15803d!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font:800 15px system-ui,sans-serif;text-decoration:none';
           sf.addEventListener('click',function(){window.__tsSfOpened={t:Date.now(),href:sf.href};},true);
         }
         if(sf.href!==href)sf.href=href;
@@ -6349,7 +6353,7 @@ html body #tk-complete button[role=switch]:not([hidden]){display:flex;justify-co
 #tk-complete button[aria-checked=true]:after{background:radial-gradient(circle at 35px 50%,white 10px,transparent 11px) #329464}
 html body #tk-complete #tdk-kapat:not([hidden]){background:#96e3ba!important;color:#112f24!important;min-height:55px!important;font-size:16px!important}
 html body #tk-complete button:disabled{opacity:.65}
-html body #tk-complete:not(:has(button[role=switch]:not([hidden]),#tdk-kapat[style*="inline-flex"])){display:none!important}
+html body #tk-complete:not(:has(button[role=switch]:not([hidden]),#tdk-kapat[style*="inline-flex"],#ts-sf-print[style*="display: flex"])){display:none!important}
 html body #tk-final-action{box-sizing:border-box;padding:12px;margin:10px 5px 16px;border:1px solid #46655e;border-radius:13px;background:#19302d;clear:both}
 html body #tk-final-action #tdk-kapat{width:100%!important;min-height:50px!important;font:800 16px system-ui!important;color:#112f24!important;background:#98e4c4!important;box-shadow:none!important}
 html body #tk-final-action #tdk-kapat:focus-visible{outline:3px solid #c8f6eb;outline-offset:3px}
