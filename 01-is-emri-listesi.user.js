@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232129
+// @version      5.59.202612232134
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -5183,7 +5183,8 @@ body :is(div,form,table){min-height:0!important}`;
 
 // Yanına al: açık işlerin istediği cihaz ve SIM, eldeki stokla karşılaştırılır.
 // Kural (kullanıcı): arıza, değişim ve kurulumda bankanın aynı modelinden bir cihaz. SIM yalnız kurulumda (ve adı SIM değişimi olan işte); sabit cihaz SIM istemez.
-// Adaptör yalnız kurulumda, bankadan bağımsız cihaz modeline göre. ÖKC'nin adaptörü kutusundan çıkar, aranmaz.
+// Adaptör yalnız kurulumda, bankadan bağımsız cihaz modeline göre.
+// ÖKC: SIM ve adaptör cihazla gelir, aranmaz. Açıklamada SIM ya da malzeme geçiyorsa o cümle "Ayrıca bak" altında gösterilir.
 // Stok kaynağı: 04 "Stok listele" ile 08 (Mac) 'ts-stok-ozet' yazar, 05 "Stoktan malzeme ekle" 'ts-stok-kayit'. En yenisi kullanılır.
 (function tsTakeList(){
   if(window.top!==window||window.tsTake)return;
@@ -5224,6 +5225,13 @@ body :is(div,form,table){min-height:0!important}`;
     if(/geri\s*alim/.test(t)?/bankadan\s+randevulu/.test(fold(o.ac)):/ariza|degisim/.test(t))return {dev:1};
     return null;
   }
+  const isOkc=o=>/okc/.test(fold([o.tip,o.mus,o.mc].join(' ')));
+  // Açıklamada SIM veya malzeme geçen cümle; telefonlar ve firma etiketleri atılır.
+  const ASK=/\b(?:sim|simkart\w*|sim ?kart\w*|sam ?kart\w*|malzeme\w*|rulo\w*|adaptor\w*|batarya\w*|pil|pili|kablo\w*|sarj\w*|eku)\b/;
+  function asks(ac){
+    const l=String(ac||'').replace(/TEL#?\s*:?[\s\d()+-]*/gi,';').split(/[;\n]|\*{2,}|\.(?=\s|[A-ZÇĞİÖŞÜ])/).map(x=>x.replace(/\d[\d\s-]{8,}\d/g,'').replace(/\s+/g,' ').trim()).filter(x=>ASK.test(fold(x)));
+    const t=l.join(' · ');return t.length>160?t.slice(0,160)+'…':t;
+  }
   // {t, k:{KOD:[sağlam,şüpheli,arızalı]}}
   function stock(){
     const a=read('ts-stok-ozet'),live=read('ts-stok-guncel'),rec=read('ts-stok-kayit');
@@ -5249,14 +5257,16 @@ body :is(div,form,table){min-height:0!important}`;
       else if(p.model){const k=p.bank+'|'+p.model,x=own.get(k)||{bank:p.bank,model:p.model,have:0,weak:0};x.have+=n[0];x.weak+=n[1];own.set(k,x);}
     }
     for(const o of jobs){
-      const w=wants(o);if(!w)continue;
+      const okc=isOkc(o),note=okc&&!/hurda|geri\s*alim/.test(fold(o.tip))?asks(o.ac):'',w=wants(o)||(note?{}:null);if(!w)continue;
+      if(okc&&w.dev)w.sim=0;
       const j={no:String(o.no).trim(),name:String(o.isy||o.mus||o.no).trim(),tip:String(o.tip||'').trim(),end:end(o),sim:!!w.sim};
       if(w.mz){j.text=String(o.mt||'').trim();parts.push(j);continue;}
+      if(note){j.text=note;j.note=true;parts.push(j);}
       const p=parse(o.mc),bank=p.bank||(CLIENT.find(c=>c[0].test(fold(o.mus).replace(/[^a-z0-9]/g,'')))||[])[1]||'';
       if(w.dev){
         if(!p.model||!bank)unknown.push(j);
         else{const k=bank+'|'+p.model;(dev[k]=dev[k]||{bank,model:p.model,jobs:[]}).jobs.push(j);
-          if(w.sim&&!DEVICES[p.model]?.[2]&&bank!=='OKC')(adp[p.model]=adp[p.model]||{bank:'ORT',model:p.model,adp:true,jobs:[]}).jobs.push(j);}
+          if(w.sim)(adp[p.model]=adp[p.model]||{bank:'ORT',model:p.model,adp:true,jobs:[]}).jobs.push(j);}
       }
       if(w.dev&&w.sim&&kind(p.model)==='s')j.sim=false;
       if(j.sim&&bank)(sim[bank]=sim[bank]||{bank,jobs:[]}).jobs.push(j);
@@ -5372,7 +5382,7 @@ strong{font:700 15px/1.25 system-ui;overflow-wrap:anywhere}
     p.devices.forEach(d=>d.jobs.forEach((j,i)=>{const r=at(j);r.d=d;r.c.push(chip(d,i));}));
     p.sims.forEach(s=>s.jobs.forEach((j,i)=>{const r=at(j);r.d=r.d||s;r.c.push(chip(s,i));}));
     p.adapters.forEach(d=>d.jobs.forEach((j,i)=>at(j).c.push(chip(d,i))));
-    p.unknown.forEach(j=>at(j).c.unshift('<span class="q">kod yok</span>'));p.parts.forEach(j=>at(j).c.push('<span class="q">malzeme</span>'));
+    p.unknown.forEach(j=>at(j).c.unshift('<span class="q">kod yok</span>'));p.parts.forEach(j=>at(j).c.push('<span class="q">'+(j.note?'açıklamaya bak':'malzeme')+'</span>'));
     const time=t=>!t?'<time>–</time>':'<time'+(t<Date.now()?' class="late"':'')+'>'+(sameDay(t)?'':esc(dm(t))+'<br>')+hm(t)+'</time>';
     return [...rows.values()].sort((a,b)=>(a.j.end||9e15)-(b.j.end||9e15)).map(({j,d,c})=>'<div class="b">'+time(j.end)+'<div><strong>'+esc(j.name)+'</strong><p>'+(d?tag(d):'')+esc(j.tip)+(j.text?' · '+esc(j.text):'')+'</p></div><div class="g">'+c.join('')+'</div></div>').join('');
   }
