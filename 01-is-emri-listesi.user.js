@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232259
+// @version      5.59.202612232310
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -4150,13 +4150,43 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       /^(?:ykb|yapi\s*kredi)\b/.test(bank)?'school:#3d8af5':/kurulum/.test(type)?'mobile-phones:#50ba3d':'auto-parts:#ff8b52';
     return /gerialim|hurda/.test(type)?'trash:#69bfaa':'auto-parts:#ff8b52';
   }
+  // Simgenin çizimi Yandex'in kendi dosyasından bir kez okunup saklanır: listenin simgesi değişince iğne de aynı olur. Okunamazsa GLYPH'teki benzeri kalır.
+  const ICONS='https://maps.yastatic.net/s3/front-maps-static/maps-front-maps/static/v57/icons/rubrics/', asked=new Set();
+  const iconOf=o=>(/^[\w-]+:#[0-9a-f]{6}$/i.test(o.icon)?o.icon:listIcon(o)).split(':');
+  let shapes={};
+  try { shapes=JSON.parse(localStorage.getItem('ts_map_icons'))||{}; } catch(e) {}
+  // Dosyadan yalnız çizgi verisi alınır; biçimi beklenen gibi değilse kullanılmaz.
+  function paths(t) {
+    t=t.replace(/<defs>[\s\S]*?<\/defs>/g,'');
+    if (!/viewBox="0 0 24 2[45]"/.test(t) || /<(?!\/?(?:svg|g|path)\b)| transform=/.test(t)) return [];
+    return [...t.matchAll(/<path\b[^>]*>/g)].map(m=>[/ d="([^"]+)"/.exec(m[0])?.[1],/fill-rule="evenodd"/.test(m[0])?1:0]);
+  }
+  function glyph(name) {
+    const p=shapes[name];
+    if (!p?.length || !p.every(q=>/^[\w\s.,+-]+$/.test(q[0]))) return GLYPH[name]||GLYPH.mark;
+    return '<g transform="translate(5.8 5.8) scale(.6)">'+p.map(([d,even])=>'<path'+(even?' fill-rule="evenodd"':'')+' d="'+d+'"/>').join('')+'</g>';
+  }
+  async function loadShapes() {
+    const need=[...new Set(view.jobs.map(o=>iconOf(o)[0]))].filter(n=>!shapes[n] && !asked.has(n));
+    if (!need.length) return;
+    await Promise.all(need.map(async n=>{
+      asked.add(n);
+      try {
+        // Yandex Türkiye'de dört simgenin -tr çeşidini gösterir.
+        const r=await fetch(ICONS+n+(/^(?:medicine|drugstores|emergency-point|currency-exchange)$/.test(n)?'-tr':'')+'-24.svg',{credentials:'omit',referrerPolicy:'no-referrer'});
+        if (r.ok) shapes[n]=paths(await r.text());
+      } catch(e) {}
+    }));
+    try { localStorage.setItem('ts_map_icons',JSON.stringify(shapes)); } catch(e) {}
+    render();
+  }
   // Canlı haritada <img> olarak da kullanılır; biçimi bu yüzden kendi içindedir. cls: ic liste simgesi, map canlı harita, boş sabit harita.
   function pinSVG(o,cls,on) {
-    const [icon,color]=(/^[\w-]+:#[0-9a-f]{6}$/i.test(o.icon)?o.icon:listIcon(o)).split(':');
+    const [icon,color]=iconOf(o);
     const level=urgency(o,Date.now());
     return '<svg xmlns="http://www.w3.org/2000/svg" class="'+(cls||'')+'" viewBox="'+(cls==='map'?'-3 -3 32 38':'0 0 26 33')+'" aria-hidden="true">'+
       '<path class="body-p" d="M13 32.5 7 23.4a12 12 0 1 1 12 0z" fill="'+color+'" stroke-linejoin="round" '+(on?'stroke="#17332b" stroke-width="3"':'stroke="#fff" stroke-width="1.6"')+
-      (cls==='ic'||o.pos?.route?'':' stroke-dasharray="3.2 2.2" fill-opacity=".82"')+'/><g fill="#fff">'+(o.pos?GLYPH[icon]||GLYPH.mark:GLYPH.ask)+'</g>'+
+      (cls==='ic'||o.pos?.route?'':' stroke-dasharray="3.2 2.2" fill-opacity=".82"')+'/><g fill="#fff">'+(o.pos?glyph(icon):GLYPH.ask)+'</g>'+
       (level?'<circle cx="22.5" cy="4" r="4.2" fill="'+(level==='over'?'#d32020':'#f08a00')+'" stroke="#fff" stroke-width="1.6"/>':'')+'</svg>';
   }
   // Her iş ayrı iğnedir. x,y yuvarlağın ortası; ucu 19,5 piksel aşağıdaki gerçek yeri (tx,ty) gösterir.
@@ -4733,7 +4763,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       }
     });
     document.addEventListener('keydown',onKey); window.addEventListener('resize',onResize); window.addEventListener('message',onFrame);
-    render(); locate();
+    render(); locate(); loadShapes();
     view.timer=setInterval(render,30000);
     aborter=new AbortController();
     const signal=aborter.signal;
@@ -4753,6 +4783,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       if (applyPoint(o,hints[o.no]?.point)) changed=true;
     }
     if (changed) render();
+    loadShapes();
   });
   document.addEventListener('ts-map-open', open);
 })();
