@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232203
+// @version      5.59.202612232218
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -1875,16 +1875,45 @@ html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-act=sf]{grid-column:1/-1!important;order:7!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-act=sf] .ts-term-btn{background:#15803d!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#15803d!important}
 /* İşin kimin üstünde olduğu kartın başlık bandında; + iş emrini doğrudan açar */
-html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who]{order:-3!important;grid-column:1/-1!important;display:flex!important;align-items:center!important;gap:10px!important;height:54px!important;margin:-12px -12px 2px!important;padding:0 6px 0 12px!important;box-sizing:border-box!important;border-radius:13px 13px 0 0!important;background:#6d4bd8!important}
-html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who=bos]{background:#4d5d68!important}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who]{order:-3!important;grid-column:1/-1!important;display:flex!important;align-items:center!important;gap:10px!important;height:54px!important;margin:-12px -12px 2px!important;padding:0 6px 0 12px!important;box-sizing:border-box!important;border-radius:13px 13px 0 0!important;background:#26343a!important;border-bottom:2px solid #7de2b8!important}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who=bos]{border-bottom-color:#7f9690!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who] *{color:#fff!important;-webkit-text-fill-color:#fff!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who] svg{flex:none;width:22px;height:22px}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who=var]>svg,html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who=var]>svg *{color:#7de2b8!important}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who] small{color:#a9cbbf!important;-webkit-text-fill-color:#a9cbbf!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who]>span{flex:1 1 auto;min-width:0;display:block}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who] small{display:block;font:600 11px/1.2 system-ui!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who] b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font:800 15px/1.15 system-ui!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who] b.uzun{font-size:13px!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who]>button{flex:none!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:3px!important;width:auto!important;min-width:78px!important;height:44px!important;min-height:44px!important;margin:0!important;padding:0 13px 0 9px!important;border:0!important;border-radius:12px!important;background:#a0e8c8!important;font:800 15px/1 system-ui!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who]>button:is(*,:hover,:focus),html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who]>button *{color:#0f3226!important;-webkit-text-fill-color:#0f3226!important}
+html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who]{background:#e3f2ea!important;border-bottom-color:#2f8f6a!important}
+html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who=bos]{border-bottom-color:#8fa89d!important}
+html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who] :is(b,small),html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who]>svg,html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who]>svg *{color:#17332b!important;-webkit-text-fill-color:#17332b!important}
+html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who]>button{background:#25785a!important}
+html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who]>button,html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who]>button *{color:#fff!important;-webkit-text-fill-color:#fff!important}
+/* Kart özeti: sitenin sütunları gizli, aynı bilgiler kısa satırlarda */
+html:not(.tk-ops) :is(td[data-ts-oz],td[data-ts-who]){display:none!important}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row][data-ts-ozet]>td[data-ts-label]{display:none!important}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row][data-ts-ozet]::before{display:none!important}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row][data-ts-ozet]::after{min-height:34px;font-size:13px}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-oz]{--oz-i:#7de2b8;order:-2!important;grid-column:1/-1!important;font:600 14px/1.35 system-ui!important}
+html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-oz]{--oz-i:#1f7a58}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-oz] .oz-h{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-oz] .oz-h b{min-width:0;font:800 17px/1.25 system-ui;overflow-wrap:anywhere}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-oz] .oz-h em{flex:none;max-width:52%;box-sizing:border-box;font:800 12.5px/1.25 system-ui;padding:4px 10px;border-radius:12px;background:#b45309;color:#fff;-webkit-text-fill-color:#fff}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-oz] .oz-h em[data-k=good]{background:#15803d}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-oz] .oz-h em[data-k=bad]{background:#dc2626}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-oz] .oz-h em[data-k=open]{background:#2563eb}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-oz] :is(.oz-s,.oz-c,i){font-style:normal;font-weight:600;font-size:12.5px;color:var(--tt-muted);-webkit-text-fill-color:var(--tt-muted)}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-oz] .oz-s{margin-top:2px}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-oz] .oz-o{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;padding:5px 0 0}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-oz] .oz-o svg{width:18px;height:18px;color:var(--oz-i)}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-oz] .oz-o div>span{display:block}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-oz] .oz-t{display:flex!important;flex-wrap:wrap;gap:8px;margin-top:4px}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-oz] .oz-t a{display:inline-flex;align-items:center;min-height:40px;box-sizing:border-box;padding:0 12px;border:1px solid var(--oz-i);border-radius:11px;font:750 14px system-ui;text-decoration:none;color:var(--oz-i);-webkit-text-fill-color:var(--oz-i)}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-oz] .oz-c{margin-top:8px;padding-top:7px;border-top:1px solid var(--tt-line);line-height:1.5}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]:not(.ts-open)>td[data-ts-oz] .oz-d{display:none}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-act] img{max-width:28px!important;max-height:28px!important}
 /* Banka seçimi: renkli düğmeler */
 html.ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-bp-hidden][data-ts-bp-hidden]{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;overflow:hidden!important;clip-path:inset(50%)!important;opacity:0!important;pointer-events:none!important}
@@ -1999,7 +2028,7 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
         });
         w.querySelector('.ts-bp-more').hidden=!!f||!other.children.length;
       };
-      const paint=()=>{const t=src.current(),inf=bankInfo(t),c=w.querySelector('.ts-bp-cur');c.textContent=(t&&!/^secin/.test(norm(t))?t+(inf&&inf[0]!==t?' · '+inf[0]:''):'Banka seçin')+'  ▾';c.style.setProperty('--bk',inf?inf[1]:'#2f8f6a');};
+      const paint=()=>{const t=src.current(),inf=bankInfo(t),c=w.querySelector('.ts-bp-cur'),yazi=(t&&!/^secin/.test(norm(t))?t+(inf&&inf[0]!==t?' · '+inf[0]:''):'Banka seçin')+'  ▾';if(c.textContent!==yazi)c.textContent=yazi;c.style.setProperty('--bk',inf?inf[1]:'#2f8f6a');};
       w.querySelector('.ts-bp-cur').onclick=e=>{e.preventDefault();panel.hidden=!panel.hidden;if(!panel.hidden){other.hidden=true;fill();}};
       w.querySelector('.ts-bp-more').onclick=e=>{e.preventDefault();other.hidden=!other.hidden;w.querySelector('.ts-bp-more').textContent=other.hidden?'Diğer ▾':'Diğer ▴';};
       w.querySelector('.ts-bp-find').onclick=e=>{e.preventDefault();q.hidden=!q.hidden;panel.hidden=q.hidden;if(!q.hidden){q.value='';fill();q.focus();}};
@@ -2170,6 +2199,55 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
     b.classList.toggle('uzun',text.length>24);
     td.querySelector('button').hidden=!row.dataset.tsNo;
   }
+  // Kart özeti. Tanınmayan dolu sütunlar en alttaki satırda adıyla kalır; hiçbir bilgi atılmaz.
+  const OZ={tarih:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',yer:'<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    kisi:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',not:'<path d="M4 5h16v11H9l-5 4z"/>',durum:'<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/>'};
+  function summary(row,heads,tone){
+    const who=row.querySelector(':scope>td[data-ts-who] b')?.textContent||'';
+    const cells=[...row.cells].map((td,i)=>({h:heads[i]||'',k:fold(heads[i]||''),v:td.textContent.replace(/\s+/g,' ').trim(),td})).filter(c=>c.h&&c.v&&!/^[-–—]+$/.test(c.v)&&c.td.hasAttribute('data-ts-label'));
+    let td=row.querySelector(':scope>td[data-ts-oz]');
+    const sig=JSON.stringify([tone,who,cells.map(c=>[c.k,c.v])]);
+    if(td?.dataset.k===sig)return;
+    const take=re=>{const c=cells.find(c=>!c.u&&re.test(c.k));if(c)c.u=1;return c?.v||'';},all=re=>cells.filter(c=>!c.u&&re.test(c.k)).map(c=>(c.u=1,c));
+    const no=take(/^isemri(numarasi|no)/),name=take(/^(uyeisyeriadi|isyeriadi)$/);
+    if(!no&&!name){td?.remove();row.removeAttribute('data-ts-ozet');return;}
+    const st=cells.find(c=>c.k==='durum');if(st)st.u=1;
+    const show=st?.td.dataset.tsToneText||'',det=take(/^durumdetay/),same=det&&norm(det).includes(norm(show));
+    const type=take(/^isemri(adi|tipi|turu)$/),bank=take(/^musteriadi$/),term=take(/^terminal(no|numarasi)$/);
+    const time=v=>v.replace(/^(\d{1,2}\.\d{1,2}\.\d{4} \d{1,2}:\d{2}):\d{2}$/,'$1'),opened=time(take(/^bildirimtarihi/)),closed=time(take(/^kapa(ma|nma|nis|tma)tarihi/));
+    const adr=take(/^adres/),place=[take(/^ilce$/),take(/^il$/)].filter(Boolean).join(' / '),person=take(/^yetkili(adi|kisi)?$/),note=take(/^teknisyen(notu|aciklama(si)?)$/);
+    for(const c of cells)if(!c.u&&/^teknisyen/.test(c.k)&&norm(c.v)===norm(who))c.u=1;
+    // Telefonlar düğme olur. Seri, terminal ve üye numarası telefon sayılmaz.
+    const tels=[],pull=v=>v.replace(/(^|[^\d])(?:(?:\+?90|0)?[ -]?\(?(5\d{2})\)?|(?:\+?90|0)[ -]?\(?([2-4]\d{2})\)?)[ -]?(\d{3})[ -]?(\d{2})[ -]?(\d{2})(?!\d)/g,(m,p,a,b,c,d,e,at,src)=>{
+      if(/(seri|terminal|uye|imei|sicil|vergi|tckn|\bsn|\btc)[^\d]{0,12}$/.test(authFold(src.slice(Math.max(0,at-16),at+p.length))))return m;
+      const t='0'+(a||b)+c+d+e;if(!tels.includes(t))tels.push(t);return p+' ';});
+    const texts=[];
+    for(const c of all(/^(yetkili|irtibat)?(tel|telefon|gsm|cep)/)){const x=pull(c.v).replace(/[\s,;/-]+/g,' ').trim();if(x)texts.push([c.h,x]);}
+    for(const c of all(/aciklama/)){
+      const n=tels.length;let x=pull(c.v);
+      if(adr)x=x.replace(adr,' ');
+      if(tels.length>n)x=x.replace(/(^|\s)(gsm|tel|telefon|cep)( ?no)?\s*[:.]?(?=\s|$)/gi,' ');
+      x=x.replace(/\s+/g,' ').replace(/^[\s,;:/-]+|[\s,;:/-]+$/g,'');
+      if(/[\p{L}\d]/u.test(x))texts.push([c.h,x]);
+    }
+    const el=(tag,cls,...kids)=>{const e=document.createElement(tag);if(cls)e.className=cls;e.append(...kids.filter(k=>k!==''&&k!=null));return e;};
+    const line=(icon,...kids)=>{const o=el('div','oz-o');o.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+OZ[icon]+'</svg>';o.append(el('div','',...kids));return o;};
+    const pair=(v,t)=>v?el('span','',v+' ',el('i','',t)):'';
+    const head=el('div','oz-h',el('b','',name||no));
+    if(show){const e=el('em','',same?det[0]+det.slice(1).toLocaleLowerCase('tr'):show);e.dataset.k=tone||'wait';head.append(e);}
+    const top=[head,el('div','oz-s',[name?no:'',type,bank,term?'Terminal '+term:''].filter(Boolean).join(' · '))],more=[];
+    if(det&&!same)top.push(line('durum',det));
+    if(opened||closed)top.push(line('tarih',pair(opened,'açıldı'),pair(closed,'kapandı')));
+    if(adr||place)more.push(line('yer',adr?el('span','',adr):'',place?el('i','',place):''));
+    if(person||tels.length)more.push(line('kisi',person?el('span','',person):'',tels.length?el('span','oz-t',...tels.map(t=>{const a=el('a','',t.replace(/^(\d{4})(\d{3})(\d{2})(\d{2})$/,'$1 $2 $3 $4'));a.href='tel:'+t;a.onclick=e=>e.stopPropagation();return a;})):''));
+    if(note)more.push(line('not',el('i','','Teknisyen notu: '),note));
+    for(const [h,x] of texts)more.push(line('not',el('i','',h+': '),x));
+    const SHORT={uyeisyerino:'Üye işyeri',musteriisemrino:'Müşteri no',subekodu:'Şube',oncelik:'Öncelik'};
+    const codes=cells.filter(c=>!c.u).map(c=>(SHORT[c.k]||c.h)+' '+c.v);
+    if(codes.length)more.push(el('div','oz-c',codes.join(' · ')));
+    if(!td){td=document.createElement('td');td.setAttribute('data-ts-oz','');row.append(td);}
+    td.dataset.k=sig;td.replaceChildren(...top,el('div','oz-d',...more));row.setAttribute('data-ts-ozet','');
+  }
   function mark(){
     if(!root.classList.contains('tk-ops'))return;
     markPage();
@@ -2214,7 +2292,7 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
       let state='';
       [...row.cells].forEach((td,i)=>{
         const h=heads[i]||'',k=fold(h),txt=td.textContent.replace(/\s+/g,' ').trim();
-        if(td.hasAttribute('data-ts-sf')||td.hasAttribute('data-ts-who'))return;
+        if(td.hasAttribute('data-ts-sf')||td.hasAttribute('data-ts-who')||td.hasAttribute('data-ts-oz'))return;
         const act=td.querySelector('a,input[type=submit],input[type=button],input[type=image],button,img[onclick]');
         if(act&&(/detay|bankalar|uzerineal/.test(k)||txt.length<30&&!/^\d+$/.test(txt))){
           // Resim düğmeler (adam, +, POS) anlamlı yazılı düğmeye çevrilir; tıklama özgün öğeye iletilir.
@@ -2250,6 +2328,7 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
         if(key){const no=(txt.match(/\d{6,14}/)||[''])[0];if(no)row.dataset.tsNo=no;}
       });
       whoBand(row,heads,state);
+      try{summary(row,heads,state);}catch(e){row.removeAttribute('data-ts-ozet');}
       // Servis formu yazdır: iş emri numarasıyla yazdırma sayfası yeni sekmede. Açık işin formu olmaz.
       const sf=row.querySelector(':scope>td[data-ts-sf]');
       if(state==='open')sf?.remove();
