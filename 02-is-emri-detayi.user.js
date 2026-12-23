@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612222358
+// @version      5.59.202612230506
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -5379,9 +5379,9 @@ setInterval(jobMaterialDefaults,850);
     var row=Array.from(heads).find(function(r){return r.cells.length>=3 && !Array.from(r.cells).some(function(c){return c.colSpan!==1;});});
     return row ? Array.from(row.cells).map(function(c){return folded(c.textContent);}) : [];
   }
-  // Yalnız boş ve henüz düzenlenmemiş adaptör adedi.
+  // Yalnız boş ve henüz düzenlenmemiş adedi 1 yapar (adaptör; Malzeme Saha işinde Garanti MRC).
   const touchedAmounts=new Set();
-  function defaultAdapter(row){
+  function defaultAmount(row){
     const field=row.querySelector('[data-tdk-yrd-cell=quantity] input:is([type=text],[type=number])');
     if(!field||field.matches(':disabled,[readonly]')||!field.getClientRects().length)return;
     const key=field.name||field.id||row.closest('table').id+':'+row.rowIndex;
@@ -5398,6 +5398,43 @@ setInterval(jobMaterialDefaults,850);
     }
     const quick=row.querySelector('[data-tdk-qty-one]');
     if(quick){touchedAmounts.add(key);quick.click();}
+  }
+  // "Malzeme Saha" işi Garanti kurulumunun yanında ayrı iş olarak gelir. Bu işte adaptör ve yardımcı malzemeler
+  // Seçiniz / 0 kalır; yalnız kurulan MRC Malzemesi "Garanti MRC" ve 1 adet gelir. Kurulum işi etkilenmez.
+  let siteJob=false,siteBank='',siteKey=null,siteRecord={};
+  function readJob(){
+    const read=id=>document.querySelector('[id$="'+id+'"]')?.value?.trim()||'';
+    let no=read('inputBildirimNo');
+    if(!no)for(const [k,v] of new URLSearchParams(location.search))if(k.toLowerCase()==='bildirimno')no=v;
+    if(no!==siteKey){
+      siteKey=no;siteRecord={};
+      try{if(no)siteRecord=Object.values(JSON.parse(localStorage.getItem('isemri_v1')||'{}')).find(o=>String(o?.no)===no)||{};}catch(_){}
+    }
+    siteJob=/malzemesaha/.test(folded(read('inputCagriTipi')+' '+(siteRecord.tip||'')).replace(/[^a-z0-9]/g,''));
+    siteBank=folded(read('inputMusteri')||siteRecord.mus);
+  }
+  const isGaranti=text=>/garanti|(?:^|[^a-z])gar(?:[^a-z]|$)/.test(folded(text));
+  const touchedModels=new Set();
+  function defaultMrc(row){
+    if(!/^mrc(?:malzeme(?:si|leri)?)?(?:0?1)?$/.test(folded(row.cells[0].textContent).replace(/[^a-z0-9]/g,'')))return;
+    const busy=()=>window.Sys?.WebForms?.PageRequestManager?.getInstance?.()?.get_isInAsyncPostBack?.();
+    const field=row.querySelector('[data-tdk-yrd-cell=material] select');
+    if(!field||field.matches(':disabled,[readonly]')||!row.getClientRects().length||siteBank&&!isGaranti(siteBank)||busy())return;
+    const key=row.closest('table').id+':'+row.rowIndex, chosen=field.selectedOptions[0];
+    if(!touchedModels.has(key)){
+      if(chosen&&!/^(?:$|seciniz|secim|lutfen)/.test(folded(chosen.label)))touchedModels.add(key);
+      else{
+        // Tek ve kesin eşleşme yoksa seçim teknisyene kalır.
+        let hits=Array.from(field.options).filter(o=>!o.disabled&&isGaranti(o.label));
+        if(hits.length>1)hits=hits.filter(o=>/mrc/.test(folded(o.label)));
+        if(hits.length!==1)return;
+        touchedModels.add(key);field.selectedIndex=hits[0].index;
+        for(const name of ['input','change'])field.dispatchEvent(new Event(name,{bubbles:true}));
+        if(busy())return;
+        picker(field.closest('td'),row.cells[0].textContent.trim()+' modeli');
+      }
+    }
+    if(isGaranti(field.selectedOptions[0]?.label))defaultAmount(row);
   }
   function classify(row,heads) {
     var cells=Array.from(row.cells);
@@ -5438,7 +5475,7 @@ setInterval(jobMaterialDefaults,850);
     var condition=columns.indexOf('condition');
     if(condition>=0){
       var fault=picker(cells[condition],'Kullanıcı hatası');
-      if(row.hasAttribute('data-tdk-adapter')&&fault&&!fault.disabled&&!fault.matches('[readonly],[aria-disabled=true]')){
+      if(!siteJob&&row.hasAttribute('data-tdk-adapter')&&fault&&!fault.disabled&&!fault.matches('[readonly],[aria-disabled=true]')){
         var currentFault=folded(fault.selectedOptions[0]?.label);
         if(!fault.dataset.tdkAdapterEdited&&(!currentFault||/^(seciniz|secim|lutfen)/.test(currentFault))){
           var noOptions=Array.from(fault.options).filter(function(option){return !option.disabled&&/^(hayir|no)$/.test(folded(option.label));});
@@ -5555,6 +5592,7 @@ setInterval(jobMaterialDefaults,850);
   function paint(){
     var panel=document.getElementById(paneId);
     if(!panel)return;
+    readJob();
     groups.forEach(function(g){
       var head=panel.querySelector('#'+g.heading);
       if(!head)return;
@@ -5579,7 +5617,8 @@ setInterval(jobMaterialDefaults,850);
       mark(grid,'data-tdk-yrd-grid',kind);
       mark(grid,'data-tdk-yrd-cards','');
       mark(table,'data-tk-material','');
-      rows.filter(r=>r.hasAttribute('data-tdk-adapter')).forEach(defaultAdapter);
+      if(!siteJob)rows.filter(r=>r.hasAttribute('data-tdk-adapter')).forEach(defaultAmount);
+      else if(!/alinan/.test(folded(grid.id)))rows.filter(r=>r.hasAttribute('data-tdk-yrd-row')).forEach(defaultMrc);
       groupExtras(table,grid,rows);
     });
   }
