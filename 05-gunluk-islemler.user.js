@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232219
+// @version      5.59.202612232239
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -433,6 +433,237 @@ const stokDefter=window.tsStokDefter=(()=>{
   }
   setTimeout(run,60000);setInterval(run,5*60000);
 })();
+// Cihaz eşitleme. Aşağıdaki kayıtlar kullanıcının GitHub hesabındaki tek gizli notta (gist) şifreli durur; her cihaz okur, birleştirir, fark varsa yazar.
+// Gidenler: son aramalar, son barkodlar, stok defteri ve özeti, kapanan işler, form yüklendi işaretleri, çanta işaretleri, POS banka listesi.
+// Gitmeyenler: TC ve plaka (ts-kisisel), Bark anahtarı, giriş bilgileri, iş listesi (her cihaz siteden okur), görünüm tercihleri.
+// Anahtar yalnız cihazda durur (ts-esitle); şifre ondan türetilir. ts-esitle-durum: not kimliği ve son deneme, ts-esitle-iz: silme ve değişme izi.
+const esitBirlestir=(()=>{
+  const DAY=864e5,list=x=>Array.isArray(x)?x:[],map=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
+  const str=x=>JSON.stringify(x,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(n=>[n,v[n]])):v);
+  // İki kayıttan büyük olanı; eşitlikte sonuç her cihazda aynı çıksın diye metne bakılır.
+  const top=(a,b,rank)=>{if(!a||!b)return a||b||null;const d=rank(a)-rank(b);return d>0||!d&&str(a)>=str(b)?a:b;};
+  const each=(a,b,join)=>{const o={...map(a)};for(const [k,v] of Object.entries(map(b)))o[k]=o[k]?join(o[k],v):v;for(const k in o)if(!o[k])delete o[k];return o;};
+  const only=(o,keep)=>Object.fromEntries(Object.entries(o).filter(([k,v])=>keep(v,k)));
+  const time=r=>+r.t||0;
+  // Liste: c = "geçmişi temizle" zamanı; ondan eski satırlar hiçbir cihazda geri gelmez.
+  function rows(a,b,{id,at,max,age,join},now){
+    a=map(a);b=map(b);const c=Math.max(+a.c||0,+b.c||0),m=new Map();
+    for(const x of [...list(a.l),...list(b.l)]){
+      if(!x||!(at(x)>c)||age&&now-at(x)>=age)continue;
+      const k=id(x),o=m.get(k);let n=x;
+      if(o){n=top(o,x,at);if(join)n=join(n,n===o?x:o);}
+      m.set(k,n);
+    }
+    return{c,l:[...m.values()].sort((x,y)=>at(y)-at(x)||(str(x)<str(y)?-1:1)).slice(0,max)};
+  }
+  const TERM={id:x=>[x.b,x.t,x.s].map(v=>String(v||'').toLocaleLowerCase('tr').replace(/\s+/g,' ').trim()).join('|'),at:x=>+x.a||0,max:20,join:(n,o)=>n.w||n.d?n:{...n,w:o.w,d:o.d,k:o.k}};
+  const BAR={id:x=>String(x.ser),at:x=>+x.at||0,max:10,age:7*DAY};
+  // Stok defteri: en son gören cihaz durumu belirler. Aynı kalışta alınma anı en erken görülme, "once" ondan önceki en yakın okumadır.
+  function device(a,b){
+    const n=top(a,b,r=>Math.max(+r.son||0,+r.cikis||0)),o=n===a?b:a,r={...n,ilk:Math.min(+a.ilk||Infinity,+b.ilk||Infinity)};
+    if(!isFinite(r.ilk))delete r.ilk;
+    if(o.cikis&&o.cikis<=n.al)r.once=Math.max(+n.once||0,o.cikis);
+    else if(o.durum===n.durum&&o.al&&n.al){r.al=Math.min(n.al,o.al);r.once=Math.max(0,...[n.once,o.once].filter(t=>t<=r.al));}
+    return r;
+  }
+  const sure=r=>r.src!=='kayboldu';
+  function closed(a,b){
+    const n=top(a,b,r=>(sure(r)?1e14:0)+time(r)),o=n===a?b:a,r={...n};
+    for(const k of ['name','term','tip','bank','mc'])if(!r[k]&&o[k])r[k]=o[k];
+    if(o.durum&&(!r.durum||o.fromForm&&!r.fromForm)){r.durum=o.durum;if(o.fromForm)r.fromForm=o.fromForm;}
+    const p=Math.max(+a.printed||0,+b.printed||0);if(p)r.printed=p;
+    return r;
+  }
+  function merge(a,b,now=Date.now()){
+    a=map(a);b=map(b);
+    let kap=each(a.kap,b.kap,closed),acik=only(each(a.acik,b.acik,(x,y)=>top(x,y,time)),r=>now-time(r)<=14*DAY);
+    // Bir iş hem kapandı hem kapanmadı olamaz: son işlem geçerli. Sitenin kapananlar listesi kesindir; "listeden kayboldu" ise tek başına kanıt değildir.
+    for(const no in acik)if(kap[no]&&sure(kap[no])){if(kap[no].src==='teknoser'||time(kap[no])>=time(acik[no]))delete acik[no];else delete kap[no];}
+    kap=Object.fromEntries(Object.entries(kap).filter(([,r])=>now-time(r)<7*DAY).sort(([x,p],[y,q])=>time(q)-time(p)||(x<y?-1:1)).slice(0,300));
+    const bare=n=>String(n).replace(/^0+/,''),nos=new Set(Object.keys(kap).map(bare));
+    const ca=a.canta,cb=b.canta;
+    return{v:1,term:rows(a.term,b.term,TERM,now),bar:rows(a.bar,b.bar,BAR,now),
+      ozet:top(a.ozet,b.ozet,time),kayit:each(a.kayit,b.kayit,device),okuma:each(a.okuma,b.okuma,(x,y)=>top(x,y,time)),
+      kap,acik,form:only(each(a.form,b.form,()=>1),(v,k)=>nos.has(bare(k))),
+      banka:only(each(a.banka,b.banka,(x,y)=>top(x,y,r=>(r.v?1e14:0)+time(r))),r=>now-time(r)<=14*DAY),
+      canta:ca&&cb&&ca.d!==cb.d?(ca.d>cb.d?ca:cb):top(ca,cb,time)};
+  }
+  return{merge,str,TERM,BAR,list,map};
+})();
+(function tsEsitle(){
+  if(window.top!==window||window.tsEsitle||/print/i.test(location.pathname)||!window.crypto?.subtle)return;
+  const {merge,str,TERM,BAR,list,map}=esitBirlestir,API='https://api.github.com',FILE='teknoser.txt',NOTE='TEKNOSER cihaz eşitleme (şifreli)';
+  const KEY='ts-esitle',ST='ts-esitle-durum',MARK='ts-esitle-iz',FORM='tdk_service_form_added_559_';
+  const K={term:'ts-term-gecmis',bar:'tk-recent-barcodes-v1',ozet:'ts-stok-ozet',kayit:'ts-stok-kayit',okuma:'ts-stok-okuma',kap:'ts-closed-mine',acik:'ts-not-closed',banka:'ts-bank-idx',canta:'ts-canta'};
+  const raw=k=>{try{return localStorage.getItem(k);}catch{return null;}},read=k=>{try{return JSON.parse(raw(k)||'null');}catch{return null;}};
+  const put=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v));}catch{}};
+  const token=()=>raw(KEY)||'',state=()=>map(read(ST)),note=o=>put(ST,{...state(),...o});
+  const hash=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677);}return(a>>>0).toString(36)+(b>>>0).toString(36)+s.length;};
+  // Yerel kayıtlar. Önceki satırların hepsi gitmişse geçmiş elle temizlenmiştir; bu bilgi diğer cihazlara da gider.
+  function local(){
+    const mark=map(read(MARK)),was=str(mark),now=Date.now(),out={};
+    for(const [n,o] of [['term',TERM],['bar',BAR]]){
+      const l=list(read(K[n])).filter(x=>x&&o.at(x)),m=map(mark[n]),ids=new Set(l.map(o.id)),old=list(m.s).filter(x=>!o.age||now-x[1]<o.age);
+      let c=+m.c||0;if(old.length&&!old.some(x=>ids.has(x[0])))c=l.length?Math.min(...l.map(o.at))-1:now;
+      out[n]={c,l};mark[n]={c,s:l.map(x=>[o.id(x),o.at(x)])};
+    }
+    const bag=raw(K.canta),bm=map(mark.canta);
+    if(bag){const v=map(read(K.canta));if(bm.h!==bag)mark.canta={h:bag,t:bm.h==null?1:now};out.canta=v.d?{d:v.d,k:map(v.k),t:mark.canta.t}:null;}
+    if(str(mark)!==was)put(MARK,mark);
+    for(const n of ['ozet','okuma','kap','acik','banka'])out[n]=read(K[n]);
+    out.kayit=stokDefter.load();out.form={};
+    try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(FORM)&&raw(k)==='1')out.form[k.slice(FORM.length)]=1;}}catch{}
+    return merge(out,{});
+  }
+  function store(m,l){
+    const mark=map(read(MARK)),diff=n=>str(m[n])!==str(l[n]);
+    for(const [n,o] of [['term',TERM],['bar',BAR]])if(diff(n)){put(K[n],m[n].l.length?m[n].l:null);mark[n]={c:m[n].c,s:m[n].l.map(x=>[o.id(x),o.at(x)])};}
+    if(m.canta&&diff('canta')){const h=JSON.stringify({d:m.canta.d,k:m.canta.k});put(K.canta,h);mark.canta={h,t:m.canta.t};}
+    put(MARK,mark);
+    for(const n of ['ozet','kayit','kap','acik','banka'])if(m[n]&&diff(n))put(K[n],m[n]);
+    if(diff('okuma')){put(K.okuma,m.okuma);if(m.okuma.m&&str(m.okuma.m)!==str(l.okuma.m))put('ts-stok-guncel',list(m.okuma.m.s));}
+    for(const n in m.form)if(!l.form[n])put(FORM+n,'1');
+  }
+  const bytes=s=>new TextEncoder().encode(s),b64=u=>{let s='';u=new Uint8Array(u);for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s);},unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const pipe=(u,t)=>new Response(new Blob([u]).stream().pipeThrough(t)).arrayBuffer();
+  let made=null;
+  async function secret(t){
+    if(made?.t===t)return made;
+    const h=await crypto.subtle.importKey('raw',bytes(t),'HKDF',false,['deriveKey','deriveBits']),p=info=>({name:'HKDF',hash:'SHA-256',salt:bytes('teknoser-esitle'),info:bytes(info)});
+    return made={t,key:await crypto.subtle.deriveKey(p('aes'),h,{name:'AES-GCM',length:256},false,['encrypt','decrypt']),id:b64(await crypto.subtle.deriveBits(p('id'),h,64))};
+  }
+  async function seal(m,s){
+    const n=crypto.getRandomValues(new Uint8Array(12)),z=window.CompressionStream?1:0;let u=bytes(str(m));if(z)u=await pipe(u,new CompressionStream('gzip'));
+    return JSON.stringify({v:1,k:s.id,z,n:b64(n),d:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv:n},s.key,u))});
+  }
+  const fail=(code,wait)=>Object.assign(new Error(code),{code,wait});
+  async function unseal(text,s){
+    let j;try{j=JSON.parse(text);}catch{throw fail('bozuk');}
+    if(j.v>1)throw fail('surum');if(j.k!==s.id)throw fail('yabanci');
+    try{let u=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(j.n)},s.key,unb64(j.d));if(j.z)u=await pipe(u,new DecompressionStream('gzip'));return JSON.parse(new TextDecoder().decode(u));}catch{throw fail('bozuk');}
+  }
+  async function call(t,path,o={}){
+    const c=new AbortController(),end=setTimeout(()=>c.abort(),20000);let r;
+    try{r=await fetch(API+path,{method:o.method||'GET',headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github+json',...(o.etag?{'If-None-Match':o.etag}:{})},body:o.body?JSON.stringify(o.body):undefined,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:c.signal});}
+    catch{throw fail('ag',6e4);}finally{clearTimeout(end);}
+    if(r.ok||r.status===304)return r;
+    if(r.status===401)throw fail('anahtar',36e5);
+    if(r.status===404)throw fail('yok');
+    if(r.status===403||r.status===429){const w=+r.headers.get('retry-after')||0,x=r.headers.get('x-ratelimit-remaining')==='0'?+r.headers.get('x-ratelimit-reset')*1000-Date.now():0;throw fail(r.status===403&&!w&&!x?'izin':'yogun',Math.min(36e5,Math.max(w*1000,x,3e5)));}
+    throw fail('sunucu',r.status===409?5000:6e4);
+  }
+  // Not hesapta aranır, yoksa bir kez oluşturulur. İki cihaz aynı anda oluşturursa ikisi de en eskisini kullanır.
+  async function find(t){
+    const look=async()=>{
+      const r=await call(t,'/gists?per_page=100'),sc=r.headers.get('x-oauth-scopes');
+      if(sc!=null){const a=sc.split(',').map(x=>x.trim()).filter(Boolean);if(!a.includes('gist'))throw fail('izin',36e5);if(a.length>1)throw fail('fazla',36e5);}
+      return(await r.json()).filter(g=>g.description===NOTE&&g.files?.[FILE]).sort((x,y)=>x.created_at<y.created_at?-1:x.created_at>y.created_at?1:x.id<y.id?-1:1)[0]?.id;
+    };
+    const id=await look();if(id)return id;
+    const n=await(await call(t,'/gists',{method:'POST',body:{description:NOTE,public:false,files:{[FILE]:{content:'-'}}}})).json();
+    // Yeni not listeye geç düşebilir; bulunamazsa oluşturulan kullanılır.
+    for(let i=0;i<3;i++){const x=await look();if(x)return x;await new Promise(ok=>setTimeout(ok,1500));}
+    return n.id;
+  }
+  async function run(t,fresh){
+    const s=await secret(t);let d=state();
+    if(!d.g)note({g:await find(t),e:'',h:''});
+    d=state();
+    const r=await call(t,'/gists/'+d.g,{etag:!fresh&&hash(str(local()))===d.h?d.e:''});
+    if(r.status===304)return note({ok:Date.now(),err:'',wait:0});
+    const f=(await r.json()).files?.[FILE];let text=f?.content||'';
+    if(f?.truncated){try{text=await(await fetch(f.raw_url,{cache:'no-store',credentials:'omit'})).text();}catch{throw fail('ag',6e4);}}
+    const far=fresh||!text||text==='-'?null:await unseal(text,s);
+    if(token()!==t)return;
+    // Okuma, birleştirme ve yazma arada beklemeden yapılır; bu sırada başka bir kayıt araya giremez.
+    const near=local(),all=merge(far,near);store(all,near);
+    const send=!far||str(all)!==str(far);
+    if(send)await call(t,'/gists/'+d.g,{method:'PATCH',body:{files:{[FILE]:{content:await seal(all,s)}}}});
+    if(token()===t)note({h:hash(str(all)),e:send?'':r.headers.get('etag')||'',ok:Date.now(),err:'',wait:0});
+  }
+  let busy=null,seen='';
+  function sync(hand,fresh){
+    const t=token();if(!t)return Promise.resolve();
+    if(busy)return hand?busy.then(()=>sync(hand,fresh)):busy;
+    const go=async()=>{
+      note({at:Date.now()});
+      try{await run(t,fresh);}
+      catch(e){if(token()===t)note({err:e.code||'bozuk',wait:Date.now()+(e.wait||6e4),...(e.code==='yok'?{g:'',e:'',h:''}:{})});}
+      seen='';view?.();
+    };
+    const lock=navigator.locks?.request?navigator.locks.request('ts-esitle',hand?{}:{ifAvailable:true},l=>l||hand?go():undefined):go();
+    return busy=Promise.resolve(lock).finally(()=>{busy=null;});
+  }
+  // Kayıtlar yalnız ham metin değiştiyse yeniden işlenir; boşta iş yapmaz.
+  function dirty(){
+    const now=Object.values(K).map(raw).join('\u0001')+localStorage.length+state().h;
+    if(now===seen)return false;
+    if(hash(str(local()))!==state().h)return true;
+    seen=now;return false;
+  }
+  // Sayfa açıldığından ya da yeniden göründüğünden beri hiç bakılmadıysa 10 sn, sonra dakikada bir bakılır; yerel değişiklik 8 sn içinde gider.
+  let shown=Date.now();
+  function tick(){
+    if(!token()||busy||navigator.onLine===false||!tsModeOn())return;
+    const d=state(),now=Date.now(),gap=now-(d.at||0);
+    if(now<(d.wait||0))return;
+    if(gap<8000||gap<(document.hidden?Infinity:(d.at||0)<shown?1e4:6e4)&&!dirty())return;
+    sync();
+  }
+  setInterval(tick,5000);setTimeout(tick,1500);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){shown=Date.now();tick();}});
+  const SAY={ag:'GitHub’a ulaşılamadı. Kendiliğinden yeniden denenecek.',anahtar:'Anahtar geçersiz ya da süresi dolmuş. Yeni anahtarı yapıştır.',izin:'Anahtarın gist izni yok. Yalnız gist kutusunu seçip yeni anahtar oluştur.',fazla:'Bu anahtar gereğinden fazla yetkili. Güvenlik için yalnız gist kutusu seçili bir anahtar oluştur.',
+    yogun:'GitHub kısa süreliğine sınır koydu. Kendiliğinden yeniden denenecek.',yok:'Eşitleme notu bulunamadı. Yeniden oluşturulacak.',sunucu:'GitHub yanıt vermedi. Kendiliğinden yeniden denenecek.',surum:'Diğer cihazdaki betik daha yeni. Bu cihazda 05 Günlük İşlemler’i güncelle.',
+    yabanci:'Hesaptaki kayıt başka bir anahtarla yazılmış. Bütün cihazlara aynı anahtarı yapıştır.',bozuk:'Hesaptaki kayıt okunamadı.'};
+  let view=null,host=null;
+  function open(){
+    host?.remove();host=document.createElement('ts-esitle');const root=host.attachShadow({mode:'open'});
+    root.innerHTML=`<style>
+:host{--bg:#19252e;--ink:#eaf5f1;--mut:#a9c4bb;--line:#3b525d;--fld:#101a21;--btn:#263947;--go:#a0e8c8;--gi:#0f3226;--bad:#ffb4a8}
+:host(.light){--bg:#fff;--ink:#17332b;--mut:#4d6b60;--line:#c6dbd2;--fld:#f4f9f6;--btn:#eef5f2;--go:#25785a;--gi:#fff;--bad:#b42318}
+dialog{box-sizing:border-box;width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;margin:auto;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);font:500 15px/1.45 system-ui}
+dialog::backdrop{background:rgba(5,10,13,.62)}h2{margin:0 0 6px;font:750 18px/1.3 system-ui}p{margin:0 0 12px}small{display:block;color:var(--mut);font-size:13px;line-height:1.45;margin:10px 0 0}
+input{box-sizing:border-box;width:100%;min-height:46px;padding:0 12px;border:1px solid var(--line);border-radius:11px;background:var(--fld);color:var(--ink);font:500 16px system-ui;-webkit-text-security:disc}
+label{display:block;margin:12px 0 5px;font-weight:650}button,a.b{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;margin:8px 0 0;padding:6px 12px;border:1px solid var(--line);border-radius:11px;background:var(--btn);color:var(--ink);font:650 15px system-ui;text-decoration:none;cursor:pointer}
+button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:disabled{opacity:.6}[role=status]{font-weight:650}[role=status].bad{color:var(--bad)}dialog:focus{outline:0}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--go);outline-offset:2px}</style><dialog aria-labelledby="b" tabindex="-1"></dialog>`;
+    host.classList.toggle('light',(window.__tsTheme?window.__tsTheme.get():document.documentElement.dataset.tsTheme)==='light');
+    const dlg=root.querySelector('dialog'),el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;if(tag==='button')n.type='button';return n;};
+    const btn=(text,fn,cls)=>{const b=el('button',text,cls);b.onclick=()=>fn(b);return b;};
+    const close=()=>{view=null;host?.remove();host=null;};
+    const when=t=>{const d=new Date(t),n=new Date();return(d.toDateString()===n.toDateString()?'bugün ':d.toLocaleDateString('tr-TR')+' ')+d.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});};
+    const ask=()=>{
+      const l=el('label','GitHub anahtarı'),i=el('input');l.htmlFor=i.id='a';i.autocomplete='off';i.spellcheck=false;i.setAttribute('autocapitalize','off');i.placeholder='ghp_…';
+      const bad=el('p');bad.setAttribute('role','status');bad.className='bad';bad.style.margin='8px 0 0';
+      const go=btn('Kaydet ve eşitle',async b=>{
+        const t=i.value.trim();if(!/^ghp_\w{20,}$/.test(t)){bad.textContent='Bu bir GitHub anahtarına benzemiyor. ghp_ ile başlayan metnin tamamını yapıştır.';return;}
+        b.disabled=true;b.textContent='Eşitleniyor…';put(KEY,t);put(ST,null);await sync(true);
+      },'go');
+      i.onkeydown=e=>{if(e.key==='Enter')go.click();};
+      return[l,i,bad,go];
+    };
+    view=()=>{
+      const on=!!token(),d=state(),out=[el('h2','Cihaz eşitleme')];out[0].id='b';
+      if(!on){
+        out.push(el('p','Son aramalar, barkodlar, stok bilgisi ve kapanan işler bütün cihazlarında aynı olur.'));
+        const a=el('a','GitHub’da anahtar oluştur','b');a.href='https://github.com/settings/tokens/new?scopes=gist&description=TEKNOSER';a.target='_blank';a.rel='noopener noreferrer';
+        out.push(a,...ask(),el('small','Kayıtlar GitHub’daki gizli nota şifrelenerek gider. TC, plaka ve giriş bilgileri gönderilmez. Bütün cihazlara aynı anahtarı yapıştır.'));
+      }else{
+        const s=el('p',d.err?SAY[d.err]||SAY.sunucu:d.ok?'Açık. Son eşitleme '+when(d.ok):'Eşitleniyor…',d.err?'bad':'');s.setAttribute('role','status');out.push(s);
+        if(d.err&&d.ok)out.push(el('small','Son başarılı eşitleme '+when(d.ok)));
+        if(/^(anahtar|izin|fazla|yabanci)$/.test(d.err))out.push(...ask());
+        if(/^(yabanci|bozuk)$/.test(d.err))out.push(btn('Hesaptaki kaydı bu cihazdakiyle değiştir',b=>{if(confirm('GitHub’daki eşitleme kaydının yerine bu cihazdaki kayıtlar yazılsın mı? Diğer cihazların kendi kayıtları silinmez.')){b.disabled=true;sync(true,true);}}));
+        out.push(btn('Şimdi eşitle',b=>{b.disabled=true;b.textContent='Eşitleniyor…';sync(true);},d.err?'':'go'));
+        out.push(btn('Anahtarı kopyala',async b=>{try{await navigator.clipboard.writeText(token());b.textContent='Kopyalandı, diğer cihaza yapıştır';}catch{b.textContent='Kopyalanamadı';}}));
+        out.push(btn('Bu cihazda eşitlemeyi bırak',()=>{if(confirm('Bu cihazda eşitleme bırakılsın mı? Kayıtlar silinmez.')){put(KEY,null);put(ST,null);view();}}));
+      }
+      out.push(btn('Kapat',()=>dlg.close()));dlg.replaceChildren(...out);
+    };
+    dlg.addEventListener('close',close);dlg.onclick=e=>{if(e.target===dlg){const r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close();}};
+    document.documentElement.append(host);view();dlg.showModal();dlg.focus({preventScroll:true});
+  }
+  window.tsEsitle={on:()=>!!token(),open,sync:()=>sync(true)};
+})();
+/* tsEsitle sonu */
 function mountNav(toggle,isStock){
   if(document.getElementById('tdk-topnav'))return;
   if(!document.querySelector('meta[name=viewport]')){
@@ -2174,7 +2405,7 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
     }
     w.paint();
   }
-  // Son aramalar: terminal, banka ve tarih bu tarayıcıda saklanır. Dokununca aynı sorgu yeniden yapılır.
+  // Son aramalar: terminal, banka ve tarih bu tarayıcıda saklanır, cihaz eşitleme açıksa diğer cihazlara da gider. Dokununca aynı sorgu yeniden yapılır.
   const PAST='ts-term-gecmis',AGAIN='ts-term-tekrar';
   let pastOpen=null,pastNote='';
   const busy=()=>!!window.Sys?.WebForms?.PageRequestManager?.getInstance?.()?.get_isInAsyncPostBack?.();
@@ -2291,7 +2522,7 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
         side.append(d);b.append(l,side);b.onclick=()=>again(x);rows.push(b);
       }
       const c=document.createElement('button');c.type='button';c.className='ts-th-x';c.textContent='Geçmişi temizle';
-      c.onclick=()=>{if(confirm('Son aramalar silinsin mi?')){try{localStorage.removeItem(PAST);}catch(e){}pastNote='';history(form);}};rows.push(c);
+      c.onclick=()=>{if(confirm(window.tsEsitle?.on()?'Son aramalar bütün cihazlarında silinsin mi?':'Son aramalar silinsin mi?')){try{localStorage.removeItem(PAST);}catch(e){}pastNote='';history(form);}};rows.push(c);
     }
     w.replaceChildren(h,...rows);
   }

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232219
+// @version      5.59.202612232239
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -3707,7 +3707,7 @@ function installBarcode(session,TDK_SCAN_ICON,owned) {
     inner.append(skin);
     if(!o.exact)inner.firstElementChild.textContent='Barkod oluştur';
     const recent=document.createElement('details'),summary=document.createElement('summary');
-    summary.textContent='Son barkodlar · Bu tarayıcıda 7 gün';recent.append(summary);
+    summary.textContent='Son barkodlar · 7 gün';recent.append(summary);
     const save=document.createElement('button');save.type='button';save.textContent='Geçmişe kaydet';
     save.onclick=()=>{if(cur){remember();reload();}};recent.append(save);
     function reload(){
@@ -5761,6 +5761,7 @@ svg{display:block;flex:none;width:21px;height:21px;fill:none;stroke:currentColor
       if(v){try{localStorage.setItem('ts-bark',v);}catch{}tsBark(v,'✅ TEKNOSER · Deneme','iPhone bildirimi açıldı');}
       else if(t.trim())alert('Bark adresi tanınmadı. Yalnız anahtarı yaz: api.day.app/ sonrasındaki harf-rakam dizisi. Girilen: '+t.trim().slice(0,60));
     });
+    if(window.tsEsitle)set('Cihaz eşitleme',()=>window.tsEsitle.on(),()=>{close();window.tsEsitle.open();});
     const out=el('button','set exit',svg('cikis')+'Çıkış');out.setAttribute('aria-label','Oturumu kapat');out.onclick=()=>{close();signOut();};
     box.append(out);
     return [box,note];

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232219
+// @version      5.59.202612232239
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -2528,7 +2528,7 @@ function attachClosePrint(manager) {
     inner.append(skin);
     if(!o.exact)inner.firstElementChild.textContent='Barkod oluştur';
     const recent=document.createElement('details'),summary=document.createElement('summary');
-    summary.textContent='Son barkodlar · Bu tarayıcıda 7 gün';recent.append(summary);
+    summary.textContent='Son barkodlar · 7 gün';recent.append(summary);
     const save=document.createElement('button');save.type='button';save.textContent='Geçmişe kaydet';
     save.onclick=()=>{if(cur){remember();reload();}};recent.append(save);
     function reload(){
