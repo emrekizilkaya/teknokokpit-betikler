@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Stok Merkezi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232159
+// @version      5.59.202612232219
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @description  Stok Merkezi için mobil görünüm.
@@ -740,6 +740,8 @@ function sfBank(){
     #tdk-stock .badge{display:inline-block;border-radius:6px;padding:3px 7px;font:750 11px system-ui;background:#274c3c;color:#b9f8ce}
     #tdk-stock [data-state="1"]{color:#ffce95;background:#493c2b}
     #tdk-stock [data-state="2"]{color:#ffbbb0;background:#543532}
+    #tdk-stock article code .ts-son3{color:#ff8a5c;background:#ff7a4524;border-radius:4px;padding:0 2px}
+    html[data-ts-theme=light] #tdk-stock#tdk-stock article code .ts-son3{color:#b93a0a}
     #tdk-stock article code{display:block;background:none;padding:7px 0;color:#f5faf5;font:700 17px ui-monospace,monospace;letter-spacing:.04em}
     #tdk-stock article footer{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;background:none;position:static;height:auto}
     #tdk-stock footer button{flex:1 0 auto}
@@ -828,7 +830,8 @@ function sfBank(){
       add(card,'small',r.code+(r.match&&r.bank?' · '+r.match.name:''));
       if(r.desc)add(card,'small',r.desc);
       if(r.depot)add(card,'b',r.depot);
-      if(r.ser)add(card,'code',r.ser);
+      // Son 3 hane diğer ekranlardaki gibi turuncu.
+      if(r.ser){const c=add(card,'code',r.ser.slice(0,-3));if(r.ser.length>3)add(c,'span',r.ser.slice(-3),'ts-son3');else c.textContent=r.ser;}
       r.count.forEach((v,i)=>{if(v)add(card,'span',v+' '+states[i],'badge').dataset.state=i;});
       const actions=add(card,'footer','');
       if(r.ser&&/^[ -~]+$/.test(r.ser)&&/[0-9A-Za-z]/.test(r.ser)){

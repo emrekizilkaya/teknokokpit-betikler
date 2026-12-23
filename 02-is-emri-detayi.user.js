@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232129
+// @version      5.59.202612232219
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -3581,10 +3581,14 @@ function slaSt(o,now){
     incoming.title='Gelen onay bekleyen transferler';incoming.setAttribute('aria-label',incoming.title);
     incoming.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffce8b" stroke-width="2" stroke-linejoin="round"><path d="M12 2v12m-5-5 5 5 5-5M3 12v8h18v-8"/></svg>';
     incoming.onclick=openIncoming;
-    bar.append(brand,sim,bBc,bSt,incoming,bMn);
+    var transferB=document.createElement('button');transferB.type='button';transferB.id='ts-transfer-open';
+    transferB.title='Stok transfer et';transferB.setAttribute('aria-label',transferB.title);
+    transferB.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d3bbff" stroke-width="1.8" stroke-linejoin="round"><path d="M2 6h12v10H2zM14 10h4l4 3.5V16h-8z"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/></svg>';
+    transferB.onclick=()=>location.assign('/TEKNODESK/SAPCONTENT/Forms/StockAssign.aspx?opentype=new');
+    bar.append(brand,sim,bBc,bSt,transferB,incoming,bMn);
     var navStyle=jobStyle();
     navStyle.textContent=`
-    html body #tdk-topnav#tdk-topnav{display:grid!important;grid-template-columns:minmax(0,1fr) repeat(5,clamp(34px,10vw,42px));align-items:center;gap:4px 6px!important;background:#122924!important;padding:4px 9px 8px!important;box-sizing:border-box!important;height:auto!important;border-bottom:1px solid #427061!important;position:sticky!important;top:0!important}
+    html body #tdk-topnav#tdk-topnav{display:grid!important;grid-template-columns:minmax(0,1fr) repeat(6,clamp(31px,9vw,42px));align-items:center;gap:4px 5px!important;background:#122924!important;padding:4px 9px 8px!important;box-sizing:border-box!important;height:auto!important;border-bottom:1px solid #427061!important;position:sticky!important;top:0!important}
     html body #tdk-topnav#tdk-topnav button{display:flex!important;align-items:center;justify-content:center;flex:1 1 0!important;min-width:0!important;width:100%!important;padding:0!important;margin:0!important;height:40px!important;min-height:40px!important;box-shadow:none!important;border-radius:10px!important;background:#203d35!important;border:1px solid #39574e!important;color:#e6f6ef!important;font:700 13px system-ui!important;letter-spacing:0!important}
     html body #tdk-topnav#tdk-topnav nav button:first-child{background:#98dfba!important;color:#122e24!important}
     #tdk-topnav>a svg{flex:none}
