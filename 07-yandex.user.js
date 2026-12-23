@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612230504
+// @version      5.59.202612230510
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -506,7 +506,7 @@
       const jobs={};
       for(const o of Object.values(readOrders())){
         const c=candidate(o);
-        if(c&&!c.hint)(jobs[c.list]=jobs[c.list]||[]).push({name:c.name,q:c.q,org:c.org});
+        if(c&&!c.hint)(jobs[c.list]=jobs[c.list]||[]).push({name:c.name,q:c.q,org:c.org,raw:learned(o)?.q||noteAdr(o.adr,o.ac)||o.adr});
       }
       if(!Object.keys(jobs).length)return;
       const lines=[],later=[];let failed=false;
@@ -573,6 +573,11 @@
       // Kayıt aşamasına gelmiş bir işte başka aday arama. Yalnız aynı yer ve listeyi kontrol et.
       if(tx?.path){
         if(tx.list!==job.list||!cardPath.test(tx.path))return 'Kayıt hedefi değişti · elle kontrol et';
+        // Listeye girdiği doğrulanmış yeri yeniden kaydetmek ikinci bir kayıt açabiliyor; yalnız notu tamamla.
+        if(tx.saved){
+          GM_setValue(notesKey,{due:Date.now()+60000,tries:0});
+          return tx.streetOnly?'Sokağa pin kondu · adres şüpheli':'✓ '+job.list+' listesine kaydedildi · not eklenmedi';
+        }
         return (await send({...job,org:tx.path,mode:'resume',title:tx.title,streetOnly:tx.streetOnly,
           name:job.name+(tx.streetOnly?' · adres şüpheli':'')})).message;
       }
@@ -889,7 +894,8 @@
       return el.querySelector('textarea,[contenteditable="true"]')&&find('Daha fazla',el);
     }).filter(el=>el.querySelectorAll('textarea,[contenteditable="true"]').length===1);
     const rows=hits.filter(el=>!hits.some(other=>other!==el&&el.contains(other)));
-    if(rows.length!==1)return;
+    // Aynı yer listeye iki kez eklenmiş olabilir; satırlar birebir aynıysa ilkini al.
+    if(!rows.length||rows.some(r=>text(r)!==text(rows[0])))return;
     const row=rows[0];
     if(!job.org&&!trusted&&/\bno ?\d/.test(norm(title))&&!matches(title,text(row)))return;
     return row;
@@ -900,7 +906,10 @@
   // Satırda gizli bir "Kaydet" de durur; yalnız görünen yazıyı oku.
   const noteOf=r=>{const c=field(r)?null:r.querySelector('.bookmark-snippet-view__comment');return String(c?.innerText??text(c)).trim()};
   const titled=(r,title)=>Array.from(r.querySelectorAll('a,span,div')).some(x=>norm(text(x))===norm(title));
-  const hasNote=(title,name)=>listing()&&rows().some(r=>!field(r)&&titled(r,title)&&(noteOf(r)===name||all('button,[role=button],span,div',r).some(el=>text(el)===name)));
+  const rowTitle=r=>text(r.querySelector('[class*="__title"]'))||text(r.querySelector('a,span'));
+  // Adresi tam tutmayan kayıtta notun sonuna "adres şüpheli" eklenir.
+  const noteIs=(note,name)=>[key(name),key(name+' adres şüpheli')].includes(key(note));
+  const countNote=(title,name)=>!listing()?0:rows().filter(r=>!field(r)&&titled(r,title)&&(noteOf(r)===name||all('button,[role=button],span,div',r).some(el=>text(el)===name))).length;
   const isPublic=()=>all('button,[role=button]').some(el=>key(label(el))==='yayindankaldir');
   const signedOut=()=>all(controls).some(e=>/^(?:girisyap|oturumac)/.test(key(label(e))));
   // Açılır menü geç kapanırsa aynı adlı kutuya yeniden basmak kaydı kaldırır.
@@ -922,7 +931,7 @@
     const edit=find('Yer ile ilgili yorum yaz',row)||exact('Yer ile ilgili yorum yaz',row);
     if(!edit)return 'not eklenmedi';
     await click(edit);
-    const input=row.querySelector('textarea');
+    const input=row.querySelector('textarea'),before=countNote(title,name),written=()=>countNote(title,name)>before;
     if(!input||!input.isConnected||!listing()||input.value.trim())return 'not alanını kontrol et';
     input.focus();input.select();
     // execCommand gerçek yazma gibi işler; olmazsa değer doğrudan atanır.
@@ -936,9 +945,9 @@
     for(let i=0;i<2;i++){
       input.focus();
       for(const type of ['keydown','keypress','keyup'])input.dispatchEvent(new KeyboardEvent(type,{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true}));
-      if(await wait(()=>hasNote(title,name),1500))return '';
+      if(await wait(written,1500))return '';
       if(input.isConnected){const save=find('Kaydet',row);if(save)await click(save);}
-      if(await wait(()=>hasNote(title,name),3000))return '';
+      if(await wait(written,3000))return '';
       if(!input.isConnected||input.value!==name)break;
     }
     return 'not doğrulanamadı';
@@ -953,38 +962,43 @@
     if(isPublic())return finish(job.list+' listesi herkese açık · not yazılmadı');
     await wait(()=>rows().length,6000);
     for(let i=0,n=-1;i<15&&n!==rows().length;i++){n=rows().length;rows().at(-1)?.scrollIntoView?.();await pause(700);}
-    const has=new Set(rows().map(r=>key(noteOf(r))));
-    let left=job.jobs.filter(j=>!has.has(key(j.name))&&!has.has(key(j.name+' adres şüpheli')));
+    // Yeri → notu: aynı yerin notsuz ikinci kaydına da aynı ad yazılır.
+    const named=new Map(),open=rows().filter(r=>job.jobs.some(j=>noteIs(noteOf(r),j.name)));
+    for(const r of open)named.set(norm(rowTitle(r)),noteOf(r));
+    let left=job.jobs.filter(j=>!open.some(r=>noteIs(noteOf(r),j.name)));
     const noted=[],unknown=[],failed=[],seen=new Set();
     for(;;){
       const row=rows().find(r=>field(r)&&!String(field(r).value||field(r).textContent||'').trim()&&!seen.has(r));
       if(!row)break;
       seen.add(row);
-      const title=text(row.querySelector('[class*="__title"]'))||text(row.querySelector('a,span'));
+      const title=rowTitle(row);
       const addr=text(row.querySelector('[class*="__address"],[class*="__subtitle"]'))||row.innerText||'';
       const org=new URL(row.querySelector('a[href*="/maps/org/"]')?.getAttribute('href')||'/',location.href).pathname.split('/');
       const place=org.length>3||norm(addr).includes(norm(title))?addr:title+' '+addr;
       const street=[],hits=left.filter(j=>{
         if(j.org)return org.includes(j.org.split('/').pop());
-        const sc=addrScore(j.q,place);
+        let sc=addrScore(j.q,place);
+        // Yandex mahalleyi yol adına katabiliyor: "Tayakadın Mah. Yassıören Cad." → "Tayakadın-Yassıören Cad."
+        const a=parts(j.raw);
+        if(!sc.stOk&&a.mh&&a.street)sc=addrScore(String(j.raw).replace(/\s*(?:mahalles[iİ]|mahalle|mah|mh)\b\.?\s*/iu,'-'),place);
         if(!inArn(title+' '+addr))return false;
         if(org.length<=3&&sc.stOk&&sc.mhOk&&sc.noDoor)street.push(j);
         return sc.full||org.length>3&&nameOk(j.name,title)&&sc.stOk&&sc.mhOk&&sc.noDoor;
       });
       const sure=hits[0],j=sure||(street.length===1?street[0]:null);
-      if(!title||!j){if(job.list!=='Favoriler')unknown.push(title||'Adsız yer');continue;}
-      const name=j.name+(sure?'':' · adres şüpheli');
+      const name=j?j.name+(sure?'':' · adres şüpheli'):named.get(norm(title));
+      if(!title||!name){if(job.list!=='Favoriler')unknown.push(title||'Adsız yer');continue;}
       const problem=await writeNote(row,title,name);
       if(problem){failed.push(title);continue;}
       noted.push(title+' → '+name);
-      left=left.filter(x=>key(x.name)!==key(j.name));
+      if(j){named.set(norm(title),name);left=left.filter(x=>key(x.name)!==key(j.name));}
     }
     finish(failed.length?'Not yazılamadı · '+failed.join(', '):'✓ Notlar tamam',{noted,unknown});
   }
   // Kapanan iş: notu işyeri adı olan kaydı listeden siler. Önce işin listesi, bulunamazsa diğer listeler.
   async function removeRun(){
     const order=[job.list,...lists.filter(l=>l!==job.list)];
-    const rowsWith=()=>rows().filter(r=>key(noteOf(r))===key(job.name));
+    const rowsWith=()=>rows().filter(r=>noteIs(noteOf(r),job.name));
     for(const list of order){
       msg.textContent='Kapanan iş siliniyor · '+job.name+' · '+list;
       const open=await wait(()=>all('h1,h2,h3,[role="heading"]').some(h=>key(text(h))===key(list))||exact(list),8000);
@@ -995,8 +1009,10 @@
       }
       await pause(1500);
       const hits=rowsWith();
-      if(hits.length===1){
-        const row=hits[0],more=find('Daha fazla',row);
+      // Aynı yer iki kez kayıtlıysa ikisi de silinir; farklı yerlerse karar kullanıcıda.
+      if(hits.length>1&&hits.some(r=>norm(rowTitle(r))!==norm(rowTitle(hits[0]))))return finish('Aynı notla birden çok kayıt · elle sil');
+      for(let left=hits.length;left>0;left--){
+        const row=rowsWith()[0],more=row&&find('Daha fazla',row);
         if(!more)return finish('Silinemedi · menü yok');
         await click(more);
         const del=await wait(()=>all('[role="menuitem"]').find(e=>key(text(e))==='sil'),3000);
@@ -1004,10 +1020,9 @@
         await click(del);
         const confirm=await wait(()=>all('[role="dialog"] button,[class*="dialog"] button,[class*="modal"] button').find(b=>/^(sil|evet|tamam)$/.test(key(text(b)))),1500);
         if(confirm)await click(confirm);
-        const gone=await wait(()=>!row.isConnected||!rowsWith().length,6000);
-        return finish(gone?'✓ Silindi · '+list:'Silme doğrulanamadı · '+list);
+        if(!await wait(()=>rowsWith().length<left,6000))return finish('Silme doğrulanamadı · '+list);
+        if(left===1)return finish('✓ Silindi · '+list);
       }
-      if(hits.length>1)return finish('Aynı notla birden çok kayıt · elle sil');
       history.back();await pause(1200);
     }
     finish('Kayıt bulunamadı');
@@ -1160,6 +1175,7 @@
     }
     check();
     if(!checked(checkbox(job.list))||bookmark()?.getAttribute('aria-pressed')==='false')return finish('Kayıt tutmadı · Yandex’i kontrol et');
+    transaction({saved:true});
     const savedMsg='✓ '+job.list+' listesine kaydedildi';
     msg.textContent='Liste kaydı seçildi · Not kontrol ediliyor';
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',keyCode:27,bubbles:true}));
@@ -1172,7 +1188,8 @@
     const value=noteOf(row)||String(field(row)?.value||field(row)?.textContent||'').trim();
     if(value)return finish(value===job.name?'✓ Zaten kayıtlı':savedMsg+' · kayıtlı not korundu · '+value.slice(0,40));
     if(isPublic())return finish(savedMsg+' · paylaşılan listeye not yazılmadı');
-    const problem=await writeNote(row,title,job.name);
+    let problem='';
+    for(let r=row,i=0;r&&!problem&&i<4;i++){problem=await writeNote(r,title,job.name);r=rowFor(title);}
     finish(problem?savedMsg+' · '+problem:'✓ Liste ve not kaydedildi');
   }
   const start=()=>run().catch(()=>finish(navigator.onLine===false?'Bağlantı bekleniyor':'Yandex aktarımını kontrol et'));
