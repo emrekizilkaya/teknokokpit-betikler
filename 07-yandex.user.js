@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612230525
+// @version      5.59.202612230528
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -499,7 +499,7 @@
       notify(q);
     }
     // Notsuz kayıtta hangi iş olduğu görünmez. Not yazılamayan her kayıttan sonra ve bu sürüme geçince bir kez listeler taranır.
-    const notesKey='tsY-notes-v2',noNote=/not eklenmedi|not doğrulanamadı|notu elle|not alanını/;
+    const notesKey='tsY-notes-v3',noNote=/not eklenmedi|not doğrulanamadı|notu elle|not alanını/;
     async function fixNotes(){
       const n=GM_getValue(notesKey,{due:1,tries:0});
       if(!n.due||n.due>Date.now()||!online()||!frame()||loadQueue().items.some(i=>i.due<=Date.now()))return;
@@ -932,6 +932,29 @@
     const list=await wait(()=>!checkbox(job.list)&&safeListLink(exact(job.list)),3500);
     if(list)await click(list);
   }
+  // Liste başlığının altındaki "10 yer" sayısı; bulunamazsa null.
+  function listCount(list){
+    let p=all('h1,h2,h3,[role="heading"]').find(h=>key(text(h))===key(list));
+    for(let i=0;p&&i<5;i++,p=p.parentElement){
+      const n=all('span,div,p',p).filter(e=>!e.closest('.bookmark-snippet-view')).map(e=>/^(\d+)\s*yer(?![a-zçğıöşü])/.exec(text(e))).find(Boolean);
+      if(n)return +n[1];
+    }
+    return null;
+  }
+  // Yandex uzun listeyi kaydırdıkça yükler. Bütün yerler gelince boş, gelmezse nedenini döndürür.
+  async function loadAll(list=job.list){
+    const count=listCount(list),end=Date.now()+20000;let same=0;
+    if(count===0)return '';
+    await wait(()=>rows().length,6000);
+    while(Date.now()<end&&(count?rows().length<count:same<3)){
+      const n=rows().length,last=rows().at(-1);
+      if(same)rows()[0]?.scrollIntoView?.();
+      last?.scrollIntoView?.();
+      for(let p=last?.parentElement;p;p=p.parentElement)if(p.scrollHeight>p.clientHeight+5){p.scrollTop=p.scrollHeight;p.dispatchEvent(new Event('scroll'));}
+      same=await wait(()=>rows().length!==n,1200)?0:same+1;
+    }
+    return !count||rows().length>=count?'':'Liste tam yüklenmedi · '+list+' · '+rows().length+'/'+count;
+  }
   // Boş not alanına yazar. Sonuç boşsa not gerçekten satırda görünüyor demektir.
   async function writeNote(row,title,name){
     const edit=find('Yer ile ilgili yorum yaz',row)||exact('Yer ile ilgili yorum yaz',row);
@@ -966,8 +989,7 @@
     await openList();
     if(!await wait(listing,6000))return finish(signedOut()?'Yandex girişi gerekli':'Liste açılamadı');
     if(isPublic())return finish(job.list+' listesi herkese açık · not yazılmadı');
-    await wait(()=>rows().length,6000);
-    for(let i=0,n=-1;i<15&&n!==rows().length;i++){n=rows().length;rows().at(-1)?.scrollIntoView?.();await pause(700);}
+    const short=await loadAll();
     // Yeri → notu: aynı yerin notsuz ikinci kaydına da aynı ad yazılır.
     const named=new Map(),open=rows().filter(r=>job.jobs.some(j=>noteIs(noteOf(r),j.name)));
     for(const r of open)named.set(norm(rowTitle(r)),noteOf(r));
@@ -999,12 +1021,13 @@
       noted.push(title+' → '+name);
       if(j){named.set(norm(title),name);left=left.filter(x=>key(x.name)!==key(j.name));}
     }
-    finish(failed.length?'Not yazılamadı · '+failed.join(', '):'✓ Notlar tamam',{noted,unknown});
+    finish(failed.length?'Not yazılamadı · '+failed.join(', '):short||'✓ Notlar tamam',{noted,unknown});
   }
   // Kapanan iş: notu işyeri adı olan kaydı listeden siler. Önce işin listesi, bulunamazsa diğer listeler.
   async function removeRun(){
     const order=[job.list,...lists.filter(l=>l!==job.list)];
     const rowsWith=()=>rows().filter(r=>noteIs(noteOf(r),job.name));
+    let short='';
     for(const list of order){
       msg.textContent='Kapanan iş siliniyor · '+job.name+' · '+list;
       const open=await wait(()=>all('h1,h2,h3,[role="heading"]').some(h=>key(text(h))===key(list))||exact(list),8000);
@@ -1014,7 +1037,8 @@
         if(!await wait(()=>all('h1,h2,h3,[role="heading"]').some(h=>key(text(h))===key(list)),8000))continue;
       }
       await pause(1500);
-      const hits=rowsWith();
+      const missing=await loadAll(list),hits=rowsWith();
+      if(missing)short=missing;
       // Aynı yer iki kez kayıtlıysa ikisi de silinir; farklı yerlerse karar kullanıcıda.
       if(hits.length>1&&hits.some(r=>norm(rowTitle(r))!==norm(rowTitle(hits[0]))))return finish('Aynı notla birden çok kayıt · elle sil');
       for(let left=hits.length;left>0;left--){
@@ -1031,7 +1055,7 @@
       }
       history.back();await pause(1200);
     }
-    finish('Kayıt bulunamadı');
+    finish(short||'Kayıt bulunamadı');
   }
   async function run(){
     document.body.append(panel);
@@ -1188,7 +1212,8 @@
     await pause(600);
     if(checkbox(job.list))h.click();
     await openList();
-    if(!listing())msg.textContent='Yandex’te '+job.list+' listesini aç · Not için bekleniyor';
+    if(listing())await loadAll();
+    else msg.textContent='Yandex’te '+job.list+' listesini aç · Not için bekleniyor';
     const row=await wait(()=>rowFor(title)||(listing()&&rows().find(r=>titled(r,title)&&noteOf(r))),45000);
     if(!row)return finish(savedMsg+' · not eklenmedi');
     const value=noteOf(row)||String(field(row)?.value||field(row)?.textContent||'').trim();
