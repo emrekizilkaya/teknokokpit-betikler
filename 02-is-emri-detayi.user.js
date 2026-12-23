@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612230739
+// @version      5.59.202612230813
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -337,7 +337,7 @@ function switchJob(on){
 }
 function installNativeView(){
   const style=document.createElement('style');
-  style.textContent='html[data-job-native] body :is(#ts-files-next,#tdk-upload-status,#tk-slips,#tdk-ftype,#tk-reset-detail,.ts-bank-picks,#tk-complete,#tk-final-action,[data-tdk-qty-one],#tdk-quick,#tdk-hdr,#tdk-ids,#tdk-topnav,#tdk-sla,#tdk-cihaz,#tdk-top,#tdk-call,#tdk-job-summary-v535,#tdk-job-calls-v535,#tdk-job-pins-v535,#tdk-description,#tdk-client-more-v544,#tdk-status-label-v544,#tdk-saatgir,.tdk-status-trigger,.ts-rare,.ts-extra-btn,.tdk39-notice,.tdk-phone-v544,[data-job-mirror],#ts-detail-notice,#ts-job-update,.tdk35-summary,.tdk35-head,.tdk35-title,.tdk35-auth){display:none!important}';
+  style.textContent='html[data-job-native] body :is(#ts-files-next,#tdk-upload-status,#tk-slips,#tdk-ftype,#tk-reset-detail,.ts-bank-picks,#tk-complete,#tk-final-action,[data-tdk-qty-one],#tdk-quick,#tdk-hdr,#tdk-ids,#tdk-topnav,#tdk-sla,#tdk-cihaz,#tdk-top,#tdk-call,#tdk-job-summary-v535,#tdk-job-calls-v535,#tdk-job-pins-v535,#tdk-description,#tdk-client-more-v544,#tdk-status-label-v544,#tdk-phones-out,#tdk-saatgir,.tdk-status-trigger,.ts-rare,.ts-extra-btn,.tdk39-notice,.tdk-phone-v544,[data-job-mirror],#ts-detail-notice,#ts-job-update,.tdk35-summary,.tdk35-head,.tdk35-title,.tdk35-auth){display:none!important}';
   document.head.append(style);
 }
 
@@ -4396,6 +4396,22 @@ setInterval(jobMaterialDefaults,850);
   }
   function fill(el,key,make){if(el.__tdkKey!==key){el.replaceChildren.apply(el,make());el.__tdkKey=key;}}
   function remove(id){var e=document.getElementById(id);if(e)e.remove();}
+  // Telefonlar düğmesi telefonda "İş emri bilgileri"nin dışında, hemen üstünde durur; kart yenilenince yeni numaralarla değişir.
+  function phonesOut(anchor){
+    var top=document.getElementById('tdk-top'),out=document.getElementById('tdk-phones-out'),src=top&&top.querySelector('.tdk-phones-v544'),k=top&&top.getAttribute('data-k');
+    if(src){
+      if(!out){out=node('section');out.id='tdk-phones-out';out.setAttribute('aria-label','Telefonlar');}
+      src.open=!!(out.firstElementChild&&out.firstElementChild.open);
+      out.replaceChildren(src);out.setAttribute('data-k',k);
+    }else if(out&&(!top||out.getAttribute('data-k')!==k)){out.remove();out=null;}
+    if(out&&anchor.nextElementSibling!==out)anchor.after(out);
+    return out||anchor;
+  }
+  function phonesHome(){
+    var top=document.getElementById('tdk-top'),out=document.getElementById('tdk-phones-out');if(!out)return;
+    if(top&&out.firstElementChild&&out.getAttribute('data-k')===top.getAttribute('data-k')&&!top.querySelector('.tdk-phones-v544'))top.append(out.firstElementChild);
+    out.remove();
+  }
   // Native wrappers can carry inline !important; preserve that style for other tabs.
   var hiddenRows=new Map();
   function setHidden(rows){
@@ -4501,7 +4517,7 @@ setInterval(jobMaterialDefaults,850);
   }
   function cleanDetailBody(){
     setHidden([]);remove(CALLS);cleanNotice();remove('tdk-description');restoreExtraRows();
-    remove('tdk-status-label-v544');remove('tdk-client-more-v544');remove('tdk-info-more-v560');
+    remove('tdk-status-label-v544');remove('tdk-client-more-v544');phonesHome();remove('tdk-info-more-v560');
   }
   function off(){
     document.documentElement.removeAttribute(ATTR);remove(BOX);remove(PINS);cleanDetailBody();
@@ -4765,8 +4781,9 @@ setInterval(jobMaterialDefaults,850);
       descAnchor=box;
       var dEl=document.getElementById('tdk-description');
       var afterDesc=dEl&&dEl.previousElementSibling===box?dEl:box;
+      afterDesc=phonesOut(afterDesc);
       if(afterDesc.nextElementSibling!==infoMore)afterDesc.after(infoMore);
-    }else remove('tdk-info-more-v560');
+    }else{phonesHome();remove('tdk-info-more-v560');}
     var view={text:''},nums=phoneList(message,view);
     var descRow=renderDescription(pane,descAnchor,message,!nativeText && !!message,view);
     if(nums.length){
@@ -7016,6 +7033,20 @@ startDetailSession();
         ${info} #tdk-info-more-v560>summary::-webkit-details-marker{display:none}
         ${info} #tdk-info-more-v560>summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 3px 3px 8px}
         ${info} #tdk-info-more-v560[open]>summary::after{transform:rotate(225deg);margin-block:4px 0}
+        ${info} #tdk-top:empty{display:none!important}
+        ${info} #tdk-phones-out{display:block!important;box-sizing:border-box!important;width:100%!important;margin:4px 0!important;padding:0!important;
+          border:1px solid var(--job-line)!important;border-radius:13px!important;background:var(--job-surface)!important}
+        ${info} #tdk-phones-out summary{display:flex!important;align-items:center!important;gap:8px!important;list-style:none!important;min-height:46px!important;padding:0 14px!important;
+          cursor:pointer;color:var(--job-accent)!important;-webkit-text-fill-color:currentColor!important;font:700 15px/1.3 system-ui!important}
+        ${info} #tdk-phones-out summary::-webkit-details-marker{display:none}
+        ${info} #tdk-phones-out summary>svg{flex:none}
+        ${info} #tdk-phones-out summary::after{content:"";margin:0 3px 3px auto;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+        ${info} #tdk-phones-out details[open]>summary::after{transform:rotate(225deg);margin-block:4px 0}
+        ${info} #tdk-phones-out :is(.tdk-phone-v544,.tdk-raw){display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:6px 14px!important;
+          border-top:1px solid var(--job-line)!important;color:var(--job-text)!important;-webkit-text-fill-color:currentColor!important;font:650 16px/1.4 system-ui!important}
+        ${info} #tdk-phones-out .tdk-phone-v544 a{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:84px!important;min-height:44px!important;padding:0 12px!important;
+          background:var(--job-action)!important;color:var(--job-accent)!important;-webkit-text-fill-color:currentColor!important;border:1px solid var(--job-edge)!important;border-radius:10px!important;
+          box-sizing:border-box!important;font:700 15px/1.2 system-ui!important;text-decoration:none!important}
         html[data-tdk-detail-v535]:not([data-job-native]):not([data-ts-info-open]) body:has(#tdk-info-more-v560) ${'#pwDurumDetay'.repeat(6)} :is(#tdk-sla,.tdk39-bnrow,#tdk-top,#tdk-job-calls-v535){display:none!important}
       }
       html[data-ts-dock]{

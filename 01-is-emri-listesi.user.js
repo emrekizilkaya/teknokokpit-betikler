@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612230739
+// @version      5.59.202612230813
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -5412,10 +5412,12 @@ strong{font:700 15px/1.25 system-ui;overflow-wrap:anywhere}
     if(!calm()&&page.animate)page.animate({transform:['translateY(24px)','none'],opacity:[.3,1]},{duration:180,easing:'cubic-bezier(.2,.8,.2,1)'});
   }
   // İş listesinde aramanın altında tek satır, yalnız eksik varken. Gizlenince aynı eksikler için o gün bir daha çıkmaz.
+  // 10.30'dan sonra gösterilmez: ofisten çıkılmış olur. Liste ☰ menüde durur.
   function strip(){
     if(!/SapIsEmriDownloadAndList\.aspx/i.test(location.pathname))return;
     const search=document.getElementById('tdk-search');let box=document.getElementById('ts-yanina-serit');
-    if(!search){box?.remove();return;}
+    const d=new Date();
+    if(!search||d.getHours()*60+d.getMinutes()>=630){box?.remove();return;}
     const p=window.tsTake.now();if(!p.jobs)return; // liste yenilenirken boş kalır
     const miss=missing(p),sig=today()+' '+miss.map(d=>d.bank+(d.model||'SIM')+d.miss).join();
     let hidden='';try{hidden=localStorage.getItem(HIDE)||'';}catch{}
