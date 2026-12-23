@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612231023
+// @version      5.59.202612232129
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -266,7 +266,7 @@
     if(!/banka|sube/.test(key(o.tip))&&!/\b(?:sube\w*|bankadan|bankasindan)\b/.test(norm(o.ac)))return null;
     let r;const read=e=>{try{r=JSON.parse(e.detail)}catch{}};
     document.addEventListener('ts-branch',read);
-    try{document.dispatchEvent(new CustomEvent('ts-branch-query',{detail:JSON.stringify({mus:o.mus,isy:o.isy,ilce:o.ilce,adr:o.adr,ac:o.ac,tip:o.tip,pr:o.pr})}))}
+    try{document.dispatchEvent(new CustomEvent('ts-branch-query',{detail:JSON.stringify({mus:o.mus,isy:o.isy,ilce:o.ilce,adr:o.adr,ac:o.ac,tip:o.tip,mc:o.mc,pr:o.pr})}))}
     finally{document.removeEventListener('ts-branch',read)}
     return r;
   }

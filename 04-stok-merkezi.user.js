@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Stok Merkezi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612230502
+// @version      5.59.202612232129
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @description  Stok Merkezi için mobil görünüm.
@@ -238,6 +238,18 @@ function installBarcode(session,TDK_SCAN_ICON,owned) {
 function stockPanel(toolsOnly=false){
   const norm=s=>String(s||'').toUpperCase().replace(/İ/g,'I').replace(/Ş/g,'S').replace(/Ğ/g,'G').normalize('NFD').replace(/[^A-Z0-9]/g,'');
   const catalog=[
+    {"key":"A910SF","name":"PAX A910SF","type":"Mobil","okc":true,"source":"https://worldline.com/tr-tr/anasayfa/main-navigation/solutions/merchants/terminallerimiz/yazarkasapos/android-yazarkasapos"},
+    {"key":"T3004G","name":"Hugin T300 4G","type":"Mobil","okc":true,"source":"https://www.epey.com/yazar-kasa-pos/hugin-tiger-t300.html"},
+    {"key":"IDE280","name":"Ingenico iDE280","type":"Sabit","okc":true,"source":"https://worldline.com/tr-tr/anasayfa/main-navigation/solutions/merchants/terminallerimiz/YazarkasaPOS/masaustu-eftpos"},
+    {"key":"VER675","name":"VX 675","type":"Mobil","source":"https://www.verifone.com/en/in/devices/portables-transportables/vx-675"},
+    {"key":"VER520","name":"VX 520","type":"Sabit","source":"https://verifone.com/en/devices/countertops-pin-pads/vx-520"},
+    {"key":"IWL220","name":"iWL220","type":"Mobil","source":"https://www.paymentree.ca/wp-content/uploads/2021/03/IWL220-250.pdf"},
+    {"key":"IWL250","name":"iWL250","type":"Mobil","source":"https://www.paymentree.ca/wp-content/uploads/2021/03/IWL220-250.pdf"},
+    {"key":"ICT220","name":"iCT220","type":"Sabit","source":"https://cdn.ingenico.com/binaries/content/assets/latin-america/es-folletos/ict200_es_ld.pdf"},
+    {"key":"DESK2600","name":"Desk/2600","type":"Sabit","source":"https://ingenico.com/en/products-services/payment-terminals/desk2600"},
+    {"key":"DSK2600","name":"Desk/2600","type":"Sabit","source":"https://ingenico.com/en/products-services/payment-terminals/desk2600"},
+    {"key":"PAXA80","name":"PAX A80","type":"Sabit","source":"https://pax.us/wp-content/uploads/2023/02/A80PCI6.X-Datasheet-6.1.22.pdf"},
+    {"key":"DX8000","name":"Axium DX8000","type":"Mobil","source":"https://ingenico.com/sites/default/files/resource-document/2026-04/AXIUM-DX8000%20Datasheet_FEB26.pdf"},
     {"key":"DX4000","name":"Axium DX4000","type":"Sabit","source":"https://ingenico.com/sites/default/files/resource-document/2023-10/DATASHEET-AXIUM-DX4000-Desktop_SEP23.pdf#page=1"},
     {"key":"DESK3500","name":"Desk/3500","type":"Sabit","source":"https://ingenico.com/sites/default/files/resource-document/2022-10/DESK-3000_datasheet_EN_OCT22.pdf#page=1"},
     {"key":"ICT250","name":"iCT250","type":"Sabit","source":"https://cdn.ingenico.com/binaries/content/assets/corporate-en/press-releases/2009/08/2009-08-25-ict250-en.pdf#page=1"},
