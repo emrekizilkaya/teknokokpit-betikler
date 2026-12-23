@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232129
+// @version      5.59.202612232158
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -63,20 +63,22 @@
     type.includes('kurulum')?lists[0]:type.startsWith('okc')?lists[1]:'';
   // Yandex sorgusu: "<Cadde/Sokak> No:<kapı>" (mahalle adı Yandex'i başka ilçeye götürüyor: İstiklal Mah. → Beyoğlu). Kapıdan sonrası (daire, posta kodu, il, ilçe) atılır; ilçe yazılmaz (kullanıcı isteği).
   // Son yol adını tut. Aynı adreste önce cadde, sonra sokak yazılabiliyor.
-  function roadParts(raw){
+  function roadParts(raw,back=0){
     const t=String(raw||'').replace(/\s+/g,' ').trim()
       .replace(/([\p{L}\d])(?=(?:sokak|soka[gğ][ıi]|sok|sk|caddes[iİ]|cadde|cad|cd|blv|bulvar[ıi]?)(?=[\s.,:]|$))/giu,'$1 ')
       .replace(/(\d+)\.(?=(?:sk|sok|cad|cd)\b)/giu,'$1. ');
     const roads=[...t.matchAll(/(?:^|\s)(soka[gğ][ıi]|sokak|sok|sk|caddes[iİ]|cadde|cad|cd|bulvar[ıi]?|blv)(?=[\s.,:]|$)/giu)];
-    const m=roads.at(-1);
+    const m=roads.at(-1-back);
     if(!m)return;
-    const prev=roads.at(-2);
+    const prev=roads.at(-2-back);
     const name=t.slice(prev?prev.index+prev[0].length:0,m.index)
       .split(/(?:^|\s)(?:mahalles[iİ]|mahalle|mah|mh|köyü)(?:[.,\s]+)|[,;]/iu).pop()
-      .replace(/^[\s.:]+|[\s.]+$/g,'').replace(/(\p{L}{3,})\s+(\p{L})$/u,'$1$2');
+      .replace(/^[\s.:]+|[\s.]+$/g,'').replace(/(\p{L}{3,})\s+(\p{L})$/u,'$1$2').replace(/^[iİ]stanbul\s+(?:arnavutk[öo]y|[çc]atalca)\s+(?=\S)/iu,'');
     if(!name||name.split(' ').length>6||/[\/:@]/.test(name))return;
-    const type=m[1], tail=t.slice(m.index+m[0].length);
-    const door=tail.match(/^[\s.,:]*(?:(?:d[ıi]ş\s*)?kap[ıi]\s*(?:no)?|numara|no|n)?\s*[:.]?\s*(\d{1,4}(?:\s*\/?\s*\p{L}(?![\p{L}\d:.]))?)(?![\p{L}\d])/iu)?.[1]?.replace(/\s/g,'')||'';
+    const type=m[1], tail=back?'':t.slice(m.index+m[0].length);
+    // Kapı no yolun hemen ardında ya da "NAR APT. NO:4A" gibi bina adından sonradır. 0532… telefonun başıdır.
+    const door=(tail.match(/^[\s.,:]*(?:(?:d[ıi]ş\s*)?kap[ıi]\s*(?:no)?|numara|no|n)?\s*[:.]?\s*((?!0\d{2})\d{1,4}(?:\s*\/?\s*\p{L}(?![\p{L}\d:.]))?)(?![\p{L}\d])/iu)
+      ||tail.match(/^[\s.,:]*[^\d,;:\/]{2,40}?\s(?:apt|apartman[ıi]?)[\s.,]+(?:(?:d[ıi]ş\s*)?kap[ıi]\s*(?:no)?|numara|no)\s*[:.]?\s*(\d{1,4}(?:\s*\/?\s*\p{L}(?![\p{L}\d:.]))?)(?![\p{L}\d])/iu))?.[1]?.replace(/\s/g,'')||'';
     const road=name+' '+type+(/^(?:sok|sk|cad|cd|blv)$/i.test(type)?'.':'');
     return {road,street:key(name),type:canon(type).trim(),door:key(door),q:door?road+' No:'+door:''};
   }
@@ -97,6 +99,15 @@
     sc+=door;
     const why=[a.mh&&b.mh&&a.mh!==b.mh?'mahalle farklı':'',stOk?'':'cadde/sokak tutmadı',door===2?'':(b.door?'kapı no farklı':'kapı no yok')].filter(Boolean).join(', ');
     return {sc,full:stOk&&door===2&&mhOk,stOk,mhOk,noDoor:!b.door,why};
+  }
+  // Haritadaki yer için: 2 aynı kapı numarası (10B → No:10), 1 aynı yol, 0 ilgisiz. same: yol adı birebir. "Fatih" ile "Fatih Sultan Mehmet" yalnız numara da tutarsa yakın sayılır.
+  const doorNo=d=>+(/^\d+/.exec(d)||[0])[0];
+  function nearScore(jobAdr,cand){
+    const a=parts(jobAdr),b=parts(cand),none={n:0,same:false,gap:1e4};
+    if(!a.street||!b.street||a.type!==b.type||a.mh&&b.mh&&a.mh!==b.mh)return none;
+    const same=a.street===b.street,x=doorNo(a.door),y=doorNo(b.door),n=x&&x===y?2:1;
+    if(!same&&(n<2||Math.min(a.street.length,b.street.length)<5||!a.street.startsWith(b.street)&&!b.street.startsWith(a.street)))return none;
+    return {n,same,gap:x&&y?Math.abs(x-y):1e3};
   }
   const STOP=new Set(['ltd','sti','san','tic','ve','as','a','s','limited','sirketi','sirket','ins','insaat','gida','paz','pazarlama','ith','ihr','ithalat','ihracat','sanayi','ticaret','magaza','magazasi']);
   function nameOk(isy,title){
@@ -674,17 +685,24 @@
       }
     }
     // İş haritası: konumu bilinmeyen açık işleri sırayla Yandex'te arar. Her turda tek iş; yeni iş kaydı bekletilmez.
-    const triedKey='tsY-map-tried-v2';
-    let locateAfter=0;
+    const triedKey='tsY-map-tried-v3';
+    let locateAfter=0,listsAfter=0;
     async function locate(){
       if(!online()||!frame()||Date.now()<locateAfter||document.querySelector('#ts-map .ya-resolve[data-busy]'))return;
       if(loadQueue().items.some(i=>i.due<=Date.now()))return;
       const now=Date.now(),saved=GM_getValue(mapKey,{}),tried=GM_getValue(triedKey,{});
+      const open=Object.values(readOrders()).filter(o=>o?.st==='open'&&o.no),listed=listPoints(open);
+      const onList=o=>{const x=placed(o)||listed[String(o.no).trim()];return !!x&&!x.street};
+      // Harita açıkken yeri eksik iş varsa 10 dakikadan eski listeler tazelenir; telefondan eklenen yer de gelsin.
+      if(now>=listsAfter&&document.querySelector('#ts-map')&&!(now-GM_getValue(placesKey,{})?.t<600000)&&open.some(o=>!onList(o))){
+        listsAfter=now+600000;
+        await send({lookup:true,mode:'lists',q:'',name:'Listeler',org:'/maps/107759/arnavutkoy/?bookmarks=true&mode=bookmarks'});
+        return void document.dispatchEvent(new CustomEvent('ts-map-found',{detail:'*'}));
+      }
       let no,p;
-      for(const o of Object.values(readOrders())){
-        if(o?.st!=='open'||!o.no)continue;
+      for(const o of open){
         const x=plan(o),n=String(o.no).trim();
-        if(!x?.eligible||placed(o))continue;
+        if(!x?.eligible||onList(o))continue;
         if(saved[n]?.signature===x.signature&&now-saved[n].t<30*86400000)continue;
         if(tried[n]?.signature===x.signature&&now-tried[n].t<86400000)continue;
         no=n;p=x;break;
@@ -696,7 +714,7 @@
       if(mapPoint(result?.point)){
         const current=findOrder(no);
         if(current&&plan(current)?.signature===p.signature){
-          remember(no,p.signature,{...result.point,street:!!(p.streetOnly||result.streetOnly)});
+          remember(no,p.signature,{...result.point,street:!!result.streetOnly,title:result.title});
           document.dispatchEvent(new CustomEvent('ts-map-found',{detail:no}));
         }
       }else if(/sınırı|doğrulama/i.test(result?.message))locateAfter=Date.now()+3600000;
@@ -716,23 +734,80 @@
     return show;
   }
   // Harita için aynı adres kuralları. Sıraya, Favoriler'e ve bildirimlere dokunmaz.
-  const mapKey='tsY-map-v1';
-  const mapPoint=p=>p && p.a>41.02 && p.a<41.44 && p.o>28.44 && p.o<28.99;
+  const mapKey='tsY-map-v1',placesKey='tsY-places-v1';
+  // İstanbul ve komşu ilçeler. Bunun dışında kalan nokta yanlış sonuçtur.
+  const mapPoint=p=>p && p.a>40.7 && p.a<41.75 && p.o>27.4 && p.o<29.95;
   function plan(o){
     const known=learned(o), updated=noteAdr(o.adr,o.ac);
-    const raw=String(known?.q||updated||o.adr||'').trim();
-    if (!raw || contact(raw)) return;
-    const road=roadParts(raw),q=road?.q||road?.road||'';
+    const full=String(known?.q||updated||o.adr||'').trim();
+    const road=roadParts(full),q=road?.q||road?.road||'';
+    // Adreste telefon varsa yalnız yol ve kapı numarası kullanılır; gerisi ne aranır ne saklanır.
+    const raw=contact(full)?q:full;
+    if (!raw) return;
     const name=String(o.isy||'').trim();
     const dist=known||!o.ilce?'arnavutkoy':norm(o.ilce);
     const eligible=!!q && !contact(q) && (known||dist==='arnavutkoy'&&!!o.ilce||OTHER_D.includes(dist)||!o.ilce&&norm(raw).includes('arnavutkoy')) &&
-      branchOf(o)===null &&
-      (known||updated||!tsNoteHint(o.adr,o.ilce,o.ac));
-    const mh=parts(raw).mh;
+      branchOf(o)===null;
+    const mh=parts(full).mh, alt=roadParts(full,1)?.road||'';
     // Başka ilçede ilçe adı öne yazılır; kapı numarasından sonra bir şey gelmez.
     const place=dist==='arnavutkoy'?'':String(o.ilce).trim();
-    return {q,dist,search:(place?place+' ':'')+q,place:place||'Arnavutköy',learned:known?.q,eligible:!!eligible,streetOnly:!road?.door,area:/mahkoy$/.test(mh)?'':mh,
+    return {q,dist,search:(place?place+' ':'')+q,alt:alt&&!contact(alt)?alt:'',far:place,place:place||'Arnavutköy',learned:known?.q,eligible:!!eligible,streetOnly:!road?.door,area:/mahkoy$/.test(mh)?'':mh,
       name:!contact(name)&&name.length<=120?name:'',signature:norm(raw+' '+(o.ilce||''))};
+  }
+  // Yandex, girişi açık hesabın listelerini koordinatlarıyla bu tarayıcıda saklar (en çok 50 yer). Harita iğneleri önce buradan gelir:
+  // sayfa kazınmaz, ek istek gitmez. Notsuz Favoriler kişisel yerdir, alınmaz.
+  const rawLists=()=>{try{return localStorage.getItem('maps_bookmarks_root_folder')||''}catch{return ''}};
+  function harvest(){
+    let d;try{d=JSON.parse(rawLists()||'null')}catch{}
+    const folders=d?.rootFolder?.children;
+    if(!Array.isArray(folders)||!folders.length)return false;
+    const items=[];
+    for(const f of folders)for(const b of f.children||[]){
+      const note=String(b?.comment||'').trim();
+      if(!b?.uri||!note&&!lists.slice(0,5).some(l=>key(l)===key(f.title)))continue;
+      const c=d.cachedCoordinates?.[b.uri]||/[?&]ll=([\d.]+)(?:,|%2C)([\d.]+)/i.exec(b.uri)?.slice(1)||[];
+      const p={a:+c[1],o:+c[0]};
+      if(mapPoint(p))items.push({list:String(f.title||''),title:String(b.title||''),addr:String(b.description||''),note,org:b.uri.includes('://org'),p});
+    }
+    // Listenin simgesi ve rengi ("trash:#69bfaa"): iş haritasındaki iğneler Yandex'tekiyle aynı görünür.
+    const icons=Object.fromEntries(folders.filter(f=>/^\w+:#[0-9a-f]{6}$/i.test(f.icon)).map(f=>[key(f.title),f.icon]));
+    const old=GM_getValue(placesKey,null),same=old&&JSON.stringify([old.items,old.icons])===JSON.stringify([items,icons]);
+    if(!same||!(Date.now()-old.t<60000))GM_setValue(placesKey,{t:Date.now(),items,icons});
+    return true;
+  }
+  // Açık işlerin listelerimizdeki yeri. Not işyeri adını taşır; aynı adda birkaç yer varsa adresi tutan seçilir.
+  function listPoints(orders){
+    const items=GM_getValue(placesKey,{})?.items||[],out={},used=new Map();
+    if(!items.length)return out;
+    const doubt=e=>key(e.note).endsWith('adressupheli');
+    const place=e=>!e.addr||norm(e.addr).includes(norm(e.title))?e.addr:e.title+' '+e.addr;
+    const rows=orders.map(o=>{
+      const raw=String(learned(o)?.q||noteAdr(o.adr,o.ac)||o.adr||''),br=branchOf(o),name=key(o.isy);
+      // Bankadan alınacak cihazda yalnız o bankanın kartı işe yarar.
+      const mine=name?items.filter(e=>[name,name+'adressupheli'].includes(key(e.note))&&(br===null||e.org&&key(e.title).includes(key(o.mus).slice(0,4)))):[];
+      return {no:String(o.no).trim(),raw,adr:norm(raw+' '+(o.ilce||'')),dist:norm(o.ilce)||'arnavutkoy',br,name,mine};
+    });
+    // 3 aynı kapı, 2 aynı yol, 1 adresi yazmayan işyeri kartı, 0 başka adres.
+    const grade=(r,e)=>{const p=place(e);return !p?1:!inDist(p,r.dist)?0:(n=>n&&n+1)(nearScore(r.raw,p).n)};
+    const take=(r,e,g)=>{out[r.no]={...e.p,list:e.list,street:doubt(e)&&g<3,title:e.org?'':e.title};used.set(e,r.adr)};
+    for(const r of rows){
+      const best=r.mine.map(e=>({e,g:grade(r,e)})).sort((x,y)=>y.g-x.g)[0];
+      if(best?.g>1)take(r,best.e,best.g);
+    }
+    // Adresi tutmayan tek yer, o adla açık tek adres kaldıysa onundur (elle konan yer).
+    for(const r of rows){
+      if(out[r.no])continue;
+      const left=r.mine.filter(e=>!used.has(e)||used.get(e)===r.adr);
+      const rivals=new Set(rows.filter(x=>x.name===r.name&&!out[x.no]).map(x=>x.adr));
+      if(left.length&&rivals.size===1&&new Set(left.map(e=>e.p.a+','+e.p.o)).size===1)take(r,left[0],grade(r,left[0]));
+    }
+    // Aynı binada kayıtlı başka bir yer de konumu verir.
+    for(const r of rows){
+      if(out[r.no]||r.br!==null)continue;
+      const e=items.find(e=>grade(r,e)===3&&nearScore(r.raw,place(e)).same);
+      if(e)take(r,e,3);
+    }
+    return out;
   }
   function remember(no,signature,point){
     if(!no||!signature||!mapPoint(point))return;
@@ -753,6 +828,11 @@
       if(result.point&&result.streetOnly){road=result;continue}
       if(result.point || !/^(İşyeri (eşleşmedi|bulunamadı)|Adres (şüpheli|bulunamadı)|Koordinat yok)$/.test(result.message))break;
     }
+    // Sokağı Yandex tanımıyorsa adreste ondan önce yazan cadde yaklaşık konumu verir.
+    if(!road&&!result?.point&&p.alt&&active()&&/^(İşyeri|Adres|Koordinat)/.test(result?.message)){
+      const r=await lookup('addr',(p.far?p.far+' ':'')+p.alt,{addr:p.alt,streetOnly:true});
+      if(r.point)road={...r,streetOnly:true};
+    }
     return result?.point?result:road||result;
   }
   function installMap(){
@@ -760,12 +840,13 @@
     const enabled=()=>sessionStorage.getItem('tdk_tab_mode_557')!=='off';
     document.addEventListener('ts-map-query',()=>{
       if(!enabled())return;
-      const hints={},saved=GM_getValue(mapKey,{});
-      for(const o of orders()){
-        const p=plan(o);if(!p)continue;
-        const rec=saved[o.no];
-        const point=placed(o)?.point||(rec?.signature===p.signature && Date.now()-rec.t<30*86400000?rec.point:null);
-        hints[o.no]={q:p.q,learned:p.learned,eligible:p.eligible,point};
+      const hints={},saved=GM_getValue(mapKey,{}),all=orders(),listed=listPoints(all),icons=GM_getValue(placesKey,{})?.icons||{};
+      for(const o of all){
+        const p=plan(o),rec=saved[o.no],mine=listed[String(o.no).trim()];
+        const found=p&&rec?.signature===p.signature && Date.now()-rec.t<30*86400000?rec.point:null;
+        // Listemizdeki yer önce gelir; sokak tahmini, kesin konum varken kullanılmaz.
+        const point=placed(o)?.point||[mine,found].find(x=>x&&!x.street)||mine||found;
+        hints[o.no]={q:p?.q||'',learned:p?.learned,eligible:!!p?.eligible,point,icon:icons[key(mine?.list)]||icons[key(listOf(key(o.tip)))]};
       }
       document.dispatchEvent(new CustomEvent('ts-map-hints',{detail:JSON.stringify(hints)}));
     });
@@ -793,7 +874,7 @@
           if(mapPoint(result?.point)){
             const current=orders().find(o=>String(o.no)===no);
             if(current&&plan(current)?.signature===p.signature){
-              remember(no,p.signature,{...result.point,street:!!(p.streetOnly||result.streetOnly)});found++;
+              remember(no,p.signature,{...result.point,street:!!result.streetOnly,title:result.title});found++;
               document.dispatchEvent(new CustomEvent('ts-map-found',{detail:no}));
             }
           }else if(/bağlantı|Süre doldu|açılamadı|durdu|kontrol et/i.test(result?.message)){
@@ -824,13 +905,15 @@
     setInterval(scan,1200);scan();
   }
   if(location.hostname==='teknodesk.teknosergroup.com'){install();return}
+  // Açılan her Yandex sayfasında yalnız tarayıcı kaydı okunur; sayfaya dokunulmaz.
+  harvest();globalThis.setInterval?.(harvest,15000);globalThis.addEventListener?.('pagehide',harvest);
 
   // Yalnızca bu betiğin açtığı sekme, tek kullanımlık işlem anahtarıyla çalışır.
   const id=location.hash.slice(1);
   if(!/^tsY[0-9a-f-]{36}$/.test(id))return;
   const job=GM_getValue(id);
   if(!job||job.until<Date.now()||!job.name)return;
-  if(job.lookup ? !['org','addr','point'].includes(job.mode) || job.tx || job.automatic : !lists.includes(job.list))return;
+  if(job.lookup ? !['org','addr','point','lists'].includes(job.mode) || job.tx || job.automatic : !lists.includes(job.list))return;
   GM_setValue(id,{until:job.until});
   history.replaceState(history.state,'',location.pathname+location.search);
   const all=(selector,root=document)=>Array.from(root.querySelectorAll(selector)).filter(e=>e.getClientRects().length&&!panel.contains(e));
@@ -879,6 +962,7 @@
     }
     if(matchedPoint&&job.tx&&result.startsWith('✓'))extra={...extra,point:matchedPoint};
     stopped=true;GM_setValue(id,extra?{result,extra}:{result});setTimeout(()=>GM_deleteValue(id),60000);
+    if(!job.lookup)setTimeout(harvest,2500);
     panel.replaceChildren(result);
     const close=document.createElement('button');close.textContent='Kapat';close.style.cssText=style+'margin-left:8px';
     close.onclick=()=>panel.remove();panel.append(close);
@@ -1098,6 +1182,13 @@
       if(!await wait(heading,12000)||location.pathname!==job.org||text(heading())!==job.title)return finish('Koordinat yok');
       const point=cardPoint();return finish(point?'Konum bulundu':'Koordinat yok',{point,streetOnly:job.streetOnly});
     }
+    if(job.mode==='lists'){
+      // Yandex listeleri hesaptan alınca kaydı yeniler; değişiklik yoksa kısa süre beklemek yeter.
+      await wait(()=>find('Kullanıcı profili')||signedOut(),12000);
+      if(signedOut())return finish('Yandex oturumu kapalı');
+      const before=rawLists();await wait(()=>rawLists()!==before,6000);
+      return finish(harvest()?'✓ Listeler okundu':'Liste kaydı yok');
+    }
     if(job.mode==='remove')return removeRun();
     if(job.mode==='notes')return notesRun();
     msg.textContent=job.lookup?'İş haritası · Adres kontrol ediliyor':'Adres kontrol ediliyor · '+job.list;
@@ -1139,16 +1230,15 @@
           const sc=addrScore(target,address);
           const inDistrict=inDist(c.title+' '+c.addr,job.dist);
           const ok=inDistrict&&(job.mode==='org'?c.biz&&nameOk(job.name,c.title)&&sc.stOk&&sc.mhOk&&(sc.full||sc.noDoor):sc.full);
-          // Numarasız işlerde tek bir sokak kartını kabul et, işletme ya da bina seçme.
           if(!job.lookup)return {...c,...sc,ok};
-          const area=parts(address).mh;
-          const local=!job.area||!area||job.area===area;
-          const streetOnly=job.mode==='addr'&&!c.biz&&inDistrict&&sc.stOk&&sc.mhOk&&sc.noDoor;
-          return {...c,...sc,streetOnly,ok:local&&(streetOnly||(!job.streetOnly&&ok&&sc.full))};
-        }).sort((x,y)=>y.sc-x.sc);
-        const numbered=scored.filter(c=>c.ok&&!c.streetOnly);
-        const good=numbered.length?numbered:scored.filter(c=>c.ok&&c.streetOnly);
-        const best=good.length===1||(good.length>1&&good[0].sc>good[1].sc)?good[0]:null;
+          // Haritada aynı kapı numarası yeter (10B → 10). Numara tutmuyorsa aynı yoldaki en yakın yer yaklaşık konumdur.
+          const area=parts(address).mh,near=inDistrict&&(!job.area||!area||job.area===area)?nearScore(target,address):{n:0};
+          const mine=job.mode!=='org'||c.biz&&nameOk(job.name,c.title);
+          const streetOnly=!(near.n===2&&near.same&&!job.streetOnly);
+          return {...c,...sc,streetOnly,ok:mine&&near.n>0&&(!streetOnly||job.mode==='addr'),rank:sc.full?1e6:near.same?(near.n===2?1e5:5e4)-Math.min(near.gap,1e4)+(sc.noDoor&&!c.biz?1:0):1e4};
+        }).sort((x,y)=>job.lookup?(y.rank||0)-(x.rank||0):y.sc-x.sc);
+        const good=scored.filter(c=>c.ok);
+        const best=job.lookup?good[0]||null:good.length===1||(good.length>1&&good[0].sc>good[1].sc)?good[0]:null;
         if(!best){
           if(job.mode==='org')return finish(cands.length?'İşyeri eşleşmedi':'İşyeri bulunamadı');
           const p=parts(target),mhName=(target.match(/([A-Za-zÇĞİÖŞÜçğıöşü]+)\s+(?:Mahallesi|Mah\.?|Mh\.?)/i)||[])[1]||'';
@@ -1164,7 +1254,6 @@
         if(job.tx && best.full)try{matchedPoint=cardPoint()}catch{}
         if(job.lookup){
           const path=location.pathname;
-          if(best.streetOnly && !/\/(?:street|geo)\//.test(path))return finish('Koordinat yok');
           if(!best.streetOnly && /\/street\//.test(path))return finish('Koordinat yok');
           if(!cardPath.test(path))return finish('Koordinat yok');
           const point=cardPoint();
