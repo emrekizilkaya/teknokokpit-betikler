@@ -1,24 +1,88 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232159
+// @version      5.59.202612232251
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
 // @match        https://teknodesk.teknosergroup.com/*
 // @match        https://yandex.com.tr/maps/*
 // @match        https://www.yandex.com.tr/maps/*
+// @match        https://yandex.com.tr/map-widget/*
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
 // @grant        GM_openInTab
 // @inject-into  content
-// @noframes
 // @run-at       document-start
 // ==/UserScript==
 
 (() => {
   'use strict';
+  // Çerçevelerde yalnız iş haritasının içindeki Yandex haritası (01 açar, #ts-live) için çalışır.
+  if(/^\/map-widget\//.test(globalThis.location?.pathname)){if(location.hash==='#ts-live')mapFrame();return}
+  if(typeof window==='object'&&window.frameElement)return;
+  // Yandex'in iğneleri (pt) görünmez; yerlerini 01'e bildirir, 01'in verdiği iğne resimlerini onlara bağlar. Harita kaydırılınca ve
+  // yakınlaşınca iğneler yerinde kalır. 01'den HTML alınmaz, yalnız sayı ve <img> içinde duran SVG; iş adı ve numarası bu sayfaya girmez.
+  function mapFrame(){
+    const home='https://teknodesk.teknosergroup.com',tell=m=>window.parent.postMessage('ts-map:'+JSON.stringify(m),home);
+    const css=document.createElement('style'),pins=new Map();
+    css.textContent='html:not([data-ts-map]) .map-placemark,[data-ts-own]>.map-placemark{visibility:hidden}.ts-pin,.ts-line{position:absolute}'+
+      '.ts-pin{box-sizing:content-box;max-width:none;padding:4px;margin:-4px;cursor:pointer;filter:drop-shadow(0 1px 2px #0007);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}'+
+      '.ts-line{height:1.4px;margin-top:-.7px;background:#17332b;transform-origin:0 50%}'+
+      '.ts-line::before{content:"";position:absolute;left:-2.6px;top:-1.9px;width:5.2px;height:5.2px;border-radius:50%;background:inherit}';
+    let looks=[],list=[],known=[],sent='',down=null,over=null;
+    // Sonradan eklenen bir işaret sırayı bozmasın: iğneler çizildikten sonra aynı noktalar izlenir.
+    const marks=()=>known.length&&known.every(e=>e.isConnected)?known:[...document.querySelectorAll('.map-placemark')].map(e=>e.parentElement);
+    // Bir iğne: [kimlik, nokta, x, y, en, boy, resim, sıra, varsa çizgi: nokta, x1, y1, x2, y2]; yerler kendi noktasına göre.
+    function draw(m){
+      const keep=new Set();
+      // Bundan sonra yalnız bizim noktaların mavi iğnesi gizlidir; Yandex'in tıklanan yere koyduğu işaret görünür.
+      known=m;m.forEach(e=>{e.dataset.tsOwn=''});document.documentElement.dataset.tsMap='';
+      for(const [k,i,x,y,w,h,look,z,j,x1,y1,x2,y2] of list){
+        if(!m[i])continue;
+        keep.add(k);
+        if(!pins.has(k)){
+          const img=new Image(),line=document.createElement('i');
+          img.className='ts-pin';img.alt='';img.draggable=false;img.dataset.k=k;line.className='ts-line';pins.set(k,[img,line]);
+        }
+        const [img,line]=pins.get(k);
+        if(img.src!==looks[look])img.src=looks[look];
+        Object.assign(img.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+        if(img.parentElement!==m[i])m[i].append(img);
+        if(z)m[i].style.zIndex=400+z;
+        if(j==null){line.remove();continue}
+        Object.assign(line.style,{left:x1+'px',top:y1+'px',width:Math.hypot(x2-x1,y2-y1)+'px',transform:'rotate('+Math.atan2(y2-y1,x2-x1)+'rad)'});
+        if(line.parentElement!==m[j])m[j].append(line);
+      }
+      for(const [k,p] of pins)if(!keep.has(k)){p.forEach(e=>e.remove());pins.delete(k)}
+    }
+    function report(){
+      if(!css.isConnected)(document.head||document.documentElement)?.append(css);
+      const m=marks(),xy=m.map(e=>{const r=e.getBoundingClientRect();return [r.x,r.y]}),s=JSON.stringify(xy);
+      if(s!==sent){sent=s;tell({xy})}
+      if(list.some(p=>m[p[1]]&&pins.get(p[0])?.[0].parentElement!==m[p[1]]))draw(m);
+    }
+    addEventListener('message',e=>{
+      if(e.origin!==home||typeof e.data!=='string'||!e.data.startsWith('ts-map:'))return;
+      const d=JSON.parse(e.data.slice(7)),first=!list.length;
+      if(d.looks)looks=d.looks.map(x=>'data:image/svg+xml,'+encodeURIComponent(x));
+      list=d.pins;draw(marks());
+      if(first)Promise.allSettled([...pins.values()].map(p=>p[0].decode())).then(()=>tell({ready:true}));
+    });
+    // Dokunuş, haritayı sürüklemekten ayrılır; iki parmakla yakınlaştırma sayılmaz.
+    const pin=e=>e.target.className==='ts-pin'?e.target.dataset.k:null;
+    addEventListener('pointerdown',e=>{down=e.isPrimary&&!e.button&&pin(e)?{k:pin(e),x:e.clientX,y:e.clientY}:null},true);
+    addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<7)tell({tap:+down.k});down=null},true);
+    addEventListener('pointercancel',()=>{down=null},true);
+    const hover=k=>{if(k!==over){over=k;tell({over:k==null?null:+k})}};
+    addEventListener('pointerover',e=>{if(e.pointerType==='mouse')hover(pin(e))},true);
+    addEventListener('pointerout',e=>{if(!e.relatedTarget)hover(null)},true);
+    addEventListener('contextmenu',e=>{if(pin(e))e.preventDefault()},true);
+    addEventListener('keydown',e=>{if(e.key==='Escape')tell({esc:1})});
+    new MutationObserver(report).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['style']});
+    tell({});report();
+  }
   const lists=['KURULUM','ARIZA','GERİALİM VE PROJE','YUKSEK ONCELİKLİ','ZRT ve FNS','Favoriler'];
   const norm=x=>String(x||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
   // Öğrenilen adresler: uyarı veren işlerde kullanıcının söylediği doğru adres.
