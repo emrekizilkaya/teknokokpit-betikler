@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Stok Merkezi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612222351
+// @version      5.59.202612230502
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @description  Stok Merkezi için mobil görünüm.
@@ -354,6 +354,13 @@ return [
     return true;
   }
   dailySIM();
+  // Kişisel stokun kod başına [sağlam, şüpheli, arızalı] adedi; 01 "Yanına al" ve gün sonu özeti kullanır. Çok sayfalı tablo eksik sayılır, yazılmaz.
+  function storeSummary(g){
+    if(!rows.length||g.parent.querySelectorAll('.rgNumPart a').length>1)return;
+    const k={};
+    for(const r of rows){const c=k[r.code]=k[r.code]||[0,0,0];r.count.forEach((n,i)=>c[i]+=n);}
+    try{localStorage.setItem('ts-stok-ozet',JSON.stringify({t:Date.now(),k}));}catch(_){}
+  }
   function lookup(code=''){
     if(document.getElementById('tk-lookup'))return;
     const sim=!code;
@@ -921,6 +928,7 @@ function sfBank(){
     if(lastGrid===g.body&&content===lastContent)return;
     lastContent=content;lastGrid=g.body;
     cacheError=!storeSIM(rows);
+    storeSummary(g);
   }
   function sync(){
     markForm();

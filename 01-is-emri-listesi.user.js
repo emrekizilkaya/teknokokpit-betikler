@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612222358
+// @version      5.59.202612230502
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -5174,6 +5174,100 @@ body :is(div,form,table){min-height:0!important}`;
   }
   setTimeout(check,4000);setInterval(check,30000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});
+})();
+
+// Yanına al: açık işlerin istediği cihaz ve SIM, eldeki stokla karşılaştırılır.
+// Kural (kullanıcı): arıza, değişim ve kurulumda bankanın aynı modelinden bir cihaz. SIM yalnız kurulumda (ve adı SIM değişimi olan işte).
+// Stok kaynağı: 04 "Stok listele" ile 08 (Mac) 'ts-stok-ozet' yazar, 05 "Stoktan malzeme ekle" 'ts-stok-kayit'. En yenisi kullanılır.
+(function tsTakeList(){
+  if(window.top!==window||window.tsTake)return;
+  const BANKS={GAR:'Garanti BBVA',YKB:'Yapı Kredi',YK:'YK (teyitsiz)',ZRT:'Ziraat Bankası',ZKTL:'Ziraat Katılım',HALK:'Halkbank',DNZ:'DenizBank',FNS:'QNB',ISB:'İş Bankası',TEB:'TEB',ALBT:'Albaraka Türk',KVT:'Kuveyt Türk',VAKTL:'Vakıf Katılım',VAK:'VakıfBank',INGB:'ING',ENP:'Enpara',SEK:'Şekerbank',TFKB:'Türkiye Finans',AKB:'Akbank',OKC:'ÖKC'};
+  // İş listesindeki müşteri adı, cihaz kodunda banka yoksa kullanılır.
+  const CLIENT=[[/^gar/,'GAR'],[/^(ykb|yapikredi)/,'YKB'],[/^(zkb|zktl|ziraatkat)/,'ZKTL'],[/^(zrt|ziraat)/,'ZRT'],[/^(halk|hlk|hlb)/,'HALK'],[/^(den|dnz)/,'DNZ'],[/^(fns|qnb|finansbank)/,'FNS'],[/^(isb|isbank|tib)/,'ISB'],[/^teb/,'TEB'],[/^alb/,'ALBT'],[/^(kvt|kuv)/,'KVT'],[/^(vkt|vaktl|vakifkat)/,'VAKTL'],[/^(vak|vkf)/,'VAK'],[/^ing(bank)?$/,'INGB'],[/^enp/,'ENP'],[/^sek/,'SEK'],[/^tf/,'TFKB'],[/^akb/,'AKB'],[/okc|ingeni|techpos/,'OKC']];
+  const NAMES={MOVE3500:'Move/3500',MOVE5000F:'Move/5000F',DESK3500:'Desk/3500',DESK2600:'Desk/2600',ICT250:'iCT250',ICT220:'iCT220',IWL250:'iWL250',IWL220:'iWL220',V240M:'V240m',V400C:'V400c',V660:'V660p',T650:'T650p',DX4000:'Axium DX4000',N910:'Hugin N910',N86:'Nexgo N86',S920:'PAX S920',D230:'PAX D230',A80:'PAX A80',A910:'PAX A910',A910S:'PAX A910S',P3:'Sunmi P3'};
+  const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch{return null;}};
+  const fold=s=>String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
+  const fixed=m=>/^(DESK|ICT|IDE|V400|DX|VX|5[12]0|675|A80$)/.test(m);
+  // ING_MOVE3500_FNS → {bank:'FNS',model:'MOVE3500'}; GSM_SIM_AND_GAR → {bank:'GAR',sim:true}. Pinpad, adaptör gibi parçalarda model boştur.
+  function parse(code){
+    const up=fold(code).toUpperCase();let t=up.split(/[^A-Z0-9]+/).filter(Boolean);
+    const okc=t.includes('OKC'),last=t[t.length-1];
+    let bank=okc?'OKC':BANKS[last]?last:'';
+    if(/^GSM|^SIM/.test(up))return {bank,model:'',sim:true};
+    if(t.includes('MB')||/PIN|MAGIC|TEST|TLF|YAZ|ADP|KABL|KILIF|KIT|RULO|SIM/.test(up))return {bank,model:'',sim:false};
+    if(okc){t=t.filter(x=>x!=='OKC');if(t.length>1)t.pop();}else if(bank)t.pop();
+    const m=t.filter(x=>!/^(ING|VER|PAX|HUG|NEX|SAMS|URV|SUN|SUNMI|CTLS|CLS|TE?MZS|TMSZ|CONT|GEM|GEMCLS|AND\d*|IP)$/.test(x)).join('')
+      .replace(/^(?:ING|VER|PAX|HUG|NEX|SUNMI)(?=[A-Z0-9]{3})/,'').replace(/GEM$/,'').replace(/^DSK/,'DESK').replace(/^([VT]\d{3})P$/,'$1');
+    return {bank,model:m,sim:false};
+  }
+  const name=m=>NAMES[m]||m;
+  function wants(o){
+    const t=fold(o.tip);
+    if(o.mz||/malzeme/.test(t))return {mz:1};
+    if(/ilave|hurda/.test(t))return null;
+    if(/sim\s*kart/.test(t))return {sim:1};
+    if(/kurulum/.test(t))return {dev:1,sim:1};
+    // Bankadan randevulu geri alım, kartta da arıza sayılır.
+    if(/geri\s*alim/.test(t)?/bankadan\s+randevulu/.test(fold(o.ac)):/ariza|degisim/.test(t))return {dev:1};
+    return null;
+  }
+  // {t, k:{KOD:[sağlam,şüpheli,arızalı]}}
+  function stock(){
+    const a=read('ts-stok-ozet'),live=read('ts-stok-guncel'),rec=read('ts-stok-kayit');
+    let b=null;
+    if(Array.isArray(live)&&rec){
+      b={t:0,k:{}};
+      for(const s of live){const r=rec[s];if(!r||r.cikis||!r.ad)continue;b.t=Math.max(b.t,r.son||0);const c=b.k[r.ad]=b.k[r.ad]||[0,0,0];c[r.durum==='supheli'?1:r.durum==='arizali'?2:0]++;}
+      // Yalnız SIM ya da yalnız cihaz süzülmüş liste eksik sayılır, kullanılmaz.
+      const ks=Object.keys(b.k);if(!ks.some(k=>parse(k).sim)||!ks.some(k=>parse(k).model))b=null;
+    }
+    const ok=a&&a.t&&a.k&&typeof a.k==='object'?a:null;
+    return ok&&b?(ok.t>=b.t?ok:b):ok||b;
+  }
+  function plan(all,st){
+    const dev={},sim={},parts=[],unknown=[];
+    const end=o=>o.se?Number(o.se)+(o.he?0:86399000):0;
+    const jobs=Object.values(all||{}).filter(o=>o&&o.no&&o.st!=='done').sort((a,b)=>(end(a)||9e15)-(end(b)||9e15));
+    const own=new Map(),sims={};
+    for(const [code,n] of Object.entries(st?.k||{})){
+      const p=parse(code);if(!p.bank)continue;
+      if(p.sim){const x=sims[p.bank]=sims[p.bank]||[0,0];x[0]+=n[0];x[1]+=n[1];}
+      else if(p.model){const k=p.bank+'|'+p.model,x=own.get(k)||{bank:p.bank,model:p.model,have:0,weak:0};x.have+=n[0];x.weak+=n[1];own.set(k,x);}
+    }
+    for(const o of jobs){
+      const w=wants(o);if(!w)continue;
+      const j={no:String(o.no).trim(),name:String(o.isy||o.mus||o.no).trim(),tip:String(o.tip||'').trim(),end:end(o),sim:!!w.sim};
+      if(w.mz){j.text=String(o.mt||'').trim();parts.push(j);continue;}
+      const p=parse(o.mc),bank=p.bank||(CLIENT.find(c=>c[0].test(fold(o.mus).replace(/[^a-z0-9]/g,'')))||[])[1]||'';
+      if(w.dev){
+        if(!p.model||!bank)unknown.push(j);
+        else{const k=bank+'|'+p.model;(dev[k]=dev[k]||{bank,model:p.model,jobs:[]}).jobs.push(j);}
+      }
+      if(w.sim&&bank)(sim[bank]=sim[bank]||{bank,jobs:[]}).jobs.push(j);
+    }
+    const free=x=>x.have-(dev[x.bank+'|'+x.model]?.jobs.length||0);
+    const devices=Object.values(dev).map(d=>{
+      const x=own.get(d.bank+'|'+d.model)||{have:0,weak:0},need=d.jobs.length,miss=st?Math.max(0,need-x.have):0;
+      // Aynı model yetmiyorsa bankanın elde fazla kalan diğer modelleri (önce aynı tipte olan).
+      const alt=miss?[...own.values()].filter(y=>y.bank===d.bank&&y.model!==d.model&&free(y)>0)
+        .sort((a,b)=>(fixed(b.model)===fixed(d.model))-(fixed(a.model)===fixed(d.model))||free(b)-free(a)).map(y=>({name:name(y.model),n:free(y)})):[];
+      return {...d,bankName:BANKS[d.bank]||d.bank,name:name(d.model),need,have:x.have,weak:x.weak,miss,alt};
+    });
+    const cards=Object.values(sim).map(s=>{const x=sims[s.bank]||[0,0],need=s.jobs.length;return {...s,bankName:BANKS[s.bank]||s.bank,need,have:x[0],weak:x[1],miss:st?Math.max(0,need-x[0]):0};});
+    const first=(a,b)=>(b.miss>0)-(a.miss>0)||(a.jobs[0].end||9e15)-(b.jobs[0].end||9e15);
+    devices.sort(first);cards.sort(first);
+    const sum=(l,k)=>l.reduce((n,x)=>n+x[k],0);
+    return {t:st?.t||0,jobs:jobs.length,devices,sims:cards,parts,unknown,needDev:sum(devices,'need'),needSim:sum(cards,'need'),missDev:sum(devices,'miss'),missSim:sum(cards,'miss')};
+  }
+  window.tsTake={parse,wants,stock,plan,now:()=>plan(read('isemri_v1'),stock())};
+  // Mac'te (09 okur): gün sonu özeti ve sabah uyarısı için eksik listesi. İşyeri adı içermez.
+  if(/SapIsEmriDownloadAndList\.aspx/i.test(location.pathname)&&/Macintosh/.test(navigator.userAgent)&&read('ts-mac-monitor')){
+    setInterval(()=>{
+      const p=window.tsTake.now();if(!p.jobs||!p.t)return;
+      const e=[...p.devices.filter(d=>d.miss).map(d=>({a:d.bankName+' '+d.name,n:d.miss,y:d.alt[0]?.name||''})),...p.sims.filter(s=>s.miss).map(s=>({a:s.bankName+' SIM',n:s.miss,y:''}))];
+      try{localStorage.setItem('ts-yanina',JSON.stringify({t:Date.now(),st:p.t,e}));}catch{}
+    },60000);
+  }
 })();
 
 // Ortak menü (☰): bütün sayfalarda aynıdır, yalnız burada çizilir. Sayfalardaki ☰ düğmeleri 'ts-menu' olayını gönderir.
