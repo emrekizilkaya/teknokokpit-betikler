@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232143
+// @version      5.59.202612232159
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -310,6 +310,129 @@ const plainPages={
  sayimduzenle:'Sayım düzenle',sayimtutanakekle:'Sayım tutanağı ekle'
 };
 const tsModeOn=()=>{try{return window.__tsPreferredModeOn?window.__tsPreferredModeOn():sessionStorage.getItem('tdk_tab_mode_557')!=='off';}catch{return true;}};
+// Stok defteri. Sitenin stok listelerinde alınma tarihi yok; cihazın stokta ilk göründüğü an bu tarayıcıda tutulur.
+// ts-stok-kayit: seri → {ad,durum,ilk,son,cikis?,al,once}. al: bu kez ilk görüldüğü okuma, once: onu göstermeyen önceki okuma (0: defterin ilk okuması).
+// ts-stok-okuma: {m|r:{t,s:[seri]}} son tam okumalar (m: Stoktan malzeme ekle, r: Stok listele). ts-stok-guncel: 01'in kullandığı seri listesi.
+const stokDefter=window.tsStokDefter=(()=>{
+  const K='ts-stok-kayit',G='ts-stok-guncel',O='ts-stok-okuma',DAY=864e5;
+  const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d;}catch{return d;}};
+  const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
+  const start=t=>new Date(t).setHours(0,0,0,0),ago=t=>Math.round((start(Date.now())-start(t))/DAY);
+  function load(){
+    const rec=get(K,{}),old=Object.values(rec).filter(r=>!r.al);
+    if(old.length){
+      // Eski kayıtlarda önceki okuma yazmıyor; diğer cihazların görülme anlarından bulunur.
+      const times=[...new Set(Object.values(rec).flatMap(r=>[r.ilk,r.son,r.cikis]))].filter(Boolean);
+      for(const r of old){r.al=r.ilk;r.once=Math.max(0,...times.filter(t=>t<r.ilk));}
+    }
+    return rec;
+  }
+  // list: [{s,ad,durum}]. tam: süzülmemiş ve tek sayfa liste; yalnız o zaman listede olmayan cihaz çıkmış sayılır.
+  function write(src,list,tam){
+    if(!list.length)return;
+    const t=Date.now(),rec=load(),all=get(O,{}),now=new Set(list.map(x=>x.s));
+    let prev=all[src];
+    if(!prev){const s=src==='m'?get(G,[]):[];prev={s,t:Math.max(0,...s.map(x=>rec[x]?.son||0))};}
+    const had=new Set(prev.s);
+    for(const {s,ad,durum} of list){
+      let r=rec[s];
+      // Müşteriye gidip geri gelen cihaz yeniden alınmış sayılır. Üç gün içinde aynı durumla dönen (reddedilen transfer) sayılmaz.
+      const back=r?.cikis&&(t-r.cikis>3*DAY||r.durum!==durum),turn=r&&durum==='supheli'&&r.durum!=='supheli';
+      if(!r)r=rec[s]={ilk:t};
+      if(!r.al||back||turn){r.once=Math.max(prev.t,back?r.cikis:0,turn?r.son||0:0);r.al=t;}
+      else if(!had.has(s)&&prev.t>r.once&&prev.t<=r.al)r.once=prev.t;
+      Object.assign(r,{ad,durum,son:t});delete r.cikis;delete r.tarih;
+    }
+    // Listenin yarısından azı tutuyorsa başka bir deponun veya süzülmüş bir sorgunun listesidir.
+    if(tam&&(prev.s.filter(s=>now.has(s)).length>=prev.s.length/2||t-prev.t>14*DAY)){
+      for(const s of prev.s)if(!now.has(s)&&rec[s]&&!rec[s].cikis)rec[s].cikis=t;
+      all[src]={t,s:[...now]};put(O,all);if(src==='m')put(G,[...now]);
+    }
+    put(K,rec);
+  }
+  // [en yakın, en uzak] kaç gün önce alınmış olabileceği. Uzak uç Infinity: defter başlarken zaten stoktaydı.
+  function age(r){
+    if(!r)return null;
+    const same=r.once&&start(r.once)===start(r.al);
+    // Gece veya iş başlamadan önce ilk kez görülen cihaz önceki gün alınmıştır.
+    const near=ago(!same&&new Date(r.al).getHours()<9?r.al-DAY:r.al);
+    return[near,r.once?Math.max(near,ago(r.once)):Infinity];
+  }
+  function label([a,b]){
+    if(b===Infinity)return a?'En az '+a+' gündür sende':'Alındığı gün bilinmiyor';
+    if(a===b)return a===0?'Bugün alındı':a===1?'Dün alındı':a+' gün önce alındı';
+    return a===0&&b===1?'Dün ya da bugün alındı':a+'-'+b+' gün önce alındı';
+  }
+  // Belirsiz aralık dünü kapsıyorsa "dün" sayılır; uyarının kaçmasındansa fazladan görünmesi yeğdir.
+  const group=([a,b])=>a>=2?'eski':a===1||b!==Infinity&&b>0?'dun':'';
+  return{write,load,age,label,group,last:src=>get(O,{})[src]?.t||0};
+})();
+// Mac'te iş listesi açıkken "Stok listele" 2 saatte bir görünmez çerçevede okunur (yalnız sorgu, 07-22). Sonuç deftere ve ts-stok-ozet'e yazılır.
+(function stokOku(){
+  if(!/^sapisemridownloadandlist$/.test(file)||!/Macintosh/.test(navigator.userAgent)||navigator.maxTouchPoints>1)return;
+  const TRY='ts-stok-dene',PATH=/\/Forms\/StockReport(?!.*(?:Send|Receive|Incoming|Coming|Transfer|Detail|Detay|EIrsaliye|Company))\w*\.aspx$/i,HOUR=36e5;
+  let busy=false,touched=0;
+  for(const n of ['pointerdown','keydown','wheel'])addEventListener(n,()=>{touched=Date.now();},{capture:true,passive:true});
+  const head=c=>norm(c.textContent).replace(/sirala$/,'');
+  function run(){
+    const h=new Date().getHours(),now=Date.now();
+    let last={};try{last=JSON.parse(localStorage.getItem(TRY))||{};}catch{}
+    if(busy||h<7||h>=22||now-touched<15000||!tsModeOn()||now-stokDefter.last('r')<2*HOUR||now-(last.t||0)<(last.e?HOUR:HOUR/6))return;
+    const link=[...document.links].find(a=>norm(a.textContent)==='stoklistele'&&a.origin===location.origin&&PATH.test(a.pathname));
+    if(!link)return;
+    const note=e=>{try{localStorage.setItem(TRY,JSON.stringify({t:Date.now(),e}));}catch{}};
+    busy=true;note('');
+    const fr=document.createElement('iframe');
+    fr.setAttribute('sandbox','allow-same-origin allow-scripts allow-forms');fr.setAttribute('aria-hidden','true');fr.tabIndex=-1;
+    fr.style.cssText='position:fixed;left:-3000px;top:0;width:1200px;height:900px;border:0;opacity:0;pointer-events:none';
+    const stop=e=>{if(!busy)return;busy=false;clearTimeout(end);fr.remove();note(e||'');};
+    const end=setTimeout(()=>stop('zaman aşımı'),90000);
+    function parse(){
+      if(!busy)return;
+      const NEED=['malzemekodu','serino','saglam','supheli','arizali'];
+      const tr=[...fr.contentDocument.querySelectorAll('table tr')].find(r=>{const c=[...r.cells].map(head);return NEED.every(k=>c.includes(k));});
+      if(!tr)return stop('tablo');
+      const cols=[...tr.cells].map(head),box=tr.closest('.RadGrid')||tr.closest('table'),k={},list=[];
+      // Depo veya teknisyen sütunu varsa şube sorgusudur; sayfalı tabloda liste eksik kalır.
+      if(cols.some(c=>/^(depo|depoadi|depokodu|teknisyen)$/.test(c)))return stop('kapsam');
+      if(box.querySelectorAll('.rgNumPart a').length>1)return stop('sayfalı');
+      for(const r of box.querySelectorAll('tr')){
+        if(r===tr||r.cells.length!==cols.length||r.matches('.rgFilterRow,.rgFooter,.rgPager,.rgGroupHeader'))continue;
+        const at=c=>r.cells[cols.indexOf(c)].textContent.trim(),ad=at('malzemekodu'),s=at('serino');
+        const n=NEED.slice(2).map(c=>Number(at(c).replace(/\./g,'').replace(',','.')));
+        if(!/^[\w-]{3,40}$/.test(ad)||!n.every(Number.isFinite))continue;
+        const sum=k[ad]=k[ad]||[0,0,0];n.forEach((x,i)=>{sum[i]+=x;});
+        if(s)list.push({s,ad,durum:NEED[2+n.findIndex(x=>x>0)]||''});
+      }
+      if(!list.length)return stop('boş');
+      try{localStorage.setItem('ts-stok-ozet',JSON.stringify({t:Date.now(),k,e:''}));}catch{}
+      stokDefter.write('r',list,true);stop();
+    }
+    let step=0;
+    fr.addEventListener('load',()=>{
+      try{
+        const w=fr.contentWindow,d=fr.contentDocument;
+        if(!d||w.location.href==='about:blank')return;
+        if(!PATH.test(w.location.pathname))return stop('oturum');
+        if(step===2)return void setTimeout(parse,500);
+        if(step)return;
+        step=1;
+        setTimeout(()=>{
+          try{
+            if(d.querySelector('form input[type=checkbox]:checked:not(.RadGrid *)'))return stop('kapsam');
+            const b=[...d.querySelectorAll('input[type=submit],input[type=button],input[type=image],button,a')].filter(e=>e.getClientRects().length&&norm(e.value||e.textContent||e.title||e.alt)==='listele');
+            if(b.length!==1)return stop('listele düğmesi '+b.length);
+            const pm=w.Sys?.WebForms?.PageRequestManager?.getInstance();
+            if(pm)pm.add_endRequest(new w.Function('f','return function(s,a){f(s,a)}')((_,a)=>{if(a?.get_error?.())stop('sorgu');else setTimeout(parse,500);}));
+            step=2;b[0].click();
+          }catch{stop('hazırlık');}
+        },1200);
+      }catch{stop('çerçeve');}
+    });
+    fr.src=link.href;document.body.append(fr);
+  }
+  setTimeout(run,60000);setInterval(run,5*60000);
+})();
 function mountNav(toggle,isStock){
   if(document.getElementById('tdk-topnav'))return;
   if(!document.querySelector('meta[name=viewport]')){
@@ -561,7 +684,7 @@ if(sent)root.classList.add('ts-sent');
         b.onclick=()=>{stockState=b.dataset.state;refreshBoard();};
         b.dataset.name=name;q('states').append(b);
       }
-      // Dün alınan şüpheli cihazlar: şüpheli adedi olan ve tarihi dün olan seri numaralı cihazlar.
+      // Dün alınan şüpheli cihazlar: alınma günü stok defterinden (stokDefter) gelir, sitede tarih yok.
       const dun=document.createElement('button');dun.type='button';dun.id='ts-dun';dun.dataset.state='dun';dun.dataset.name='DÜN ALINAN ŞÜPHELİ CİHAZLAR';
       dun.onclick=()=>{stockState=stockState==='dun'?'':'dun';refreshBoard();};
       q('states').after(dun);
@@ -569,6 +692,7 @@ if(sent)root.classList.add('ts-sent');
       const eski=document.createElement('button');eski.type='button';eski.id='ts-eski';eski.dataset.state='eski';eski.dataset.name='ESKİ TARİHLİ ALINANLAR';
       eski.onclick=()=>{stockState=stockState==='eski'?'':'eski';refreshBoard();};
       dun.after(eski);
+      const note=document.createElement('p');note.id='ts-defter';note.hidden=true;eski.after(note);
 board.querySelector('#ts-flags').setAttribute('aria-label','Stok sorgusu');
     }else{
       q('search').append(transferFilter);if(!sent)q('search').append(selectAll);header.querySelector('.tk-transfer').remove();
@@ -593,7 +717,7 @@ if(sent&&rows.length&&!listed){listed=true;expanded=false;root.classList.remove(
     const term=norm(transferFilter.value);
     let shown=0,selected=0,hidden=0,plain=0;
     const noSerial=!material||showNoSerial(rows);
-    const counts={'':0,saglam:0,supheli:0,arizali:0,dun:0,eski:0};
+    const counts={'':0,saglam:0,supheli:0,arizali:0,dun:0,eski:0,belirsiz:0};
     for(const row of rows){
       const match=!term||norm(row.textContent+(row.dataset.group||'')).includes(term);
       const states=(row.dataset.states||'').split(' ');
@@ -611,6 +735,10 @@ if(sent){board.querySelector('#ts-search').hidden=!rows.length;footer.hidden=!ro
       b.setAttribute('aria-pressed',String(stockState===b.dataset.state));
     }
     const q=id=>board.querySelector('#ts-'+id);
+    if(material){
+      q('defter').hidden=!counts.belirsiz;
+      put(q('defter'),counts.belirsiz+' şüpheli cihazın alındığı gün bilinmiyor. Kayıt bu cihazda bugün başladı, yarından itibaren ayrılır.');
+    }
     q('filter').setAttribute('aria-expanded',String(expanded));
     put(q('filter'),sent?(expanded?'Depoyu gizle':'Depo seç'):expanded?'Filtreleri kapat':'Sorgu filtreleri');
     put(q('more'),details?'Sade görünüm':'Ayrıntılar');q('more').hidden=!rows.length;
@@ -639,6 +767,7 @@ if(sent){board.querySelector('#ts-search').hidden=!rows.length;footer.hidden=!ro
 if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySelector('[data-ts-filter]')||(expanded&&!rows.length);}
   }
   function decorateRows(){
+    const stokta=[];
     let group='',parent=null;for(const row of form.querySelectorAll('tr.rgGroupHeader,tr[data-tk-record]')){if(parent!==row.parentNode){parent=row.parentNode;group='';}if(row.matches('.rgGroupHeader')){group=row.textContent;continue;}row.dataset.group=group;
       const states=new Set();
       for(const cell of row.cells){
@@ -658,30 +787,11 @@ if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySel
         if(k==='islemsonucu'){const t=norm(v),r=!t?'':/hata|basarisiz|yapilamadi|bulunamadi|gecersiz|error/.test(t)?'bad':/basari|tamamlandi|kaydedildi|-->/.test(t)?'ok':'wait';if(cell.dataset.tsResult!==r){if(r)cell.dataset.tsResult=r;else delete cell.dataset.tsResult;}}
       }
       if(material){
-        const ser=row.querySelector('[data-ts-role=serial]');
-        row.toggleAttribute('data-ts-noserial',!ser||!ser.textContent.trim());
-        // Tarih: başlığında "tarih" geçen hücre (yoksa satırdaki ilk gg.aa.yyyy).
-        const dc=[...row.cells].find(c=>/tarih/.test(norm(c.dataset.tkCol))&&/\d{2}\.\d{2}\.\d{4}/.test(c.textContent))||[...row.cells].find(c=>/\d{2}\.\d{2}\.\d{4}/.test(c.textContent));
-        const m=dc&&dc.textContent.match(/(\d{2})\.(\d{2})\.(\d{4})/);
-        // Kaç gün önce alındı (takvim günü farkı).
-        const t0=new Date();t0.setHours(0,0,0,0);
-        const days=m?Math.round((t0-new Date(+m[3],+m[2]-1,+m[1]))/864e5):NaN;
-        // Stok kaydı (localStorage, kalıcı): seri → ilk/son görülme; güncel liste her taramada üstüne yazılır, çıkanlar listeden düşer, kayıt silinmez.
-        const sv=ser&&ser.textContent.trim();
-        if(sv){(window.__tsStokNow||(window.__tsStokNow={}))[sv]={ad:String((row.querySelector('[data-ts-role=code]')||{}).textContent||'').trim().slice(0,60),tarih:m?m[0]:'',durum:['saglam','supheli','arizali'].find(s=>states.has(s))||''};
-          clearTimeout(window.__tsStokT);window.__tsStokT=setTimeout(()=>{try{const now=window.__tsStokNow||{};window.__tsStokNow={};const ks=Object.keys(now);if(!ks.length)return;
-            const K='ts-stok-kayit',G='ts-stok-guncel',t=Date.now(),kay=JSON.parse(localStorage.getItem(K)||'{}')||{},eski=JSON.parse(localStorage.getItem(G)||'[]')||[];
-            ks.forEach(s=>{const r=kay[s]||{ilk:t};Object.assign(r,now[s],{son:t});delete r.cikis;kay[s]=r;});
-            if(ks.length>=eski.length*0.5)eski.forEach(s=>{if(!now[s]&&kay[s]&&!kay[s].cikis)kay[s].cikis=t;});
-            localStorage.setItem(K,JSON.stringify(kay));if(ks.length>=eski.length*0.5)localStorage.setItem(G,JSON.stringify(ks));}catch(e){}},1500);}
-        if(sv&&states.has('supheli')&&days===1)states.add('dun');
-        if(sv&&states.has('supheli')&&days>=2)states.add('eski');
-        const nc=row.querySelector('[data-ts-role=name]')||row.querySelector('[data-ts-role=code]');
-        if(nc&&Number.isFinite(days)&&days>=0){
-          let ag=nc.querySelector('.ts-age');if(!ag){ag=document.createElement('span');ag.className='ts-age';nc.append(ag);}
-          const tx=days===0?'Bugün alındı':days+' gün önce alındı';if(ag.textContent!==tx)ag.textContent=tx;
-          ag.dataset.old=days>=2?'2':days===1?'1':'0';
-        }
+        const ser=row.querySelector('[data-ts-role=serial]'),sv=ser?.textContent.trim()||'';
+        row.toggleAttribute('data-ts-noserial',!sv);
+        if(sv)stokta.push({row,states,s:sv,ad:(row.querySelector('[data-ts-role=code]')?.textContent||'').trim().slice(0,60),durum:['saglam','supheli','arizali'].find(x=>states.has(x))||''});
+      }
+      if(material||assign){
         // Banka rozeti: model / malzeme adındaki banka kodundan (ör. ING_IWL220_GAR).
         const nameCell=row.querySelector('[data-ts-role=name]')||row.querySelector('[data-ts-role=code]');
         if(nameCell&&!nameCell.querySelector('.ts-bank-tag')){
@@ -694,6 +804,109 @@ if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySel
       }
       row.dataset.states=[...states].join(' ');row.dataset.tsCard='';
     }
+    if(stokta.length)stampAges(stokta);
+    if(assign)assignRows();
+  }
+  let book=null,bookBody=null;
+  function stampAges(list){
+    // Her yeni tablo deftere bir kez yazılır. O sırada kutular sorgudaki halindedir, süzülmüş liste tam sayılmaz.
+    const body=list[0].row.parentNode;
+    if(bookBody!==body&&!pending){
+      bookBody=body;
+      const on=t=>[...board.querySelectorAll('#ts-flags button')].some(b=>norm(b.textContent)===t&&b.source.checked);
+      const all=(...n)=>n.every(on)||!n.some(on);
+      const tam=all('saglam','supheli','arizali')&&all('serili','simkart')&&!on('partili')&&(on('serili')||!on('serisiz'))&&form.querySelectorAll('.rgNumPart a').length<2;
+      stokDefter.write('m',list.map(({s,ad,durum})=>({s,ad,durum})),tam);book=null;
+    }
+    book||=stokDefter.load();
+    for(const x of list){
+      if(x.durum==='saglam')continue;
+      const age=stokDefter.age(book[x.s]);if(!age)continue;
+      if(x.states.has('supheli')){x.states.add(stokDefter.group(age)||(age[1]===Infinity?'belirsiz':'bugun'));x.row.dataset.states=[...x.states].join(' ');}
+      const nc=x.row.querySelector('[data-ts-role=name]')||x.row.querySelector('[data-ts-role=code]');if(!nc)continue;
+      let ag=nc.querySelector('.ts-age');if(!ag){ag=document.createElement('span');ag.className='ts-age';nc.append(ag);}
+      put(ag,stokDefter.label(age));
+      const old=String(Math.min(2,age[0]));if(ag.dataset.old!==old)ag.dataset.old=old;
+    }
+  }
+  // Stok transferi kartı: tek isim, renkli stok türü, 1 ile başlayan ve − / + ile değişen adet.
+  const TUR={saglam:'Sağlam',arizali:'Arızalı',supheli:'Şüpheli'},QTY='ts-adet';
+  const num=v=>{const n=parseFloat(String(v??'').trim().replace(/\./g,'').replace(',','.'));return Number.isFinite(n)?n:NaN;};
+  const colOf=(row,re)=>[...row.cells].find(c=>re.test(norm(c.dataset.tkCol)));
+  const waiting=row=>/^$|beklemede|bekliyor/.test(norm(colOf(row,/^islemsonucu$/)?.textContent));
+  let qtyMap={},qtyT=0,qtyJob=null,leaving=false;
+  try{qtyMap=JSON.parse(sessionStorage.getItem(QTY))||{};}catch{}
+  addEventListener('pagehide',()=>{leaving=true;});
+  addEventListener('pageshow',()=>{leaving=false;});
+  const saveQty=()=>{try{sessionStorage.setItem(QTY,JSON.stringify(qtyMap));}catch{}};
+  function qtyOf(row){
+    const cell=colOf(row,/^(adet|miktar)$/);
+    const input=cell&&[...cell.querySelectorAll('input')].find(i=>!/^(hidden|checkbox|radio|button|submit|image)$/.test(i.type)&&!i.disabled&&!i.readOnly);
+    if(!input)return null;
+    const max=num(colOf(row,/^stok(adet|adedi|miktari?)$/)?.textContent);
+    return{cell,input,max:max>=0?max:Infinity,key:row.dataset.tsQty};
+  }
+  function setQty(q,v){
+    const c=window.$find?.(q.input.id)||window.$find?.(q.input.id.replace(/_text$/,''));
+    if(c?.set_value)c.set_value(v);
+    else{q.input.value=v;for(const n of ['input','change'])q.input.dispatchEvent(new Event(n,{bubbles:true}));}
+  }
+  function flushQty(){
+    clearTimeout(qtyT);const job=qtyJob;qtyJob=null;
+    if(job&&job.q.input.isConnected)setQty(job.q,job.v);
+    setTimeout(schedule,250);
+  }
+  function stepQty(row,d){
+    const q=qtyOf(row);if(!q||pending||leaving)return;
+    if(qtyJob&&qtyJob.q.input!==q.input)flushQty();
+    const v=Math.max(1,Math.min(q.max,(num(q.input.value)||0)+d));
+    q.input.value=v;qtyMap[q.key]={v,n:0};saveQty();
+    // Art arda dokunuş tek değişiklik olarak siteye gider; o ana kadar gönderme düğmesi bekler.
+    clearTimeout(qtyT);qtyJob={q,v};qtyT=setTimeout(flushQty,450);
+    const sap=document.getElementById('ts-send');if(sap)sap.disabled=true;
+    limitQty(row,q);
+  }
+  function limitQty(row,q){
+    const v=num(q.input.value)||0,[less,more]=q.cell.querySelectorAll('[data-ts-adim]');
+    if(less)less.disabled=pending||v<=1;if(more)more.disabled=pending||v>=q.max;
+  }
+  function assignRows(){
+    const rows=[...form.querySelectorAll('tr[data-ts-card]')],seen={};
+    for(const g of form.querySelectorAll('tr.rgGroupHeader')){const m=/(saglam|arizali|supheli)/.exec(norm(g.textContent));if(m)g.dataset.tsTur=m[1];}
+    for(const row of rows){
+      const code=row.querySelector('[data-ts-role=code]'),name=row.querySelector('[data-ts-role=name]');
+      if(code)code.toggleAttribute('data-ts-cift',!!name?.textContent.trim());
+      const tc=colOf(row,/^(stok)?turu?$/),f=tc?.querySelector('select,.rcbInput,input[type=text]');
+      const tur=tc?norm(f?(f.tagName==='SELECT'?f.selectedOptions[0]?.text:f.value):tc.textContent):'';
+      if(TUR[tur]){
+        row.dataset.tsTur=tur;tc.dataset.tsTurAd=TUR[tur];
+        // Kullanıcının değiştirebildiği bir seçim kutusuysa yerinde kalır, yalnız renklenir.
+        tc.toggleAttribute('data-ts-sabit',!f||f.disabled||f.readOnly&&!tc.querySelector('.RadComboBox:not(.RadComboBox_Disabled,:has(.rcbDisabled))'));
+      }
+      if(file!=='stockassign')continue;
+      const base=[code?.textContent.trim(),row.querySelector('[data-ts-role=serial]')?.textContent.trim(),tur].join('|');
+      seen[base]=(seen[base]||0)+1;row.dataset.tsQty=base+'|'+seen[base];
+      const q=qtyOf(row);if(!q)continue;
+      if(!q.cell.querySelector('[data-ts-adim]')){
+        const edge=[...q.cell.children].find(c=>c.contains(q.input));
+        const make=(d,t)=>{const b=document.createElement('button');b.type='button';b.dataset.tsAdim=d;b.setAttribute('aria-label',t);b.onclick=e=>{e.preventDefault();e.stopPropagation();stepQty(row,d);};return b;};
+        edge.before(make(-1,'Adedi azalt'));edge.after(make(1,'Adedi artır'));
+        q.cell.dataset.tsAdet='';q.input.inputMode='numeric';
+        q.input.addEventListener('input',e=>{if(e.isTrusted){qtyMap[row.dataset.tsQty]={v:num(q.input.value)||0,n:0};saveQty();limitQty(row,qtyOf(row)||q);}});
+      }
+      limitQty(row,q);
+    }
+    if(file!=='stockassign'||pending||leaving||qtyJob||transferBusy())return;
+    const keys=new Set(rows.map(r=>r.dataset.tsQty));let changed=false;
+    for(const k of Object.keys(qtyMap))if(!keys.has(k)){delete qtyMap[k];changed=true;}
+    // Yeni eklenen malzeme 0 gelir: 1 yapılır. Elle yazılan 0 korunur. Site geri alırsa en çok üç kez denenir, her seferinde tek satır.
+    for(const row of rows){
+      const q=qtyOf(row);if(!q||!waiting(row)||q.max<1||document.activeElement===q.input)continue;
+      const m=qtyMap[q.key]||(qtyMap[q.key]={v:num(q.input.value)||1,n:0});
+      if(num(q.input.value)>0||!m.v||m.n>=3)continue;
+      m.n++;changed=false;saveQty();setQty(q,Math.min(m.v,q.max));limitQty(row,q);setTimeout(schedule,300);break;
+    }
+    if(changed)saveQty();
   }
   function paintBoard(){
     if(!desk||!form||!root.classList.contains('tk-ops'))return;
@@ -970,6 +1183,8 @@ html.tk-ops.ts-desk #ts-board #ts-eski#ts-eski[aria-pressed=true]{background:#ef
 html.tk-ops .ts-age.ts-age{display:inline-block;margin:4px 0 0 6px;padding:2px 8px;border-radius:7px;background:#334155!important;color:#e2e8f0!important;-webkit-text-fill-color:#e2e8f0!important;font:800 11px/1.4 system-ui!important;white-space:nowrap}
 html.tk-ops .ts-age.ts-age[data-old="1"]{background:#b45309!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
 html.tk-ops .ts-age.ts-age[data-old="2"]{background:#dc2626!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+html.tk-ops.ts-desk #ts-board #ts-defter{margin:0;color:#c3d5cf!important;font:600 13px/1.45 system-ui!important}
+html[data-ts-theme=light].tk-ops.ts-desk #ts-board #ts-defter{color:#43604f!important}
 html.tk-ops .ts-bank-tag.ts-bank-tag{display:inline-block;margin:4px 0 0 6px;padding:2px 8px;border-radius:7px;background:var(--bk)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font:800 11px/1.4 system-ui!important;vertical-align:1px;white-space:nowrap}
 html.tk-ops.ts-desk #ts-board #ts-states button{white-space:pre-line!important;line-height:1.45!important;font-variant-numeric:tabular-nums!important}
 html.tk-ops.ts-desk #ts-board #ts-states button[aria-pressed=false][data-state=supheli]{color:#ffcf89!important}
@@ -1097,6 +1312,41 @@ html.tk-ops.ts-ops-page [data-ts-bank]{border-left:4px solid var(--bank)!importa
 html.tk-ops.ts-ops-page .rcbList li[data-ts-bank]{border-inline-start:5px solid var(--bank)!important}
 html.tk-ops.ts-ops-page form :is(button,input,textarea,select):focus-visible{outline:2px solid #93d8bd!important;outline-offset:2px}
 }
+  /* Stok transferi: durum şeridi, stok türü, adet */
+  [data-ts-adim],#ts-durum{display:none!important}
+  @media screen{
+html.tk-ops #tk-ops #ts-durum:not([hidden]){--d:#fbbf24;--y:#1c1204;display:flex!important;flex:1 0 100%;align-items:center;gap:12px;box-sizing:border-box;margin:6px 0 2px;padding:14px;border-radius:14px;background:var(--d)!important;color:var(--y)!important}
+html.tk-ops #tk-ops #ts-durum[data-d=ok]{--d:#15803d;--y:#fff}
+html.tk-ops #tk-ops #ts-durum[data-d=bad]{--d:#c81e1e;--y:#fff}
+html.tk-ops #tk-ops #ts-durum[data-d=busy]{--d:#1d4ed8;--y:#fff}
+html.tk-ops #tk-ops #ts-durum[data-d=other]{--d:#c2410c;--y:#fff}
+#ts-durum :is(p,b,span){margin:0!important;display:block!important;color:var(--y)!important;-webkit-text-fill-color:var(--y)!important;background:transparent!important}
+#ts-durum p{flex:1 1 auto;min-width:0}
+#ts-durum b{font:900 20px/1.2 system-ui!important;letter-spacing:.01em}
+#ts-durum span{margin-top:3px!important;font:650 14px/1.4 system-ui!important;overflow-wrap:anywhere}
+#ts-durum i{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--y)!important;color:var(--d)!important;-webkit-text-fill-color:var(--d)!important;font:900 24px/1 system-ui!important}
+#ts-durum i::before{content:"!"}#ts-durum[data-d=ok] i::before{content:"✓"}#ts-durum[data-d=bad] i::before{content:"✕"}#ts-durum[data-d=busy] i::before{content:"…"}#ts-durum[data-d=other] i::before{content:"?"}
+html.tk-ops.ts-cards.ts-ops-page form:not(#_t):not(#_u):not(#_v):not(#_w) [data-tk-grid] tr[data-ts-card]>td[data-ts-cift]{display:none!important}
+html.tk-ops.ts-ops-page form [data-ts-tur=saglam]{--tur:#fff;--turyazi:#17302a}
+html.tk-ops.ts-ops-page form [data-ts-tur=arizali]{--tur:#c81e1e;--turyazi:#fff}
+html.tk-ops.ts-ops-page form [data-ts-tur=supheli]{--tur:#fbbf24;--turyazi:#1c1204}
+html.tk-ops.ts-cards.ts-ops-page form:not(#_t):not(#_u):not(#_v):not(#_w) [data-tk-grid] tr[data-ts-card][data-ts-tur]:not(#tk-ops){border-left:7px solid var(--tur)!important}
+html[data-ts-theme=light].tk-ops.ts-cards.ts-ops-page form:not(#_t):not(#_u):not(#_v):not(#_w) [data-tk-grid] tr[data-ts-card][data-ts-tur=saglam]:not(#tk-ops){border-left-color:#c6dbd2!important}
+html.tk-ops.ts-cards.ts-ops-page form:not(#_t):not(#_u):not(#_v) [data-tk-grid]>tbody>tr.rgGroupHeader[data-ts-tur]:not(#tk-ops){background:var(--tur)!important;border:1px solid #00000026!important}
+html.tk-ops.ts-cards.ts-ops-page form:not(#_t):not(#_u):not(#_v) [data-tk-grid]>tbody>tr.rgGroupHeader[data-ts-tur]>td:not(#tk-ops),html.tk-ops.ts-cards.ts-ops-page form:not(#_t):not(#_u):not(#_v) [data-tk-grid]>tbody>tr.rgGroupHeader[data-ts-tur]>td:not(#tk-ops) :is(p,span,div){color:var(--turyazi)!important;-webkit-text-fill-color:var(--turyazi)!important;font-weight:800!important}
+html.tk-ops.ts-cards.ts-ops-page form:not(#_t):not(#_u):not(#_v):not(#_w) [data-tk-grid] tr[data-ts-card]>td[data-ts-tur-ad][data-ts-sabit]{font-size:0!important}
+html.tk-ops.ts-cards.ts-ops-page form:not(#_t):not(#_u):not(#_v):not(#_w) [data-tk-grid] tr[data-ts-card]>td[data-ts-tur-ad][data-ts-sabit]>*{display:none!important}
+html.tk-ops.ts-cards.ts-ops-page form:not(#_t):not(#_u):not(#_v):not(#_w) [data-tk-grid] tr[data-ts-card]>td[data-ts-tur-ad][data-ts-sabit]::after{content:attr(data-ts-tur-ad);display:inline-block;margin-top:5px;padding:7px 16px;border-radius:999px;border:1px solid #00000033;background:var(--tur);color:var(--turyazi);-webkit-text-fill-color:var(--turyazi);font:850 16px/1.2 system-ui}
+html.tk-ops.ts-cards.ts-ops-page form:not(#_t):not(#_u):not(#_v):not(#_w) [data-tk-grid] tr[data-ts-card]>td[data-ts-tur-ad]:not([data-ts-sabit]) :is(select,.RadComboBox,.rcbInput){background:var(--tur)!important;color:var(--turyazi)!important;-webkit-text-fill-color:var(--turyazi)!important;font-weight:800!important}
+html.tk-ops.ts-cards.ts-ops-page form:not(#_t):not(#_u):not(#_v):not(#_w) [data-tk-grid] tr[data-ts-card]>td[data-ts-adet]{display:grid!important;grid-template-columns:46px minmax(0,1fr) 46px!important;gap:6px!important;align-items:center!important;align-content:start!important}
+html.tk-ops.ts-cards.ts-ops-page form:not(#_t):not(#_u):not(#_v):not(#_w) [data-tk-grid] tr[data-ts-card]>td[data-ts-adet]::before{grid-column:1/-1}
+html.tk-ops.ts-cards.ts-ops-page form:not(#_t):not(#_u):not(#_v):not(#_w) [data-tk-grid] tr[data-ts-card]>td[data-ts-adet]>:not([data-ts-adim]){min-width:0!important;width:100%!important;background:transparent!important}
+html.tk-ops.ts-cards.ts-ops-page form:not(#_t):not(#_u):not(#_v):not(#_w) [data-tk-grid] tr[data-ts-card]>td[data-ts-adet] input{text-align:center!important;font:850 19px/1.2 system-ui!important;padding:6px 2px!important;min-height:46px!important}
+html.tk-ops.ts-cards.ts-ops-page form:not(#_t):not(#_u):not(#_v):not(#_w) [data-tk-grid] tr[data-ts-card]>td[data-ts-adet]>button[data-ts-adim]{display:grid!important;place-items:center;width:46px!important;min-width:46px!important;height:46px!important;min-height:46px!important;margin:0!important;padding:0!important;border:0!important;border-radius:11px!important;background:#98e6c6!important;color:#102e26!important;-webkit-text-fill-color:#102e26!important;font:900 24px/1 system-ui!important;cursor:pointer;touch-action:manipulation}
+html.tk-ops.ts-cards.ts-ops-page form:not(#_t):not(#_u):not(#_v):not(#_w) [data-tk-grid] tr[data-ts-card]>td[data-ts-adet]>button[data-ts-adim]:disabled{background:#3a4a50!important;color:#a9bbb5!important;-webkit-text-fill-color:#a9bbb5!important;cursor:default}
+html[data-ts-theme=light].tk-ops.ts-cards.ts-ops-page form:not(#_t):not(#_u):not(#_v):not(#_w) [data-tk-grid] tr[data-ts-card]>td[data-ts-adet]>button[data-ts-adim]:disabled{background:#d3e2da!important;color:#5a7568!important;-webkit-text-fill-color:#5a7568!important}
+[data-ts-adim="-1"]::before{content:"−"}[data-ts-adim="1"]::before{content:"+"}
+  }
   @media print{#ts-ops-switch{display:none!important}}`;
   if(arrival){
     const card='html.tk-ops.ts-cards.ts-incoming:not(.ts-details) form [data-tk-grid] tr[data-ts-card]:not(#tk-ops)';
@@ -1328,7 +1578,7 @@ ${ops} form :is([data-tk-action=query],[data-ts-term-go]),${ops} #ts-list{backgr
       sap=document.createElement('button');sap.id='ts-send';sap.type='button';
       sap.textContent="SAP’a gönder";document.body.append(sap);
     }
-    bind(sap,send);sap.disabled ||= empty;
+    bind(sap,send);sap.disabled ||= empty||!!qtyJob;
     for(const bar of form.querySelectorAll('.RadToolBar')){
       const items=bar.querySelectorAll('.rtbItem');
       bar.toggleAttribute('data-ts-bar',!!items.length&&[...items].every(n=>n.hasAttribute('data-ts-original')||n.matches('.rtbSeparator')));
@@ -1463,7 +1713,47 @@ if(!table.querySelector('tr[data-tk-record]:not([data-ts-summary-row]),a,button,
 const paged=[...tables].some(t=>(t.closest('.RadGrid')||t).querySelector('.rgPager a:not(.rgCurrentPage)'));
     put(count,(found||partial?(paged?'Bu sayfa · ':'')+devices.toLocaleString('tr-TR')+' cihaz · '+sims.toLocaleString('tr-TR')+' SIM':form.querySelector('.rgNoRecords,[data-tk-empty]')?'Stok kaydı yok.':'Stok özeti için stokları listeleyin.')+(partial?' · Eksik adetler toplama alınmadı.':''));
   }
+  // Stok transferinde en üstteki durum şeridi: gönderildi mi, gönderilmedi mi. Yazı sitenin "İşlem Sonucu" sütunundan gelir.
+  const SENT='ts-gonderildi';
+  let sentAt=0,sentBusy=false,sentLost=false,sentLast=false,sentRows=-1;
+  // Gönderme sayfayı tümden yenilerse bilgi bir kez yeni sayfaya taşınır. Ekran sonradan açılırsa taşınmaz.
+  try{
+    sentLast=Date.now()-Number(sessionStorage.getItem(SENT))<120000&&document.referrer===location.href&&performance.getEntriesByType('navigation')[0]?.type==='navigate';
+    sessionStorage.removeItem(SENT);
+  }catch{}
+  const markSent=on=>{sentAt=on?Date.now():0;sentLost=sentLast=false;sentRows=-1;try{if(on)sessionStorage.setItem(SENT,sentAt);else sessionStorage.removeItem(SENT);}catch{}};
+  function sendState(){
+    let bar=document.getElementById('ts-durum');
+    if(!bar){bar=document.createElement('div');bar.id='ts-durum';bar.setAttribute('role','status');bar.innerHTML='<i aria-hidden="true"></i><p><b></b><span></span></p>';header.append(bar);}
+    const rows=[...document.querySelectorAll('form tr[data-tk-record]')],n={ok:0,bad:0,wait:0,other:0},msgs=[];
+    for(const row of rows){
+      const cell=colOf(row,/^islemsonucu$/);if(!cell)continue;
+      const text=cell.textContent.trim(),t=norm(text);
+      const k=!t||/beklemede|bekliyor/.test(t)?'wait':/hata|basarisiz|yapilamadi|bulunamadi|gecersiz|error/.test(t)?'bad':/basari|tamamlandi|kaydedildi/.test(t)||text.includes('-->')?'ok':'other';
+      n[k]++;if(k==='bad'||k==='other')msgs.push(text);
+    }
+    const all=n.ok+n.bad+n.wait+n.other,again='Tekrar göndermeden önce Gönderilen transferler’e bak.';
+    const site=[...new Set(msgs)].slice(0,2).join(' · ').slice(0,220);
+    const count=[n.ok&&n.ok+' başarılı',n.bad&&n.bad+' hatalı',n.other&&n.other+' belirsiz',n.wait&&n.wait+' bekliyor'].filter(Boolean).join(' · ');
+    let d='',title='',sub='';
+    if(sentLast&&!pending){if(sentRows<0)sentRows=all;else if(all>sentRows)sentLast=false;}
+    if(pending&&sentBusy){d='busy';title='GÖNDERİLİYOR…';sub='Yanıt bekleniyor, ekranı kapatma.';}
+    else if(sentLost){d='bad';title='SONUÇ BELLİ DEĞİL';sub='Yanıt alınamadı. '+again;}
+    else if(!all){if(sentLast){d='other';title='LİSTE BOŞALDI';sub='Gönderme isteği yapıldı. Sonucu Gönderilen transferler’den kontrol et.';}}
+    else if(n.ok===all){d='ok';title='GÖNDERİLDİ';sub=all+' malzemenin işlemi başarılı.';}
+    else if(n.ok){d='other';title='BİR KISMI GÖNDERİLDİ';sub=count+(site?'. '+site:'');}
+    else if(n.bad){d='bad';title='GÖNDERİLEMEDİ';sub=(all>1?count+'. ':'')+site;}
+    else if(n.other){d='other';title='SONUCU KONTROL ET';sub=site;}
+    else if(sentLast){d='other';title='SONUÇ GELMEDİ';sub='Gönderme isteği yapıldı, site hâlâ “İşlem Beklemede” diyor. '+again;}
+    else{d='wait';title='HENÜZ GÖNDERİLMEDİ';sub=all+' malzeme bekliyor. Göndermek için SAP’a gönder’e bas.';}
+    bar.hidden=!d;if(bar.dataset.d!==d)bar.dataset.d=d;
+    put(bar.querySelector('b'),title);put(bar.querySelector('span'),sub);
+  }
   function report(){
+    if(file==='stockassign'){
+      sendState();const n=document.querySelectorAll('form td[data-ts-role=check] input[type=checkbox]:checked').length;
+      put(status,n?n+' satır seçildi':'');return;
+    }
     const selected=document.querySelectorAll('form td[data-tk-col] input[type=checkbox]:checked').length;
     const results=Array.from(document.querySelectorAll('form td[data-tk-col]')).filter(td=>norm(td.dataset.tkCol)==='islemsonucu').map(td=>td.textContent.trim()).filter(Boolean);
     const messages=[...new Set(results)].slice(0,3).join(' · ');
@@ -1475,9 +1765,12 @@ const paged=[...tables].some(t=>(t.closest('.RadGrid')||t).querySelector('.rgPag
   document.addEventListener('click',event=>{
     if(!root.classList.contains('tk-ops'))return;
     const b=event.target.closest?.('[data-tk-action=commit]');
+    // Ekleme, silme gibi yeni bir işlem önceki gönderimin bilgisini kapatır; sitenin onay penceresindeki dokunuş kapatmaz.
+    if(file==='stockassign'&&!b&&event.isTrusted&&event.target.closest?.('#ts-pick button,[data-tk-action],td[data-ts-role=control] :is(a,input[type=image],img)'))markSent(false);
     if(!b)return;
     if(pending){event.preventDefault();event.stopImmediatePropagation();return;}
     if(norm(b.value||b.textContent)==='sapgonder'){
+      if(file==='stockassign'){markSent(true);return;}
       const choices=Array.from(document.querySelectorAll('td[data-tk-col] select')).filter(s=>norm(s.closest('td').dataset.tkCol)==='yenitur');
       const labels=choices.map(s=>s.selectedOptions[0]?.textContent.trim()).filter(Boolean);
       status.textContent=(labels.length?'Yeni tür · '+[...new Set(labels)].join(', ')+' · ':'')+'Sonucu tablodan kontrol et.';
@@ -1490,10 +1783,12 @@ const paged=[...tables].some(t=>(t.closest('.RadGrid')||t).querySelector('.rgPag
   function connect(){
     const manager=window.Sys?.WebForms?.PageRequestManager?.getInstance?.();if(!manager||connected)return;
     connected=true;
-    manager.add_beginRequest(()=>{pending=true;report();refreshBoard();if(form)paintAssign(form);});
+    manager.add_beginRequest(()=>{pending=true;sentBusy=!!sentAt;report();refreshBoard();if(form)paintAssign(form);});
     manager.add_endRequest((_,args)=>{
-      pending=false;if(form)paintAssign(form);refreshBoard();
-      if(args.get_error?.()){if(bulk)selectionError='Seçim doğrulanamadı. Kabul gönderilmedi.';status.textContent='Yanıt alınamadı. Tekrar göndermeden önce işlem sonucunu kontrol et.';return;}
+      const sent=sentBusy;pending=false;sentBusy=false;sentAt=0;
+      if(sent){if(args.get_error?.())sentLost=true;else sentLast=true;try{sessionStorage.removeItem(SENT);}catch{}}
+      if(form)paintAssign(form);refreshBoard();
+      if(args.get_error?.()){if(file==='stockassign'){report();return;}if(bulk)selectionError='Seçim doğrulanamadı. Kabul gönderilmedi.';status.textContent='Yanıt alınamadı. Tekrar göndermeden önce işlem sonucunu kontrol et.';return;}
       schedule();
     });
   }
@@ -1588,7 +1883,8 @@ html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who] small{display:block;font:600 11px/1.2 system-ui!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who] b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font:800 15px/1.15 system-ui!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who] b.uzun{font-size:13px!important}
-html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who]>button{flex:none!important;display:flex!important;align-items:center!important;justify-content:center!important;width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;margin:0!important;padding:0!important;border:1px solid #ffffff8c!important;border-radius:12px!important;background:#ffffff2e!important}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who]>button{flex:none!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:3px!important;width:auto!important;min-width:78px!important;height:44px!important;min-height:44px!important;margin:0!important;padding:0 13px 0 9px!important;border:0!important;border-radius:12px!important;background:#a0e8c8!important;font:800 15px/1 system-ui!important}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who]>button:is(*,:hover,:focus),html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-who]>button *{color:#0f3226!important;-webkit-text-fill-color:#0f3226!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-act] img{max-width:28px!important;max-height:28px!important}
 /* Banka seçimi: renkli düğmeler */
 html.ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-bp-hidden][data-ts-bp-hidden]{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;overflow:hidden!important;clip-path:inset(50%)!important;opacity:0!important;pointer-events:none!important}
@@ -1836,7 +2132,7 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
     let td=row.querySelector(':scope>td[data-ts-who]');
     if(!td){
       td=document.createElement('td');td.setAttribute('data-ts-who','');
-      td.innerHTML=USER+'<span><small></small><b></b></span><button type="button" aria-label="İş emrini aç" title="İş emrini aç">'+PLUS+'</button>';
+      td.innerHTML=USER+'<span><small></small><b></b></span><button type="button" aria-label="İş emrini aç" title="İş emrini aç">'+PLUS+'Aç</button>';
       td.querySelector('button').onclick=e=>{e.preventDefault();e.stopPropagation();openJob(row.dataset.tsNo);};
       row.append(td);
     }
