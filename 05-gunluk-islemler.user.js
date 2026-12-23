@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232239
+// @version      5.59.202612232242
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -1080,7 +1080,7 @@ if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySel
     }
   }
   // Stok transferi kartı: tek isim, renkli stok türü, 1 ile başlayan ve − / + ile değişen adet.
-  const TUR={saglam:'Sağlam',arizali:'Arızalı',supheli:'Şüpheli'},QTY='ts-adet';
+  const TUR={saglam:'Sağlam',arizali:'Arızalı',supheli:'Şüpheli'},QTY=file==='stockturdegistir'?'ts-adet-tur':'ts-adet';
   const num=v=>{const n=parseFloat(String(v??'').trim().replace(/\./g,'').replace(',','.'));return Number.isFinite(n)?n:NaN;};
   const colOf=(row,re)=>[...row.cells].find(c=>re.test(norm(c.dataset.tkCol)));
   const waiting=row=>/^$|beklemede|bekliyor/.test(norm(colOf(row,/^islemsonucu$/)?.textContent));
@@ -1120,6 +1120,41 @@ if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySel
     const v=num(q.input.value)||0,[less,more]=q.cell.querySelectorAll('[data-ts-adim]');
     if(less)less.disabled=pending||v<=1;if(more)more.disabled=pending||v>=q.max;
   }
+  // Yeni Tür kutusu yerinde kalır; şu anki tür dışındaki seçenekleri düğme olur. Seçimi yalnız kullanıcı yapar.
+  // Seçili düğmeye yeniden dokununca eski türe döner. Site tabloyu yenileyip seçimi silerse en çok üç kez geri konur.
+  const turMap={},turOf=o=>TUR[norm(o?.text)]?norm(o.text):'';
+  function newTur(row){
+    const cell=colOf(row,/^yeni(stok)?turu?$/),sel=cell?.querySelector('select');
+    if(!sel||cell.querySelectorAll('select').length>1)return null;
+    const now=row.dataset.tsTur||'',opts=[...sel.options].filter(o=>o.text.trim()&&!/^(seciniz.*|sec)$/.test(norm(o.text))&&turOf(o)!==now);
+    if(!now||!opts.length||opts.length>4)return null;
+    return{cell,sel,opts,back:[...sel.options].find(o=>!opts.includes(o)&&turOf(o)!==now)||[...sel.options].find(o=>turOf(o)===now)};
+  }
+  function setTur(t,o){if(!o||t.sel.selectedOptions[0]===o)return;o.selected=true;for(const n of ['input','change'])t.sel.dispatchEvent(new Event(n,{bubbles:true}));}
+  function pickTur(row,text){
+    const t=newTur(row);if(!t||pending||leaving||t.sel.disabled)return;
+    const o=t.opts.find(x=>x.text.trim()===text),same=t.sel.selectedOptions[0]===o,go=same?t.back:o;if(!go)return;
+    if(same)delete turMap[row.dataset.tsQty];else turMap[row.dataset.tsQty]={v:text,n:0};
+    // Bekleyen adet değişikliği önce gider; seçim tablo yenilenince konur.
+    if(qtyJob){if(same)setTur(t,go);flushQty();return;}
+    setTur(t,go);paintTur(row);
+  }
+  function paintTur(row){
+    const t=newTur(row),old=row.querySelector('.ts-turler');
+    row.toggleAttribute('data-ts-donus',!!t);
+    if(!t){if(old){old.parentElement.removeAttribute('data-ts-yeni');old.remove();}return;}
+    t.cell.dataset.tsYeni='';
+    const sig=t.opts.map(o=>o.text.trim()).join('|');let box=old;
+    if(!box||box.dataset.sig!==sig){
+      old?.remove();box=document.createElement('div');box.className='ts-turler';box.dataset.sig=sig;box.setAttribute('role','group');box.setAttribute('aria-label','Yeni tür');
+      for(const o of t.opts){
+        const b=document.createElement('button'),text=o.text.trim();b.type='button';b.textContent=text;b.dataset.yeni=turOf(o)||'diger';
+        b.onclick=e=>{e.preventDefault();e.stopPropagation();pickTur(row,text);};box.append(b);
+      }
+      t.cell.append(box);
+    }
+    t.opts.forEach((o,i)=>{const b=box.children[i],on=String(t.sel.selectedOptions[0]===o);if(b.getAttribute('aria-pressed')!==on)b.setAttribute('aria-pressed',on);b.disabled=pending||t.sel.disabled||o.disabled;});
+  }
   function assignRows(){
     const rows=[...form.querySelectorAll('tr[data-ts-card]')],seen={};
     for(const g of form.querySelectorAll('tr.rgGroupHeader')){const m=/(saglam|arizali|supheli)/.exec(norm(g.textContent));if(m)g.dataset.tsTur=m[1];}
@@ -1133,12 +1168,12 @@ if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySel
         // Kullanıcının değiştirebildiği bir seçim kutusuysa yerinde kalır, yalnız renklenir.
         tc.toggleAttribute('data-ts-sabit',!f||f.disabled||f.readOnly&&!tc.querySelector('.RadComboBox:not(.RadComboBox_Disabled,:has(.rcbDisabled))'));
       }
-      if(file!=='stockassign')continue;
       const sil=colOf(row,/^sil$/),stokta=colOf(row,/^stok(adet|adedi|miktari?)$/),adet=colOf(row,/^(adet|miktar)$/);
       if(sil)sil.dataset.tsSil='';if(stokta)stokta.dataset.tsStokta='';
       if(adet){adet.dataset.tsAdet='';adet.toggleAttribute('data-ts-tek',!(num(stokta?.textContent)>1)||!qtyOf(row));}
       const base=[code?.textContent.trim(),row.querySelector('[data-ts-role=serial]')?.textContent.trim(),tur].join('|');
       seen[base]=(seen[base]||0)+1;row.dataset.tsQty=base+'|'+seen[base];
+      if(file==='stockturdegistir')paintTur(row);
       const q=qtyOf(row);if(!q)continue;
       if(!q.cell.querySelector('[data-ts-adim]')){
         const edge=[...q.cell.children].find(c=>c.contains(q.input));
@@ -1149,9 +1184,15 @@ if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySel
       }
       limitQty(row,q);
     }
-    if(file!=='stockassign'||pending||leaving||qtyJob||transferBusy())return;
+    if(pending||leaving||qtyJob||transferBusy())return;
     const keys=new Set(rows.map(r=>r.dataset.tsQty));let changed=false;
     for(const k of Object.keys(qtyMap))if(!keys.has(k)){delete qtyMap[k];changed=true;}
+    for(const k of Object.keys(turMap))if(!keys.has(k))delete turMap[k];
+    for(const row of rows){
+      const m=turMap[row.dataset.tsQty],t=m&&newTur(row),o=t?.opts.find(x=>x.text.trim()===m.v);
+      if(!o||o.selected||m.n>=3||t.sel.disabled||!waiting(row)||document.activeElement===t.sel)continue;
+      m.n++;setTur(t,o);paintTur(row);setTimeout(schedule,300);if(changed)saveQty();return;
+    }
     // Yeni eklenen malzeme 0 gelir: 1 yapılır. Elle yazılan 0 korunur. Site geri alırsa en çok üç kez denenir, her seferinde tek satır.
     for(const row of rows){
       const q=qtyOf(row);if(!q||!waiting(row)||q.max<1||document.activeElement===q.input)continue;
@@ -1359,7 +1400,8 @@ html.tk-ops.tdk-dispatch form .tdk-dispatch-title{display:none!important}
     html.tk-ops.ts-cards form:not(#_t):not(#_u) tr[data-ts-card] td[data-ts-result=wait]{background:#3f3520!important;color:#ffe2a3!important;border:1px solid #a7832f!important}
     html.tk-ops.ts-cards form:not(#_t):not(#_u) tr[data-ts-card] td[data-ts-result] *{color:inherit!important}
     html.ts-turdeg.tk-ops form:not(#_t) tr td[data-tk-col]:has(select){grid-column:1/-1!important;display:block!important;width:auto!important}
-    html.ts-turdeg.tk-ops form:not(#_t):not(#_u) tr td[data-tk-col] select,html.ts-turdeg.tk-ops form:not(#_t):not(#_u) tr td[data-tk-col] select option{display:block!important;visibility:visible!important;opacity:1!important;position:static!important;width:100%!important;max-width:100%!important;min-height:46px!important;height:46px!important;margin:4px 0 0!important;padding:0 12px!important;box-sizing:border-box!important;font:700 16px system-ui!important;background:#e7faf3!important;color:#10261f!important;-webkit-text-fill-color:#10261f!important;border:2px solid #5fd3ac!important;border-radius:10px!important;appearance:auto!important;-webkit-appearance:menulist!important;pointer-events:auto!important}
+    html.ts-turdeg.tk-ops form:not(#_t):not(#_u) tr td[data-tk-col] select,html.ts-turdeg.tk-ops form:not(#_t):not(#_u) tr td[data-tk-col] select option{display:block!important;visibility:visible!important;opacity:1!important;position:static!important;width:100%!important;max-width:100%!important;min-height:46px!important;height:46px!important;margin:4px 0 0!important;padding:0 12px!important;box-sizing:border-box!important;font:700 16px system-ui!important;background:#e7faf3!important;color:#10261f!important;-webkit-text-fill-color:#10261f!important;border:2px solid #5fd3ac!important;border-radius:10px!important;appearance:none!important;-webkit-appearance:none!important;pointer-events:auto!important}
+    html.ts-turdeg.tk-ops form:not(#_t):not(#_u) tr td[data-tk-col] select{background-image:linear-gradient(45deg,transparent 50%,#10261f 50%),linear-gradient(135deg,#10261f 50%,transparent 50%)!important;background-position:calc(100% - 17px) 55%,calc(100% - 12px) 55%!important;background-size:5px 5px!important;background-repeat:no-repeat!important}
     html.ts-turdeg.tk-ops form:not(#_t):not(#_u) tr td[data-tk-col] select:focus{outline:3px solid #9be6c6!important;outline-offset:1px}
     html.tk-ops.ts-ops-page form :is(.page-container,.page-content-wrapper,.page-content,.container,.container-fluid,.main-content,.content-wrapper,.row,.panel,.portlet,.portlet-body,.panel-body,[data-ts-shell]):not([data-tk-box],[data-tk-grid]){
       margin:0!important;padding:0!important;float:none!important;min-width:0!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;background:#17191d!important;color:#e3ecf6!important;border:0!important;min-height:0!important;height:auto!important}
@@ -1579,7 +1621,7 @@ html.tk-ops.ts-ops-page .rcbList li[data-ts-bank]{border-inline-start:5px solid 
 html.tk-ops.ts-ops-page form :is(button,input,textarea,select):focus-visible{outline:2px solid #93d8bd!important;outline-offset:2px}
 }
   /* Stok transferi: durum şeridi, stok türü, adet */
-  [data-ts-adim],#ts-durum{display:none!important}
+  [data-ts-adim],.ts-turler,#ts-durum{display:none!important}
   @media screen{
 html.tk-ops #tk-ops #ts-durum:not([hidden]){--d:#fbbf24;--y:#1c1204;display:flex!important;flex:1 0 100%;align-items:center;gap:12px;box-sizing:border-box;margin:6px 0 2px;padding:14px;border-radius:14px;background:var(--d)!important;color:var(--y)!important}
 html.tk-ops #tk-ops #ts-durum[data-d=ok]{--d:#15803d;--y:#fff}
@@ -1613,7 +1655,7 @@ html.tk-ops.ts-cards.ts-assign form:not(#_t):not(#_u):not(#_v) [data-tk-grid]>tb
 html.tk-ops.ts-cards.ts-assign form:not(#_t):not(#_u):not(#_v) tr.rgGroupHeader :is(.rgCollapse,.rgExpand):not(#tk-ops){min-height:20px!important;height:20px!important;min-width:20px!important;padding:0!important;margin:0!important}
 html.tk-ops.ts-cards.ts-assign form:not(#_t):not(#_u):not(#_v) tr.rgGroupHeader p:not(#tk-ops){margin:0!important;padding:0!important}
   }`;
-  if(file==='stockassign'){
+  if(assign){
     const f='html.tk-ops.ts-assign.ts-ops-page form:not(#_t):not(#_u):not(#_v):not(#_w):not(#_x)',k=f.replace('.ts-assign','.ts-assign.ts-cards')+' [data-tk-grid] tr[data-ts-card]',light='html[data-ts-theme=light]';
     style.textContent+=`@media screen{
 ${f} [data-ts-depo=kap]{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:3px 8px!important;width:100%!important;box-sizing:border-box!important;margin:0 0 10px!important;padding:0!important;border:0!important;background:transparent!important}
@@ -1661,6 +1703,39 @@ ${k}>td[data-ts-role=check]:has(input:checked)::after{content:"✓ Seçili"!impo
 ${k}>td[data-ts-role=check] input[type=checkbox]{inset:-5px!important;width:calc(100% + 10px)!important;height:calc(100% + 10px)!important}
 ${k}>td[data-ts-result]{order:8!important;flex:1 1 100%!important;margin:0!important;padding:4px 9px!important;border-radius:8px!important;font:700 13px/1.4 system-ui!important}
 ${k}>td[data-ts-result]::before{content:"Sonuç: "!important;display:inline!important}
+${k}[data-ts-donus]>td:is([data-ts-role=name],[data-ts-role=code]){flex:1 1 100%!important}
+${k}[data-ts-donus]>td[data-ts-role=serial]{order:1!important}
+${k}[data-ts-donus]>td[data-ts-tur-ad]{order:2!important}
+${k}[data-ts-donus]>td[data-ts-tur-ad][data-ts-sabit]::after{padding:10px 13px;border-radius:10px;font:850 14px/1.3 system-ui}
+${k}[data-ts-donus]>td[data-ts-yeni]{order:3!important;flex:1 1 150px!important;display:flex!important;align-items:center!important;gap:8px!important;width:auto!important}
+${k}[data-ts-donus]>td[data-ts-yeni]::before{content:"→"!important;display:block!important;margin:0!important;color:#98e6c6!important;font:800 18px/1 system-ui!important}
+${k}[data-ts-donus]>td[data-ts-yeni]>:not(.ts-turler){display:none!important}
+${k}[data-ts-donus]::before{order:4!important}
+${k}[data-ts-donus]>td[data-ts-adet]{order:5!important}
+${k}[data-ts-donus]>td[data-ts-stokta]{order:6!important}
+${k}[data-ts-donus]>td[data-ts-sil]{order:7!important}
+${k}[data-ts-donus]>td[data-ts-role=check]{order:8!important}
+${k}[data-ts-donus]>td[data-ts-result]{order:9!important}
+${k} .ts-turler{display:flex!important;flex:1 1 auto;flex-wrap:wrap;gap:8px;min-width:0}
+${k} .ts-turler button{--r:#c3d3d8;--z:#c3d3d8;--k:#17302a;flex:1 1 76px;box-sizing:border-box;min-width:0;min-height:44px;margin:0;padding:0 5px;white-space:nowrap;border:1.5px solid var(--r)!important;border-radius:10px!important;background:transparent!important;color:var(--r)!important;-webkit-text-fill-color:var(--r)!important;font:800 14px/1.2 system-ui!important;cursor:pointer;touch-action:manipulation}
+${k} .ts-turler button[data-yeni=saglam]{--r:#fff;--z:#fff}
+${k} .ts-turler button[data-yeni=arizali]{--r:#ff9c98;--z:#c81e1e;--k:#fff}
+${k} .ts-turler button[data-yeni=supheli]{--r:#fbbf24;--z:#fbbf24;--k:#1c1204}
+${k} .ts-turler button[aria-pressed=true]{border-color:var(--z)!important;background:var(--z)!important;color:var(--k)!important;-webkit-text-fill-color:var(--k)!important;box-shadow:0 0 0 2px #171d20,0 0 0 5px #98e6c6}
+${k} .ts-turler button[aria-pressed=true]::before{content:"✓ "}
+${k} .ts-turler button:disabled{opacity:.55;cursor:default}
+${k} .ts-turler button:focus-visible{outline:3px solid #a9c7ff!important;outline-offset:3px}
+@media(max-width:350px){${k}:not([data-tk-filtered]){gap:6px!important}
+${k}>td[data-ts-adet]:not([data-ts-tek]){grid-template-columns:32px 44px 32px!important;gap:4px!important}
+${k}>td[data-ts-adet]>button[data-ts-adim]{width:32px!important;min-width:32px!important}
+${k}>td[data-ts-stokta]{flex-basis:38px!important}
+${k} .ts-turler{gap:6px}${k} .ts-turler button{flex-basis:70px;font-size:13px!important}}
+${light}${k.slice(4)}[data-ts-donus]>td[data-ts-yeni]::before{color:#1f6f53!important}
+${light}${k.slice(4)} .ts-turler button{--r:#46606a;--z:#46606a;--k:#fff}
+${light}${k.slice(4)} .ts-turler button[data-yeni=saglam]{--r:#17302a;--z:#fff;--k:#17302a}
+${light}${k.slice(4)} .ts-turler button[data-yeni=arizali]{--r:#b3261e;--z:#c81e1e;--k:#fff}
+${light}${k.slice(4)} .ts-turler button[data-yeni=supheli]{--r:#7a5300;--z:#fbbf24;--k:#1c1204}
+${light}${k.slice(4)} .ts-turler button[aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 0 5px #1f6f53}
 ${light}${k.slice(4)}>td[data-ts-adet] input{background:#1f6f53!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
 ${light}${k.slice(4)}>td[data-ts-adet]>button[data-ts-adim]{background:#fff!important;border-color:#8fb3a4!important;color:#17302a!important;-webkit-text-fill-color:#17302a!important}
 ${light}${k.slice(4)}>td[data-ts-sil]{border-color:#dca9a5!important}
@@ -1840,7 +1915,7 @@ ${ops} form :is([data-tk-action=query],[data-ts-term-go]),${ops} #ts-list{backgr
     form.querySelectorAll('[data-ts-depo]').forEach(n=>{delete n.dataset.tsDepo;});
   }
   function pairDepots(form){
-    if(file!=='stockassign'||depotOff)return;
+    if(!assign||depotOff)return;
     const old=form.querySelector('[data-ts-depo=kap]');
     if(old){
       if(old.querySelector('[data-ts-depo=mk]')&&old.querySelector('[data-ts-depo=hk]'))return;
@@ -2125,7 +2200,7 @@ const paged=[...tables].some(t=>(t.closest('.RadGrid')||t).querySelector('.rgPag
     const text=pending?'İşlem sürüyor…':[(selected?selected+' satır seçildi':''),messages,empty&&!(file==='stockassign'&&document.querySelector('form .rgNoRecords,form [data-tk-empty]'))?'Sorguda kayıt bulunamadı.':''].filter(Boolean).join(' · ');
     if(desk&&!pending&&!messages){if(status.textContent)status.textContent='';return;}if(status.textContent!==text)status.textContent=text;
   }
-  document.addEventListener('change',()=>{if(file==='stockassign')schedule();report();refreshBoard();if(desk)schedule();});
+  document.addEventListener('change',e=>{if(e.isTrusted&&e.target.matches?.('tr select'))delete turMap[e.target.closest('tr').dataset.tsQty];if(assign)schedule();report();refreshBoard();if(desk)schedule();});
   document.addEventListener('click',event=>{
     if(!root.classList.contains('tk-ops'))return;
     const b=event.target.closest?.('[data-tk-action=commit]');
