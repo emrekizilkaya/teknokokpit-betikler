@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232159
+// @version      5.59.202612232203
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -1918,7 +1918,12 @@ html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th button.ts-th-h{display:fl
 html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th button.ts-th-r{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;width:100%!important;min-height:52px!important;padding:6px 14px 6px 11px!important;text-align:left!important;border-top:1px solid var(--tt-line)!important;border-left:5px solid var(--bk,#6b7d86)!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th-r b{display:block;font:800 15px/1.25 system-ui;overflow-wrap:anywhere}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th-r small{display:block;font:600 12px/1.3 system-ui;color:var(--tt-muted)!important;-webkit-text-fill-color:var(--tt-muted)!important}
-html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th-r>small{text-align:right}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th-r i{display:block;font:650 13.5px/1.3 system-ui;overflow-wrap:anywhere}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th-s{display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:right;max-width:44vw}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th-s em{font:800 12px/1.2 system-ui;padding:4px 9px;border-radius:99px;background:#b45309;color:#fff!important;-webkit-text-fill-color:#fff!important}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th-s em[data-k=good]{background:#15803d}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th-s em[data-k=bad]{background:#dc2626}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th-s em[data-k=open]{background:#2563eb}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th button.ts-th-x{width:100%!important;min-height:44px!important;border-top:1px solid var(--tt-line)!important;color:var(--tt-muted)!important;-webkit-text-fill-color:var(--tt-muted)!important;font:700 13px system-ui!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th-m{padding:10px 14px;border-top:1px solid var(--tt-line);font:700 13px/1.4 system-ui;color:#ffb27a!important;-webkit-text-fill-color:#ffb27a!important}
 html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th-m{color:#8c3b13!important;-webkit-text-fill-color:#8c3b13!important}
@@ -2027,12 +2032,27 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
     }
     return out;
   }
+  // Aramanın sonucu gelince son işin işyeri adı ve durumu geçmiş satırına yazılır. Ekranda duran eski sonuç yeni aramaya yazılmaz.
+  const WAITS='ts-term-sonuc';let oldRows=new WeakSet();
+  function learn(form){
+    let at=0;try{at=+sessionStorage.getItem(WAITS)||0;}catch(e){}
+    if(!at||busy())return;
+    const rows=[...form.querySelectorAll('tr[data-ts-term-row]')];if(!rows.length||rows.some(r=>oldRows.has(r)))return;
+    const cell=(r,re)=>[...r.cells].find(c=>re.test(fold(c.getAttribute('data-ts-label'))));
+    const time=r=>{const m=/(\d{1,2})\.(\d{1,2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(cell(r,/^bildirimtarihi/)?.textContent||'');return m?new Date(+m[3],m[2]-1,+m[1],+m[4]||0,+m[5]||0,+m[6]||0).getTime():0;};
+    const last=rows.reduce((a,b)=>time(b)>time(a)||(time(b)===time(a)&&(b.dataset.tsNo||'')>(a.dataset.tsNo||''))?b:a),st=cell(last,/^durum$/);
+    const w=(cell(last,/^(uyeisyeriadi|isyeriadi)$/)?.textContent||'').replace(/\s+/g,' ').trim(),d=st?.dataset.tsToneText||'',k=st?.dataset.tsTone||'';
+    try{sessionStorage.removeItem(WAITS);if(w||d)localStorage.setItem(PAST,JSON.stringify(past().map(x=>x.a===at?{...x,w,d,k}:x)));}catch(e){}
+  }
   function remember(form){
+    try{sessionStorage.removeItem(WAITS);}catch(e){}
+    oldRows=new WeakSet(form.querySelectorAll('tr[data-ts-term-row]'));
     const f=inputs(form),t=(f.t?.value||'').trim(),s=(f.s?.value||'').trim();if(!t&&!s)return;
     let b='';try{b=bankSource(form)?.current()||'';}catch(e){}
     if(/^secin/.test(norm(b)))b='';
     const same=x=>norm(x.t)===norm(t)&&norm(x.s)===norm(s)&&norm(x.b)===norm(b);
-    try{localStorage.setItem(PAST,JSON.stringify([{b,t,s,a:Date.now()},...past().filter(x=>!same(x))].slice(0,20)));}catch(e){}
+    const a=Date.now(),was=past().find(same)||{};
+    try{localStorage.setItem(PAST,JSON.stringify([{b,t,s,a,w:was.w,d:was.d,k:was.k},...past().filter(x=>!same(x))].slice(0,20)));sessionStorage.setItem(WAITS,String(a));}catch(e){}
     pastNote='';
   }
   document.addEventListener('click',e=>{const go=e.target.closest?.('[data-ts-term-go]');if(go&&go.form&&root.classList.contains('tk-ops'))remember(go.form);},true);
@@ -2101,7 +2121,12 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
         const b=document.createElement('button'),l=document.createElement('span'),n=document.createElement('b'),k=document.createElement('small'),d=document.createElement('small'),inf=bankInfo(x.b),[day,hour]=when(x.a);
         b.type='button';b.className='ts-th-r';if(inf)b.style.setProperty('--bk',inf[1]);
         n.textContent=x.t||'Seri '+x.s;k.textContent=(x.b||'Banka seçilmedi')+(inf&&norm(inf[0])!==norm(x.b)?' · '+inf[0]:'')+(x.t&&x.s?' · Seri '+x.s:'');
-        d.textContent=day+' '+hour;l.append(n,k);b.append(l,d);b.onclick=()=>again(x);rows.push(b);
+        d.textContent=day+' '+hour;l.append(n);
+        if(x.w){const i=document.createElement('i');i.textContent=x.w;l.append(i);}
+        l.append(k);
+        const side=document.createElement('span');side.className='ts-th-s';
+        if(x.d){const e=document.createElement('em');e.dataset.k=x.k||'wait';e.textContent=x.d;side.append(e);}
+        side.append(d);b.append(l,side);b.onclick=()=>again(x);rows.push(b);
       }
       const c=document.createElement('button');c.type='button';c.className='ts-th-x';c.textContent='Geçmişi temizle';
       c.onclick=()=>{if(confirm('Son aramalar silinsin mi?')){try{localStorage.removeItem(PAST);}catch(e){}pastNote='';history(form);}};rows.push(c);
@@ -2149,7 +2174,7 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
     if(!root.classList.contains('tk-ops'))return;
     markPage();
     const form=document.querySelector('form');
-    if(form)try{history(form);if(!repeatT)repeat();}catch(e){}
+    if(form)try{learn(form);history(form);if(!repeatT)repeat();}catch(e){}
   }
   function markPage(){
     root.classList.add('ts-term');
