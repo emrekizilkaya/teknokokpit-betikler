@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232137
+// @version      5.59.202612232143
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -1249,9 +1249,45 @@ ${ops} form :is([data-tk-action=query],[data-ts-term-go]),${ops} #ts-list{backgr
       },true);
     }
   }
+  // Stok transferinde hedef depo boşsa 0778 Güneşli seçilir. Dolu seçime dokunulmaz; "Tüm Depolar" işaretliyken veya kaynak zaten Güneşli ise seçilmez.
+  let depotWait=0;
+  function defaultDepot(form){
+    if(file!=='stockassign'||pending)return;
+    const HOME=/^0778(?!\d)|gunesli\W*oper/,plain='.RadGrid,.RadToolBar,[data-tk-grid],#ts-pick,.rcbSlide,.RadComboBoxDropDown';
+    const label=el=>{
+      const w=document.createTreeWalker(form,NodeFilter.SHOW_TEXT);w.currentNode=el;
+      for(let n;n=w.previousNode();){
+        if(n.parentElement.closest('.RadComboBox,select,'+plain))return'';
+        if(norm(n.data).length>3&&!n.parentElement.closest('script,style'))return norm(n.data);
+      }
+      return'';
+    };
+    const boxes=[...form.querySelectorAll('.RadComboBox,select')].filter(e=>!e.closest(plain)&&!e.parentElement.closest('.RadComboBox'));
+    const text=e=>(e.tagName==='SELECT'?e.selectedOptions[0]?.text:e.querySelector('.rcbInput')?.value)||'';
+    const box=boxes.find(e=>/^hedefdepo/.test(label(e))),from=boxes.find(e=>/^mevcutdepo/.test(label(e)));
+    if(!box||!/^(seciniz.*)?$/.test(norm(text(box)))||(from&&HOME.test(authFold(text(from)).trim()))||box.contains(document.activeElement))return;
+    if([...form.querySelectorAll('input[type=checkbox]:checked')].some(c=>!c.closest(plain)&&/tumdepolar/.test(norm(c.id+' '+(c.labels?.[0]||c.parentElement).textContent))))return;
+    let pick=null;
+    if(box.tagName==='SELECT'){
+      const o=[...box.options].find(o=>HOME.test(authFold(o.text).trim()));
+      if(o)pick=()=>{box.value=o.value;box.dispatchEvent(new Event('change',{bubbles:true}));};
+    }else{
+      const c=window.$find?.(box.id),items=c?.get_items?.();
+      if(!items){if(depotWait++<20)setTimeout(()=>{if(form.isConnected)defaultDepot(form);},250);return;}
+      for(let i=0;i<items.get_count()&&!pick;i++){const x=items.getItem(i);if(HOME.test(authFold(x.get_text()).trim()))pick=()=>x.select();}
+    }
+    if(!pick)return;
+    // Site seçimi geri alırsa sonsuz denemeye girmesin: dakikada en çok iki kez.
+    let g={t:0,n:0};try{g=JSON.parse(sessionStorage.getItem('ts-hedef-depo'))||g;}catch{}
+    if(Date.now()-g.t>60000)g={t:Date.now(),n:0};
+    if(++g.n>2)return;
+    try{sessionStorage.setItem('ts-hedef-depo',JSON.stringify(g));}catch{return;}
+    pick();
+  }
   function paintAssign(form){
     if(!assign||!root.classList.contains('tk-ops'))return;
     root.classList.add('ts-assign');
+    defaultDepot(form);
     const grid=form.querySelector('table[data-tk-grid]:has([data-tk-record],[data-tk-empty])')||form.querySelector('table.rgMasterTable,table[data-tk-grid]');
     const anchor=grid?.closest('.RadGrid')||grid||form.querySelector('.RadGrid');
     const controls=[...form.querySelectorAll('[data-tk-action]')];
