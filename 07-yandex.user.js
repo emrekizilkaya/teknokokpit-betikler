@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612230632
+// @version      5.59.202612230646
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -536,14 +536,28 @@
       const all=lines.concat(!failed||tries===4?later:[]).map(l=>l.slice(0,120));
       if(all.length)bark('📝 Yandex notları',all.slice(0,8).join('\n')+(all.length>8?'\n+'+(all.length-8)+' satır':''),'https://yandex.com.tr/maps/?bookmarks=true',lines.length?'is':'uyari');
     }
-    const lock='tsY-auto-worker-v1';
+    const lock='tsY-auto-worker-v1',beatKey='tsY-worker-beat';let stuck=0;
+    // Liste yenilenince Safari motoru eski sayfayı kilidiyle birlikte dondurabiliyor. Sayfadan çıkarken kilit bırakılır.
+    function hold(running){
+      const beat=()=>{try{localStorage.setItem(beatKey,String(Date.now()))}catch{}},timer=setInterval(beat,7000);beat();
+      let leave;const gone=new Promise(r=>{leave=r;window.addEventListener('pagehide',leave,{once:true})});
+      return Promise.race([running,gone]).finally(()=>{clearInterval(timer);window.removeEventListener?.('pagehide',leave)});
+    }
+    // Kilit başkasında ama üç dakikadır iş yapan yoksa devralınır.
+    function abandoned(){
+      stuck=stuck||Date.now();
+      if(Date.now()-Math.max(stuck,Number(localStorage.getItem(beatKey))||0)<180000)return false;
+      stuck=0;return true;
+    }
     async function work(task,reconnect=false){
       if(busy||!enabled()||!/SapIsEmriDownloadAndList\.aspx$/i.test(location.pathname))return;
       busy=true;
       try{
-        let running;
-        await navigator.locks.request(lock,{ifAvailable:true},owner=>{
-          if(!owner||!enabled())return;
+        let running,taken=false;
+        const own=owner=>{
+          if(!owner){taken=true;return}
+          stuck=0;
+          if(!enabled())return;
           if(task===drain){
             const q=loadQueue();
             if(reconnect && (!q.block||q.block==='İnternet bekleniyor')){
@@ -557,8 +571,10 @@
               delete q.resume; delete q.block; save(q);
             }
           }
-          return running=task();
-        });
+          return hold(running=task());
+        };
+        await navigator.locks.request(lock,{ifAvailable:true},own);
+        if(taken&&abandoned())await navigator.locks.request(lock,{steal:true},own);
         // Firefox içerik betiğinde kilit çağrısı erken dönse de ikinci tarama başlamasın.
         await running;
       }catch{status='Sıra kontrol edilemedi · tekrar denenecek'}
