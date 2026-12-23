@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612230739
+// @version      5.59.202612231932
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -576,21 +576,30 @@ board.querySelector('#ts-flags').setAttribute('aria-label','Stok sorgusu');
     }
     root.classList.add('ts-desk');
   }
+  // Seri numarası olmayan adetli malzemeler (adaptör vb.) ilk açılışta gizlidir. Sorgu kutularına dokunulunca "Serisiz" kutusu belirler;
+  // listede yalnız serisiz kayıt varsa her durumda görünürler.
+  const FLAGS=['Serili','Serisiz','SIM Kart','Sağlam','Şüpheli','Arızalı','Partili'],NOSERIAL='ts-serisiz';
+  function showNoSerial(rows){
+    if(rows.every(r=>r.hasAttribute('data-ts-noserial')))return true;
+    const on=t=>[...board.querySelectorAll('#ts-flags button')].some(b=>norm(b.textContent)===t&&b.source.checked);
+    let touched=null;try{touched=sessionStorage.getItem(NOSERIAL);}catch{}
+    return on('serisiz')&&(!!touched||!on('serili'));
+  }
   function refreshBoard(){
     if(!board||!form||!root.classList.contains('tk-ops'))return;
     root.classList.toggle('ts-expanded',expanded);root.classList.toggle('ts-details',details);
     const rows=[...form.querySelectorAll('tr[data-ts-card]')];
 if(sent&&rows.length&&!listed){listed=true;expanded=false;root.classList.remove('ts-expanded');}
     const term=norm(transferFilter.value);
-    let shown=0,selected=0,hidden=0;
+    let shown=0,selected=0,hidden=0,plain=0;
+    const noSerial=!material||showNoSerial(rows);
     const counts={'':0,saglam:0,supheli:0,arizali:0,dun:0,eski:0};
     for(const row of rows){
       const match=!term||norm(row.textContent+(row.dataset.group||'')).includes(term);
       const states=(row.dataset.states||'').split(' ');
-      // Bu ekranda yalnız seri numaralı cihazlar (SIM, adaptör vb. serisiz malzemeler gösterilmez).
-      if(material&&row.hasAttribute('data-ts-noserial')){row.toggleAttribute('data-tk-filtered',true);continue;}
-      if(match){counts['']++;for(const key of states)if(key)counts[key]++;}
-      const visible=match&&(!stockState||states.includes(stockState));
+      const off=!noSerial&&row.hasAttribute('data-ts-noserial');if(off)plain++;
+      if(match&&!off){counts['']++;for(const key of states)if(key)counts[key]++;}
+      const visible=match&&!off&&(!stockState||states.includes(stockState));
       row.toggleAttribute('data-tk-filtered',!visible);
       if(visible)shown++;
       if(row.querySelector('input[type=checkbox]:checked')){selected++;if(!visible)hidden++;}
@@ -605,7 +614,7 @@ if(sent){board.querySelector('#ts-search').hidden=!rows.length;footer.hidden=!ro
     q('filter').setAttribute('aria-expanded',String(expanded));
     put(q('filter'),sent?(expanded?'Depoyu gizle':'Depo seç'):expanded?'Filtreleri kapat':'Sorgu filtreleri');
     put(q('more'),details?'Sade görünüm':'Ayrıntılar');q('more').hidden=!rows.length;
-    put(board.querySelector('strong'),shown+(material?' kayıt':' transfer')+' · '+selected+' seçili'+(hidden?' ('+hidden+' gizli)':''));
+    put(board.querySelector('strong'),shown+(material?' kayıt':' transfer')+' · '+selected+' seçili'+(hidden?' ('+hidden+' gizli)':'')+(plain?' · '+plain+' serisiz gizli':''));
     // Site boş listeyi bazen tablo yerine düz metinle veriyor ("No records to display.").
     for(const g of form.querySelectorAll('.RadGrid'))g.toggleAttribute('data-ts-nil',!g.querySelector('tr')&&/^(no records to display|kayit bulunamadi)$/i.test(g.textContent.trim().replace(/\.$/,'').toLocaleLowerCase('en').replace(/ı/g,'i')));
     const empty=form.querySelector('.rgNoRecords,[data-tk-empty],[data-ts-nil]');
@@ -665,8 +674,8 @@ if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySel
             ks.forEach(s=>{const r=kay[s]||{ilk:t};Object.assign(r,now[s],{son:t});delete r.cikis;kay[s]=r;});
             if(ks.length>=eski.length*0.5)eski.forEach(s=>{if(!now[s]&&kay[s]&&!kay[s].cikis)kay[s].cikis=t;});
             localStorage.setItem(K,JSON.stringify(kay));if(ks.length>=eski.length*0.5)localStorage.setItem(G,JSON.stringify(ks));}catch(e){}},1500);}
-        if(states.has('supheli')&&days===1)states.add('dun');
-        if(states.has('supheli')&&days>=2)states.add('eski');
+        if(sv&&states.has('supheli')&&days===1)states.add('dun');
+        if(sv&&states.has('supheli')&&days>=2)states.add('eski');
         const nc=row.querySelector('[data-ts-role=name]')||row.querySelector('[data-ts-role=code]');
         if(nc&&Number.isFinite(days)&&days>=0){
           let ag=nc.querySelector('.ts-age');if(!ag){ag=document.createElement('span');ag.className='ts-age';nc.append(ag);}
@@ -705,8 +714,8 @@ listing.onclick=()=>{if(!pending&&lastList?.isConnected&&!listing.disabled)lastL
       flags.replaceChildren();
       boxes.forEach((n,i)=>{
         const b=document.createElement('button');b.type='button';b.source=n;
-        b.textContent=n.labels?.[0]?.textContent.trim()||n.getAttribute('aria-label')||(boxes.length===7?['Serili','Serisiz','SIM Kart','Sağlam','Şüpheli','Arızalı','Partili'][i]:'Seçenek '+(i+1));
-        b.onclick=()=>{n.click();paintBoard();};flags.append(b);
+        b.textContent=n.labels?.[0]?.textContent.trim()||n.getAttribute('aria-label')||(boxes.length===7?FLAGS[i]:'Seçenek '+(i+1));
+        b.onclick=()=>{if(material)try{sessionStorage.setItem(NOSERIAL,Date.now());}catch{}n.click();paintBoard();};flags.append(b);
       });
     }
     for(const b of flags.children){b.setAttribute('aria-pressed',String(b.source.checked));b.disabled=b.source.disabled;}
@@ -733,7 +742,8 @@ listing.onclick=()=>{if(!pending&&lastList?.isConnected&&!listing.disabled)lastL
     }catch(_){}
     if(board.querySelector('#ts-list').disabled)return;
     autoStarted=true;
-    
+    // Ekran yeni açıldı: önceki girişte dokunulan kutular geçersiz (kutuya basınca sayfa yenilendiyse korunur).
+    if(material)try{if(!(Date.now()-sessionStorage.getItem(NOSERIAL)<15000))sessionStorage.removeItem(NOSERIAL);}catch{}
     board.querySelector('#ts-list').click();
   }
 
