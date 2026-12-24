@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612240922
+// @version      5.59.202612242048
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -834,8 +834,8 @@
       if(!online()||!frame()||Date.now()<locateAfter||document.querySelector('#ts-map .ya-resolve[data-busy]'))return;
       if(loadQueue().items.some(i=>i.due<=Date.now()))return;
       const now=Date.now(),saved=GM_getValue(mapKey,{}),tried=GM_getValue(triedKey,{});
-      const open=Object.values(readOrders()).filter(o=>o?.st==='open'&&o.no),listed=listPoints(open);
-      const onList=o=>{const x=placed(o)||listed[String(o.no).trim()];return !!x&&!x.street};
+      const open=Object.values(readOrders()).filter(o=>o?.st==='open'&&o.no),listed=listPoints(open),far=shared();
+      const onList=o=>{const n=String(o.no).trim();return !!placed(o)||[listed[n],far[n]].some(x=>x&&!x.street)};
       // Harita açıkken yeri eksik iş varsa 10 dakikadan eski listeler tazelenir; telefondan eklenen yer de gelsin.
       if(now>=listsAfter&&document.querySelector('#ts-map')&&!(now-GM_getValue(placesKey,{})?.t<600000)&&open.some(o=>!onList(o))){
         listsAfter=now+600000;
@@ -953,6 +953,29 @@
     }
     return out;
   }
+  // Cihazlar arası yer: Yandex listeleri yalnız Yandex'in açıldığı cihazda okunur. Açık işin yeri 'ts-yer' kaydıyla (05 şifreli eşitler) diğer cihazlara geçer.
+  // {iş no: {t: listenin okunduğu an, a, o: konum, s: 1 yalnız sokak, i: listenin simgesi}}. Ad ve adres yazılmaz.
+  const shareKey='ts-yer';
+  function shared(){
+    const out={};let d;try{d=JSON.parse(localStorage.getItem(shareKey)||'{}')}catch{}
+    for(const [no,r] of Object.entries(d||{}))if(r&&mapPoint(r))out[no]={a:+r.a,o:+r.o,street:!!r.s,title:'',icon:/^[\w-]+:#[0-9a-f]{6}$/i.test(r.i)?r.i:''};
+    return out;
+  }
+  function shareSpots(orders){
+    const src=GM_getValue(placesKey,null);if(!src?.t||!src.items?.length)return false;
+    let old={};try{old=JSON.parse(localStorage.getItem(shareKey)||'{}')||{}}catch{}
+    const next={...old},listed=listPoints(orders);let n=0;
+    for(const no in listed){
+      const p=listed[no],r={t:src.t,a:+p.a.toFixed(6),o:+p.o.toFixed(6)},was=old[no],icon=src.icons?.[key(p.list)];
+      if(p.street)r.s=1;if(icon)r.i=icon;
+      const same=was&&['a','o','s','i'].every(k=>was[k]===r[k]);
+      // Daha yeni okuyan cihazın yeri geçerlidir; değişmeyen yer haftada bir tazelenir.
+      if(was&&!(src.t>was.t)||same&&src.t-was.t<7*86400000)continue;
+      next[no]=r;n++;
+    }
+    if(n)try{localStorage.setItem(shareKey,JSON.stringify(next))}catch{return false}
+    return n>0;
+  }
   function remember(no,signature,point){
     if(!no||!signature||!mapPoint(point))return;
     const saved=GM_getValue(mapKey,{}),t=Date.now();
@@ -984,16 +1007,29 @@
     const enabled=()=>sessionStorage.getItem('tdk_tab_mode_557')!=='off';
     document.addEventListener('ts-map-query',()=>{
       if(!enabled())return;
-      const hints={},saved=GM_getValue(mapKey,{}),all=orders(),listed=listPoints(all),icons=GM_getValue(placesKey,{})?.icons||{};
+      const hints={},saved=GM_getValue(mapKey,{}),all=orders(),listed=listPoints(all),far=shared(),icons=GM_getValue(placesKey,{})?.icons||{};
       for(const o of all){
-        const p=plan(o),rec=saved[o.no],mine=listed[String(o.no).trim()];
+        const p=plan(o),rec=saved[o.no],no=String(o.no).trim(),mine=[listed[no],far[no]].find(x=>x&&!x.street)||listed[no]||far[no];
         const found=p&&rec?.signature===p.signature && Date.now()-rec.t<30*86400000?rec.point:null;
-        // Listemizdeki yer önce gelir; sokak tahmini, kesin konum varken kullanılmaz.
+        // Listemizdeki yer önce gelir (bu cihazda okunmadıysa diğer cihazdan gelen); sokak tahmini, kesin konum varken kullanılmaz.
         const point=placed(o)?.point||[mine,found].find(x=>x&&!x.street)||mine||found;
-        hints[o.no]={q:p?.q||'',learned:p?.learned,eligible:!!p?.eligible,point,icon:icons[key(mine?.list)]||icons[key(listFor(o))]};
+        hints[o.no]={q:p?.q||'',learned:p?.learned,eligible:!!p?.eligible,point,icon:icons[key(mine?.list)]||mine?.icon||icons[key(listFor(o))]};
       }
       document.dispatchEvent(new CustomEvent('ts-map-hints',{detail:JSON.stringify(hints)}));
     });
+    // Yer kaydı yalnız listeler ya da işler değişince yazılır; diğer cihazdan yeni yer gelince açık harita tazelenir.
+    let seen='',spots=null;
+    const share=()=>{
+      if(!enabled())return;
+      try{
+        const mark=(GM_getValue(placesKey,null)?.t||0)+'|'+(localStorage.getItem('isemri_v1')||'');
+        if(mark!==seen){shareSpots(orders().filter(o=>o.st==='open'));seen=mark}
+        const now=localStorage.getItem(shareKey);
+        if(spots!==null&&now!==spots&&document.querySelector('#ts-map'))document.dispatchEvent(new CustomEvent('ts-map-found',{detail:'*'}));
+        spots=now||'';
+      }catch{}
+    };
+    if(window.top===window){setTimeout(share,3000);setInterval(share,20000)}
     let running=false,cancel=false;
     document.addEventListener('click',async e=>{
       const b=e.target.closest?.('#ts-map .ya-resolve');

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612241901
+// @version      5.59.202612242048
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -434,7 +434,8 @@ const stokDefter=window.tsStokDefter=(()=>{
   setTimeout(run,60000);setInterval(run,5*60000);
 })();
 // Cihaz eşitleme. Aşağıdaki kayıtlar kullanıcının GitHub hesabındaki tek gizli notta (gist) şifreli durur; her cihaz okur, birleştirir, fark varsa yazar.
-// Gidenler: son aramalar, son barkodlar, stok defteri ve özeti, kapanan işler, form yüklendi işaretleri, çanta işaretleri, POS banka listesi.
+// Gidenler: son aramalar, son barkodlar, stok defteri ve özeti, kapanan işler, form yüklendi işaretleri, çanta işaretleri, POS banka listesi,
+// açık işlerin numarası ve haritadaki yeri (07 yazar; ad ve adres yok, kullanıcı onayı 24.12.2026).
 // Gitmeyenler: TC ve plaka (ts-kisisel), Bark anahtarı, giriş bilgileri, iş listesi (her cihaz siteden okur), görünüm tercihleri.
 // Anahtar yalnız cihazda durur (ts-esitle); şifre ondan türetilir. ts-esitle-durum: not kimliği ve son deneme, ts-esitle-iz: silme ve değişme izi.
 const esitBirlestir=(()=>{
@@ -488,6 +489,8 @@ const esitBirlestir=(()=>{
       ozet:top(a.ozet,b.ozet,time),kayit:each(a.kayit,b.kayit,device),okuma:each(a.okuma,b.okuma,(x,y)=>top(x,y,time)),
       kap,acik,form:only(each(a.form,b.form,()=>1),(v,k)=>nos.has(bare(k))),
       banka:only(each(a.banka,b.banka,(x,y)=>top(x,y,r=>(r.v?1e14:0)+time(r))),r=>now-time(r)<=14*DAY),
+      // İş yeri: listeyi en son okuyan cihazınki geçerli; kapanan işin yeri tutulmaz.
+      yer:only(each(a.yer,b.yer,(x,y)=>top(x,y,time)),(r,no)=>now-time(r)<=14*DAY&&!nos.has(bare(no))),
       canta:ca&&cb&&ca.d!==cb.d?(ca.d>cb.d?ca:cb):top(ca,cb,time)};
   }
   return{merge,str,TERM,BAR,list,map};
@@ -496,7 +499,7 @@ const esitBirlestir=(()=>{
   if(window.top!==window||window.tsEsitle||/print/i.test(location.pathname)||!window.crypto?.subtle)return;
   const {merge,str,TERM,BAR,list,map}=esitBirlestir,API='https://api.github.com',FILE='teknoser.txt',NOTE='TEKNOSER cihaz eşitleme (şifreli)';
   const KEY='ts-esitle',ST='ts-esitle-durum',MARK='ts-esitle-iz',FORM='tdk_service_form_added_559_';
-  const K={term:'ts-term-gecmis',bar:'tk-recent-barcodes-v1',ozet:'ts-stok-ozet',kayit:'ts-stok-kayit',okuma:'ts-stok-okuma',kap:'ts-closed-mine',acik:'ts-not-closed',banka:'ts-bank-idx',canta:'ts-canta'};
+  const K={term:'ts-term-gecmis',bar:'tk-recent-barcodes-v1',ozet:'ts-stok-ozet',kayit:'ts-stok-kayit',okuma:'ts-stok-okuma',kap:'ts-closed-mine',acik:'ts-not-closed',banka:'ts-bank-idx',yer:'ts-yer',canta:'ts-canta'};
   const raw=k=>{try{return localStorage.getItem(k);}catch{return null;}},read=k=>{try{return JSON.parse(raw(k)||'null');}catch{return null;}};
   const put=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v));}catch{}};
   const token=()=>raw(KEY)||'',state=()=>map(read(ST)),note=o=>put(ST,{...state(),...o});
@@ -512,7 +515,7 @@ const esitBirlestir=(()=>{
     const bag=raw(K.canta),bm=map(mark.canta);
     if(bag){const v=map(read(K.canta));if(bm.h!==bag)mark.canta={h:bag,t:bm.h==null?1:now};out.canta=v.d?{d:v.d,k:map(v.k),t:mark.canta.t}:null;}
     if(str(mark)!==was)put(MARK,mark);
-    for(const n of ['ozet','okuma','kap','acik','banka'])out[n]=read(K[n]);
+    for(const n of ['ozet','okuma','kap','acik','banka','yer'])out[n]=read(K[n]);
     out.kayit=stokDefter.load();out.form={};
     try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(FORM)&&raw(k)==='1')out.form[k.slice(FORM.length)]=1;}}catch{}
     return merge(out,{});
@@ -522,7 +525,7 @@ const esitBirlestir=(()=>{
     for(const [n,o] of [['term',TERM],['bar',BAR]])if(diff(n)){put(K[n],m[n].l.length?m[n].l:null);mark[n]={c:m[n].c,s:m[n].l.map(x=>[o.id(x),o.at(x)])};}
     if(m.canta&&diff('canta')){const h=JSON.stringify({d:m.canta.d,k:m.canta.k});put(K.canta,h);mark.canta={h,t:m.canta.t};}
     put(MARK,mark);
-    for(const n of ['ozet','kayit','kap','acik','banka'])if(m[n]&&diff(n))put(K[n],m[n]);
+    for(const n of ['ozet','kayit','kap','acik','banka','yer'])if(m[n]&&diff(n))put(K[n],m[n]);
     if(diff('okuma')){put(K.okuma,m.okuma);if(m.okuma.m&&str(m.okuma.m)!==str(l.okuma.m))put('ts-stok-guncel',list(m.okuma.m.s));}
     for(const n in m.form)if(!l.form[n])put(FORM+n,'1');
   }
