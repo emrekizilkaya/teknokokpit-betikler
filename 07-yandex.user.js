@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612240912
+// @version      5.59.202612240913
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -102,8 +102,8 @@
     {isy:'SINIRLI SORUMLU BAHCESEHIR KARMA',adr:'RUMİ CADDESİ',org:'/maps/org/baykar_fen_lisesi/41152133630',point:{a:41.080516,o:28.663844}},
   ];
   const placed=o=>PLACED.find(e=>norm(e.isy)===norm(o&&o.isy)&&norm(o&&o.adr).includes(norm(e.adr)))||null;
-  // Kapanınca Yandex'ten silinmeyecek işler (kullanıcı isteği, 24.12.2026): Darı Sokak'taki Şok Market ÖKC ve Ulus (ad ve sokak birlikte tutmalı), Kondu Petrol (yalnız ad).
-  const KEEP=[{isy:/\b(?:sok|ulus)/,adr:/\bdari ?(?:sokak|sokagi|sok|sk|s)\b/},{isy:/\bkondu/}];
+  // Kapanınca Yandex'ten silinmeyecek işler (kullanıcı isteği, 24.12.2026): Darı Sokak'taki Şok Market ÖKC (başka Şok işleri de var, ad ve sokak birlikte tutmalı), Ulus ve Kondu Petrol (yalnız ad).
+  const KEEP=[{isy:/\bsok/,adr:/\bdari ?(?:sokak|sokagi|sok|sk|s)\b/},{isy:/\bulus\b/},{isy:/\bkondu/}];
   const kept=o=>KEEP.some(e=>e.isy.test(norm(o&&o.isy))&&(!e.adr||e.adr.test(norm((o&&o.adr||'')+' '+(o&&o.ac||'')))));
   const key=x=>norm(x).replace(/ /g,'');
   const text=e=>(e?.textContent||'').trim();
