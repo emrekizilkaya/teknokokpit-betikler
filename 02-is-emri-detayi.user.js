@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612242046
+// @version      5.59.202612242103
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -3937,6 +3937,7 @@ function formatReceivedPosSerial(e){
     if(e.type!=='input')field.dispatchEvent(new Event('input',{bubbles:true}));
   }
 }
+window.__tsSeriBicim=field=>formatReceivedPosSerial({type:'input',target:field});
 // Tek seferde tarama/yapıştırma veya klavyeli okuyucuda girişin sonu.
 document.addEventListener('input',e=>{
   if(e.inputType==='insertFromPaste'||e.data?.length>=9)formatReceivedPosSerial(e);
@@ -3945,7 +3946,7 @@ for(const type of ['change','blur','keydown'])document.addEventListener(type,for
 const jobTouched=new WeakSet();
 let cacheRaw,cacheKey,cacheOrder;
 function jobMaterialDefaults(){
-  if(!modeOn()||document.hidden)return;
+  if(!modeOn()||document.hidden||window.tsOkut?.busy())return;
   const pane=document.getElementById('pwMalzemeler');
   if(!pane||!pane.getClientRects().length||window.Sys?.WebForms?.PageRequestManager?.getInstance?.()?.get_isInAsyncPostBack?.())return;
   const norm=v=>authFold(v).replace(/[^a-z0-9]/g,'');
@@ -7417,4 +7418,69 @@ startDetailSession();
     ':is(#tdk-ids,#tdk-job-pins-v535)>button[data-tdk-copied=no]::after{content:"Kopyalanamadı";background:#b3261e}';
   (document.head||document.documentElement).appendChild(st);
 })();
+})();
+
+/* Barkod okuyucu. Site seriyi yalnız F8 geldiği anda okur; Firefox'ta F8 numaradan önce gelebildiği için boş kutu gönderiliyor,
+   sayfa yenileniyor ve numara kayboluyordu. F8, numara kutuya yerleşince siteye bir kez iletilir; numara hiç gelmezse istek gitmez.
+   Elle yazmada bir şey değişmez. TEKNOSER kapalıyken sitenin kendi davranışı kalır. */
+(function(){
+  if(window.tsOkut)return;
+  const NAMES=['DisplayKeyCodeVerilen','DisplayKeyCodeAlinan','DisplayKeyCodeEGABarkod','DisplayKeyCodeSubeGerialimAlinan','DisplayKeyCode_SAPStockReportList','DisplayKeyCode_StockDeponaCek','DisplayKeyCodeEquipmentSearch'];
+  const on=()=>{try{let s=sessionStorage.getItem('tdk_tab_mode_557');const o=window.opener;if(s==null&&o&&!o.closed&&o.location.origin===location.origin)s=o.sessionStorage.getItem('tdk_tab_mode_557');return s!=='off'}catch(e){return true}};
+  const sending=()=>{try{return !!window.Sys.WebForms.PageRequestManager.getInstance().get_isInAsyncPostBack()}catch(e){return false}};
+  const live=el=>el.isConnected?el:el.id?document.getElementById(el.id):null;
+  const typed=new WeakMap(),fields=new WeakSet();
+  let job=null,left=null;
+  function say(text){
+    document.getElementById('ts-okut')?.remove();
+    const d=document.createElement('div');d.id='ts-okut';d.setAttribute('role','status');d.textContent=text;
+    d.style.cssText='position:fixed;left:12px;right:12px;bottom:84px;z-index:2147483600;padding:13px 16px;border-radius:14px;background:#1d2b26;border:1px solid #f2b84b;color:#fff;font:700 15px/1.35 system-ui,sans-serif;text-align:center;box-shadow:0 6px 20px #0006;pointer-events:none';
+    (document.body||document.documentElement).append(d);setTimeout(()=>d.remove(),4000);
+  }
+  function hold(own,el,type,rest){
+    if(job&&job.el===el)return;
+    const j=job={el,since:0};
+    const step=()=>{
+      if(job!==j)return;
+      const now=Date.now(),field=live(el);
+      // Önceki istek sürerken yenisi gönderilirse site ilkini yarıda keser; bitmesi beklenir.
+      if(sending()){if(now-(j.busy||=now)<15000)return void setTimeout(step,60);job=null;return say('Sayfa yanıt vermedi, tekrar okut.')}
+      j.since||=now;
+      // Kutu bu arada yenilendiyse okunan numara yeni kutuya taşınır.
+      if(field&&field!==el&&!field.value&&el.value)field.value=el.value;
+      const last=Math.max(typed.get(el)||0,field&&typed.get(field)||0),fresh=last>j.since-3000,wait=now-j.since;
+      if(field&&field.value.trim()&&(fresh?now-last>=80:wait>=700)){
+        job=null;try{window.__tsSeriBicim?.(field)}catch(e){}
+        own.call(window,{type,which:119,keyCode:119,key:'F8',code:'F8',target:field,preventDefault(){},stopPropagation(){}},field,...rest);
+        return;
+      }
+      if(!field||wait>2500){job=null;return say('Okunan numara kutuya gelmedi, tekrar okut.')}
+      setTimeout(step,40);
+    };
+    step();
+  }
+  function wrap(){
+    for(const name of NAMES){
+      const own=window[name];if(typeof own!=='function'||own.tsOkut)continue;
+      const f=function(evt,el,...rest){
+        const e=evt||window.event||{};if(el&&typeof el==='object')fields.add(el);
+        const f8=e.type!=='keypress'&&(e.key==='F8'||e.code==='F8'||(e.which||e.keyCode)===119);
+        if(!f8||typeof el?.value!=='string'||!on())return own.apply(this,arguments);
+        e.preventDefault?.();hold(own,el,e.type||'keydown',rest);
+      };
+      f.tsOkut=true;window[name]=f;
+    }
+  }
+  const scan=el=>!!el&&(fields.has(el)||['onkeydown','onkeyup','onkeypress'].some(a=>/DisplayKeyCode/.test(el.getAttribute?.(a)||'')));
+  document.addEventListener('input',e=>{if(e.target&&typeof e.target==='object')typed.set(e.target,Date.now())},true);
+  document.addEventListener('focusin',wrap,true);
+  // Okuyucunun kamerası açılınca Firefox arkaya düşer. Dönüşte imleç kaybolduysa seri kutusuna geri konur.
+  document.addEventListener('visibilitychange',()=>{
+    const a=document.activeElement;
+    if(document.hidden){left=scan(a)?a:null;return}
+    const f=left&&live(left);left=null;
+    if(f&&on()&&(!a||a===document.body))f.focus({preventScroll:true});
+  });
+  wrap();document.addEventListener('DOMContentLoaded',wrap);window.addEventListener('load',wrap);
+  window.tsOkut={busy:()=>!!job};
 })();
