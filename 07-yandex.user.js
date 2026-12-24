@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612240842
+// @version      5.59.202612240912
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -102,9 +102,9 @@
     {isy:'SINIRLI SORUMLU BAHCESEHIR KARMA',adr:'RUMİ CADDESİ',org:'/maps/org/baykar_fen_lisesi/41152133630',point:{a:41.080516,o:28.663844}},
   ];
   const placed=o=>PLACED.find(e=>norm(e.isy)===norm(o&&o.isy)&&norm(o&&o.adr).includes(norm(e.adr)))||null;
-  // Kapanınca Yandex'ten silinmeyecek işler (kullanıcı isteği, 24.12.2026): Darı Sokak'taki Şok Market ÖKC ve Ulus. Yalnız bu iki iş; ad ve sokak birlikte tutmalı.
-  const KEEP=[{isy:/\b(?:sok|ulus)/,adr:/\bdari ?(?:sokak|sokagi|sok|sk|s)\b/}];
-  const kept=o=>KEEP.some(e=>e.isy.test(norm(o&&o.isy))&&e.adr.test(norm((o&&o.adr||'')+' '+(o&&o.ac||''))));
+  // Kapanınca Yandex'ten silinmeyecek işler (kullanıcı isteği, 24.12.2026): Darı Sokak'taki Şok Market ÖKC ve Ulus (ad ve sokak birlikte tutmalı), Kondu Petrol (yalnız ad).
+  const KEEP=[{isy:/\b(?:sok|ulus)/,adr:/\bdari ?(?:sokak|sokagi|sok|sk|s)\b/},{isy:/\bkondu/}];
+  const kept=o=>KEEP.some(e=>e.isy.test(norm(o&&o.isy))&&(!e.adr||e.adr.test(norm((o&&o.adr||'')+' '+(o&&o.ac||'')))));
   const key=x=>norm(x).replace(/ /g,'');
   const text=e=>(e?.textContent||'').trim();
   const pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -797,6 +797,7 @@
       const now=Date.now(),watch=GM_getValue(watchKey,{}),names=new Set(open.map(o=>key(o.isy))),busy=new Set();
       // Silinmeyecek iş izlemede işaretli kalır; aynı adlı başka iş kapanınca da onun kaydına dokunulmaz.
       for(const o of Object.values(orders))if(o?.no&&kept(o))watch[String(o.no).trim()]={name:String(o.isy).trim(),keep:1};
+      for(const w of Object.values(watch))if(kept({isy:w.name}))w.keep=1; // listeden çoktan düşmüş iş
       const safe=new Set(Object.values(watch).filter(w=>w.keep).map(w=>key(w.name)));
       for(const o of open){const c=candidate(o),no=String(o.no).trim();if(c?.org)busy.add(c.org);if(watch[no]?.keep)continue;if(c&&!queued.has(no))watch[no]={name:c.name,list:c.list,org:c.org,last:now,tries:watch[no]?.tries||0};else if(watch[no])watch[no].last=now;}
       const gone=[];
