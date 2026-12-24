@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612241901
+// @version      5.59.202612242046
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -312,12 +312,27 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
     }
     const darkNeutral=c=>c&&c[3]>=.45&&Math.max(c[0],c[1],c[2])-Math.min(c[0],c[1],c[2])<48&&lum(c)<.1;
     const lightOf=(c,field)=>{if(field)return 'rgb(255,255,255)';const g=(c[0]+c[1]+c[2])/3,v=Math.min(255,Math.round(234+g*.45));return 'rgb('+(v-3)+','+v+','+(v-2)+')';};
-    function lightPaint(doc,w,part){
-      const memo=new Map();
+    // Yalnız ekranda olan parçalar gezilir. Kapalı sekme ve pencereler burada bekler, açıldıkları anda taranır.
+    const closed=new Set();
+    function shown(doc,w,part){
+      const out=[];
+      if(part!==doc.body&&!part.getClientRects().length&&w.getComputedStyle(part).display!=='contents'){closed.add(part);return out;}
+      out.push(part);
+      const tw=doc.createTreeWalker(part,1,{acceptNode(el){
+        if(SKIP.test(el.tagName))return 2;
+        if(w.getComputedStyle(el).display==='none'){closed.add(el);return 2;}
+        return 1;
+      }});
+      while(tw.nextNode())out.push(tw.currentNode);
+      return out;
+    }
+    // Önce hepsi ölçülür, sonra yazılır: her yazmadan sonra stilin yeniden hesaplanması açılışı yavaşlatıyordu.
+    function lightPaint(doc,w,part,list){
+      const memo=new Map(),jobs=[];
       const skipUp=el=>{if(!el||el===doc.documentElement)return false;let r=memo.get(el);if(r!==undefined)return r;const cs=w.getComputedStyle(el);
         r=(cs.position==='fixed'&&!(el.offsetWidth>=w.innerWidth*.9&&el.offsetHeight>=w.innerHeight*.8))||/invert\(/.test(cs.filter)||el.hasAttribute('data-ts-rd-skip')||skipUp(el.parentElement);memo.set(el,r);return r;};
-      for(const el of part===doc.body?[doc.documentElement,doc.body,...doc.body.getElementsByTagName('*')]:[part,...part.getElementsByTagName('*')]){
-        if(SKIP.test(el.tagName)||el.dataset.tsLp)continue;
+      for(const el of part===doc.body?[doc.documentElement,...list]:list){
+        if(!el.dataset||el.dataset.tsLp)continue;
         const cs=w.getComputedStyle(el);if(cs.display==='none')continue;
         const bg=rgb(cs.backgroundColor),img=cs.backgroundImage||'none',gr=/gradient/.test(img)?rgb(img):null;
         const dbg=darkNeutral(bg),dgr=gr&&darkNeutral(gr);
@@ -326,25 +341,48 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
         if(skipUp(el))continue;
         if(cs.position==='fixed'&&bg&&bg[3]<.9)continue; // yarı saydam perde
         const field=/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)||el.classList.contains('riTextBox')||el.classList.contains('rcbInput');
-        if(dgr){lpSet(el,'background-image','tsLpI','none');lpSet(el,'background-color','tsLpB',lightOf(gr,field));}
-        else if(dbg)lpSet(el,'background-color','tsLpB',lightOf(bg,field));
+        jobs.push([el,dgr?lightOf(gr,field):dbg?lightOf(bg,field):'',dgr,dbd]);
+      }
+      for(const [el,color,dgr,dbd] of jobs){
+        if(dgr)lpSet(el,'background-image','tsLpI','none');
+        if(color)lpSet(el,'background-color','tsLpB',color);
         if(dbd)lpSet(el,'border-color','tsLpD','#c9d8d1');
       }
+      if(jobs.length&&doc===document)again.add(part);
     }
+    // Rengi yavaş geçen ya da perde arkasında duran yazı ilk bakışta doğru ölçülemez: kısa süre sonra bir kez daha bakılır.
+    const again=new Set(),faint=new Set();let eyes=0,eyeTimer=0;
+    const moving=()=>new Set((document.getAnimations?.()||[]).filter(a=>/^(color|background-color|opacity|-webkit-text-fill-color)$/.test(a.transitionProperty)&&a.playState==='running').map(a=>a.effect?.target));
+    const sliding=(el,set)=>{if(set.size)for(let e=el;e;e=e.parentElement)if(set.has(e))return true;return false;};
+    const look=()=>{
+      eyeTimer=0;
+      for(const part of again)if(part.isConnected)dirty.add(part);
+      again.clear();
+      for(const el of faint){
+        if(!el.isConnected){faint.delete(el);continue;}
+        const n=info(el,window,new Map());
+        if(n.cs.visibility==='visible'&&n.op>=.15&&!sliding(el,moving())){faint.delete(el);dirty.add(el);}
+      }
+      if(dirty.size)kick();
+      if(faint.size&&eyes++<12)eyeTimer=setTimeout(look,400);
+    };
     function scan(doc,part=doc.body){
       const w=doc.defaultView;if(!w||!doc.body)return;
       watch(doc);
       if(root.dataset.tsTheme!=='light'||(job&&root.hasAttribute('data-job-native'))){for(const e of doc.querySelectorAll('[data-ts-rd]'))undo(e);for(const e of doc.querySelectorAll('[data-ts-lp]'))lpUndo(e);}
       else{
-        try{lightPaint(doc,w,part);}catch{}
-        const memo=new Map();
-        for(const el of part===doc.body?part.getElementsByTagName('*'):[part,...part.getElementsByTagName('*')]){
-          if(SKIP.test(el.tagName)||el.closest?.('[data-ts-rd-skip]'))continue;
+        const list=shown(doc,w,part);
+        try{lightPaint(doc,w,part,list);}catch{}
+        const memo=new Map(),jobs=[],slide=job&&doc===document?moving():new Set();
+        for(const el of list){
+          if(el===doc.body)continue;
           const field=/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
           if(field?NOFIELD.test(el.type||''):!hasText(el))continue;
+          if(el.closest('[data-ts-rd-skip]'))continue;
           if(el.disabled||!el.getClientRects().length)continue;
           const n=info(el,w,memo),cs=n.cs;
-          if(cs.visibility!=='visible'||!n.bg||n.op<.15)continue;
+          if(cs.visibility!=='visible'||n.op<.15||sliding(el,slide)){if(job&&doc===document)faint.add(el);continue;}
+          if(!n.bg)continue;
           let fg=rgb(cs.webkitTextFillColor)||rgb(cs.color);
           if(!fg||fg[3]===0)continue;
           if(n.inv)fg=inv(fg);
@@ -354,51 +392,62 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
           // Rengin tonu korunur: hedef (koyu/açık) yönüne yeterli kontrasta kadar yaklaştırılır.
           const need=big?3:4.5,to=ratio(DARK,n.bg)>=ratio(LIGHT,n.bg)?DARK:LIGHT;
           let want=to;for(let t=.8;t>.05;t-=.1){const c=mix(fg,to,t);if(ratio(mix(c,n.bg,n.op),n.bg)>=need){want=c;break;}}
-          const raw=n.inv?inv(want):want;
+          jobs.push([el,css(n.inv?inv(want):want)]);
+        }
+        for(const [el,color] of jobs){
           if(!el.dataset.tsRd){
             el.dataset.tsRdC=el.style.getPropertyPriority('color')==='important'?'!|'+el.style.getPropertyValue('color'):'|'+el.style.getPropertyValue('color');
             el.dataset.tsRdF=el.style.getPropertyPriority('-webkit-text-fill-color')==='important'?'!|'+el.style.getPropertyValue('-webkit-text-fill-color'):'|'+el.style.getPropertyValue('-webkit-text-fill-color');
             el.dataset.tsRd='1';
           }
-          el.style.setProperty('color',css(raw),'important');
-          el.style.setProperty('-webkit-text-fill-color',css(raw),'important');
+          el.style.setProperty('color',color,'important');
+          el.style.setProperty('-webkit-text-fill-color',color,'important');
         }
       }
       for(const f of part.querySelectorAll('iframe')){try{const d=f.contentDocument;if(d&&d!==doc)scan(d);}catch{}}
     }
     // Kaydırma sırasında ve hemen sonrasında ölçüm yapılmaz (kasma); metin (SLA sayacı) değişimi tetiklemez.
     // Kaydırma sırasında en çok 1 sn ertelenir; iç liste çerçevesinde metin (SLA sayacı) değişimi tetiklemez.
-    let timer=0,lastScroll=0,since=0;
+    let timer=0,lastScroll=0,since=0,lastRun=0;
     // Detayda değişen paneli bir kez tara. Saat ve sayaç metni tüm formu taratmasın.
     const dirty=new Set();
     const run=()=>{
       const now=performance.now(),q=now-lastScroll;
       if(q<250&&now-since<1000){timer=setTimeout(run,260-q);return;}
       timer=0;since=0;
-      const parts=[...dirty];dirty.clear();
+      for(const el of closed){if(!el.isConnected)closed.delete(el);else if(el.getClientRects().length){closed.delete(el);dirty.add(el);}}
+      const all=[...dirty];dirty.clear();lastRun=now;
+      // İç içe parçalardan yalnız en dıştaki taranır; çok parça varsa sayfa bir kez taranır.
+      const parts=all.length>60?[]:all.filter(p=>p.isConnected&&!all.some(q=>q!==p&&q.contains(p)));
       try{
+        if(all.length&&!parts.length&&all.length<=60)return;
         if(!parts.length||parts.includes(document.body))scan(document);
-        else for(const part of parts)if(part.isConnected)scan(document,part);
+        else for(const part of parts)scan(document,part);
       }catch{}
+      if(job&&!eyeTimer&&(again.size||faint.size)){eyes=0;eyeTimer=setTimeout(look,450);}
     };
+    const kick=()=>{if(!timer){since=performance.now();timer=setTimeout(run,job?Math.max(0,60-(since-lastRun)):200);}};
     const later=records=>{
       if(job){
         if(Array.isArray(records)){
           for(const m of records){
-            if(m.type==='childList'&&![...m.addedNodes].some(n=>n.nodeType===1))continue;
             const el=m.target;
-            if(el.ownerDocument!==document||el===root){dirty.add(document.body);break;}
+            if(el.ownerDocument!==document){dirty.add(document.body);break;}
             if(el.closest('#ts-job-opening,#ts-job-update,#tdk-upload-status'))continue;
-            dirty.add(el.closest('#pwGenel,#pwDurumDetay,#pwDosyalar,#pwBankalar,#pwMalzemeler,#pwYrdMalzemeler,#pwEksikAriza,#tdk-quick,#tdk-topnav,[role=dialog],.sweet-alert,.swal2-popup')||document.body);
+            // Yalnız eklenen ya da gerçekten değişen parça taranır; aynı değerin yeniden yazılması değişiklik sayılmaz.
+            if(m.type==='childList'){for(const n of m.addedNodes)if(n.nodeType===1&&!SKIP.test(n.tagName))dirty.add(n);continue;}
+            if(m.oldValue===el.getAttribute(m.attributeName)||m.attributeName==='style'&&!closed.has(el))continue;
+            if(el===root||el===document.body){dirty.add(document.body);break;}
+            dirty.add(el);
           }
           if(!dirty.size)return;
         }else dirty.add(document.body);
-      }
-      if(!timer){since=performance.now();timer=setTimeout(run,job?0:200);}
+      }else if(Array.isArray(records)&&!records.some(m=>m.type!=='attributes'||m.oldValue!==m.target.getAttribute(m.attributeName)&&(m.attributeName!=='style'||closed.has(m.target))))return;
+      kick();
     };
     function watch(doc){
       if(seen.has(doc))return;seen.add(doc);
-      new MutationObserver(later).observe(doc.documentElement,{childList:true,subtree:true,characterData:!job&&doc===document,attributes:true,attributeFilter:['class','hidden','open','data-ts-theme','data-job-native','aria-expanded','disabled']});
+      new MutationObserver(later).observe(doc.documentElement,{childList:true,subtree:true,characterData:!job&&doc===document,attributes:true,attributeOldValue:true,attributeFilter:['class','style','hidden','open','data-ts-theme','data-job-native','aria-expanded','disabled']});
       doc.addEventListener('scroll',()=>{lastScroll=performance.now();},{capture:true,passive:true});
       if(!job)doc.addEventListener('click',()=>setTimeout(later,200),true);
       doc.defaultView?.addEventListener('load',later);
@@ -521,8 +570,16 @@ let assignmentHint=0;const acknowledgedNotices=new WeakSet(),emptyCandidates=new
   window.addEventListener('pageshow',update);
   for(const name of ['DOMContentLoaded','tk-stock-ready','tk-ops-ready','tk-stock-view'])document.addEventListener(name,()=>queueMicrotask(update));
   new MutationObserver(update).observe(root,{attributes:true,attributeFilter:['class']});
+  // Pencerenin içinde ne olduğu ":has(…)" ile değil işaretle bilinir: o seçici sayfadaki her değişiklikte bütün ekranı
+  // yeniden hesaplatıyordu. Gözlemci çizimden önce çalışır, pencere eski görünümüyle parlamaz.
+  const flag=(el,name,value)=>{if(el.getAttribute(name)!==value)value===null?el.removeAttribute(name):el.setAttribute(name,value);};
+  const mark=()=>{for(const el of document.querySelectorAll('.tdk-uyari,.tdk-info-panel,.sweet-alert,.swal2-popup,.swal-modal,.jconfirm-box,.ui-dialog,.modal .modal-content,.rwDialogPopup,[role=dialog],[role=alertdialog],dialog')){
+    flag(el,'data-ts-nf',el.querySelector('input[type=password],textarea,select,input[type=text]')?'':null);
+    flag(el,'data-ts-nt',[el.querySelector('.ui-dialog-buttonpane')&&'u',el.querySelector('.modal-title,.swal-title,.ui-dialog-title,[role=heading]')&&'h',el.querySelector('button')&&'b'].filter(Boolean).join(' ')||null);
+  }};
+  mark();new MutationObserver(records=>{if(records.some(m=>m.type==='attributes'||m.addedNodes.length||m.removedNodes.length))mark();}).observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['role','open']});
   const style=document.createElement('style');
-  const panel='html[data-ts-notices] body :is(#ts-notice-specificity,.tdk-uyari,.tdk-info-panel,.sweet-alert,.swal2-popup,.swal-modal,.jconfirm-box,.ui-dialog:has(.ui-dialog-buttonpane),.modal.show .modal-content,.modal.in .modal-content,.rwDialogPopup,[role=dialog]:has(.modal-title,.swal-title,.ui-dialog-title,[role=heading]),[role=alertdialog],dialog[open]:has(button)):not(:has(input[type=password],textarea,select,input[type=text]))';const lp=panel.replace('html[data-ts-notices]','html[data-ts-notices][data-ts-theme=light]');
+  const panel='html[data-ts-notices] body :is(#ts-notice-specificity,.tdk-uyari,.tdk-info-panel,.sweet-alert,.swal2-popup,.swal-modal,.jconfirm-box,.ui-dialog[data-ts-nt~=u],.modal.show .modal-content,.modal.in .modal-content,.rwDialogPopup,[role=dialog][data-ts-nt~=h],[role=alertdialog],dialog[open][data-ts-nt~=b]):not([data-ts-nf],x-y[x])';const lp=panel.replace('html[data-ts-notices]','html[data-ts-notices][data-ts-theme=light]');
   style.textContent=`@media screen {
    ${panel}{
      box-sizing:border-box!important;max-width:calc(100vw - 24px)!important;max-height:86vh!important;max-height:86dvh!important;overflow:auto!important;
@@ -1589,7 +1646,8 @@ function openCardJob(no) {
     '§ .cats .fltb[aria-expanded=true]::after{transform:translateY(4px) rotate(225deg)}',
     '§ .card.card.cmp{padding:7px 8px 7px 10px!important;margin:5px 0!important;border-radius:14px!important;cursor:pointer}',
     '§ .cmr{display:grid!important;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:4px;align-items:center;padding:0!important}',
-    '§ .cmr .isy{grid-column:1;grid-row:1;order:0!important;min-width:0!important;margin:0!important;font:700 13.5px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important;letter-spacing:0!important;white-space:normal!important;word-break:normal!important;display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
+    '§ .cmr .isy{grid-column:1;grid-row:1;order:0!important;min-width:0!important;margin:0!important;font:700 13.5px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important;letter-spacing:0!important;white-space:normal!important;word-break:normal!important;display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}', // Safari motoru kutunun içindeki etiketi tam satıra yayıyordu.
+    '§ .cmr .isy:has(>.optag){display:block!important;max-height:2.5em}',
     '§ .cmr .isy::after{display:none!important}',
     '§ .cmr .cmm{grid-column:1;grid-row:2;display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:0}',
     '§ .cmp .cpl{flex:none;display:flex;gap:4px;align-items:center}',
