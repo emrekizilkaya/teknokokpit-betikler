@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612240611
+// @version      5.59.202612241901
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -472,6 +472,8 @@ const esitBirlestir=(()=>{
     for(const k of ['name','term','tip','bank','mc'])if(!r[k]&&o[k])r[k]=o[k];
     if(o.durum&&(!r.durum||o.fromForm&&!r.fromForm)){r.durum=o.durum;if(o.fromForm)r.fromForm=o.fromForm;}
     const p=Math.max(+a.printed||0,+b.printed||0);if(p)r.printed=p;
+    // Servis formu gerekir mi (02): işaret + gerekmez, − gerekir; büyüklüğü karar anıdır, son karar geçerli.
+    const nf=top(+a.nf||0,+b.nf||0,Math.abs);if(nf)r.nf=nf;else delete r.nf;
     return r;
   }
   function merge(a,b,now=Date.now()){

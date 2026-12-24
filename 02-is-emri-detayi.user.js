@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232318
+// @version      5.59.202612241901
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -221,10 +221,23 @@ function appointmentVisible(){
     el.getClientRects().length&&getComputedStyle(el).visibility==='visible'&&
     (/randevu/.test(authFold(el.id))||/^randevu (?:tarih|saat|neden|sebeb)/.test(authFold(el.querySelector('label')?.textContent||el.firstElementChild?.textContent))));
 }
+// Bu iki sorun nedeninde SAP servis formu istemez, yüklemeyi de reddeder ("İmza gerektirmeyen Sorunlu Kapama Kodu"; kullanıcı isteği, 2026-12-24).
+// ts-sorun: iş emrinde seçili neden. ts-formsuz: Kapat'a basıldığı andaki karar; site sayfayı yenileyince seçim silinebilir.
+const TS_FORMSUZ=/surekli.*kapali|adres.{0,4}tel.*(?:hatali|eksik)/;
+function tsFormless(no,live){
+  try{const k=String(no||'').trim().replace(/^0+/,''),done=live?null:sessionStorage.getItem('ts-formsuz:'+k);
+    return !!k&&(done===null?TS_FORMSUZ.test(sessionStorage.getItem('ts-sorun:'+k)||''):done==='1');}catch(e){return false;}
+}
+// Durum Detay'da randevu seçili mi? appointmentVisible ilk ekrandaki eski randevu bilgisini de sayar; düğme adı için kesin seçim gerekir.
+function tsDurum(){const t=authFold(document.querySelector('select[id$="ddlDurumDetay_pwDurumDetay"]')?.selectedOptions[0]?.textContent||'');return /^sec/.test(t)?'':t;}
+function tsRandevu(){
+  const t=tsDurum();
+  return t?/randevu/.test(t):!!document.getElementById('ddl_randevunedeni')?.getClientRects().length;
+}
 // Servis formu düğmesi, Bitir'e basılan veya kapandığı bilinen işte kapanıştan sonra da görünür kalsın.
-function tsMarkFinish(no){no=String(no||'').trim();if(/^\d{6,14}$/.test(no))try{sessionStorage.setItem('ts-bitir:'+no,String(Date.now()));}catch(e){}}
+function tsMarkFinish(no){no=String(no||'').trim();if(/^\d{6,14}$/.test(no))try{sessionStorage.setItem('ts-formsuz:'+no.replace(/^0+/,''),tsFormless(no,true)?'1':'0');sessionStorage.setItem('ts-bitir:'+no,String(Date.now()));}catch(e){}}
 function tsWasFinished(no){try{if(sessionStorage.getItem('ts-bitir:'+no))return true;const m=JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')||{};return !!(m[no]||m[no.replace(/^0+/,'')]);}catch(e){return false;}}
-function tsRememberClosed(no){no=String(no||'').trim();if(!/^\d{6,14}$/.test(no))return;try{var nc=JSON.parse(localStorage.getItem('ts-not-closed')||'{}')||{};if(nc[no]){delete nc[no];localStorage.setItem('ts-not-closed',JSON.stringify(nc));}}catch(e){}try{const m=JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')||{};const name=(document.querySelector('[id$="inputIsyeriAdi"],[id$="input_isyeriadi"]')||{}).value||(m[no]&&m[no].name)||'';const v=s=>String((document.querySelector(s)||{}).value||'').trim();const dd=document.querySelector('select[id$="ddlDurumDetay_pwDurumDetay"]');const durum=dd&&dd.selectedIndex>=0?String(dd.options[dd.selectedIndex].text||'').trim():'';const old=m[no]||{};m[no]={t:Date.now(),src:'kapat',name:String(name).trim().slice(0,80),term:v('[id$="inputTerminalNo"]')||v('[id$="inputTerminalNumarasi"]')||v('[id$="input_terminalno"]')||old.term||'',durum:old.durum||'',printed:old.printed||0};localStorage.setItem('ts-closed-mine',JSON.stringify(m));}catch(e){}}
+function tsRememberClosed(no){no=String(no||'').trim();if(!/^\d{6,14}$/.test(no))return;try{var nc=JSON.parse(localStorage.getItem('ts-not-closed')||'{}')||{};if(nc[no]){delete nc[no];localStorage.setItem('ts-not-closed',JSON.stringify(nc));}}catch(e){}try{const m=JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')||{};const name=(document.querySelector('[id$="inputIsyeriAdi"],[id$="input_isyeriadi"]')||{}).value||(m[no]&&m[no].name)||'';const v=s=>String((document.querySelector(s)||{}).value||'').trim();const dd=document.querySelector('select[id$="ddlDurumDetay_pwDurumDetay"]');const durum=dd&&dd.selectedIndex>=0?String(dd.options[dd.selectedIndex].text||'').trim():'';const old=m[no]||{};m[no]={t:Date.now(),src:'kapat',name:String(name).trim().slice(0,80),term:v('[id$="inputTerminalNo"]')||v('[id$="inputTerminalNumarasi"]')||v('[id$="input_terminalno"]')||old.term||'',durum:old.durum||'',printed:old.printed||0,nf:tsFormless(no)?Date.now():-Date.now()};localStorage.setItem('ts-closed-mine',JSON.stringify(m));}catch(e){}}
 // Servis formu YENİ SEKMEDE açılır (dokunuşun içinde, gecikmesiz). Engellenirse aynı sekmeye yedek yönlendirme.
 // Az önce dokunuşla açıldıysa sitenin ikinci açma isteği yutulur (çift sekme olmasın).
 (function tsNewTabServiceForm(){
@@ -243,6 +256,9 @@ function tsRememberClosed(no){no=String(no||'').trim();if(!/^\d{6,14}$/.test(no)
         if(d.origin===location.origin&&/\/popup(?:POS|Print)ServiceForm\.aspx$/i.test(d.pathname)){
           const o=window.__tsSfOpened;
           if(o&&Date.now()-o.t<15000)return dummy();
+          // Form istemeyen kapanışta ve randevuda site formu kendisi açmaya kalkarsa açılmaz.
+          let no='';d.searchParams.forEach((v,k)=>{if(k.toLowerCase()==='bildirimno')no=v.trim();});
+          if(tsFormless(no)||tsRandevu())return dummy();
           return window.__tsOpenServiceForm(d.href);
         }
       }
@@ -1405,7 +1421,14 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
     var nx=nextEl(),pv=prevEl();
     const problemStep=!!(actionAvailable(pv)&&!actionAvailable(nx)&&Array.from(document.querySelectorAll('form .controls-panel,form label')).some(e=>nativeUsablePane(e)&&/sorun nedeni/.test(authFold(e.textContent))));
     const appointment=appointmentVisible();
-    if(!appointment&&!problemStep&&!direct&&!finalPane&&(actionAvailable(nx)||document.documentElement.dataset.tdkEnd==='0'))return null;
+    // Yalnız sitenin yeşil kapatma/onay düğmesi.
+    const isTick=function(b){var img=b.querySelector('img');return /btnincidentconfirm|button_skin_ok/.test(authFold(b.id+' '+b.className))||/(?:^|[\/_. -])(?:tick|accept|confirm|approve|check(?:mark)?|ok|onay)(?:[_-]?(?:green|\d+))?\.(?:gif|png|jpg|svg)/.test(authFold((b.getAttribute('src')||'')+' '+(img?.getAttribute('src')||'')));};
+    // Site onay düğmesini bazen İleri de dururken gösterir; adım kuralı onu kaçırıyor, eski düğme açıkta kalıyordu. Yön düğmelerinin kutusunda tek onay düğmesi varsa odur.
+    const spare=()=>{
+      const own=[...(qs('.Navigations')?.parentElement?.querySelectorAll('input[type=image],input[type=submit],input[type=button],button,a[href],a[onclick]')||[])].filter(b=>b!==nx&&b!==pv&&!b.matches(':disabled')&&!b.closest('#sap_incident_screen,#tdk-quick,#tk-complete,#tk-final-action,#tdk-topnav,dialog,[role=dialog]')&&isTick(b)&&actionAvailable(b));
+      return own.length===1?own[0]:null;
+    };
+    if(!appointment&&!problemStep&&!direct&&!finalPane&&(actionAvailable(nx)||document.documentElement.dataset.tdkEnd==='0'))return spare();
     var scope=problemStep||appointment||direct||finalPane||(!actionAvailable(nx)&&actionAvailable(pv))?document:qs('.Navigations');
     if(!scope)return null;
     var matches=Array.from(scope.querySelectorAll('input[type=image],input[type=submit],input[type=button],button,a[href],a[onclick]')).filter(function(b){
@@ -1417,11 +1440,10 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
       var tick=/(?:^|[\/_. -])(?:tick|accept|confirm|approve|check(?:mark)?|ok|onay)(?:[_-]?(?:green|\d+))?\.(?:gif|png|jpg|svg)/.test(key);
       return (named||tick||(b.closest('.Navigations')&&/kapat|close/.test(key)))&&actionAvailable(b);
     });
-    // Yalnız sitenin yeşil kapatma/onay düğmesi görünürken.
-    matches=matches.filter(function(b){var img=b.querySelector('img');return /btnincidentconfirm|button_skin_ok/.test(authFold(b.id+' '+b.className))||/(?:^|[\/_. -])(?:tick|accept|confirm|approve|check(?:mark)?|ok|onay)(?:[_-]?(?:green|\d+))?\.(?:gif|png|jpg|svg)/.test(authFold((b.getAttribute('src')||'')+' '+(img?.getAttribute('src')||'')));});
+    matches=matches.filter(isTick);
     if(matches.length===1)return matches[0];
     const scoped=finalPane?matches.filter(el=>end.contains(el)):[];
-    return scoped.length===1?scoped[0]:null;
+    return scoped.length===1?scoped[0]:spare();
   }
   function finishPanel(kb){
     var quick=document.getElementById('tdk-quick'),pins=document.getElementById('tdk-ids');
@@ -1502,7 +1524,7 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
     kb.type = 'button'; kb.id = 'tdk-kapat';
     kb.innerHTML = '<span style="font-size:17px">✔</span> İŞİ KAPAT';
     kb.style.cssText = 'display:none;flex:.5 1 0;min-width:0;height:46px;padding:4px 6px;border:0;border-radius:12px;background:#98e4c4;color:#112f24;font:800 15px/1.15 system-ui,sans-serif;box-shadow:none;cursor:pointer;align-items:center;justify-content:center;gap:4px;text-align:center';
-    kb.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); var c = closingAction(); if (!c || c!==kb._action || kb.disabled) return; kb.disabled=true; setTimeout(function(){kb.disabled=false;},1400); tsMarkFinish((document.querySelector('[id$="inputBildirimNo"]')||{}).value||bildirim()); window.__tsSfOpened=null; try { if (window.__tdkKapatStart) window.__tdkKapatStart(); } catch (x) {} c.click(); });
+    kb.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); var c = closingAction(); if (!c || c!==kb._action || kb.disabled) return; kb.disabled=true; setTimeout(function(){kb.disabled=false;},1400); if(!tsRandevu())tsMarkFinish((document.querySelector('[id$="inputBildirimNo"]')||{}).value||bildirim()); window.__tsSfOpened=null; try { if (window.__tdkKapatStart) window.__tdkKapatStart(); } catch (x) {} c.click(); });
     row.appendChild(tb); row.appendChild(kb); row.appendChild(gb); row.appendChild(nb);
     // Üye/terminal kutusu her adımda düğmelerin altında sabit dursun.
     bar.appendChild(row); bar.appendChild(ids);
@@ -1543,7 +1565,7 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
       (function(){
         var no=String((document.querySelector('[id$="inputBildirimNo"]')||{}).value||new URLSearchParams(location.search).get('bildirimno')||'').trim();
         var sf=document.getElementById('ts-sf-print');
-        if(!/^\d{6,14}$/.test(no)||!atEnd&&!tsWasFinished(no)){if(sf)sf.style.display='none';return;}
+        if(!/^\d{6,14}$/.test(no)||!atEnd&&!tsWasFinished(no)||tsRandevu()||tsFormless(no,atEnd)){if(sf)sf.style.display='none';return;}
         var href=location.origin+'/TEKNODESK/SAPCONTENT/popup/pages/popupPrintServiceForm.aspx?bildirimno='+encodeURIComponent(no);
         if(!sf){
           sf=document.createElement('a');sf.id='ts-sf-print';sf.target='_blank';sf.rel='opener';
@@ -1555,7 +1577,7 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
         if(kb.nextElementSibling!==sf)kb.after(sf);
         sf.style.display='flex';
       })();
-      var label=quickFinish?' İŞ EMRİNİ BİTİR':' İşi Kapat';
+      var label=tsRandevu()?' Randevu Gir':quickFinish?' İŞ EMRİNİ BİTİR':' İşi Kapat';
       if(kb.lastChild.nodeValue!==label)kb.lastChild.nodeValue=label;
       document.querySelectorAll('[data-tdk-ghost]').forEach(function(el){
         if(el!==oc)el.removeAttribute('data-tdk-ghost');
@@ -2082,7 +2104,7 @@ function attachClosePrint(manager) {
     reset();
     var el=args.get_postBackElement(),field=document.getElementById('inputBildirimNo');
     var id=field && field.value.trim();
-    if(el===document.getElementById('btnCloseIncidentYes') && el && /^\d+$/.test(id||''))receipt={id:id,child:null};
+    if(el===document.getElementById('btnCloseIncidentYes') && el && /^\d+$/.test(id||''))receipt={id:id,child:null,randevu:tsRandevu()};
   });
   manager.add_pageLoading(function(){
     var ticket=receipt,original=window.openServiceForm;
@@ -2115,8 +2137,9 @@ function attachClosePrint(manager) {
   });
   manager.add_endRequest(function(_,args){
     var ticket=receipt;reset();
-    if(ticket&&!args.get_error())tsRememberClosed(ticket.id);
-    if(!ticket||args.get_error())return;
+    if(!ticket||args.get_error()||ticket.randevu)return;
+    tsRememberClosed(ticket.id);
+    if(tsFormless(ticket.id))return;
     if(ticket.sameTab){
       // Dokunuş dışında yeni sekme engellenir: "Servis formuna git" düğmesi yeni sekmede açar.
       // Yedek: üstte yeni sekmede açan bağlantı; sayfa kendiliğinden yönlenmez.
@@ -5913,6 +5936,10 @@ onLayout(()=>{
   let matches=[...document.querySelectorAll('form select')].filter(el=>el.id!=='ddl_randevunedeni'&&!/randevu/i.test(el.id)&&isProblem(el));
   if(matches.length>1)matches=matches.filter(el=>el.getClientRects().length||document.getElementById('tdk-problem-button')?._field===el);
   if(matches.length===1)choicePicker(matches[0],'tdk-problem-button','Sorun Nedeni');
+  const no=String(document.querySelector('[id$="inputBildirimNo"]')?.value||new URLSearchParams(location.search).get('bildirimno')||'').trim().replace(/^0+/,''),dd=document.querySelector('select[id$="ddlDurumDetay_pwDurumDetay"]');
+  if(!no)return;
+  const why=matches.length===1?faultKey(matches[0].selectedOptions[0]?.text):'';
+  try{if(successStatus(dd)||tsRandevu())sessionStorage.removeItem('ts-sorun:'+no);else if(why&&!/^sec/.test(why))sessionStorage.setItem('ts-sorun:'+no,why);}catch(e){}
 });
 // Eksik/Arızalı malzemeler: Base, Paypass, Pinpad ve kablolar "Diğer" düğmesinin altında.
 const ekMore=['base','paypass','paypasskablo','pinpad','pinpadkablo','powerkablo','telefonkablosu','yazarkasakablosu','yazarkasakablo'];
@@ -6637,11 +6664,15 @@ html body #tdk-sla#tdk-sla#tdk-sla .sla .slar small{font:700 11px system-ui!impo
       // Randevu girildi ("Randevu başarıyla eklendi"): iş kapanmadı; kapattığım işlerde gösterilmez, servis formuna yönlendirilmez.
       if(/randevu/.test(authFold(box.textContent))&&/basari|eklendi|kaydedildi|guncellendi/.test(authFold(box.textContent))){tsMarkNotClosed('randevu');return;}
       if(!/isleminiz basari/.test(authFold(box.textContent)))return;
-      if(appointmentVisible()){tsMarkNotClosed('randevu');return;}
+      // Durum seçiliyse ona bakılır: ilk ekranda duran eski randevu tarihi, kapanan işi "randevu" saydırıp listeden sildiriyordu.
+      if(tsRandevu()||!tsDurum()&&appointmentVisible()){tsMarkNotClosed('randevu');return;}
       var buttons=Array.from(box.querySelectorAll('button,input[type=button],input[type=submit],a[role=button]')).filter(function(el){return !el.matches('.swal2-close,.close,.btn-close,.tdk-info-toggle,.tdk-ux')&&getComputedStyle(el).display!=='none';});
       var main=box.querySelector('.swal2-confirm,.confirm,.swal-button--confirm')||(buttons.length===1?buttons[0]:null);
       if(!main||main.dataset.tsServiceGo)return;
       main.dataset.tsServiceGo='1';
+      var job=String((document.querySelector('[id$="inputBildirimNo"]')||{}).value||new URLSearchParams(location.search).get('bildirimno')||'').trim();
+      // Servis formu istemeyen kapanış: düğme sitenin Tamam'ı olarak kalır, forma gidilmez.
+      if(tsFormless(job)){tsRememberClosed(job);return;}
       if(main.tagName==='INPUT')main.value='Servis formuna git';else main.textContent='Servis formuna git';
       main.setAttribute('aria-label','Servis formuna git');
       // Servis formu dokunuşun içinde, beklemeden YENİ SEKMEDE açılır; sitenin kendi Tamam işi de çalışır.

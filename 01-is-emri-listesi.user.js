@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612241852
+// @version      5.59.202612241901
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -5145,6 +5145,7 @@ body :is(div,form,table){min-height:0!important}`;
     if(old&&old.src==='kapat'&&src==='kayboldu')return;
     if(src&&src!=='kayboldu'){var nc=read('ts-not-closed')||{};if(nc[no]){delete nc[no];write('ts-not-closed',nc);}}
     var r={t:Date.now(),src:src||'kapat',name:String(name||(old&&old.name)||'').slice(0,80),term:(old&&old.term)||'',durum:(old&&old.durum)||'',printed:(old&&old.printed)||0,tip:(old&&old.tip)||'',bank:(old&&old.bank)||'',mc:(old&&old.mc)||''};
+    if(old&&old.nf)r.nf=old.nf;
     if(extra)Object.keys(extra).forEach(function(k){if(extra[k])r[k]=String(extra[k]).slice(0,80);});
     m[no]=r;write(KEY,prune(m));
   };
@@ -5172,6 +5173,8 @@ body :is(div,form,table){min-height:0!important}`;
   function uploaded(no){try{return [no,no.replace(/^0+/,'')].some(function(n){return localStorage.getItem('tdk_service_form_added_559_'+n)==='1';});}catch(e){return false;}}
   // Kapanış türü: Durum Detay metninden. Olumsuz ifade varsa sorunlu; durum bilinmiyorsa (listeden kaybolan) belirsiz.
   function kind(r){var d=String(r.durum||'').toLocaleLowerCase('tr');if(!d)return '';return /iptal|yapılama|yapilama|ulaşılama|ulasilama|olumsuz|başarısız|basarisiz|red|ret\b|eksik|arıza|ariza|kabul etme|istemiyor|bulunama|kapalı|kapali|sorun/.test(d)?'sorunlu':'basarili';}
+  // Form istemeyen sorunlu kapama (02 tsFormless): nf artıysa form gerekmez, eksik form sayılmaz.
+  function formless(r){return !!r&&r.nf>0;}
   // Kapandığı kanıtlı mı? Betikle kapatılan iş kapanmış sayılır; listeden kaybolan iş ise yalnız servis formu yüklendiyse (çift teyit).
   // Yalnız listeden kaybolan iş (randevu girilmiş, başka teknisyene geçmiş olabilir) ayrı tutulur; kullanıcı "Kapattım" derse sayılır.
   // Randevu girilen işler ('ts-not-closed', 02 yazar) hiç gösterilmez.
@@ -5193,7 +5196,7 @@ body :is(div,form,table){min-height:0!important}`;
     return row;
   }
   function isReal(m,no,nc){var r=m[no];if(!r||(nc||notClosed())[no])return false;return r.src!=='kayboldu'||uploaded(no);}
-  window.tsClosedMineStats=function(){var m=read(KEY)||{},t=new Date().toDateString(),o={today:0,unup:0},nc=notClosed();Object.keys(m).forEach(function(no){if(isReal(m,no,nc)&&new Date(m[no].t).toDateString()===t){o.today++;if(!uploaded(no))o.unup++;}});return o;};
+  window.tsClosedMineStats=function(){var m=read(KEY)||{},t=new Date().toDateString(),o={today:0,unup:0},nc=notClosed();Object.keys(m).forEach(function(no){if(isReal(m,no,nc)&&new Date(m[no].t).toDateString()===t){o.today++;if(!uploaded(no)&&!formless(m[no]))o.unup++;}});return o;};
   // Listeden kaybolan işler (yalnız iş listesi sayfasında; liste temizlenirse veya yarım yüklenirse sayılmaz).
   if(/SapIsEmriDownloadAndList\.aspx/i.test(location.pathname)&&preferredModeOn()){
     var check=function(){
@@ -5255,7 +5258,7 @@ body :is(div,form,table){min-height:0!important}`;
     w.id='ts-closed-mine';w.setAttribute('role','dialog');w.setAttribute('aria-label','Günlük kapatılan işler');
     var today=new Date().toDateString(),selD=sel||today,tk=ks.filter(function(no){return new Date(m[no].t).toDateString()===selD;});
     var ok=tk.filter(function(no){return kind(m[no])==='basarili';}).length,bad=tk.filter(function(no){return kind(m[no])==='sorunlu';}).length,unk=tk.length-ok-bad;
-    var unup=tk.filter(function(no){return !uploaded(no);});
+    var unup=tk.filter(function(no){return !uploaded(no)&&!formless(m[no]);});
     var head=el('div','position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:10px 12px;background:#2f7d61;color:#fff');
     var h=el('strong','flex:1;font:800 17px system-ui','Günlük kapatılan işler');
     var x=el('button','min-height:44px;padding:0 16px;border:0;border-radius:12px;background:#fff;color:#17332b;font:800 15px system-ui','Kapat');x.type='button';x.onclick=function(){w.remove();};
@@ -5295,7 +5298,7 @@ body :is(div,form,table){min-height:0!important}`;
       var tag=function(t,c){tags.append(el('span','padding:2px 8px;border-radius:999px;background:'+C.tag+';border:1px solid '+c+';color:'+c+';font:800 11.5px system-ui',t));};
       var k=kind(r);if(k)tag(k==='sorunlu'?'Sorunlu':'Başarılı',k==='sorunlu'?'#dc2626':'#16a34a');
       if(r.printed)tag('Yazdırıldı',light?'#1d4ed8':'#93c5fd');
-      uploaded(no)?tag('Servis formu yüklendi','#16a34a'):tag('Servis formu yüklenmedi',light?'#b45309':'#fbbf24');
+      uploaded(no)?tag('Servis formu yüklendi','#16a34a'):formless(r)?tag('Servis formu gerekmez',C.mut):tag('Servis formu yüklenmedi',light?'#b45309':'#fbbf24');
       if(r.src==='kayboldu')tag('Listeden kayboldu',C.mut);if(r.src==='teknoser')tag('Teknoser kaydı',C.mut);
       if(r.durum)info.title=r.durum;
       info.append(tags);
