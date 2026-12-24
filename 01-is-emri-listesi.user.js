@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232347
+// @version      5.59.202612241852
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -4138,8 +4138,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     country:'<path d="M8.3 7.2h1.5v11.6H8.3zM10.5 7.9h7.6l-1.6 2.7 1.6 2.7h-7.6z"/>',
     atm:'<path fill-rule="evenodd" d="M7 9h12v8H7zM13 10.7a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 0 0 0-4.6zM8.3 12.1v1.8h1.1v-1.8zM16.6 12.1v1.8h1.1v-1.8z"/>',
     trash:'<path d="M8 8.1h3.1l.6-1.1h2.6l.6 1.1H18v1.5H8zM8.9 10.6h8.2l-.6 7.3c-.1.6-.5 1-1.1 1h-4.8c-.6 0-1-.4-1.1-1z"/>',
-    mark:'<path d="M9.4 7.6h7.2v10.9L13 15.9l-3.6 2.6z"/>',
-    ask:'<path d="M9.5 10.3C9.5 8.3 11 7 13.1 7c2 0 3.4 1.2 3.4 2.9 0 2.5-2.6 2.3-2.6 4.3v.4H12v-.5c0-2.5 2.5-2.5 2.5-4.1 0-.7-.6-1.2-1.4-1.2-.9 0-1.5.5-1.6 1.5zM11.9 15.8H14v2.2h-2.1z"/>'};
+    mark:'<path d="M9.4 7.6h7.2v10.9L13 15.9l-3.6 2.6z"/>'};
   function listIcon(o) {
     const type=compact(o.tip), bank=fold(o.mus).trim();
     if (o.pr) return 'country:#9c8b7c';
@@ -4211,13 +4210,14 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   const headBox=p=>p.sel?{x:p.x-20,y:p.y-24,w:40,h:46}:{x:p.x-13,y:p.y-13,w:26,h:30};
   const cross=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
   // Canlı haritada <img> olarak da kullanılır; biçimi bu yüzden kendi içindedir. cls: ic liste simgesi, map canlı harita, boş sabit harita.
+  // Yeri kesin olmayan iş de liste simgesini taşır; kesik çizgi yaklaşık olduğunu gösterir (kullanıcı isteği, 2026-12-24).
   function pinSVG(o,cls,on,tagged) {
     const [icon,color]=iconOf(o);
     // Etiketinde sayacı olan iğneye ayrıca nokta konmaz.
     const level=tagged&&countdown(o,Date.now())?'':urgency(o,Date.now());
     return '<svg xmlns="http://www.w3.org/2000/svg" class="'+(cls||'')+'" viewBox="'+(cls==='map'?'-3 -3 32 38':'0 0 26 33')+'" aria-hidden="true">'+
       '<path class="body-p" d="M13 32.5 7 23.4a12 12 0 1 1 12 0z" fill="'+color+'" stroke-linejoin="round" '+(on?'stroke="#17332b" stroke-width="3"':prior(o)?'stroke="#ffc21f" stroke-width="2.6"':'stroke="#fff" stroke-width="1.6"')+
-      (cls==='ic'||o.pos?.route?'':' stroke-dasharray="3.2 2.2" fill-opacity=".82"')+'/><g fill="#fff">'+(o.pos?glyph(icon):GLYPH.ask)+'</g>'+
+      (cls==='ic'||o.pos?.route?'':' stroke-dasharray="3.2 2.2" fill-opacity=".82"')+'/><g fill="#fff">'+glyph(icon)+'</g>'+
       (level?'<circle cx="22.5" cy="4" r="4.2" fill="'+(level==='over'?'#d32020':'#f08a00')+'" stroke="#fff" stroke-width="1.6"/>':'')+'</svg>';
   }
   // Her iş ayrı iğnedir. x,y yuvarlağın ortası; ucu 19,5 piksel aşağıdaki gerçek yeri (tx,ty) gösterir.
