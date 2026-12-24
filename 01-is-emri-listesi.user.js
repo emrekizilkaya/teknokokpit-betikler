@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612242046
+// @version      5.59.202612242058
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1823,7 +1823,7 @@ function openCardJob(no) {
     var js='(function(){var b=document.getElementById("ts-card2");function set(on){document.documentElement.classList.toggle("ts-card2",on);if(b){b.setAttribute("aria-pressed",String(on));b.textContent=on?"Açık kart: eski görünüme dön":"Açık kart: yeni görünüme geç";}}'+
       'set(true);'+
       'if(b)b.onclick=function(){var n=!document.documentElement.classList.contains("ts-card2");set(n);try{localStorage.setItem("ts-card2",n?"1":"0")}catch(e){}};'+
-      'document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest(".card:not(.cmp) .map-address");if(!a)return;var s=a.closest(".map-section");if(!s)return;e.stopPropagation();e.preventDefault();s.classList.toggle("ts-mapopen");},true);})();';
+      'document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest(".card:not(.cmp) .map-address");if(!a)return;var s=a.closest(".map-section");if(!s)return;e.stopPropagation();e.preventDefault();s.classList.toggle("ts-mapopen");try{var k=a.closest(".card"),g=k.querySelector("[data-act=goto]");parent.tsMiniMap(s,g?g.dataset.no:k.dataset.k)}catch(x){}},true);})();';
     APP=APP.replace('<button type="button" id="ts-design">Önceki kart görünümü</button>',function(m){return m+'<button type="button" id="ts-card2" aria-pressed="true">Açık kart: eski görünüme dön</button>';})
       .replace('</body>',function(){return '<style id="ts-card2-css">'+css+'</style><script>'+js+'<\/script></body>';});
   })();
@@ -4223,8 +4223,8 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     if (!p?.length || !p.every(q=>/^[\w\s.,+-]+$/.test(q[0]))) return GLYPH[name]||GLYPH.mark;
     return '<g transform="translate(5.8 5.8) scale(.6)">'+p.map(([d,even])=>'<path'+(even?' fill-rule="evenodd"':'')+' d="'+d+'"/>').join('')+'</g>';
   }
-  async function loadShapes() {
-    const need=[...new Set(view.jobs.map(o=>iconOf(o)[0]))].filter(n=>!shapes[n] && !asked.has(n));
+  async function loadShapes(list=view.jobs,done) {
+    const need=[...new Set(list.map(o=>iconOf(o)[0]))].filter(n=>!shapes[n] && !asked.has(n));
     if (!need.length) return;
     await Promise.all(need.map(async n=>{
       asked.add(n);
@@ -4235,7 +4235,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       } catch(e) {}
     }));
     try { localStorage.setItem('ts_map_icons',JSON.stringify(shapes)); } catch(e) {}
-    render();
+    render(); done?.();
   }
   // Öncelikli iş: QNB ve Yapı Kredi kurulumu; iş listesindeki "QNB / YKB kurulum" uyarısıyla (installJob) aynı kural.
   const prior=o=>/kurulum/.test(compact(o.tip)) && /^(?:fns|qnb|finans|ykb|yapi(?:ve)?kredi)/.test(compact(o.mus));
@@ -4342,6 +4342,8 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     return list;
   }
   const moved=p=>!p.edge&&!p.sel&&Math.hypot(p.x-p.tx,p.y+19.5-p.ty)>5;
+  // Yerinden kayan iğneyi gerçek yerine bağlayan çizgi ve nokta.
+  const tether=p=>moved(p)?'<path d="M'+p.tx.toFixed(1)+' '+p.ty.toFixed(1)+'L'+p.x.toFixed(1)+' '+(p.y+14).toFixed(1)+'"/><circle cx="'+p.tx.toFixed(1)+'" cy="'+p.ty.toFixed(1)+'" r="2.6"/>':'';
   // İğneleri çerçeveye gönderir: resim ve bağlı olduğu noktaya göre yer. İş adı, numarası ve kendi konumun gitmez.
   // Her nokta haritaya iki kez verilir: ilk takım altta kalan çizgileri, ikincisi iğneleri taşır.
   function sendPins(pins,w,h) {
@@ -4394,7 +4396,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     for (const p of inside) if (p.sel || view.on&&p.o.no===view.over) tags+=tagHTML(p,inside,w,name(p.o));
     const html=[...(view.on?[]:inside.filter(p=>p.tx>-24&&p.ty>-4&&p.tx<w+24&&p.ty<h+50)),...side].map(p=>{
       const {o,sel,edge}=p, y=sel?p.ty-19.5:p.y;
-      if (moved(p)) lines+='<path d="M'+p.tx.toFixed(1)+' '+p.ty.toFixed(1)+'L'+p.x.toFixed(1)+' '+(p.y+14).toFixed(1)+'"/><circle cx="'+p.tx.toFixed(1)+'" cy="'+p.ty.toFixed(1)+'" r="2.6"/>';
+      lines+=tether(p);
       const pick=view.picking&&o.stop?' data-pick="'+esc(o.stop)+'" aria-pressed="'+view.picked.has(o.stop)+'"':'';
       return '<button type="button" class="pin'+(sel?' sel':'')+(edge?' edge':'')+(pick&&view.picked.has(o.stop)?' on':'')+
         '" style="left:'+p.x.toFixed(1)+'px;top:'+y.toFixed(1)+'px'+(edge?';--turn:'+p.turn+'deg':'')+'" data-job="'+esc(o.no)+'"'+pick+' title="'+esc(name(o))+'" aria-label="'+esc(name(o)+', '+(o.tip||'iş')+(p.b?', '+(prior(o)?'öncelikli, ':'')+slaText(o,Date.now()):'')+(edge?', harita dışında':'')+(o.pos?.route?'':', yaklaşık yer'))+'">'+pinSVG(o,'',pick&&view.picked.has(o.stop),!!p.b)+(p.b?tail(p,y):'')+'</button>';
@@ -4808,6 +4810,44 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       e.preventDefault(); (e.shiftKey?last:first).focus();
     }
   }
+  function prepare(o,hints) {
+    o.no=String(o.no); o.icon=hints[o.no]?.icon||''; prepareLocation(o,hints[o.no]);
+    prepareStreet(o);
+  }
+  // İş kartında adres açılınca Google ve Yandex düğmelerinin üstünde çıkan küçük harita: bu iş ortada ve büyük, yakındaki açık işler çevresinde.
+  // Kendisi kaymaz (liste kaydırılırken parmak takılmasın); dokununca İş haritası aynı işte açılır.
+  // Yandex'in üstteki ve sağdaki düğmeleri görünmesin diye çerçeve o yönlerde CUT kadar taşar. Yandex'in alttaki şeridi (FOOT) açık kalır.
+  const MINI=220, CUT=50, FOOT=22;
+  function mini(box,no) {
+    box.querySelector('.ts-mini')?.remove();
+    if (!box.classList.contains('ts-mapopen') || !preferredModeOn()) return;
+    const hints=mapHints(), all=jobs(), o=all.find(j=>String(j.no)===no);
+    all.forEach(j=>{ prepare(j,hints); j.pos=cached(j); j.rough=j.pos?null:rough(j); });
+    const p=o&&spot(o);
+    if (!p) return;
+    const el=box.ownerDocument.createElement('div'); el.className='ts-mini';
+    el.style.cssText='position:relative;overflow:hidden;height:'+MINI+'px;margin:8px 0 0;border-radius:12px;background:#e9efec';
+    box.querySelector('.arow').before(el);
+    const w=el.clientWidth, z=p.near||16, unit=360/(256*Math.pow(2,z));
+    // İğnenin gövdesi, alttaki şeridin üstünde kalan alanın ortasına gelsin.
+    const frame={z,lon:p.lon+(CUT/2-SHIFT)*unit,lat:p.lat+(CUT/2+SHIFT+14)*unit*Math.cos(p.lat*Math.PI/180)};
+    // Yakın işler İş haritasındaki kuralla ayrılır, bu işin iğnesi yerinde kalır.
+    const pins=all.filter(spot).map(j=>{
+      const q=px(spot(j),frame,w+CUT,MINI+CUT), sel=j===o, y=q.y-CUT;
+      return {o:j,sel,fix:sel,tx:q.x,ty:y,x:q.x,y:y-(sel?29.25:19.5)};
+    }).filter(q=>q.tx>-12&&q.tx<w+12&&q.ty>0&&q.ty<MINI+12).sort((a,b)=>a.sel-b.sel);
+    spread(pins,w,MINI);
+    const draw=()=>'<svg aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;fill:#17332b;stroke:#17332b;stroke-width:1.4">'+pins.map(tether).join('')+'</svg>'+
+      pins.map(q=>{ const s=q.sel?1.5:1; return '<span style="position:absolute;left:'+(q.x-16*s).toFixed(1)+'px;top:'+(q.y-16*s).toFixed(1)+'px;width:'+32*s+'px;height:'+38*s+'px;filter:drop-shadow(0 1px 2px #0007)">'+pinSVG(q.o,'map').replace('<svg ','<svg width="100%" height="100%" ')+'</span>'; }).join('');
+    const src=WIDGET+new URLSearchParams({lang:'tr_TR',ll:frame.lon.toFixed(6)+','+frame.lat.toFixed(6),z});
+    el.innerHTML='<iframe title="Yandex Haritalar" referrerpolicy="no-referrer" allow="geolocation \'none\'" tabindex="-1" src="'+esc(src)+'" style="position:absolute;left:0;top:-'+CUT+'px;width:calc(100% + '+CUT+'px);height:'+(MINI+CUT)+'px;border:0"></iframe>'+
+      '<button type="button" aria-label="İş haritasında aç" title="İş haritasında aç" style="position:absolute;inset:0 0 '+FOOT+'px;width:100%;height:auto;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;overflow:hidden;cursor:pointer">'+draw()+'</button>'+
+      (o.pos?.route?'':'<small style="position:absolute;left:8px;top:8px;padding:3px 8px;border-radius:8px;background:#fff;color:#17332b;font:700 11px/16px system-ui;pointer-events:none">'+esc(o.pos?o.pos.label||'Yaklaşık yer':'Yaklaşık · '+p.label.replace(' gösteriliyor',''))+'</small>');
+    const button=el.querySelector('button');
+    button.onclick=e=>{ e.stopPropagation(); open(); if (view?.jobs.some(j=>j.no===no) && view.sel!==no) select(no); };
+    loadShapes(all,()=>{ button.innerHTML=draw(); });
+  }
+  window.tsMiniMap=mini;
   function open() {
     if (root || !preferredModeOn()) return;
     css();
@@ -4816,8 +4856,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     live=fails<2 && localStorage.getItem('ts_map_live')==='1';
     const hints=mapHints();
     view.jobs.forEach(o=>{
-      o.no=String(o.no); o.icon=hints[o.no]?.icon||''; prepareLocation(o,hints[o.no]);
-      prepareStreet(o);
+      prepare(o,hints);
       o.search=fold([o.no,o.isy,o.adr,o.street,o.ilce,o.branch,o.tip].join(' '));
     });
     root=document.createElement('div'); root.id='ts-map'; root.setAttribute('role','dialog');
