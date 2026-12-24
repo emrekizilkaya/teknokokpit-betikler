@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612242058
+// @version      5.59.202612242059
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -954,23 +954,30 @@
     return out;
   }
   // Cihazlar arası yer: Yandex listeleri yalnız Yandex'in açıldığı cihazda okunur. Açık işin yeri 'ts-yer' kaydıyla (05 şifreli eşitler) diğer cihazlara geçer.
-  // {iş no: {t: listenin okunduğu an, a, o: konum, s: 1 yalnız sokak, i: listenin simgesi}}. Ad ve adres yazılmaz.
+  // {iş no: {t: okunduğu an, a, o: konum, s: 1 yalnız sokak, f: 1 listede yok, aramayla bulundu, i: listenin simgesi}}. Ad ve adres yazılmaz.
   const shareKey='ts-yer';
+  function sharedRaw(){try{return JSON.parse(localStorage.getItem(shareKey)||'{}')||{}}catch{return {}}}
   function shared(){
-    const out={};let d;try{d=JSON.parse(localStorage.getItem(shareKey)||'{}')}catch{}
-    for(const [no,r] of Object.entries(d||{}))if(r&&mapPoint(r))out[no]={a:+r.a,o:+r.o,street:!!r.s,title:'',icon:/^[\w-]+:#[0-9a-f]{6}$/i.test(r.i)?r.i:''};
+    const out={};
+    for(const [no,r] of Object.entries(sharedRaw()))if(r&&mapPoint(r))out[no]={a:+r.a,o:+r.o,street:!!r.s,list:r.f?'':'Yandex',title:'',icon:/^[\w-]+:#[0-9a-f]{6}$/i.test(r.i)?r.i:''};
     return out;
   }
   function shareSpots(orders){
-    const src=GM_getValue(placesKey,null);if(!src?.t||!src.items?.length)return false;
-    let old={};try{old=JSON.parse(localStorage.getItem(shareKey)||'{}')||{}}catch{}
-    const next={...old},listed=listPoints(orders);let n=0;
-    for(const no in listed){
-      const p=listed[no],r={t:src.t,a:+p.a.toFixed(6),o:+p.o.toFixed(6)},was=old[no],icon=src.icons?.[key(p.list)];
-      if(p.street)r.s=1;if(icon)r.i=icon;
-      const same=was&&['a','o','s','i'].every(k=>was[k]===r[k]);
-      // Daha yeni okuyan cihazın yeri geçerlidir; değişmeyen yer haftada bir tazelenir.
-      if(was&&!(src.t>was.t)||same&&src.t-was.t<7*86400000)continue;
+    const src=GM_getValue(placesKey,null),listed=listPoints(orders),saved=GM_getValue(mapKey,{}),old=sharedRaw(),next={...old},now=Date.now(),week=7*86400000;
+    let n=0;
+    for(const o of orders){
+      const no=String(o.no).trim(),was=old[no],own=placed(o)?.point,mine=own||listed[no],rec=saved[o.no];
+      const hit=(!mine||mine.street)&&rec&&mapPoint(rec.point)&&now-rec.t<30*86400000&&plan(o)?.signature===rec.signature?rec.point:null;
+      const p=mine&&!mine.street?mine:hit&&!hit.street?hit:mine||hit;
+      if(!mapPoint(p))continue;
+      const r={t:p===mine&&!own?src.t:now,a:+p.a.toFixed(6),o:+p.o.toFixed(6)},icon=p===mine&&src?.icons?.[key(p.list)];
+      if(p.street)r.s=1;if(p!==mine)r.f=1;if(icon)r.i=icon;
+      if(was&&mapPoint(was)){
+        // Listeyi daha yeni okuyan cihazın yeri geçerlidir. Aramayla bulunan yer listedekini ezmez, yalnız sokak tahmininin yerine geçer.
+        const same=['a','o','s','f','i'].every(k=>was[k]===r[k]);
+        if(same?r.t-was.t<week:r.f?!was.s||!!r.s:r.t<=was.t&&!was.f)continue;
+        r.t=Math.max(r.t,was.t+1);
+      }
       next[no]=r;n++;
     }
     if(n)try{localStorage.setItem(shareKey,JSON.stringify(next))}catch{return false}
@@ -1022,7 +1029,7 @@
     const share=()=>{
       if(!enabled())return;
       try{
-        const mark=(GM_getValue(placesKey,null)?.t||0)+'|'+(localStorage.getItem('isemri_v1')||'');
+        const mark=[GM_getValue(placesKey,null)?.t,Object.values(GM_getValue(mapKey,{})).reduce((a,r)=>a+r.t,0),localStorage.getItem('isemri_v1')].join('|');
         if(mark!==seen){shareSpots(orders().filter(o=>o.st==='open'));seen=mark}
         const now=localStorage.getItem(shareKey);
         if(spots!==null&&now!==spots&&document.querySelector('#ts-map'))document.dispatchEvent(new CustomEvent('ts-map-found',{detail:'*'}));
