@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232318
+// @version      5.59.202612240611
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -1076,7 +1076,7 @@ if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySel
       const old=String(Math.min(2,age[0]));if(ag.dataset.old!==old)ag.dataset.old=old;
     }
   }
-  // Stok transferi kartı: tek isim, renkli stok türü, 1 ile başlayan ve − / + ile değişen adet.
+  // Stok transferi kartı: tek isim, renkli stok türü, 1 ile başlayan ve − / + ile 0'dan stoğa kadar değişen adet.
   const TUR={saglam:'Sağlam',arizali:'Arızalı',supheli:'Şüpheli'},QTY=file==='stockturdegistir'?'ts-adet-tur':'ts-adet';
   const num=v=>{const n=parseFloat(String(v??'').trim().replace(/\./g,'').replace(',','.'));return Number.isFinite(n)?n:NaN;};
   const colOf=(row,re)=>[...row.cells].find(c=>re.test(norm(c.dataset.tkCol)));
@@ -1106,7 +1106,7 @@ if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySel
   function stepQty(row,d){
     const q=qtyOf(row);if(!q||pending||leaving)return;
     if(qtyJob&&qtyJob.q.input!==q.input)flushQty();
-    const v=Math.max(1,Math.min(q.max,(num(q.input.value)||0)+d));
+    const v=Math.max(0,Math.min(q.max,(num(q.input.value)||0)+d));
     q.input.value=v;qtyMap[q.key]={v,n:0};saveQty();
     // Art arda dokunuş tek değişiklik olarak siteye gider; o ana kadar gönderme düğmesi bekler.
     clearTimeout(qtyT);qtyJob={q,v};qtyT=setTimeout(flushQty,450);
@@ -1115,7 +1115,7 @@ if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySel
   }
   function limitQty(row,q){
     const v=num(q.input.value)||0,[less,more]=q.cell.querySelectorAll('[data-ts-adim]');
-    if(less)less.disabled=pending||v<=1;if(more)more.disabled=pending||v>=q.max;
+    if(less)less.disabled=pending||v<=0;if(more)more.disabled=pending||v>=q.max;
   }
   // Yeni Tür kutusu yerinde kalır; şu anki tür dışındaki seçenekleri düğme olur. Seçimi yalnız kullanıcı yapar.
   // Seçili düğmeye yeniden dokununca eski türe döner. Site tabloyu yenileyip seçimi silerse en çok üç kez geri konur.
@@ -1172,7 +1172,7 @@ if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySel
         if(c&&!c.getAttribute('aria-label'))c.setAttribute('aria-label','Sil');
       }
       if(stokta)stokta.dataset.tsStokta='';
-      if(adet){adet.dataset.tsAdet='';adet.toggleAttribute('data-ts-tek',!(num(stokta?.textContent)>1)||!qtyOf(row));}
+      if(adet){adet.dataset.tsAdet='';adet.toggleAttribute('data-ts-tek',!(num(stokta?.textContent)>(row.querySelector('[data-ts-role=serial]')?.textContent.trim()?1:0))||!qtyOf(row));}
       const base=[code?.textContent.trim(),row.querySelector('[data-ts-role=serial]')?.textContent.trim(),tur].join('|');
       seen[base]=(seen[base]||0)+1;row.dataset.tsQty=base+'|'+seen[base];
       if(file==='stockturdegistir')paintTur(row);
@@ -1195,7 +1195,7 @@ if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySel
       if(!o||o.selected||m.n>=3||t.sel.disabled||!waiting(row)||document.activeElement===t.sel)continue;
       m.n++;setTur(t,o);paintTur(row);setTimeout(schedule,300);if(changed)saveQty();return;
     }
-    // Yeni eklenen malzeme 0 gelir: 1 yapılır. Elle yazılan 0 korunur. Site geri alırsa en çok üç kez denenir, her seferinde tek satır.
+    // Yeni eklenen malzeme 0 gelir: 1 yapılır. Kullanıcının 0 yaptığı korunur. Site geri alırsa en çok üç kez denenir, her seferinde tek satır.
     for(const row of rows){
       const q=qtyOf(row);if(!q||!waiting(row)||q.max<1||document.activeElement===q.input)continue;
       const m=qtyMap[q.key]||(qtyMap[q.key]={v:num(q.input.value)||1,n:0});
@@ -1688,9 +1688,9 @@ ${k}>td[data-ts-role=serial]{order:2!important;flex:1 1 100%!important;font-size
 ${k}>td[data-ts-role=serial]::before{content:"Seri ";display:inline!important}
 ${k}>td[data-ts-adet]{order:3!important;flex:0 0 auto!important;display:grid!important;grid-template-columns:36px 54px 36px!important;gap:5px!important;align-items:center!important}
 ${k}>td[data-ts-adet][data-ts-tek]{grid-template-columns:54px!important}
-${k}>td[data-ts-adet][data-ts-tek]>button{display:none!important}
-${k}>td[data-ts-adet]>:not([data-ts-adim]){min-width:0!important;width:100%!important;background:transparent!important}
-${k}>td[data-ts-adet] input{box-sizing:border-box!important;width:100%!important;height:38px!important;min-height:38px!important;padding:0 2px!important;border:0!important;border-radius:10px!important;background:#98e6c6!important;color:#0d2a21!important;-webkit-text-fill-color:#0d2a21!important;opacity:1!important;text-align:center!important;font:900 22px/1 system-ui!important}
+${k}>td[data-ts-adet][data-ts-tek]>button[data-ts-adim]{display:none!important}
+${k}>td[data-ts-adet]>:not([data-ts-adim],input){min-width:0!important;width:100%!important;background:transparent!important}
+${k}>td[data-ts-adet] input{box-sizing:border-box!important;min-width:0!important;width:100%!important;height:38px!important;min-height:38px!important;padding:0 2px!important;border:0!important;border-radius:10px!important;background:#98e6c6!important;color:#0d2a21!important;-webkit-text-fill-color:#0d2a21!important;opacity:1!important;text-align:center!important;font:900 22px/1 system-ui!important}
 ${k}>td[data-ts-adet]>button[data-ts-adim]{position:relative;display:grid!important;place-items:center;width:36px!important;min-width:36px!important;height:36px!important;min-height:36px!important;margin:0!important;padding:0!important;border:1px solid #58747d!important;border-radius:10px!important;background:#2b3a41!important;color:#e5f6f3!important;-webkit-text-fill-color:#e5f6f3!important;font:800 21px/1 system-ui!important;cursor:pointer;touch-action:manipulation}
 ${k}>td[data-ts-adet]>button[data-ts-adim]::after{content:"";position:absolute;inset:-5px -2px -5px -5px}
 ${k}>td[data-ts-adet]>button[data-ts-adim]:disabled{opacity:.45;cursor:default}
