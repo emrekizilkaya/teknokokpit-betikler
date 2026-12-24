@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612232253
+// @version      5.59.202612240842
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -102,6 +102,9 @@
     {isy:'SINIRLI SORUMLU BAHCESEHIR KARMA',adr:'RUMİ CADDESİ',org:'/maps/org/baykar_fen_lisesi/41152133630',point:{a:41.080516,o:28.663844}},
   ];
   const placed=o=>PLACED.find(e=>norm(e.isy)===norm(o&&o.isy)&&norm(o&&o.adr).includes(norm(e.adr)))||null;
+  // Kapanınca Yandex'ten silinmeyecek işler (kullanıcı isteği, 24.12.2026): Darı Sokak'taki Şok Market ÖKC ve Ulus. Yalnız bu iki iş; ad ve sokak birlikte tutmalı.
+  const KEEP=[{isy:/\b(?:sok|ulus)/,adr:/\bdari ?(?:sokak|sokagi|sok|sk|s)\b/}];
+  const kept=o=>KEEP.some(e=>e.isy.test(norm(o&&o.isy))&&e.adr.test(norm((o&&o.adr||'')+' '+(o&&o.ac||''))));
   const key=x=>norm(x).replace(/ /g,'');
   const text=e=>(e?.textContent||'').trim();
   const pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -792,11 +795,14 @@
       const open=Object.values(orders).filter(o=>o&&o.no&&o.st==='open');
       if(!open.length)return;
       const now=Date.now(),watch=GM_getValue(watchKey,{}),names=new Set(open.map(o=>key(o.isy))),busy=new Set();
-      for(const o of open){const c=candidate(o),no=String(o.no).trim();if(c?.org)busy.add(c.org);if(c&&!queued.has(no))watch[no]={name:c.name,list:c.list,org:c.org,last:now,tries:watch[no]?.tries||0};else if(watch[no])watch[no].last=now;}
+      // Silinmeyecek iş izlemede işaretli kalır; aynı adlı başka iş kapanınca da onun kaydına dokunulmaz.
+      for(const o of Object.values(orders))if(o?.no&&kept(o))watch[String(o.no).trim()]={name:String(o.isy).trim(),keep:1};
+      const safe=new Set(Object.values(watch).filter(w=>w.keep).map(w=>key(w.name)));
+      for(const o of open){const c=candidate(o),no=String(o.no).trim();if(c?.org)busy.add(c.org);if(watch[no]?.keep)continue;if(c&&!queued.has(no))watch[no]={name:c.name,list:c.list,org:c.org,last:now,tries:watch[no]?.tries||0};else if(watch[no])watch[no].last=now;}
       const gone=[];
       for(const no in watch){
         const w=watch[no];
-        if(w.last===now||queued.has(no))continue;
+        if(w.keep||w.last===now||queued.has(no))continue;
         if(now-w.last>7*86400000||w.tries>=2){delete watch[no];continue}
         if(now-w.last>=30*60000&&!names.has(key(w.name))&&!busy.has(w.org))gone.push([no,w]);
       }
@@ -806,6 +812,7 @@
       try{
         for(const [no,w] of gone){
           if(!enabled())break;
+          if(safe.has(key(w.name))){const cur=GM_getValue(watchKey,{});delete cur[no];GM_setValue(watchKey,cur);report.push({ok:false,line:'⛔ '+w.name+' silinmedi · aynı adla saklanan kayıt var, elle sil'});continue}
           status='Kapanan iş siliniyor';show();
           const r=await send({q:'',org:'/maps/107759/arnavutkoy/?bookmarks=true&mode=bookmarks',mode:'remove',name:w.name,list:RENAMED[w.list]||w.list,automatic:true});
           const cur=GM_getValue(watchKey,{});
