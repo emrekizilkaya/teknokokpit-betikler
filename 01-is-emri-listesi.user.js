@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612242104
+// @version      5.59.202612250412
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -85,12 +85,25 @@
     if(/Android|iPhone|iPad|iPod|Mobile/i.test(ua)||!/Macintosh/.test(ua)||navigator.maxTouchPoints>1)return;
     if(localStorage.getItem('ts-mac-monitor')!=='1')return;
     let last='',lastT=0,timer=0,pend=null;
-    const send=()=>{timer=0;if(!pend)return;const key=JSON.stringify(Object.assign({},pend,{t:0}));
+    // Telefon paneli: bankadan alınacak açık işlerin şubesi. Şubesi belli değilse ad boş kalır.
+    const subeler=()=>{try{const all=JSON.parse(localStorage.getItem('isemri_v1')||'{}')||{},out={};
+      for(const k in all){const o=all[k],r=o&&o.no&&o.st==='open'&&tsSube(o);if(r)out[String(o.no).trim()]={ad:r.branch||'',adr:r.branch?r.adr:'',ilce:r.branch?r.ilce:''};}
+      const s=JSON.stringify(out);if(localStorage.getItem('ts-sube')!==s)localStorage.setItem('ts-sube',s);}catch(e){}};
+    const send=()=>{timer=0;if(!pend)return;subeler();const key=JSON.stringify(Object.assign({},pend,{t:0}));
       if(key===last&&Date.now()-lastT<120000)return;last=key;lastT=Date.now();
       try{localStorage.setItem('ts-widget',JSON.stringify(pend));}catch(e){last='';}};
     window.tsWidgetSend=function(d){pend=d;if(!timer)timer=setTimeout(send,1500);};
     setInterval(()=>{if(pend){pend.t=Date.now();send();}},150000);
   }catch(e){}})();
+
+  // Cihaz bankadan mı alınacak? İş haritasındaki kural (prepareLocation) yanıtlar: null değil, {branch,adr,ilce} bankadan.
+  function tsSube(o){
+    let r=null;const got=e=>{try{r=JSON.parse(e.detail);}catch(x){}};
+    document.addEventListener('ts-branch',got);
+    try{document.dispatchEvent(new CustomEvent('ts-branch-query',{detail:JSON.stringify({mus:o.mus,isy:o.isy,ilce:o.ilce,adr:o.adr,ac:o.ac,tip:o.tip,mc:o.mc,pr:o.pr})}));}catch(x){}
+    document.removeEventListener('ts-branch',got);
+    return r;
+  }
 
   // Açıklamadaki "güncel/yeni adres: ..." ifadesi: kayıtlı adresten farklıysa döner. Kart, uyarı çubuğu ve iş haritası kullanır.
   function tsNoteAdr(adr,ac){
@@ -5578,11 +5591,10 @@ body :is(div,form,table){min-height:0!important}`;
     var other=function(o){return !o.bank&&!/banka/i.test(String(o.tip||''))&&(tsNoteAdr(o.adr,o.ac)||tsNoteHint(o.adr,o.ilce,o.ac))?'⚠️ açıklamada farklı adres':'';};
     var called=function(o){return nm(o)||String(o.no).replace(/^0+/,'');};
     // Bankadan gerialım ayrı ve farklı sesle bildirilir: cihaz işyerinden değil şubeden alınır.
-    var fromBank=function(o){return /bankadan\s*geri\s*alim/.test(String(o.tip||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i'));};
+    // Tür yalnız "Gerialım" olup şube açıklamada yazıyorsa da bankadandır (kullanıcı isteği, 2026-12-25).
+    var fromBank=function(o){var t=String(o.tip||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');return /bankadan\s*geri\s*alim/.test(t)||/geri\s*alim/.test(t)&&!!tsSube(o);};
     var branchName=function(o){
-      var r;var got=function(e){try{r=JSON.parse(e.detail);}catch(x){}};
-      try{document.addEventListener('ts-branch',got);document.dispatchEvent(new CustomEvent('ts-branch-query',{detail:JSON.stringify({mus:o.mus,isy:o.isy,ilce:o.ilce,adr:o.adr,ac:o.ac,tip:o.tip,mc:o.mc,pr:o.pr})}));}catch(x){}
-      try{document.removeEventListener('ts-branch',got);}catch(x){}
+      var r=tsSube(o);
       return r&&r.branch?'📍 '+r.branch:'❔ şube belli değil, açıklamaya bak';
     };
     var bank=add.filter(fromBank);add=add.filter(function(o){return !fromBank(o);});
