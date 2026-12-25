@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612242104
+// @version      5.59.202612250009
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -432,6 +432,43 @@ const stokDefter=window.tsStokDefter=(()=>{
     fr.src=link.href;document.body.append(fr);
   }
   setTimeout(run,60000);setInterval(run,5*60000);
+})();
+// Mac'te iş listesi açıkken TeknoDesk ana sayfasındaki dört grafik (Başarılı Müdahale, Randevusuz, Anlık Kapama, SLA) 2 saatte bir okunur. Yalnız sayfa istenir, form gönderilmez.
+// ts-oran: {t,v:{b,r,a,s},g:{gün:[b,r,a,s]}}. Telefon paneli gösterir (09 panel.py).
+(function oranOku(){
+  if(!/^sapisemridownloadandlist$/.test(file)||!/Macintosh/.test(navigator.userAgent)||navigator.maxTouchPoints>1)return;
+  const K='ts-oran',HOUR=36e5,read=()=>{try{return JSON.parse(localStorage.getItem(K))||{};}catch{return{};}};
+  let busy=false,tried=0;
+  function parse(html){
+    const v={};
+    for(const m of html.matchAll(/\$create\(Telerik\.Web\.UI\.RadHtmlChart,\s*(\{.*?\}),\s*null,\s*null/gs)){
+      try{
+        const d=JSON.parse(m[1]),title=/text:\s*'([^']*)'/.exec(d._chartTitle)?.[1]||'',src=typeof d._dataSource==='string'?JSON.parse(d._dataSource):d._dataSource;
+        const k=/^sla/i.test(title)?'s':/randevusuz/i.test(title)?'r':/kapama/i.test(title)?'a':/^ba\S*\s+m/i.test(title)?'b':'',n=(src.find(x=>x.IsExploded)||src[0]).MarketShare;
+        if(k&&typeof n==='number'&&n>=0&&n<=100)v[k]=n;
+      }catch{}
+    }
+    return v;
+  }
+  async function run(){
+    const now=Date.now(),h=new Date(now).getHours(),old=read();
+    if(busy||!tsModeOn()||now-tried<HOUR/2||now-(old.t||0)<2*HOUR||old.t&&(h<7||h>=23))return;
+    busy=true;tried=now;
+    try{
+      const r=await fetch('/TEKNODESK/default.aspx',{credentials:'same-origin',cache:'no-store'});
+      if(r.ok&&/\/default\.aspx$/i.test(new URL(r.url).pathname)){
+        const v=parse(await r.text());
+        if(Object.keys(v).length){
+          const d=new Date(now),day=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+          const g={...old.g,[day]:['b','r','a','s'].map(k=>v[k]??null)};
+          for(const x of Object.keys(g).sort().slice(0,-60))delete g[x];
+          localStorage.setItem(K,JSON.stringify({t:now,v,g}));
+        }
+      }
+    }catch{}
+    busy=false;
+  }
+  setTimeout(run,30000);setInterval(run,5*60000);
 })();
 // Cihaz eşitleme. Aşağıdaki kayıtlar kullanıcının GitHub hesabındaki tek gizli notta (gist) şifreli durur; her cihaz okur, birleştirir, fark varsa yazar.
 // Gidenler: son aramalar, son barkodlar, stok defteri ve özeti, kapanan işler, form yüklendi işaretleri, çanta işaretleri, POS banka listesi,
