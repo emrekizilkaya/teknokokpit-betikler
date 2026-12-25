@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612242104
+// @version      5.59.202612250752
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -2329,7 +2329,7 @@ function attachClosePrint(manager) {
     ['ziraatkatilim|zktl','Ziraat Katılım',{m:'172.17.1.200:7557',s:'185.188.39.26:7777'}],
     ['vakifkatilim|vaktl','Vakıf Katılım',{m:'185.152.21.249:2324',s:'185.188.39.26:7777'}],
     ['garanti|^gar','Garanti BBVA',{m:'10.24.160.151:8351',s:'194.29.211.40:8501'}],
-    ['isbank|^is$|^isb','İş Bankası',{m:'10.200.40.75:7000',s:'213.161.144.89:7000'}],
+    ['isbank|^is$|^isb','İş Bankası',{m:'10.200.40.75:7000',s:'213.161.144.89:7000',get x(){const d=new Date();return ['Yılın günü '+(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(d.getFullYear(),0,0))/864e5]}}],
     ['deniz|^dnz|^den','DenizBank',{m:'10.0.2.192:25252',s:'93.94.192.82:33270'}],
     ['yapikredi|^ykb|^yapi','Yapı Kredi',{m:'192.168.202.199:4153',s:'193.254.228.149:4153'}],
     ['akbank|^akb','Akbank',{m:'10.129.0.24:26002',s:'217.169.192.99:26090'}],
