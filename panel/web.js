@@ -1,9 +1,10 @@
 // Web paneli: ana ekrandan tam ekran açılan sürümün bağlantısı. index.html'in betiğinden önce yüklenir.
 // Mac bilgileri şifreleyip gizli nota koyar (09/kanal.py); burada çözülür. Anahtar yalnız Mac'te ve bu telefonda durur, GitHub'a gitmez.
-// index.html'e Claude'daki kayıtla aynı biçimde db verir: panel ve islem nottan, ayar bu telefondan okunur.
+// Telefondan işlem istekleri iki ntfy sunucusu üzerinden şifreli gider gelir (09/kanal.py ile aynı kural); hesap veya anahtar istemez.
+// index.html'e Claude'daki kayıtla aynı biçimde db verir: panel nottan, islem aktarmadan, ayar bu telefondan okunur.
 'use strict';
 (()=>{
-const API='https://api.github.com',HAM='https://gist.githubusercontent.com/emrekizilkaya/';
+const API='https://api.github.com',HAM='https://gist.githubusercontent.com/emrekizilkaya/',AKTARMA=['https://ntfy.envs.net','https://ntfy.adminforge.de'];
 const $=s=>document.querySelector(s),al=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},yaz=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const coz64=s=>Uint8Array.from(atob(s.replace(/\s/g,'').replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),yaz64=b=>{let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s)};
 const onalti=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join(''),bekle=ms=>new Promise(r=>setTimeout(r,ms));
@@ -17,7 +18,8 @@ function ayikla(m){
 let bag=null,anahtar=null,hazirla;const hazir=new Promise(r=>hazirla=r);
 async function bagla(b){
   const d=coz64(b);anahtar=await crypto.subtle.importKey('raw',d.slice(32),'AES-GCM',false,['encrypt','decrypt']);
-  bag={p:onalti(d.slice(0,16)),i:onalti(d.slice(16,32))};hazirla(db);
+  bag={p:onalti(d.slice(0,16)),i:onalti(d.slice(16,32)),tel:yaz64(new Uint8Array([...d.slice(0,16),...d.slice(32)])).replace(/\+/g,'-').replace(/\//g,'_')};
+  bag.konu='ts'+onalti(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('teknoser-aktarma:'+bag.i)))).slice(0,40);hazirla(db);
 }
 const muhur=ad=>new TextEncoder().encode('teknoser-panel:'+ad),akis=(b,s)=>new Response(new Blob([b]).stream().pipeThrough(s));
 async function ac(ad,m){
@@ -31,21 +33,18 @@ async function kilitle(ad,o){
 }
 
 /* ---- gizli not ---- */
-const etag={};let kotu=false; // kotu: GitHub anahtarı kabul edilmiyor
-const basliklar=()=>{const t=al('tp-gh');return{Accept:'application/vnd.github+json',...(t&&!kotu?{Authorization:'Bearer '+t}:{})}};
+const etag={};
 async function oku(id,dosyalar){ // değişmediyse undefined
-  const h=basliklar();if(etag[id])h['If-None-Match']=etag[id];
-  let r=await fetch(API+'/gists/'+id,{headers:h,cache:'no-store'});
-  if(r.status===401&&h.Authorization){kotu=true;delete etag[id];r=await fetch(API+'/gists/'+id,{headers:basliklar(),cache:'no-store'})}
+  let r=await fetch(API+'/gists/'+id,{headers:{Accept:'application/vnd.github+json',...(etag[id]?{'If-None-Match':etag[id]}:{})},cache:'no-store'});
   if(r.status===304)return;
   if(r.ok){const f=(await r.json()).files||{};etag[id]=r.headers.get('etag')||'';return Object.fromEntries(Object.entries(f).map(([k,v])=>[k,v?.content||'']))}
-  // Anahtarsız okumada GitHub saatte 60 isteğe izin verir; dolunca beş dakikaya kadar eski olabilen kopya okunur.
-  if((r.status===403||r.status===429)&&dosyalar)return Object.fromEntries(await Promise.all(dosyalar.map(async d=>{r=await fetch(HAM+id+'/raw/'+d+'?n='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('GitHub '+r.status);return[d,await r.text()]})));
+  // GitHub saatte 60 isteğe izin verir; dolunca beş dakikaya kadar eski olabilen kopya okunur.
+  if((r.status===403||r.status===429)&&dosyalar)return Object.fromEntries(await Promise.all(dosyalar.map(async d=>{r=await fetch(HAM+id+'/raw/'+d+'?n='+Date.now(),{cache:'no-store'});if(r.status===404)return[d,''];if(!r.ok)throw Error('GitHub '+r.status);return[d,await r.text()]})));
   throw Error('GitHub '+r.status);
 }
 
 /* ---- index.html'in beklediği kayıt ---- */
-const veri={panel:null,ayar:al('tp-ayar')||{},islem:null},kim={panel:new Set,ayar:new Set,islem:new Set},durum={t:0,hata:''};
+const veri={panel:null,ayar:al('tp-ayar')||{},islem:al('tp-islem')},kim={panel:new Set,ayar:new Set,islem:new Set},durum={t:0,hata:''};
 const goster=(a,once)=>{const s={docs:Object.entries(veri[a]||{}).filter(e=>e[1]).map(([id,d])=>({id,data:()=>d})),metadata:{fromCache:!!once}};for(const f of kim[a])f(s)};
 const db={
   collection:a=>({onSnapshot(f){kim[a].add(f);if(veri[a])queueMicrotask(()=>kim[a].has(f)&&goster(a));return()=>kim[a].delete(f)}}),
@@ -53,45 +52,59 @@ const db={
     async set(v){if(a==='ayar'){veri.ayar={...veri.ayar,[k]:v};if(!yaz('tp-ayar',veri.ayar))throw Error('yer yok');return}if(y!=='islem/istek')throw Error('yazılamaz');await istekKoy(v)},
     async delete(){if(a==='ayar'){delete veri.ayar[k];yaz('tp-ayar',veri.ayar)}}}}
 };
-const BOL=['ozet','stok','nabiz'];let mesgul=false,sonM={};
-const coz=async m=>Object.fromEntries(await Promise.all(BOL.map(async k=>[k,sonM[k]===m[k]&&veri.panel?.[k]||await ac(k,m[k])])));
+// ozet, stok, nabiz Mac'ten; sonu 2 olanlar Mac susunca TeknoDesk'in açık olduğu telefondan gelir (kopru.js).
+const BOL=['ozet','stok','nabiz','ozet2','stok2','nabiz2'],HAMB={};let mesgul=false,sonM={};
+async function coz(m){
+  const v={};await Promise.all(BOL.map(async k=>{v[k]=sonM[k]===m[k]&&HAMB[k]||await ac(k,m[k]).catch(e=>{if(k.endsWith('2'))return null;throw e})}));return v;
+}
+function birlestir(v){
+  const mt=v.nabiz?.t||0,tt=v.nabiz2?.t||0,A=v.ozet,B=v.ozet2;
+  if(!B?.isler||!(tt>mt))return A&&v.nabiz?{ozet:A,stok:v.stok,nabiz:v.nabiz}:null;
+  // Telefonun bilmedikleri Mac'in son gönderdiğinden kalır: oranlar, haritadaki yer, önceki günlerin sayısı.
+  const eski=new Map((A?.isler||[]).map(j=>[j.no,j])),H=new Map((A?.hafta||[]).map(h=>[h.g,h.n]));
+  const isler=B.isler.map(j=>{const e=eski.get(j.no);return e&&!('a'in j)&&'a'in e&&e.adr===j.adr?{...j,a:e.a,o:e.o,m:e.m}:j});
+  return{ozet:{...B,isler,hafta:(B.hafta||[]).map(h=>({...h,n:Math.max(h.n,H.get(h.g)||0)})),oran:A?.oran??null},stok:v.stok2?.env?.l?.length?v.stok2:v.stok||v.stok2,nabiz:{t:tt,tel:1,mt,m:v.nabiz?.m}};
+}
+const koyPanel=(m,v,p)=>{sonM=m;Object.assign(HAMB,v);veri.panel=p;goster('panel')};
 async function panelOku(){
   const n=await oku(bag.p,BOL.map(k=>k+'.txt'));durum.t=Date.now();durum.hata='';if(!n)return;
   const m=Object.fromEntries(BOL.map(k=>[k,n[k+'.txt']||'']));if(BOL.every(k=>m[k]===sonM[k]))return;
-  const v=await coz(m);if(!v.ozet||!v.nabiz)return;
+  const v=await coz(m),p=birlestir(v);if(!p)return;
   // Beş dakikalık kopya, elimizdekinden eskiyse gösterilmez.
-  if((veri.panel?.nabiz?.t||0)>(v.nabiz?.t||0))return;
-  sonM=m;yaz('tp-son',m);veri.panel=v;goster('panel');
+  if((veri.panel?.nabiz?.t||0)>(p.nabiz.t||0))return;
+  yaz('tp-son',m);koyPanel(m,v,p);
 }
-async function islemOku(){
-  if(!al('tp-gh')||kotu)return;const n=await oku(bag.i);if(!n)return;
-  const[q,d]=await Promise.all(['istek','durum'].map(k=>ac(k,n[k+'.txt']).catch(()=>null)));
-  // Az önce yazdığımız istek GitHub'da henüz görünmüyorsa eskisi üstüne yazılmaz.
-  veri.islem={istek:yolda&&q?.id!==yolda.id?yolda:q&&yolda&&JSON.stringify(q)!==JSON.stringify(yolda)&&Date.now()-yoldaT<20000?yolda:q,durum:d};goster('islem');
-}
-let yolda=null,yoldaT=0;
+/* ---- telefondan işlem: şifreli istek gider, Mac'in cevapları canlı dinlenir ---- */
 const suren=()=>{const q=veri.islem?.istek,d=veri.islem?.durum;return!!q&&Date.now()-q.t<24e5&&!(d?.id===q.id&&d.d==='bitti')&&!(q.onay==='vazgec'&&d?.id!==q.id)};
+const islemKoy=v=>{veri.islem=v;yaz('tp-islem',v)};
+let sira=0,dinleyen=[];
 async function istekKoy(v){
-  if(!al('tp-gh')||kotu){anahtarSor();throw Object.assign(Error('anahtar'),{sessiz:true})}
-  const govde=JSON.stringify({files:{'istek.txt':{content:await kilitle('istek',v)}}});
-  for(let i=0;;i++){
-    const r=await fetch(API+'/gists/'+bag.i,{method:'PATCH',headers:{...basliklar(),'Content-Type':'application/json'},body:govde});
-    if(r.ok)break;if(r.status===401||r.status===404){kotu=true;anahtarSor();throw Object.assign(Error('anahtar'),{sessiz:true})}
-    if(r.status!==409||i>1)throw Error('GitHub '+r.status);await bekle(800);
-  }
-  yolda=v;yoldaT=Date.now();veri.islem={...veri.islem,istek:v};delete etag[bag.i];setTimeout(tur,2500);
+  sira=Math.max(sira+1,Date.now());const m=await kilitle('istek',{...v,s:sira});
+  // Cevap kaçmasın diye önce dinlemeye başlanır; istek gitmezse eskisine dönülür.
+  const eski=veri.islem;islemKoy({...eski,istek:v});aktarmaDinle();
+  try{await Promise.any(AKTARMA.map(async s=>{const r=await fetch(s+'/'+bag.konu+'i',{method:'POST',body:m,signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('aktarma '+r.status)}))}
+  catch{islemKoy(eski);aktarmaDinle();throw Error('aktarma')}
 }
-let sonP=0,sonI=0,zam=0;
+function aktarmaDinle(){
+  const ac_=!!bag&&suren()&&!document.hidden;
+  if(!ac_){for(const e of dinleyen)e.close();dinleyen=[];return}
+  if(dinleyen.length)return;
+  dinleyen=AKTARMA.map(s=>{const e=new EventSource(s+'/'+bag.konu+'d/sse?since=30m');e.onmessage=o=>{try{durumGeldi(JSON.parse(o.data).message)}catch{}};return e});
+}
+async function durumGeldi(m){
+  const d=await ac('durum',String(m||'')).catch(()=>null),v=veri.islem;
+  // İki sunucu aynı cevabı ayrı ayrı getirir; yalnız bu isteğin daha yeni cevabı alınır.
+  if(!d||d.id!==v?.istek?.id||v.durum?.id===d.id&&!((d.t||0)>(v.durum.t||0)))return;
+  islemKoy({...v,durum:d});goster('islem');if(d.d==='bitti')aktarmaDinle();
+}
+let sonP=0,zam=0;
 async function tur(zorla){
   clearTimeout(zam);if(mesgul||document.hidden||!bag)return;mesgul=true;
-  const gh=!!al('tp-gh')&&!kotu,s=Date.now();
-  try{
-    if(zorla===true||s-sonP>=(gh?30000:75000)){sonP=s;await panelOku()}
-    if(gh&&(zorla===true||s-sonI>=(suren()?3000:60000))){sonI=s;await islemOku()}
-  }catch(e){durum.hata=String(e?.message||e).slice(0,60)}
-  finally{mesgul=false;zam=setTimeout(tur,suren()?3000:10000)}
+  try{if(zorla===true||Date.now()-sonP>=75000){sonP=Date.now();await panelOku()}aktarmaDinle()}
+  catch(e){durum.hata=String(e?.message||e).slice(0,60)}
+  finally{mesgul=false;zam=setTimeout(tur,10000)}
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)tur(Date.now()-sonP>8000)});
+document.addEventListener('visibilitychange',()=>{aktarmaDinle();if(!document.hidden)tur(Date.now()-sonP>8000)});
 addEventListener('online',()=>tur(true));
 
 /* ---- ekranlar ---- */
@@ -106,41 +119,25 @@ function eklemeEkrani(b){
 function baglantiEkrani(){
   ekran(`<img src="simge.png" alt=""><h1>Telefonu Mac'e bağla</h1><p>Mac'te açılan karekodu telefonunun kamerasıyla okut. Kopyaladığın bağlantı varsa buraya yapıştır.</p><textarea id="tpb" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Bağlantı"></textarea><button class="btn p" data-tp="bagla">Bağla</button><p class="ht" role="alert"></p>`);
 }
-function anahtarSor(){
-  ekran(`<h1>Telefondan işlem için anahtar</h1><p>Panelden Mac'e istek gönderebilmek için GitHub'dan bir kez anahtar alman gerekir. Panele bakmak için gerekmez.</p>${kotu?'<p class="or">Kayıtlı anahtar artık geçmiyor, yenisini al.</p>':''}<ol><li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=TEKNOSER%20Paneli" target="_blank" rel="noopener">GitHub'ın anahtar sayfasını aç</a>. Yalnız <b>gist</b> seçili olsun.</li><li>En alttaki <b>Generate token</b> düğmesine bas, çıkan <b>ghp_</b> ile başlayan metni kopyala.</li><li>Buraya yapıştır.</li></ol><input id="tpg" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ghp_" aria-label="GitHub anahtarı"><button class="btn p" data-tp="gh">Kaydet</button><button class="btn" data-tp="kapat">Vazgeç</button><p class="ht" role="alert"></p>`);
-}
-async function anahtarKaydet(t){
-  if(!/^ghp_\w{30,}$/.test(t))return hata('Anahtar ghp_ ile başlamalı. Metnin tamamını yapıştır.');
-  hata('Deneniyor');
-  try{
-    const r=await fetch(API+'/gists/'+bag.i+'/star',{headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+t},cache:'no-store'}),y=(r.headers.get('x-oauth-scopes')||'').split(',').map(s=>s.trim()).filter(Boolean);
-    if(r.status===401)return hata('GitHub bu anahtarı kabul etmedi.');
-    if(y.length!==1||y[0]!=='gist')return hata(y.length?'Bu anahtarın yetkisi fazla. Yalnız gist seçili yeni bir anahtar al.':'Anahtarda gist yetkisi yok.');
-    const s=await fetch(API+'/user',{headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+t},cache:'no-store'});
-    if(s.ok&&(await s.json()).login!=='emrekizilkaya')return hata('Bu anahtar başka bir GitHub hesabının.');
-  }catch{return hata('GitHub\'a ulaşılamadı, internetini kontrol et.')}
-  kotu=false;yaz('tp-gh',t);ekran('');ayarYaz();tur(true);
-}
 const saat=t=>new Date(t).toLocaleTimeString('tr',{hour:'2-digit',minute:'2-digit'});
-const kart=()=>`<h2>Bağlantı</h2><div class="c"><span class="w">${durum.t?'Son kontrol '+saat(durum.t):'Henüz bağlanmadı'}</span><p class="l" style="margin:3px 0 10px">${durum.hata?'Bağlantı kurulamadı, yeniden denenecek.':al('tp-gh')&&!kotu?'Yarım dakikada bir yenilenir. Telefondan işlem açık.':'Bir iki dakikada bir yenilenir. Telefondan işlem için anahtar gerekir.'}</p><button class="btn" data-tp="ghac">${al('tp-gh')?'GitHub anahtarını değiştir':'GitHub anahtarı ekle'}</button>${al('tp-gh')?'<button class="btn" style="margin-top:8px" data-tp="ghsil">GitHub anahtarını sil</button>':''}<button class="btn" style="margin-top:8px" data-tp="sil">Bu telefonun bağlantısını sil</button></div><p class="l" style="margin-top:8px">Ayarların bu telefonda saklanır.</p>`;
-const ayarYaz=()=>{const e=$('#tpk');if(e)e.innerHTML=kart()};
-self.tpWeb={ayar:()=>`<div id="tpk">${kart()}</div>`};
+const kart=()=>`<h2>Bağlantı</h2><div class="c"><span class="w">${durum.t?'Son kontrol '+saat(durum.t):'Henüz bağlanmadı'}</span><p class="l" style="margin:3px 0 10px">${durum.hata?'Bağlantı kurulamadı, yeniden denenecek.':'Bir iki dakikada bir yenilenir.'}</p><button class="btn" data-tp="sil">Bu telefonun bağlantısını sil</button></div><p class="l" style="margin-top:8px">Ayarların bu telefonda saklanır.</p>`;
+// TeknoDesk'in açık olduğu telefona yalnız paneli yenileme yetkisi gider: notun kimliği ve anahtar. İşlem isteğinin adresi (i) verilmez.
+const iphone=/iPhone|iPad|iPod/.test(navigator.userAgent);
+const telBagla=(liste,ffde)=>{if(!bag)return'';const u=liste+'#ts-panel='+bag.tel,n=veri.panel?.nabiz;return`<h2>Mac'siz yenileme</h2><div class="c">${n?.tel?`<span class="w">Bilgiler telefondan geliyor</span>`:''}<p class="l">Mac kapalıyken, TeknoDesk'in iş listesi Android telefonunda Firefox'ta açıldıkça bu panel de yenilenir. Bir kez bağlamak yeter. O telefonda Cihaz eşitleme açık olmalı.</p>${iphone?'':`<a class="btn p" style="margin-top:10px" href="${ffde(u)}">TeknoDesk'i bağla</a>`}<button class="btn" style="margin-top:10px" data-tp="telkopya">Bağlantıyı kopyala</button><p class="l" style="margin-top:6px">${iphone?'Android telefonuna gönder, orada Firefox\'ta aç.':'TeknoDesk başka telefondaysa bağlantıyı orada, Firefox\'ta aç.'} Kimseyle paylaşma.</p></div>`};
+self.tpWeb={ayar:()=>`<div id="tpk">${kart()}</div>`,telBagla};
 document.addEventListener('click',async e=>{
   const d=e.target.closest('[data-tp]');if(!d)return;const k=d.dataset.tp;
   if(k==='kopya'){try{await navigator.clipboard.writeText(location.origin+location.pathname+'#b='+$('#tp').dataset.b);d.textContent='Kopyalandı'}catch{hata('Kopyalanamadı')}}
+  else if(k==='telkopya'){try{await navigator.clipboard.writeText('https://teknodesk.teknosergroup.com/TEKNODESK/SAPCONTENT/Forms/SapIsEmriDownloadAndList.aspx?operationtype=POS#ts-panel='+bag.tel);d.textContent='Kopyalandı'}catch{d.textContent='Kopyalanamadı'}}
   else if(k==='burada')basla($('#tp').dataset.b);
   else if(k==='bagla'){const b=ayikla($('#tpb').value.trim());b?basla(b):hata('Bu bağlantı eksik ya da yanlış. Mac\'teki pencereden yeniden kopyala.')}
-  else if(k==='gh')anahtarKaydet($('#tpg').value.trim());
-  else if(k==='ghac')anahtarSor();
-  else if(k==='ghsil'){yaz('tp-gh',null);kotu=false;ayarYaz()}
-  else if(k==='kapat')ekran('');
-  else if(k==='sil'){if(d.dataset.emin){for(const x of['tp-bag','tp-son','tp-gh','tp-ayar'])yaz(x,null);location.replace(location.pathname)}else{d.dataset.emin=1;d.textContent='Emin misin? Bir daha bas'}}
+  else if(k==='sil'){if(d.dataset.emin){for(const x of['tp-bag','tp-son','tp-islem','tp-ayar'])yaz(x,null);location.replace(location.pathname)}else{d.dataset.emin=1;d.textContent='Emin misin? Bir daha bas'}}
 });
 async function basla(b){
   try{await bagla(b)}catch{return baglantiEkrani()}
-  yaz('tp-bag',b);history.replaceState(null,'',location.pathname);ekran('');
+  yaz('tp-bag',b);yaz('tp-gh',null);history.replaceState(null,'',location.pathname);ekran('');
   // Önce son bilgiler görünür, sonra yenisi gelir.
-  const m=al('tp-son');if(m)try{const v=await coz(m);if(v.ozet&&!veri.panel){veri.panel=v;sonM=m;goster('panel')}}catch{yaz('tp-son',null)}
+  const m=al('tp-son');if(m)try{const v=await coz(m),p=birlestir(v);if(p&&!veri.panel)koyPanel(m,v,p)}catch{yaz('tp-son',null)}
   tur(true);
 }
 self.claude={use:k=>k==='db'?hazir:Promise.resolve(null)};

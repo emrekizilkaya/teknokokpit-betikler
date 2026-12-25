@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com https://gist.githubusercontent.com; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://ntfy.envs.net https://ntfy.adminforge.de; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta name="theme-color" content="#17191d">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TEKNOSER"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="simge.png"><link rel="icon" href="simge.png">
@@ -30,7 +30,7 @@ h2{font-size:15px;font-weight:700;margin:12px 2px 0}
 .w{font-weight:700}.l{color:var(--s);font-size:13.5px}.el{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.f1{flex:1}.row{display:flex;align-items:center;gap:10px;width:100%}.sp{justify-content:space-between}
 .or{color:var(--o)!important}.mi{color:var(--m)!important}.re{color:var(--r)!important}.bl{color:var(--b)!important}
 .not{background:#3a2c17;color:#f0dcbd;border-radius:14px;padding:10px 13px;font-size:14px}.not b{color:var(--o)}
-.btn{min-height:48px;border-radius:13px;padding:0 15px;font-weight:720;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--k2);width:100%}.btn.p{background:var(--m);color:var(--md)}.btn:disabled{opacity:.45}
+.btn{min-height:48px;border-radius:13px;padding:0 15px;text-align:center;font-weight:720;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--k2);width:100%}.btn.p{background:var(--m);color:var(--md)}.btn:disabled{opacity:.45}
 /* sıradaki iş */
 .nx{display:flex;align-items:center;gap:10px;background:#3a2c17;padding:11px 12px 11px 14px}.nx .w{font-size:17.5px}.nx .el+.el{color:#e8d3b2;font-size:13.5px}.nx>.row,.sm>.row{min-height:46px}.nx>.row svg{width:30px;height:38px;flex:none}
 .cd{white-space:nowrap;font-size:13.5px;color:var(--s)}.cd b{font-size:27px;font-weight:750;letter-spacing:-.8px;color:var(--o)}.cd.g b{font-size:18px;letter-spacing:0}.cd.kr b{color:var(--r)}
@@ -54,6 +54,7 @@ dl{background:var(--k);border-radius:18px;padding:3px 14px}dl div{padding:11px 0
 /* SIM */
 .pp{background:var(--k);border-radius:20px;padding:16px 0 13px;text-align:center}.pp svg{display:block;margin:0 auto;height:132px;background:#dbe4e0;border-radius:8px;padding:9px 0}.pp p{font-size:18px;margin-top:11px;font-variant-numeric:tabular-nums;color:var(--s);letter-spacing:.3px}.pp p b{font-size:36px;color:var(--o);margin-left:3px;letter-spacing:0}.pp.si p{font-size:20px}.pp.si p b{font-size:inherit;margin:0;letter-spacing:inherit}
 .giz{min-height:46px;width:100%;text-align:center;color:var(--s);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.tl{justify-content:center;min-height:46px;color:var(--b);font-weight:650;width:100%}.ml{font-weight:400;margin:0;padding-left:19px;line-height:1.45}.ml li+li{margin-top:7px}.lk{display:inline;min-height:0;padding:6px 0;margin:-6px 0;color:var(--b);text-decoration:underline;text-underline-offset:3px;font:inherit}a.btn[aria-disabled=true]{opacity:.45;pointer-events:none}
 .ar{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}.ar span{padding:0 6px;font-weight:700;font-variant-numeric:tabular-nums}
 /* harita */
 #gor.tam{position:fixed;inset:var(--ut) 0 0;display:block;animation:none;background:#212c31}#hr{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
@@ -118,7 +119,7 @@ ul{padding-left:19px}li{margin:5px 0}
 .kc{width:26px;height:26px;border-radius:8px;border:2px solid #5d757e;flex:none;display:grid;place-items:center;color:transparent}.kc svg{width:18px;height:18px;stroke-width:3}[aria-checked=true]>.kc,[aria-pressed=true]>.kc{background:var(--m);border-color:var(--m);color:var(--md)}
 .d1{color:var(--o)}.d2{color:var(--r)}
 .sbar{position:fixed;z-index:4;left:0;right:0;bottom:calc(65px + env(safe-area-inset-bottom,0px));background:#1b2226;border-top:1px solid #2c3a41;padding:9px 14px}.sbar>div{max-width:442px;margin:auto;display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;align-items:center}.sbar .btn{min-height:46px;font-size:14.500px;padding:0 8px}.sbar b{font-size:21px;padding:0 5px}
-.is0{border:1.5px solid #4a626c}.is0.iyi{border-color:var(--m)}.is0.uyar{border-color:var(--o)}.is0.kotu{border-color:var(--r)}.ik{margin:3px 0 4px;color:var(--s)}.onz{margin:9px 0 0;padding:0;background:none;border-radius:0}.onz div{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-top:1px solid #33454d}.onz dt{color:var(--s)}.onz dd{margin:0;text-align:right;font-weight:650;overflow-wrap:anywhere}
+.c.is0{border:1.5px solid #4a626c}.c.is0.iyi{border-color:var(--m)}.c.is0.uyar{border-color:var(--o)}.c.is0.kotu{border-color:var(--r)}.ik{margin:3px 0 4px;color:var(--s)}.onz{margin:9px 0 0;padding:0;background:none;border-radius:0}.onz div{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-top:1px solid #33454d}.onz dt{color:var(--s)}.onz dd{margin:0;text-align:right;font-weight:650;overflow-wrap:anywhere}
 .don{display:inline-block;width:15px;height:15px;border-radius:50%;border:2.5px solid #4a626c;border-top-color:var(--m);margin-right:9px;vertical-align:-2px;animation:don 1s linear infinite}@keyframes don{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.don{animation:none}}
 .rd0{min-width:44px;min-height:46px;display:grid;place-items:center;margin-left:-9px}.kc.yu{border-radius:50%}.i2 .btn:only-child{grid-column:1/-1}
 .t3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.t3 button{min-height:52px;border-radius:14px;text-align:center;font-weight:720;background:var(--k);border:2px solid #46565d}.t3 .d1{border-color:#8a6a35}.t3 .d2{border-color:#8f4a42}.t3 [aria-pressed=true]{background:var(--t);color:#17191d;border-color:var(--t)}.t3 :disabled{opacity:.4}
@@ -173,6 +174,6 @@ ul{padding-left:19px}li{margin:5px 0}
 <div id="mn" hidden><aside class="mk" tabindex="-1" role="dialog" aria-modal="true" aria-label="Menü"><div class="w">TEKNOSER</div><div class="mg"></div><div class="mf"><button class="ib" data-m="ayar" aria-label="Ayarlar"></button><button class="ap" data-m="ara"></button><a class="ib p" aria-label="TeknoDesk'i aç"></a></div></aside></div>
 <div id="yp" hidden><section class="yk" tabindex="-1" role="dialog" aria-modal="true" aria-label="Cihaz barkodu"></section></div>
 <div class="tst" role="status"></div>
-<script src="harita.js?fb63c2ef5d11"></script>
-<script src="web.js?fb63c2ef5d11"></script>
-<script src="panel.js?fb63c2ef5d11"></script></body></html>
+<script src="harita.js?c672c45cf283"></script>
+<script src="web.js?c672c45cf283"></script>
+<script src="panel.js?c672c45cf283"></script></body></html>

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612250752
+// @version      5.59.202612252357
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -80,10 +80,11 @@
 
   // iPhone widget (Scriptable): yalnız Mac'te ve #ts-mac-monitor=on ile açılmış cihazda. Özet localStorage 'ts-widget'
   // anahtarına yazılır; Mac'teki 09 - iPhone Widget/widget-sunucu.py Firefox'un kayıt dosyasından okuyup iCloud'a koyar.
-  // (Firefox yerel ağ koruması sayfadan 127.0.0.1'e isteği engellediği için ağ kullanılmaz.) Telefonda hiçbir şey yapmaz.
+  // (Firefox yerel ağ koruması sayfadan 127.0.0.1'e isteği engellediği için ağ kullanılmaz.)
+  // Telefonda yalnız kullanıcı web panelini bu tarayıcıya bağladıysa ('ts-panel-bag', 11/kopru.js) çalışır; orada özetin saati listenin okunduğu andır.
   (function(){try{if(window.top!==window)return;const ua=navigator.userAgent;
-    if(/Android|iPhone|iPad|iPod|Mobile/i.test(ua)||!/Macintosh/.test(ua)||navigator.maxTouchPoints>1)return;
-    if(localStorage.getItem('ts-mac-monitor')!=='1')return;
+    const bagli=!!localStorage.getItem('ts-panel-bag');
+    if(!bagli&&(/Android|iPhone|iPad|iPod|Mobile/i.test(ua)||!/Macintosh/.test(ua)||navigator.maxTouchPoints>1||localStorage.getItem('ts-mac-monitor')!=='1'))return;
     let last='',lastT=0,timer=0,pend=null;
     // Telefon paneli: bankadan alınacak açık işlerin şubesi. Şubesi belli değilse ad boş kalır.
     const subeler=()=>{try{const all=JSON.parse(localStorage.getItem('isemri_v1')||'{}')||{},out={};
@@ -93,7 +94,7 @@
       if(key===last&&Date.now()-lastT<120000)return;last=key;lastT=Date.now();
       try{localStorage.setItem('ts-widget',JSON.stringify(pend));}catch(e){last='';}};
     window.tsWidgetSend=function(d){pend=d;if(!timer)timer=setTimeout(send,1500);};
-    setInterval(()=>{if(pend){pend.t=Date.now();send();}},150000);
+    if(!bagli)setInterval(()=>{if(pend){pend.t=Date.now();send();}},150000);
   }catch(e){}})();
 
   // Cihaz bankadan mı alınacak? İş haritasındaki kural (prepareLocation) yanıtlar: null değil, {branch,adr,ilce} bankadan.
@@ -5729,7 +5730,7 @@ body :is(div,form,table){min-height:0!important}`;
   }
   window.tsTake={parse,wants,stock,plan,kind,now:()=>plan(read('isemri_v1'),stock())};
   // Mac'te (09 okur): gün sonu özeti ve sabah uyarısı için eksik listesi. İşyeri adı içermez.
-  if(/SapIsEmriDownloadAndList\.aspx/i.test(location.pathname)&&/Macintosh/.test(navigator.userAgent)&&read('ts-mac-monitor')){
+  if(/SapIsEmriDownloadAndList\.aspx/i.test(location.pathname)&&(/Macintosh/.test(navigator.userAgent)&&read('ts-mac-monitor')||localStorage.getItem('ts-panel-bag'))){
     setInterval(()=>{
       const p=window.tsTake.now();if(!p.jobs||!p.t)return;
       const e=[...p.depot.map(d=>({a:d.name+', depodan al',n:1,y:''})),...p.devices.filter(d=>d.miss).map(d=>({a:d.bankName+' '+d.name,n:d.miss,y:d.alt[0]?.same?d.alt[0].name:''})),...p.sims.filter(s=>s.miss).map(s=>({a:s.bankName+' SIM',n:s.miss,y:''})),...p.adapters.filter(d=>d.miss).map(d=>({a:d.name,n:d.miss,y:''}))];
