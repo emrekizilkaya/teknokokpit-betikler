@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612250009
+// @version      5.59.202612250614
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -1491,10 +1491,11 @@ html.tk-ops.tdk-dispatch form .tdk-dispatch-title{display:none!important}
   }
   #ts-board,#ts-next{display:none!important}
   @media screen{
-    html.tk-ops.ts-incoming{height:auto!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;position:static!important;touch-action:auto!important}
-    html.tk-ops.ts-incoming body,html.tk-ops.ts-incoming body form,html.tk-ops.ts-incoming form :is([data-ts-shell],.RadGrid,.rgDataDiv,.rgMasterTable,[data-tk-grid],[data-tk-grid]>tbody):not(#tk-ops){
+    /* Transfer listeleri: yalnız sayfa kayar. Sitenin kutuları ve kendi dokunma kaydırıcısı parmağı tutmasın. */
+    html.tk-ops:is(.ts-incoming,.ts-sent){height:auto!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;position:static!important;touch-action:auto!important}
+    html.tk-ops:is(.ts-incoming,.ts-sent) body,html.tk-ops:is(.ts-incoming,.ts-sent) body form,html.tk-ops:is(.ts-incoming,.ts-sent) form :is([data-ts-shell],.RadGrid,.rgDataDiv,.rgMasterTable,[data-tk-grid],[data-tk-grid]>tbody):not(#tk-ops){
       height:auto!important;max-height:none!important;overflow:visible!important;position:static!important;touch-action:auto!important}
-    html.tk-ops.ts-incoming form [data-tk-grid] :is(tr,td,input[type=checkbox]){touch-action:pan-y pinch-zoom!important}
+    html.tk-ops:is(.ts-incoming,.ts-sent) form [data-tk-grid] :is(tr,td,input[type=checkbox]){touch-action:pan-y pinch-zoom!important}
     html.tk-ops.ts-incoming #ts-board #ts-accept-all{background:#9be6c6!important;color:#112c24!important;border-color:#9be6c6!important;min-height:46px!important}
     html.tk-ops.ts-incoming #ts-board #ts-accept-all:disabled{opacity:.55}
     html.tk-ops.ts-desk #ts-board{display:grid!important;flex:1 1 100%;min-width:0;gap:10px;margin-top:6px;color:#bcd6d0;font:600 14px system-ui}
@@ -1933,11 +1934,11 @@ ${ops} form :is([data-tk-action=query],[data-ts-term-go]),${ops} #ts-list{backgr
     tools.innerHTML='<input type="search" placeholder="Seri, malzeme veya depo ara" aria-label="Transferlerde ara">'+(sent?'':'<button type="button">Hepsini seç</button>');
     header.append(tools);transferFilter=tools.firstChild;selectAll=sent?null:tools.lastChild;
     if(selectAll)selectAll.onclick=()=>selectTransfers(false);
+    // RadGrid'in kendi dokunma kaydırıcısı kartlarda sayfanın kaymasını engellemesin.
+    if(form)form.addEventListener('touchmove',e=>{
+      if(root.classList.contains('tk-ops')&&e.target.closest('[data-tk-grid]'))e.stopPropagation();
+    },{capture:true,passive:true});
     if(arrival&&form){
-      // RadGrid'in kendi dokunma kaydırıcısı kartlarda sayfanın kaymasını engellemesin.
-      form.addEventListener('touchmove',e=>{
-        if(root.classList.contains('tk-ops')&&e.target.closest('[data-tk-grid]'))e.stopPropagation();
-      },{capture:true,passive:true});
       form.addEventListener('click',e=>{
         if(!root.classList.contains('tk-ops'))return;
         if(bulk&&e.isTrusted&&e.target.closest('[data-tk-grid],[data-tk-action]')){e.preventDefault();e.stopImmediatePropagation();return;}
