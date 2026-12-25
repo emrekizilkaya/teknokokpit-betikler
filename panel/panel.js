@@ -524,7 +524,7 @@ function mnCiz(){
   const ad=G[G.length-1][0];
   $('.mg').innerHTML=MENU().map(([b,L],i)=>`${b?`<button class="mb0" data-mb="${i}" aria-expanded="${!mnKapali[i]}">${b}${I('go')}</button>`:''}${mnKapali[i]?'':L.map(([k,s,t,n,c])=>`<button class="mi0" data-m="${k}" ${k===ad?'aria-current="page"':''}>${I(s)}<span class="f1">${t}</span>${n?`<b class="${c||''}">${n}</b>`:''}</button>`).join('')}`).join('');
 }
-function mnAc(){$('#mn').hidden=false;ortu();mnCiz();$('.mk').focus({preventScroll:true})}
+function mnAc(){$('.mk').style.animation='';$('#mn').hidden=false;ortu();mnCiz();$('.mk').focus({preventScroll:true})}
 function mnKapat(odak){if($('#mn').hidden)return false;$('#mn').hidden=true;ortu();if(odak)$('[data-menu]')?.focus({preventScroll:true});return true}
 // Açık pencerenin arkası dokunulmaz ve kaymaz olur.
 function ortu(){const a=['#mn','#yp','#bl'].some(s=>!$(s).hidden);$('#app').inert=$('#nav').inert=a;document.documentElement.style.overflow=a?'hidden':''}
@@ -602,6 +602,7 @@ const NAV=[['panel','home','Panel'],['isler','list','İşler'],['sim','bar','SIM
 /* ---- gezinme ---- */
 let sonEkran='';
 function ciz(){
+  if(ck?.on){ck.ciz=true;return}
   const[ad,a]=G[G.length-1],g=$('#gor'),kim=ad+'|'+(a??''),y=kim===sonEkran?[...g.querySelectorAll('.cp')].map(e=>e.scrollLeft):[];
   if(ad==='harita'&&$('#hr')){haritaKur(false);return cubuk()}
   // Arama kutusuna yazılırken kutu yerinde kalır, yalnız sonuçlar değişir.
@@ -614,14 +615,14 @@ function ciz(){
 function lstCiz(){const ad=G[G.length-1][0],y=[...$('#lst').querySelectorAll('.cp')].map(e=>e.scrollLeft);$('#lst').innerHTML=LST[ad]();$('#lst').querySelectorAll('.cp').forEach((e,i)=>{e.scrollLeft=y[i]||0})}
 function cubuk(){const ad=G[G.length-1][0];$('#nav div').innerHTML=NAV.map(([k,i,t])=>`<button data-g="${k}" ${k===ad?'aria-current="page"':''}>${I(i)}${t}${k==='isler'&&say('yeni')?`<i>${say('yeni')}</i>`:''}</button>`).join('')}
 function git(ad,a,bastan){
-  blKapat();mnKapat();ypKapat();const son=G[G.length-1];if(son[0]===ad&&son[1]===a&&['ayar','ara','is'].includes(ad))return;son[2]=scrollY;
+  blKapat();mnKapat();ypKapat();const son=G[G.length-1];if(son[0]===ad&&son[1]===a&&['ayar','ara','is'].includes(ad))return;son[2]=scrollY;if(son[0]==='harita')golge=[...$('#gor').childNodes].map(n=>n.cloneNode(true));
   if((bastan||NAV.some(n=>n[0]===ad))&&a===undefined){G=ad==='panel'?[['panel']]:[['panel'],[ad]];if(ad!=='stok')secMod=''}
   else G.push([ad,a]);
   secim.gizli='';if(ad==='sim'&&a)secim.sim={k:a,i:0};
   yeniEkran();if(ad==='ara')$('#ara')?.focus();
 }
-function geri(){if(G.length>1)G.pop();if(G[G.length-1][0]!=='stok')secMod='';yeniEkran(G[G.length-1][2])}
-function yeniEkran(y=0){const g=$('#gor');g.innerHTML='';g.style.animation='none';void g.offsetWidth;g.style.animation='';ciz();scrollTo(0,y);gezYaz();try{history.replaceState(null,'',G.length>1?'#'+G[G.length-1][0]:'#panel')}catch{}}
+function geri(sessiz){if(G.length>1)G.pop();if(G[G.length-1][0]!=='stok')secMod='';yeniEkran(G[G.length-1][2],sessiz)}
+function yeniEkran(y=0,sessiz){const g=$('#gor');g.innerHTML='';g.style.animation='none';if(!sessiz){void g.offsetWidth;g.style.animation=''}ciz();scrollTo(0,y);gezYaz();try{history.replaceState(null,'',G.length>1?'#'+G[G.length-1][0]:'#panel')}catch{}}
 // Haritadan Yandex'e geçip dönünce telefon sayfayı yeniden açabilir; yarım saat boyunca kaldığı yer hatırlanır.
 const gezYaz=()=>{const son=G[G.length-1];kay.yaz('ts-gez',{t:Date.now(),G:[...G.slice(0,-1),[son[0],son[1],Math.round(scrollY)]],H:H.var?[H.k,H.x,H.y,H.no]:null,acik:secim.acik||''})};
 let bekleyenY=0;
@@ -692,7 +693,57 @@ function araYaz(q){const ad=G[G.length-1][0];if(ad==='isler')secIs.q=q;else if(a
 document.addEventListener('input',e=>{if(e.target.id==='ara')araYaz(e.target.value)});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ara')e.target.blur()});
 // Menü sola kaydırınca, barkod penceresi başlığından aşağı çekince kapanır.
-{let x=0,y=0;document.addEventListener('touchstart',e=>{x=e.touches[0].clientX;y=e.touches[0].clientY},{passive:true});document.addEventListener('touchend',e=>{const t=e.changedTouches[0],a=t.clientX-x,b=t.clientY-y;if(!$('#mn').hidden&&a<-60&&Math.abs(b)<60)mnKapat();else if(!$('#yp').hidden&&b>90&&Math.abs(a)<70&&$('.yk').scrollTop<=0)ypKapat()},{passive:true})}
+/* ---- soldan sağa çekme: içerideki sayfada geri döner, ana sayfada menüyü açar ----
+   Harita parmakla kaydığı için orada yalnız sol kenardan (28 piksel) başlar. */
+let ck=null,golge=null,haritaBirak=()=>{};
+// Yana kayan şeritte çekme şeridindir.
+const ckSerit=e=>{for(let x=e;x&&x.id!=='gor';x=x.parentElement)if(x.scrollWidth>x.clientWidth+1&&/auto|scroll/.test(getComputedStyle(x).overflowX))return true;return false};
+function ckArka(){
+  const[ad,a,y=0]=G[G.length-2],d=document.createElement('div');d.id='arka';d.inert=true;d.setAttribute('aria-hidden','true');d.innerHTML='<main><div class="gv"></div></main><i></i>';
+  const m=d.firstChild,g=m.firstChild;
+  if(ad==='harita'&&V.ozet){g.className='tam';if(golge)g.append(...golge.map(n=>n.cloneNode(true)))}else g.innerHTML=(V.ozet?E[ad]:E.panel)(a);
+  document.body.append(d);m.style.top=-Math.max(0,Math.min(y,m.offsetHeight-innerHeight))+'px';return d;
+}
+function ckBasla(){
+  ck.on=true;ck.z=setTimeout(()=>ckBitir(false),6000);
+  if(ck.tur==='geri'){if(ck.h){[H.x,H.y]=ck.h;haritaBirak();haritaCiz()}ck.e=$('#app');ck.w=innerWidth;ck.arka=ckArka();ck.e.classList.add('ck');return}
+  ck.e=$('.mk');ck.e.style.animation='none';if(ck.tur==='menu'){mnCiz();$('#mn').hidden=false}ck.w=ck.e.offsetWidth;
+}
+// p: 0 başlangıç, 1 önceki sayfa ya da menü tam açık
+function ckCiz(p,ms=0){
+  const t=ms?`${ms}ms cubic-bezier(.2,.7,.2,1)`:'0s',yaz=(e,k,v)=>{e.style.transition=`${k==='backgroundColor'?'background-color':k} ${t}`;e.style[k]=v};
+  if(ck.arka){yaz(ck.e,'transform',`translateX(${p*ck.w}px)`);yaz(ck.arka.firstChild,'transform',`translateX(${(p-1)*ck.w*.25}px)`);yaz(ck.arka.lastChild,'opacity',(1-p)*.45)}
+  else{yaz(ck.e,'transform',`translateX(${(p-1)*ck.w}px)`);yaz($('#mn'),'backgroundColor',`rgba(11,13,16,${.65*p})`)}
+}
+function ckBitir(tamam){
+  const c=ck,ms=matchMedia('(prefers-reduced-motion:reduce)').matches?0:190;if(!c?.on||c.bit)return;
+  c.bit=true;clearTimeout(c.z);ckCiz(+(tamam!==(c.tur==='kapat')),ms);
+  setTimeout(()=>{
+    ck=null;for(const e of[c.e,$('#mn')])e.style.transform=e.style.transition=e.style.backgroundColor='';
+    if(c.arka){c.arka.remove();c.e.classList.remove('ck');if(tamam)return geri(true)}
+    else if(tamam!==(c.tur==='kapat')){ortu();$('.mk').focus({preventScroll:true})}else{$('#mn').hidden=true;ortu()}
+    if(c.ciz)ciz();
+  },ms&&ms+15);
+}
+{let x=0,y=0;
+document.addEventListener('touchstart',e=>{
+  const t=e.touches[0];x=t.clientX;y=t.clientY;if(ck?.bit)return;if(ck?.on)return ckBitir(false);ck=null;
+  if(e.touches.length>1||$('#app').hidden||!$('#yp').hidden||!$('#bl').hidden)return;
+  const mn=!$('#mn').hidden,hr=e.target.closest?.('#hr');if(!mn&&(hr&&x>28||e.target===document.activeElement&&/^(INPUT|TEXTAREA)$/.test(e.target.tagName)||ckSerit(e.target)))return;
+  ck={x,y,a:0,v:0,n:e.timeStamp,t:e.timeStamp,tur:mn?'kapat':G.length>1?'geri':'menu',h:hr&&[H.x,H.y]};
+},{passive:true});
+document.addEventListener('touchmove',e=>{
+  if(!ck||ck.bit)return;const t=e.touches[0],a=(t.clientX-ck.x)*(ck.tur==='kapat'?-1:1),b=Math.abs(t.clientY-ck.y);
+  if(!ck.on){if(a<-8||b>8&&b>a*.8){ck=null;return}if(a<10)return;ckBasla()}
+  if(e.cancelable)e.preventDefault();
+  ck.v=(a-ck.a)/Math.max(1,e.timeStamp-ck.n);ck.a=a;ck.n=e.timeStamp;const p=Math.max(0,Math.min(1,(a-10)/ck.w));ckCiz(ck.tur==='kapat'?1-p:p);
+},{passive:false});
+document.addEventListener('touchcancel',()=>{if(ck?.on)ckBitir(false);else if(!ck?.bit)ck=null},{passive:true});
+document.addEventListener('touchend',e=>{
+  if(ck){if(ck.on)ckBitir(ck.a>ck.w*.35||ck.a>30&&(ck.v>.35&&e.timeStamp-ck.n<90||ck.a/(e.timeStamp-ck.t)>.4));else ck=null;return}
+  const t=e.changedTouches[0],a=t.clientX-x,b=t.clientY-y;
+  if(!$('#yp').hidden&&(b>90&&Math.abs(a)<70&&$('.yk').scrollTop<=0||a>80&&Math.abs(b)<50))ypKapat();else if(!$('#bl').hidden&&a>80&&Math.abs(b)<50)blKapat();
+},{passive:true})}
 addEventListener('pagehide',gezYaz);
 
 /* ---- büyük harita: zemin ölçeklenir, iğne ve yazılar aynı boyda kalır ---- */
@@ -802,7 +853,7 @@ function konumum(){
   yok(1);navigator.geolocation.getCurrentPosition(p=>{if(!$('#hr'))return;$('#hk').innerHTML='';H.ben=duz(p.coords.latitude,p.coords.longitude);const r=$('#hr').getBoundingClientRect();H.k=Math.max(H.k,2);H.x=r.width/2-H.ben.x*H.k;H.y=r.height*.45-H.ben.y*H.k;haritaCiz()},()=>{if($('#hr'))yok()},{timeout:8000,maximumAge:60000});
 }
 function dinle(s){
-  const p=new Map();let hareket=0,ar=0;
+  const p=new Map();let hareket=0,ar=0;haritaBirak=()=>p.clear();
   const n=e=>{const r=s.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
   s.onpointerdown=e=>{p.set(e.pointerId,n(e));if(p.size===1)hareket=0;ar=0;try{s.setPointerCapture(e.pointerId)}catch{}};
   s.onpointermove=e=>{
