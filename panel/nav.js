@@ -204,7 +204,7 @@ function navSube(L,x,y,t,G){
 
 // ---- Ekran ---- index.html kendi yardımcılarını Y ile verir (betiği kapalı bir bloktadır).
 const navEkran=Y=>{
-const{$,esc,I,kay,bas,bul,yer,yol,duz,igne,isler,saat,sonAn,git,rotaBul,H,KN,RT,aciliyet,gun,kalan,slaYazi,say,uyAc,uyarilar,esik,degis}=Y;
+const{$,esc,I,kay,bas,bul,yer,yol,duz,igne,isler,saat,sonAn,git,cik,rotaBul,rotaHesap,H,KN,RT,aciliyet,gun,kalan,slaYazi,say,uyAc,uyarilar,esik,degis}=Y;
 const NV={g:null,ag:0,no:null,mod:'',R:null,T:null,k:null,bek:0,uq:[]},navTer=()=>NV.ter??={ses:1,sz:0,ad:1,uyari:1,hiz:1,banka:1,gun:1,...kay.al('ts-nav',{})},navYaz=o=>{const t={...navTer(),...o};kay.yaz('ts-nav',t);NV.ter=t};
 const NAY={ses:'Sesli anlatım (bilgisayar sesi)',...(navigator.audioSession?{sz:'Telefon sessizdeyken de konuş'}:{}),ad:'İşlerin adı ve SLA saati',uyari:'Yoldayken uyarılar',hiz:'Hız sınırı ve kamera uyarısı',banka:'Bankanın yanından geçerken gerialım uyarısı',gun:'Günün sayıları'},NAC='<path d="M13 32.500 7 23.400a12 12 0 1 1 12 0z" fill="#d32020" stroke="#fff" stroke-width="1.600"/><circle cx="13" cy="12" r="4.500" fill="#fff"/>';
 const navSes=typeof speechSynthesis!=='undefined'&&typeof SpeechSynthesisUtterance!=='undefined';
@@ -262,7 +262,7 @@ function navDinle(){
 // Sayfa: iş numarasıyla açılır
 function navSayfa(no){
   const j=bul(no),p=j&&yer(j);
-  if(!p)return bas('Navigasyon')+`<div class="c"><span class="w">Bu işin haritada yeri yok</span><p class="l" style="margin:3px 0 10px">İş kapanmış ya da adresi haritada bulunamamış olabilir.</p>${j?`<a class="btn p" href="${esc(yol(j,'yandex'))}">${I('nav')}Adresi Yandex'te ara</a>`:`<button class="btn p" data-g="isler">İşlere dön</button>`}</div>`;
+  if(!p)return bas('Navigasyon')+`<div class="c"><span class="w">Bu işin haritada yeri yok</span><p class="l" style="margin:3px 0 10px">İş kapanmış ya da adresi haritada bulunamamış olabilir.</p>${j?`<a class="btn yn" href="${esc(yol(j,'yandex'))}">${I('nav')}Adresi Yandex'te ara</a>`:`<button class="btn p" data-g="isler">İşlere dön</button>`}</div>`;
   return`<div id="nk"><canvas id="nc" role="img" aria-label="Yol haritası"></canvas></div><canvas id="ni" aria-hidden="true"></canvas><div id="ne"></div><div id="nu"><div id="nu1"></div><div id="nw" role="status"></div></div><div class="nz"><button class="ib" data-nav="ses" data-s="${+navTer().ses}" aria-label="${navSesAd[+navTer().ses]}"${navSesVar?'':' hidden'}>${navSim('ses')}</button></div><button class="ib" id="no" data-nav="orta" aria-label="Rotaya devam et" hidden>${navSim('kon')}</button><button class="ib" id="npu" data-nav="kuzey" aria-pressed="${!!NV.kuz}" aria-label="Kuzey yukarı, haritayı düzelt">${navSim('pus')}</button><div id="nh" hidden></div><div id="na" role="status" aria-live="off"></div>`;
 }
 const navSim=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${{ses:'<path d="M5 9.500v5h3.500L13 18.500v-13L8.500 9.500z"/><path class="s1" d="M16 9a4.200 4.200 0 0 1 0 6M18.500 6.500a7.700 7.700 0 0 1 0 11"/><path class="s2" d="M18.500 7v6M18.500 16.500v.1"/><path class="s0" d="m16.500 9.500 5 5m0-5-5 5"/>',kon:'<path d="M20.500 3.500 13.500 20.500 11 13 3.500 10.500z" fill="currentColor"/>',sec:'<path d="M12 21v-6.500c0-3 1.500-4.500 3.500-6L19 5M14.500 4.500H19.500v5"/><path d="M11 13.500C10.500 11.500 9 10 7.500 8.500L5 6M4.500 10.500v-5h5" opacity=".5"/>',pus:'<path d="M12 2.500 15.800 12H8.200z" fill="#f56151" stroke="none"/><path d="M12 21.500 8.200 12h7.600z" fill="#c4d2cd" stroke="none"/>'}[k]}</svg>`;
@@ -350,7 +350,7 @@ function navSla(j){
 // Sıradaki en çok üç durak, panelin rota hesabından. 30 saniyede bir yenilenir.
 function navSonra(){
   const L=isler();if(NV.ozL&&NV.ozK===L&&Date.now()-NV.ozT<3e4)return NV.ozL;let R=[];
-  try{if(NV.k)RT.ben={x:NV.k.x/20,y:NV.k.y/20};R=rotaBul().D.filter(e=>e.j.no!==NV.no).slice(0,3).map(e=>({no:e.j.no,ad:e.j.ad}))}catch{}
+  try{if(NV.k)RT.ben={x:NV.k.x/20,y:NV.k.y/20};if(!RT.g)rotaHesap();R=rotaBul().filter(j=>j.no!==NV.no).slice(0,3).map(j=>({no:j.no,ad:j.ad}))}catch{}
   NV.ozK=L;NV.ozT=Date.now();return NV.ozL=R;
 }
 const navPin=j=>`<svg class="npn" width="26" height="33" viewBox="-1 -1 28 35" aria-hidden="true">${igne(j,yer(j)?.k!==false)}</svg>`;
@@ -604,7 +604,7 @@ function navParmak(c){
 function navDevam(){NV.sc=null;NV.hedef=null;NV.izle=true;navAlt();navDon2()}
 function navTik(k){
   NV.tut=0;NV.dokT=Date.now();
-  if(k==='bitir')return git('panel');
+  if(k==='bitir')return cik('Navigasyon kapandı');
   navUyan();
   if(k.startsWith('is:')){NV.sec=k.slice(3);NV.secT=Date.now();NV.uy1=null}
   else if(k==='kapat')NV.sec=null;
