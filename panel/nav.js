@@ -263,9 +263,9 @@ function navDinle(){
 function navSayfa(no){
   const j=bul(no),p=j&&yer(j);
   if(!p)return bas('Navigasyon')+`<div class="c"><span class="w">Bu işin haritada yeri yok</span><p class="l" style="margin:3px 0 10px">İş kapanmış ya da adresi haritada bulunamamış olabilir.</p>${j?`<a class="btn yn" href="${esc(yol(j,'yandex'))}">${I('nav')}Adresi Yandex'te ara</a>`:`<button class="btn p" data-g="isler">İşlere dön</button>`}</div>`;
-  return`<div id="nk"><canvas id="nc" role="img" aria-label="Yol haritası"></canvas></div><canvas id="ni" aria-hidden="true"></canvas><div id="ne"></div><div id="nu"><div id="nu1"></div><div id="nw" role="status"></div></div><div class="nz"><button class="ib" data-nav="ses" data-s="${+navTer().ses}" aria-label="${navSesAd[+navTer().ses]}"${navSesVar?'':' hidden'}>${navSim('ses')}</button></div><button class="ib" id="no" data-nav="orta" aria-label="Rotaya devam et" hidden>${navSim('kon')}</button><button class="ib" id="npu" data-nav="kuzey" aria-pressed="${!!NV.kuz}" aria-label="Kuzey yukarı, haritayı düzelt">${navSim('pus')}</button><div id="nh" hidden></div><div id="na" role="status" aria-live="off"></div>`;
+  return`<div id="nk"><canvas id="nc" role="img" aria-label="Yol haritası"></canvas></div><canvas id="ni" aria-hidden="true"></canvas><div id="ne"></div><div id="nu"><div id="nu1"></div><div id="nw" role="status"></div></div><div class="nz"><button class="ib" data-nav="ses" data-s="${+navTer().ses}" aria-label="${navSesAd[+navTer().ses]}"${navSesVar?'':' hidden'}>${navSim('ses')}</button></div><button class="ib" id="no" data-nav="orta" hidden>Ortala</button><button class="ib" id="npu" data-nav="kuzey" aria-pressed="${!!NV.kuz}" aria-label="Kuzey yukarı, haritayı düzelt">${navSim('pus')}</button><div id="nh" hidden></div><div id="na" role="status" aria-live="off"></div>`;
 }
-const navSim=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${{ses:'<path d="M5 9.500v5h3.500L13 18.500v-13L8.500 9.500z"/><path class="s1" d="M16 9a4.200 4.200 0 0 1 0 6M18.500 6.500a7.700 7.700 0 0 1 0 11"/><path class="s2" d="M18.500 7v6M18.500 16.500v.1"/><path class="s0" d="m16.500 9.500 5 5m0-5-5 5"/>',kon:'<path d="M20.500 3.500 13.500 20.500 11 13 3.500 10.500z" fill="currentColor"/>',sec:'<path d="M12 21v-6.500c0-3 1.500-4.500 3.500-6L19 5M14.500 4.500H19.500v5"/><path d="M11 13.500C10.500 11.500 9 10 7.500 8.500L5 6M4.500 10.500v-5h5" opacity=".5"/>',pus:'<path d="M12 2.500 15.800 12H8.200z" fill="#f56151" stroke="none"/><path d="M12 21.500 8.200 12h7.600z" fill="#c4d2cd" stroke="none"/>'}[k]}</svg>`;
+const navSim=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${{ses:'<path d="M5 9.500v5h3.500L13 18.500v-13L8.500 9.500z"/><path class="s1" d="M16 9a4.200 4.200 0 0 1 0 6M18.500 6.500a7.700 7.700 0 0 1 0 11"/><path class="s2" d="M18.500 7v6M18.500 16.500v.1"/><path class="s0" d="m16.500 9.500 5 5m0-5-5 5"/>',sec:'<path d="M12 21v-6.500c0-3 1.500-4.500 3.500-6L19 5M14.500 4.500H19.500v5"/><path d="M11 13.500C10.500 11.500 9 10 7.500 8.500L5 6M4.500 10.500v-5h5" opacity=".5"/>',pus:'<path d="M12 2.500 15.800 12H8.200z" fill="#f56151" stroke="none"/><path d="M12 21.500 8.200 12h7.600z" fill="#c4d2cd" stroke="none"/>'}[k]}</svg>`;
 function navAc(no){
   const j=bul(no),p=yer(j);navKapat();navUyan();
   Object.assign(NV,{no,ad:j.ad,kesin:p.k,hx:p.x*20,hy:p.y*20,son:sonAn(j),mod:'bak',R:null,T:null,k:null,izle:true,z:1,kx:p.x*20,ky:p.y*20,kr:0,izin:1,zayif:0,ds:0,on:0,bek:0,kay:0,et:null,kar:new Map(),gec:0,oto:1,kuz:0,pu:null,sc:null,yolG:0,hzN:0,hzT:0,kamN:new Set(),sec:null,ac:0,uq:[],uy1:null,gecS:0,etk:null,hedef:null,ozL:null});
@@ -493,7 +493,7 @@ function navKareCiz(ts){
   // Kamera
   let H0;if(NV.izle&&a){const v=(K?.v||0)*3.6,M=T?.R.M[T.i],kal=M?M.m-NV.ds:1e9,z=kal<130?1.45:v>75?.72:v>45?.95:1.2,bs=($('#nu')?.offsetHeight||80)+16,bo=NV.h-(parseFloat(NV.naH)||160)-16,ile=Math.min(NV.w*.2,(bo-bs)*.22);H0=NV.kuz?{z,r:0,x:a.x+Math.cos(a.yon)*ile/z,y:a.y+Math.sin(a.yon)*ile/z,oy:(bs+bo)/2}:{z,r:aci(-NPI/2-a.yon),x:a.x,y:a.y,oy:NV.oy}}else H0=NV.hedef||{z:NV.z,r:NV.kr,x:NV.kx,y:NV.ky,oy:NV.koy||NV.h/2};
   if(!NV.kur){Object.assign(NV,{z:H0.z,kr:H0.r,kx:H0.x,ky:H0.y,koy:H0.oy,kur:1})}
-  const h=yum(NV.izle?4.5:7),hh=NV.izle&&Math.hypot(H0.x-NV.kx,H0.y-NV.ky)<60?yum(12):h;NV.z*=Math.exp(Math.log(H0.z/NV.z)*h*.7);NV.kr=aci(NV.kr+aci(H0.r-NV.kr)*h);NV.kx+=(H0.x-NV.kx)*hh;NV.ky+=(H0.y-NV.ky)*hh;NV.koy+=(H0.oy-NV.koy)*h;
+  const ya=NV.izle&&NV.yav?(simdi-NV.yav)/1000:9;if(ya>=3)NV.yav=0;const h=yum(ya<3?.5+ya*1.5:NV.izle?4.5:7),hh=ya>=3&&NV.izle&&Math.hypot(H0.x-NV.kx,H0.y-NV.ky)<60?yum(12):h;NV.z*=Math.exp(Math.log(H0.z/NV.z)*h*.7);NV.kr=aci(NV.kr+aci(H0.r-NV.kr)*h);NV.kx+=(H0.x-NV.kx)*hh;NV.ky+=(H0.y-NV.ky)*hh;NV.koy+=(H0.oy-NV.koy)*h;
   if(Math.abs(H0.z/NV.z-1)>.004||Math.abs(aci(H0.r-NV.kr))>.003||Math.hypot(H0.x-NV.kx,H0.y-NV.ky)*NV.z>.4||Math.abs(H0.oy-NV.koy)>.5)oynar=true;
   const pu=Math.round(NV.kr*180/NPI);if(NV.pu!==pu){NV.pu=pu;const s=$('#npu svg');if(s)s.style.transform=`rotate(${pu}deg)`}
   // Tuval
@@ -526,7 +526,7 @@ function navKareCiz(ts){
     else{c.rotate(yn);const s=NV.mod==='git'?1.25:.9;c.scale(s,s);c.beginPath();c.moveTo(0,-19);c.lineTo(15,15);c.lineTo(0,7.5);c.lineTo(-15,15);c.closePath();c.lineJoin='round';c.lineWidth=5;c.strokeStyle='#000';c.stroke();c.fillStyle=NV.disi?'#c9ced6':'#fedd60';c.fill()}c.restore()}
   // Dururken pil harcanmaz: yalnız bir şey oynuyorsa yeni kare istenir.
   if(NV.mod==='git'&&(K?.v>.7||T&&T.s-NV.ds>.5)||oynar)navDon2();if(NV.mod==='git'&&ts-(NV.ut||0)>350){NV.ut=ts;navUst();navAlt()}if(!oynar||ts-(NV.kt||0)>300){NV.kt=ts;navKenar(a)}
-  if(NV.mod==='git'&&!NV.uy)NV.uy=setTimeout(()=>{NV.uy=0;if(NV.k&&Date.now()-NV.k.t>9000&&!NV.zayif){NV.zayif=1;navAlt()}if(!NV.izle&&!NV.sec&&(NV.k?.v||0)>2.8&&Date.now()-(NV.dokT||0)>(NV.sc?2e4:1e4))navDevam();navDenet();navUyariCiz();navDon2()},1500);
+  if(NV.mod==='git'&&!NV.uy)NV.uy=setTimeout(()=>{NV.uy=0;if(NV.k&&Date.now()-NV.k.t>9000&&!NV.zayif){NV.zayif=1;navAlt()}if(navDonsun(NV,Date.now()))navDevam(1);navDenet();navUyariCiz();navDon2()},1500);
 }
 // Sokak adları: yola paralel, ters durmaz, üst üste binmez
 function navAdlar(c,g,ek,x0,y0,x1,y1,z,ts){
@@ -593,15 +593,23 @@ function navDokun(x,y){
 }
 // Parmakla gezme: haritayı kaydırınca takip durur, Ortala düğmesi çıkar
 function navParmak(c){
-  const p=new Map();let u=0;const serbest=()=>{if(NV.izle||NV.hedef){NV.izle=false;NV.hedef=null;const oy=NV.koy;NV.koy=NV.h/2;const co=Math.cos(NV.kr),si=Math.sin(NV.kr),v=(NV.h/2-oy)/NV.z;NV.kx+=v*si;NV.ky+=v*co;navAlt()}};
-  c.onpointerdown=e=>{NV.dokT=Date.now();p.set(e.pointerId,[e.clientX,e.clientY]);u=0;try{c.setPointerCapture(e.pointerId)}catch{}};
+  const p=new Map();let u=0,cev=0,don=false;const serbest=()=>{if(NV.izle||NV.hedef){NV.izle=false;NV.hedef=null;const oy=NV.koy;NV.koy=NV.h/2;const co=Math.cos(NV.kr),si=Math.sin(NV.kr),v=(NV.h/2-oy)/NV.z;NV.kx+=v*si;NV.ky+=v*co;navAlt()}};
+  c.onpointerdown=e=>{NV.dokT=Date.now();p.set(e.pointerId,[e.clientX,e.clientY]);u=0;cev=0;don=false;try{c.setPointerCapture(e.pointerId)}catch{}};
   c.onpointermove=e=>{const o=p.get(e.pointerId);if(!o)return;NV.dokT=Date.now();const dx=e.clientX-o[0],dy=e.clientY-o[1];if(!NV.elle&&p.size<2&&(u+=Math.hypot(dx,dy))<7){p.set(e.pointerId,[e.clientX,e.clientY]);return}
-    NV.elle=1;serbest();if(p.size>=2){const q=[...p.entries()].find(k=>k[0]!==e.pointerId)[1],a=Math.hypot(o[0]-q[0],o[1]-q[1]),b=Math.hypot(e.clientX-q[0],e.clientY-q[1]);if(a>10)NV.z=Math.max(.02,Math.min(3.5,NV.z*b/a))}
-    const f=p.size>=2?.5:1,co=Math.cos(NV.kr),si=Math.sin(NV.kr),X=dx*f/NV.z,Y=dy*f/NV.z;NV.kx-=X*co+Y*si;NV.ky-=-X*si+Y*co;p.set(e.pointerId,[e.clientX,e.clientY]);navDon2()};
-  c.onpointerup=c.onpointercancel=e=>{const tek=e.type==='pointerup'&&p.size===1&&!NV.elle&&u<7;p.delete(e.pointerId);if(!p.size)NV.elle=0;if(tek)navDokun(e.clientX,e.clientY)};
+    NV.elle=1;serbest();if(p.size>=2){
+      // İki parmak: ortadaki nokta parmakların arasında kalır, harita onun çevresinde yakınlaşır ve döner. Çevirme 8 dereceden sonra başlar.
+      const q=[...p.entries()].find(k=>k[0]!==e.pointerId)[1],k=c.getBoundingClientRect(),a=Math.hypot(o[0]-q[0],o[1]-q[1]),b=Math.hypot(e.clientX-q[0],e.clientY-q[1]),t=a>10&&b>10?aci(Math.atan2(e.clientY-q[1],e.clientX-q[0])-Math.atan2(o[1]-q[1],o[0]-q[0])):0,z=a>10?Math.max(.02,Math.min(3.5,NV.z*b/a)):NV.z;
+      const X0=(o[0]+q[0])/2-k.left-NV.w/2,Y0=(o[1]+q[1])/2-k.top-NV.koy,X1=X0+dx/2,Y1=Y0+dy/2,c0=Math.cos(NV.kr),s0=Math.sin(NV.kr),wx=NV.kx+(X0*c0+Y0*s0)/NV.z,wy=NV.ky+(Y0*c0-X0*s0)/NV.z;
+      cev+=t;if(don)NV.kr=aci(NV.kr+t);else if(Math.abs(cev)>.14)don=true;NV.z=z;const c1=Math.cos(NV.kr),s1=Math.sin(NV.kr);NV.kx=wx-(X1*c1+Y1*s1)/z;NV.ky=wy-(Y1*c1-X1*s1)/z;
+      p.set(e.pointerId,[e.clientX,e.clientY]);return navDon2()}
+    const co=Math.cos(NV.kr),si=Math.sin(NV.kr),X=dx/NV.z,Y=dy/NV.z;NV.kx-=X*co+Y*si;NV.ky-=-X*si+Y*co;p.set(e.pointerId,[e.clientX,e.clientY]);navDon2()};
+  c.onpointerup=c.onpointercancel=e=>{const tek=e.type==='pointerup'&&p.size===1&&!NV.elle&&u<7;p.delete(e.pointerId);if(don){don=false;if(Math.abs(NV.kr)<.1)NV.hedef={z:NV.z,r:0,x:NV.kx,y:NV.ky,oy:NV.koy};navDon2()}if(!p.size)NV.elle=0;if(tek)navDokun(e.clientX,e.clientY)};
 }
-// Yandex'teki gibi: haritayı elle gezdirdikten sonra araç ilerliyorsa 10 saniye dokunulmayınca harita kendiliğinden araca döner
-function navDevam(){NV.sc=null;NV.hedef=null;NV.izle=true;navAlt();navDon2()}
+// Yandex'teki gibi: haritayı elle gezdirdikten sonra 10 saniye dokunulmayınca harita kendiliğinden araca döner.
+// Araç dururken de döner (kullanıcı isteği, 2026-12-27); rota seçenekleri açıkken yalnız ilerlerken, parmak ekrandayken hiç.
+function navDonsun(n,t){const gecti=t-(n.dokT||0);return!n.izle&&!n.sec&&!n.elle&&(n.sc?(n.k?.v||0)>2.8&&gecti>2e4:gecti>1e4)}
+// yavas: kendiliğinden dönüşte kamera yavaş başlar, süzülerek gelir
+function navDevam(yavas){NV.sc=null;NV.hedef=null;NV.izle=true;NV.yav=yavas?Date.now():0;navAlt();navDon2()}
 function navTik(k){
   NV.tut=0;NV.dokT=Date.now();
   if(k==='bitir')return cik('Navigasyon kapandı');
