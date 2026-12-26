@@ -1,6 +1,6 @@
 // İnternet yokken panel yine açılsın. Yalnız sayfanın kendi dosyaları saklanır; GitHub'dan gelen bilgi buraya girmez.
 // Navigasyonun yol ağı (ag.json) büyüktür: ilk kullanımda iner, ancak içeriği değişince yenilenir.
-const SV='097b8002a447',AD='panel-'+SV,AG='panel-ag-34695a6179ae',DOSYA=['./','panel.js','web.js','nav.js','harita.js','sokak.json','simge.png'];
+const SV='42365a60cb2f',AD='panel-'+SV,AG='panel-ag-857d72ce682a',DOSYA=['./','panel.js','web.js','nav.js','harita.js','sokak.json','simge.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(AD).then(c=>c.addAll(DOSYA.map(d=>new Request(d,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('panel-')&&x!==AD&&x!==AG).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
