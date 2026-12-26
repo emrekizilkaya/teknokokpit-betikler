@@ -176,8 +176,8 @@ function nokta(j){
   const p=yer(j);return p&&[(Math.atan(Math.exp((142442.287-p.y)/3124.3751*Math.PI/180))*360/Math.PI-90).toFixed(5),((p.x+88753.2279)/3117.6467).toFixed(5)];
 }
 // Web panelinin kendi navigasyonu (web/nav.js). Claude yapıtında konum olmadığından orada yoktur.
-let naviE=null;const navi=()=>naviE??=navEkran({$,esc,I,kay,bas,bul,yer,yol,duz,igne,isler,saat,sonAn,git,rotaBul,H,KN,RT,listIcon});
-const navVar=()=>!!WEB&&typeof navEkran==='function'&&!!navigator.geolocation,navDug=(j,s='')=>navVar()&&yer(j)?`<button class="btn nvd" data-g="nav" data-a="${esc(j.no)}"${s}>${I('nav')}Panelde sesli git</button>`:'';
+let naviE=null;const navi=()=>naviE??=navEkran({$,esc,I,kay,bas,bul,yer,yol,duz,igne,isler,saat,sonAn,git,rotaBul,H,KN,RT,listIcon,aciliyet,gun,kalan,slaYazi,say,uyAc,uyarilar,esik:()=>A.esik*DK,degis:no=>{G[G.length-1]=['nav',no];ciz()}});
+const navVar=()=>!!WEB&&typeof navEkran==='function'&&!!navigator.geolocation,navDug=(j,s='')=>navVar()&&yer(j)?`<button class="btn p nvd" data-g="nav" data-a="${esc(j.no)}"${s}>${I('nav')}Git</button>`:'';
 const yol=(j,nere=A.yol)=>{
   if(nere==='panel'){if(navVar()&&yer(j))return'#nav-'+j.no;nere='yandex'}
   const n=nokta(j),g=nere==='google',q=n?'':encodeURIComponent((j.su?[j.su.ad||j.mus+' şubesi',j.su.adr,j.su.ilce||j.ilce,'İstanbul']:[j.adr,j.ilce,'İstanbul']).filter(Boolean).join(' '));
@@ -398,7 +398,7 @@ function govde(j,tam){
   return `<div class="gv">${j.su?`<p class="not"><b>Cihazı işyerinden değil bankadan alacaksın.</b> ${j.su.ad?'Yol tarifi şubeye gider.':'Hangi şube olduğu açıklamada yazıyor olabilir.'}</p>`:''}<div class="n3">${k('İş emri',j.no)}${k('Üye',j.uno)}${k('Terminal',j.trm)}</div>
 ${ad||j.sn?`<div class="kt0"><div class="ds"><span class="f1"><b>${esc(ad||'Cihaz')}</b>${kod?`<small class="el">${esc(kod)}</small>`:''}</span>${j.sn&&!tam?`<button class="sb" data-bk="${esc(j.sn)}" aria-label="Cihazın barkodunu aç, seri ${esc(j.sn)}">${I('bar')}${seriH(j.sn)}</button>`:''}</div>${j.sn&&tam?`<div class="pp" style="margin:11px -12px -11px;border-radius:0 0 14px 14px">${barkod(j.sn,enP()-28)}<p>${seriH(j.sn)}</p></div>`:j.sn?'':'<p class="l" style="margin-top:4px">İşte cihaz seri numarası yazmıyor.</p>'}</div>`:''}
 <div class="sk ${aciliyet(j)}"><div class="row"><span><small>${j.se?'Kalan':'SLA'}</small>${j.se?kalanH(j):'<b>Yok</b>'}</span><span class="tz">${j.ss?`Başlangıç <b>${tarihSaat(j.ss)}</b><br>`:''}${j.se?`Bitiş <b>${j.sa?tarihSaat(j.se):gun(j.se)+' gün sonu'}</b>`:''}</span></div>${ss!==null?`<span class="cb"><i style="width:${ss}%"></i></span>`:''}${j.rs?`<small style="margin-top:7px">Randevu girilebilecek son an: <b>${gun(j.rs)} ${saat(j.rs)}</b></small>`:''}</div>
-<div class="kt0"><p class="ad">${I('igne')}${j.su?esc(j.su.ad?[j.su.ad,j.su.adr,!nrm(j.su.adr).includes(nrm(j.su.ilce))&&j.su.ilce].filter(Boolean).join(', '):'Cihaz bankada, şubesi belli değil'):esc([j.adr,j.ilce].filter(Boolean).join(', '))||'Adres yazmıyor'}</p>${j.su?`<p class="l" style="margin-top:3px">${j.su.ad?'':'Şubeyi açıklamadan bul. '}İşyerinin adresi: ${esc([j.adr,j.ilce].filter(Boolean).join(', '))||'yazmıyor'}</p>`:''}${p&&!p.k?`<p class="l" style="margin-top:3px">${p.s?'Adresi şüpheli, varınca kapı numarasına bak.':'Haritadaki yeri yaklaşık.'}</p>`:''}<div class="i2"><a class="btn g" href="${esc(yol(j,'google'))}">${I('nav')}Google</a><a class="btn y" href="${esc(yol(j,'yandex'))}">${I('nav')}Yandex</a></div>${navDug(j)}</div>
+<div class="kt0"><p class="ad">${I('igne')}${j.su?esc(j.su.ad?[j.su.ad,j.su.adr,!nrm(j.su.adr).includes(nrm(j.su.ilce))&&j.su.ilce].filter(Boolean).join(', '):'Cihaz bankada, şubesi belli değil'):esc([j.adr,j.ilce].filter(Boolean).join(', '))||'Adres yazmıyor'}</p>${j.su?`<p class="l" style="margin-top:3px">${j.su.ad?'':'Şubeyi açıklamadan bul. '}İşyerinin adresi: ${esc([j.adr,j.ilce].filter(Boolean).join(', '))||'yazmıyor'}</p>`:''}${p&&!p.k?`<p class="l" style="margin-top:3px">${p.s?'Adresi şüpheli, varınca kapı numarasına bak.':'Haritadaki yeri yaklaşık.'}</p>`:''}${navDug(j)}<div class="i2"><a class="btn g" href="${esc(yol(j,'google'))}">${I('nav')}Google</a><a class="btn y" href="${esc(yol(j,'yandex'))}">${I('nav')}Yandex</a></div></div>
 ${j.w?.includes('adres')?'<p class="not"><b>Açıklamada başka bir adres yazıyor.</b> Yola çıkmadan aşağıyı oku.</p>':''}
 <div class="ak"><b>Açıklama</b>${esc(j.ac)||`<span class="l">${j.ac===undefined&&!D().ornek?'Bu işin açıklaması gelmedi.':'Açıklama yazılmamış.'}</span>`}</div></div>`;
 }
@@ -633,6 +633,7 @@ ayar(){
 <h2>Renk</h2><div class="rs">${Object.entries(RENK).map(([k,x])=>`<button data-ay="c:${k}" aria-pressed="${k===A.c}" aria-label="${x[2]}"><i style="background:${x[0]}"></i></button>`).join('')}</div>
 <h2>Ön ekranda görünsün</h2><div class="ag">${[...g.b.filter(k=>k!==g.s),...EK.filter(k=>!g.b.includes(k))].map(k=>sw('b:'+k,BOL[k],ac(k))).join('')}</div>
 <h2>Uyarılar</h2><div class="ag">${Object.entries(UY).map(([k,x])=>sw('u:'+k,x[1],uyAc(k))).join('')}</div><p class="l">Kapattığın uyarı zilde ve ön ekranda görünmez. Telefonuna gelen Bark bildirimleri değişmez.</p>
+${navVar()?`<h2>Navigasyonda</h2><div class="ag">${navi().ayarlar().map(([k,t,a])=>sw('n:'+k,t,a)).join('')}</div>`:''}
 <h2>SLA'ya ne kadar kala uyarsın?</h2>${sec('esik',[[30,'30 dk'],[60,'1 saat'],[120,'2 saat']])}
 <h2>Yol tarifi nerede açılsın?</h2>${sec('yol',[['yandex','Yandex'],['google','Google'],...navVar()?[['panel','Bu panel']]:[]])}
 <h2>Mac</h2><button class="btn" data-g="macsiz">${I('dis')}Mac durumu ve Mac'siz kullanım</button>${WEB?WEB.ayar():`<p class="l" style="margin-top:8px">Ayarların Claude hesabındaki bu özel sayfada saklanır. Sayfayı başka cihazda açınca aynı gelir.</p>`}<button class="giz" data-ay="sifirla">Ayarları ilk haline getir</button>`;
@@ -808,6 +809,7 @@ document.addEventListener('click',async e=>{
 function ayarBas(k){
   if(k==='sifirla'){ayarla(ayarSuz(null));ciz();scrollTo(0,0);return bildir('Ayarlar ilk haline döndü')}
   const[a,b]=k.split(':');
+  if(a==='n')return $(`[data-ay="${k}"]`).setAttribute('aria-checked',navi().ayar(b));
   if(a==='b')ayarla({b:{...A.b,[b]:ac(b)?0:1}});else if(a==='u')ayarla({u:{...A.u,[b]:uyAc(b)?0:1}});else ayarla({[a]:a==='esik'?+b:b});
   const e=$(`[data-ay="${k}"]`);
   // Aç/kapa düğmesi yerinde döner; görünüm ve renkte ekran yeniden çizilir.
