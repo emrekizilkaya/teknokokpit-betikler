@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612261736
+// @version      5.59.202612262125
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -7078,6 +7078,7 @@ if(detailPopup)(function tsYardimciSec(){
   onLayout(kur);
 })();
 
+onLayout(()=>window.tsOkut?.dugme?.());
 /* Bölüm 35 · Slip fotoğrafı site içinde çekilir (kullanıcı isteği, 2026-12-26). Kamera 01 `tsKamera`dadır.
    "Kullan" fotoğrafı yalnız dosya kutusuna koyar; "Dosyayı yükle"ye kullanıcı basar. */
 if(detailPopup)(function tsSlipFoto(){
@@ -7744,6 +7745,30 @@ startDetailSession();
     const f=left&&live(left);left=null;
     if(f&&on()&&(!a||a===document.body))f.focus({preventScroll:true});
   });
-  wrap();document.addEventListener('DOMContentLoaded',wrap);window.addEventListener('load',wrap);
-  window.tsOkut={busy:()=>!!job};
+  // Kamerayla okunan numara (01 tsKamera): klavyedeki okuyucu gibi kutunun kendi F8 yolundan bir kez verilir.
+  // "Seriyi depona çek"te stok hareketi olabileceği için yalnız kutuya yazılır, düğmeye kullanıcı basar. F8 tanımayan kutuya da yalnız yazılır.
+  const f8=el=>['onkeydown','onkeypress'].map(a=>el.getAttribute?.(a)||'').join(' ');
+  function ver(el){
+    const kod=f8(el);if(!on()||!el.value||!/DisplayKeyCode/.test(kod)||/StockDeponaCek/.test(kod))return false;
+    wrap();typed.set(el,Date.now());fields.add(el);
+    el.onkeydown?.call(el,{type:'keydown',which:119,keyCode:119,key:'F8',code:'F8',target:el,preventDefault(){},stopPropagation(){}});return true;
+  }
+  // Seri girilen her kutuda barkod düğmesi (kullanıcı isteği, 2026-12-27: "cihaz okutulan her yerde olmalı").
+  const KUTU='input[onkeydown*="DisplayKeyCode"],input[onkeypress*="DisplayKeyCode"],#pwMalzemeler tr[data-tdk551-material-row] td:is([data-tdk-serial-slot=field],[data-tdk551-material-label*="Seri" i]) input[type=text]';
+  function dugme(){
+    if(!on()||!window.tsKamera?.kutu)return;
+    for(const k of document.querySelectorAll(KUTU)){
+      if(k.__tsBk?.isConnected){k.__tsBk.__yer();continue}
+      if(k.disabled||k.readOnly||k.parentElement?.querySelector('.ts-bk'))continue;
+      window.tsKamera.kutu(k,{ad:/^\s*sim/i.test(k.closest('tr')?.querySelector('[data-tdk551-material-cell=title]')?.textContent||'')?'SIM kartı okut':'Seri numarasını okut',verildi:ver});
+    }
+  }
+  let istek=null;
+  const kur=()=>{
+    wrap();dugme();
+    try{const m=window.Sys?.WebForms?.PageRequestManager?.getInstance?.();if(m&&m!==istek&&m.add_endRequest){istek=m;m.add_endRequest(()=>setTimeout(dugme,60))}}catch(e){}
+  };
+  wrap();document.addEventListener('DOMContentLoaded',kur);window.addEventListener('load',kur);document.addEventListener('focusin',dugme);
+  if(document.readyState&&document.readyState!=='loading')kur();
+  window.tsOkut={busy:()=>!!job,ver,dugme};
 })();

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Stok Merkezi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612261701
+// @version      5.59.202612262125
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @description  Stok Merkezi için mobil görünüm.
@@ -770,6 +770,7 @@ function sfBank(){
     <div id="tk-cards"></div><button type="button" id="tk-more">Daha fazla göster</button></div>`;
   document.head.append(style);document.body.append(panel,resume);
   const $=id=>panel.querySelector('#tk-'+id), bank=$('bank'),type=$('type'),search=$('find'),cards=$('cards');
+  window.tsKamera?.kutu?.(search,{liste:true});
   const states=['Sağlam','Şüpheli','Arızalı'];
   let rows=[],kind='Tümü',state=-1,limit=12,list=[],busy=false,timer,wait;
   const sum=(items,index=-1)=>items.reduce((n,r)=>n+(index<0?r.total:r.count[index]),0);

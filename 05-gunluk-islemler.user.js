@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612261736
+// @version      5.59.202612262125
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -1300,7 +1300,7 @@ if(sent)root.classList.add('ts-sent');
     if(material){
       transferFilter=document.createElement('input');transferFilter.type='search';
       transferFilter.placeholder='Seri, cihaz adı veya kod ara';transferFilter.setAttribute('aria-label',transferFilter.placeholder);
-      transferFilter.oninput=refreshBoard;q('search').append(transferFilter);
+      transferFilter.oninput=refreshBoard;q('search').append(transferFilter);window.tsKamera?.kutu?.(transferFilter,{liste:true});
       for(const name of ['Tümü','Sağlam','Şüpheli','Arızalı']){
         const b=document.createElement('button');b.type='button';b.dataset.state=name==='Tümü'?'':norm(name);
         b.onclick=()=>{stockState=b.dataset.state;refreshBoard();};
@@ -1318,7 +1318,7 @@ if(sent)root.classList.add('ts-sent');
 board.querySelector('#ts-flags').setAttribute('aria-label','Stok sorgusu');
     }else{
       q('search').append(transferFilter);if(!sent)q('search').append(selectAll);header.querySelector('.tk-transfer').remove();
-      transferFilter.oninput=()=>{selectionError='';refreshBoard();};
+      transferFilter.oninput=()=>{selectionError='';refreshBoard();};window.tsKamera?.kutu?.(transferFilter,{liste:true});
     }
     root.classList.add('ts-desk');
   }
@@ -2817,8 +2817,6 @@ html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-clr-host{position:relative!i
 html.ts-term.tk-ops body form:not(#_t):not(#_u) input.ts-clr-in{padding-right:46px!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-clr{display:flex!important;align-items:center;justify-content:center;width:34px!important;min-width:34px!important;height:34px!important;min-height:34px!important;padding:0!important;margin:0!important;border:0!important;border-radius:50%!important;background:#3a4753!important;color:#eff5fa!important;-webkit-text-fill-color:#eff5fa!important;font:700 14px/1 system-ui!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-in-x{position:absolute!important;right:6px;bottom:7px;z-index:2}
-html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-bk{right:0;bottom:0;display:grid!important;place-items:center;width:44px!important;height:44px!important;padding:0!important;background:none!important;color:var(--c-m)!important;-webkit-text-fill-color:currentColor!important;border:0!important}
-html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-bk[hidden]{display:none!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-bp-x{flex:none;align-self:center}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-clr[hidden]{display:none!important}
 /* Son aramalar */
@@ -2887,23 +2885,10 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
       inp.addEventListener('input',sync);inp.after(x);inp.parentElement.classList.add('ts-clr-host');inp.classList.add('ts-clr-in');sync();
     }
   }
-  // Boş seri kutusunda barkod düğmesi (kullanıcı isteği, 2026-12-26). Okunan numara yalnız kutuya yazılır, Ara'ya kullanıcı basar. Kamera 01 tsKamera'dadır.
+  // Boş seri kutusunda barkod düğmesi. Okunan numara kutuya yazılır; sitenin F8 yolu varsa klavyedeki okuyucu gibi sorgu bir kez başlar (02 tsOkut).
   function barkodDugmesi(form){
-    const inp=inputs(form).s;if(!inp||!window.tsKamera)return;
-    let b=inp.parentElement.querySelector('.ts-bk');const x=inp.nextElementSibling;
-    if(!b){
-      b=document.createElement('button');b.type='button';b.className='ts-clr ts-in-x ts-bk';b.setAttribute('aria-label','Barkodu kamerayla oku');
-      b.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a1 1 0 0 1 1-1h3M17 4h3a1 1 0 0 1 1 1v3M21 16v3a1 1 0 0 1-1 1h-3M7 20H4a1 1 0 0 1-1-1v-3M7 8.5v7M10.5 8.5v7M13.5 8.5v7M17 8.5v7"/></svg>';
-      b.addEventListener('click',async e=>{
-        e.preventDefault();e.stopPropagation();const no=await window.tsKamera.barkod({ad:'Seri numarasını okut'});
-        const k=inputs(form).s||inp;if(!no||!k.isConnected)return;
-        const w=window.$find?.(k.id);if(w?.set_value)w.set_value(no);else k.value=no;
-        k.dispatchEvent(new Event('input',{bubbles:true}));k.dispatchEvent(new Event('change',{bubbles:true}));
-      });
-      inp.addEventListener('input',()=>{b.hidden=!!inp.value;});
-      (x?.classList.contains('ts-clr')?x:inp).after(b);
-    }
-    if(b.hidden!==!!inp.value)b.hidden=!!inp.value;
+    const inp=inputs(form).s;if(!inp||!window.tsKamera?.kutu)return;
+    if(inp.__tsBk?.isConnected)inp.__tsBk.__yer();else window.tsKamera.kutu(inp,{verildi:k=>window.tsOkut?.ver?.(k)});
   }
   function bankPicker(form){
     const src=bankSource(form);if(!src)return;
