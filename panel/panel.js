@@ -338,7 +338,7 @@ function blAc(){
   blYeni=new Set(bildirimler().flatMap(b=>b.ks).filter(k=>!okundu.has(k)));
   $('#bl').hidden=false;ortu();blCiz();zilYaz();$('#bl [data-blk]').focus({preventScroll:true});
 }
-function blKapat(odak){if($('#bl').hidden)return false;$('#bl').hidden=true;ortu();blYeni=null;if(odak)$('[data-zil]')?.focus({preventScroll:true});return true}
+function blKapat(odak){if($('#bl').hidden)return false;$('#bl').hidden=true;soldur($('#bl'));ortu();blYeni=null;if(odak)$('[data-zil]')?.focus({preventScroll:true});return true}
 
 /* ---- ön ekranın görünümleri. b: içindeki bölümler, s: görünümün kendisi olduğu için kapatılamayan bölüm. ---- */
 const tarih=()=>new Date().toLocaleDateString('tr-TR',{weekday:enP()<380?'short':'long',day:'numeric',month:'long'}).replace(/^(.*) (\S+)$/,'$2, $1');
@@ -793,7 +793,8 @@ function ypCiz(){
 <div class="pp${c?.tur==='sim'?' si':''}">${barkod(s,enP()-28)}<p>${seriH(s)}</p></div>${n>1?`<div class="ar"><button class="btn" data-ypi="-1" ${yp.i?'':'disabled'}>${I('geri')}Önceki</button><span>${yp.i+1} / ${n}</span><button class="btn" data-ypi="1" ${yp.i<n-1?'':'disabled'}>Sonraki${I('go')}</button></div>`:''}
 ${J.map(j=>`<button class="btn" data-g="is" data-a="${esc(j.no)}"><span class="el">${esc(j.ad)} işindeki cihaz</span>${I('go')}</button>`).join('')}<button class="btn" data-kopya="${esc(s)}">${I('kopya')}Seri numarasını kopyala</button>${c?`<p class="l el">${esc(c.k)}</p>`:'<p class="l">Bu cihaz müşteride, senin stokunda görünmüyor.</p>'}`;
 }
-function ypKapat(){if($('#yp').hidden)return false;$('#yp').hidden=true;yp=null;ortu();return true}
+function ypKapat(){if($('#yp').hidden)return false;$('#yp').hidden=true;soldur($('#yp'));yp=null;ortu();return true}
+function soldur(e){e.classList.add('sol');setTimeout(()=>e.classList.remove('sol'),220)}
 
 /* ---- menü ---- */
 // Mozilla'daki menüyle aynı düzen: soldan açılır, işler üstte, stok yeşil, transfer sarı, sorgular mavi (kullanıcı isteği, 2026-12-26).
@@ -933,12 +934,7 @@ function git(ad,a,bastan){
 // × yanlışlıkla basılmış olabilir: birkaç saniye "Geri dön" çıkar, aynı yer geri gelir (kullanıcı isteği, 2026-12-27).
 // Harita yumuşakça çekilir, altından önceki sayfa çıkar; soldan çekerek dönmedeki arka sayfa kullanılır.
 const azHar=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
-function cik(yazi){
-  if(ck)return;const es=G.map(e=>[...e]),no=H.no,bit=s=>{geri(s);bildir(yazi,()=>{G=es;H.no=no;yeniEkran(G[G.length-1][2])})};
-  if(G.length<2||azHar()||!$('#gor').classList.contains('tam'))return bit();
-  naviE?.kapat();ck={on:true,bit:true,tur:'geri'};const a=$('#app'),k=ckArka();k.lastChild.style.cssText='opacity:0;animation:perde .24s ease-in';
-  a.inert=$('#nav').inert=true;a.classList.add('ck','kap');setTimeout(()=>{ck=null;k.remove();a.classList.remove('ck','kap');ortu();bit(true)},240);
-}
+function cik(yazi){const es=G.map(e=>[...e]),no=H.no;kapa(()=>bildir(yazi,()=>{G=es;H.no=no;yeniEkran(G[G.length-1][2])}))}
 function geri(sessiz){if(G.length>1)G.pop();if(G[G.length-1][0]!=='stok')secMod='';yeniEkran(G[G.length-1][2],sessiz,-1)}
 function yeniEkran(y=0,sessiz,yon=0){$('.tst.d')?.classList.remove('a');const g=$('#gor');g.style.setProperty('--yon',yon*26+'px');g.toggleAttribute('data-sz',!!sessiz);g.innerHTML='';g.style.animation='none';if(!sessiz){void g.offsetWidth;g.style.animation=''}ciz();scrollTo(0,y);gezYaz();if(stokAcik())stokIste();try{history.replaceState(null,'',G.length>1?'#'+G[G.length-1][0]:'#panel')}catch{}}
 // Haritadan Yandex'e geçip dönünce telefon sayfayı yeniden açabilir; yarım saat boyunca kaldığı yer hatırlanır.
@@ -953,7 +949,7 @@ function gezOku(hash){
 G=[['panel']];
 let tz;const bildir=(t,f)=>{const e=$('.tst');e.textContent=t;e.classList.toggle('d',!!f);if(f){e.insertAdjacentHTML('beforeend','<button>Geri dön</button>');e.lastChild.onclick=()=>{e.classList.remove('a');f()}}e.classList.add('a');clearTimeout(tz);tz=setTimeout(()=>e.classList.remove('a'),f?8000:2600)};
 document.addEventListener('click',async e=>{
-  if(e.target.id==='bl')return blKapat(true);if(e.target.id==='mn')return mnKapat(true);if(e.target.id==='yp')return ypKapat();
+  if(e.target.id==='bl')return blKapat(true);if(e.target.id==='mn')return kapa(null,'kapat');if(e.target.id==='yp')return ypKapat();
   const nb=e.target.closest('a[href^="#nav-"]');if(nb){e.preventDefault();return git('nav',nb.getAttribute('href').slice(5))}
   const b=e.target.closest('button,a[data-tel]');if(!b||b.disabled)return;const d=b.dataset;
   if('zil'in d)return blAc();
@@ -968,8 +964,8 @@ document.addEventListener('click',async e=>{
   if(d.g)return git(d.g,d.a);
   if('menu'in d)return mnAc();
   if(d.m)return d.m==='ayar'?git('ayar'):git(d.m,undefined,true);
-  if('mx' in d)return mnKapat(1);
-  if('geri'in d)return geri();
+  if('mx' in d)return kapa(null,'kapat');
+  if('geri'in d)return kapa();
   // Haritada × önce açık aramayı ve iş kartını kapatır, harita yerinde kalır. Açık bir şey yoksa haritadan çıkar.
   if('hkapat'in d){const i=$('#harq');if($('#hk').firstChild||H.ara||i.value){i.value='';harAra('');return haritaSec(null)}return cik('Harita kapandı')}
   if('konum'in d)return konumum();
@@ -1066,19 +1062,28 @@ function ckBasla(){
 }
 // p: 0 başlangıç, 1 önceki sayfa ya da menü tam açık
 function ckCiz(p,ms=0){
-  const t=ms?`${ms}ms cubic-bezier(.2,.7,.2,1)`:'0s',yaz=(e,k,v)=>{e.style.transition=`${k==='backgroundColor'?'background-color':k} ${t}`;e.style[k]=v};
+  const t=ms?`${ms}ms cubic-bezier(${ck.dug?'.32,.72,0,1':'.2,.7,.2,1'})`:'0s',yaz=(e,k,v)=>{e.style.transition=`${k==='backgroundColor'?'background-color':k} ${t}`;e.style[k]=v};
   if(ck.arka){yaz(ck.e,'transform',`translateX(${p*ck.w}px)`);yaz(ck.arka.firstChild,'transform',`translateX(${(p-1)*ck.w*.25}px)`);yaz(ck.arka.lastChild,'opacity',(1-p)*.45)}
   else{yaz(ck.e,'transform',`translateX(${(p-1)*ck.w}px)`);yaz($('#mn'),'backgroundColor',`rgba(11,13,16,${.65*p})`)}
 }
 function ckBitir(tamam){
-  const c=ck,ms=matchMedia('(prefers-reduced-motion:reduce)').matches?0:190;if(!c?.on||c.bit)return;
-  c.bit=true;clearTimeout(c.z);ckCiz(+(tamam!==(c.tur==='kapat')),ms);
+  const c=ck,az=azHar(),ms=az?0:c?.dug?400:190;if(!c?.on||c.bit)return;
+  c.bit=true;clearTimeout(c.z);const f=az&&c.dug&&(c.arka?c.e:$('#mn')).animate([{},{opacity:0}],{duration:260,easing:'ease-in',fill:'forwards'});
+  if(!f)ckCiz(+(tamam!==(c.tur==='kapat')),ms);
   setTimeout(()=>{
-    ck=null;for(const e of[c.e,$('#mn')])e.style.transform=e.style.transition=e.style.backgroundColor='';
-    if(c.arka){c.arka.remove();c.e.classList.remove('ck');if(tamam)return geri(true)}
-    else if(tamam!==(c.tur==='kapat')){ortu();$('.mk').focus({preventScroll:true})}else{$('#mn').hidden=true;ortu()}
+    ck=null;if(f)f.cancel();if(c.dug)ortu();for(const e of[c.e,$('#mn')])e.style.transform=e.style.transition=e.style.backgroundColor='';
+    if(c.arka){c.arka.remove();c.e.classList.remove('ck');if(tamam){geri(true);return c.son?.()}}
+    else if(tamam!==(c.tur==='kapat')){ortu();$('.mk').focus({preventScroll:true})}else{$('#mn').hidden=true;c.e.style.animation='';ortu();if(c.dug)$('[data-menu]')?.focus({preventScroll:true})}
     if(c.ciz)ciz();
-  },ms&&ms+15);
+  },f?260:ms&&ms+15);
+}
+// × de parmakla geri çekmek gibi kapatır: sayfa sağa, menü sola kayar, altından önceki yer çıkar. Bir anda silinmez (kullanıcı isteği, 2026-12-27).
+function kapa(son,tur='geri'){
+  if(ck)return;if(tur==='geri'&&G.length<2){geri();return son?.()}
+  document.activeElement?.blur?.();if(tur==='geri')naviE?.kapat();
+  ck={tur,son,dug:true};ckBasla();$('#app').inert=$('#nav').inert=true;
+  if(!azHar()){ckCiz(+(tur==='kapat'));void ck.e.offsetWidth}
+  ckBitir(true);
 }
 {let x=0,y=0;
 document.addEventListener('touchstart',e=>{
@@ -1246,8 +1251,8 @@ function haritaSec(no,yaklas){
   if(yaklas&&p){const r=$('#hr').getBoundingClientRect();H.k=Math.max(H.k,p.k?17:6);hOrta(p.x,p.y,r.width/2,r.height*.42)}
   haritaCiz();const kk=$('#hk'),eski=kk.firstChild;
   // Kart kapanırken aşağı süzülür, açılırken aşağıdan gelir.
-  if(eski&&!j&&!azHar()){const e=kk.cloneNode(true);e.removeAttribute('id');e.inert=true;kk.after(e);e.animate([{},{opacity:0,transform:'translateY(48px)'}],{duration:200,easing:'ease-in',fill:'forwards'}).onfinish=()=>e.remove()}
-  if(!eski&&j&&!azHar())kk.animate([{opacity:0,transform:'translateY(40px)'},{}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});
+  const az=azHar();if(eski&&!j){const e=kk.cloneNode(true);e.removeAttribute('id');e.inert=true;kk.after(e);e.animate([{},az?{opacity:0}:{opacity:0,transform:'translateY(60px)'}],{duration:260,easing:'ease-in',fill:'forwards'}).onfinish=()=>e.remove()}
+  if(!eski&&j)kk.animate([az?{opacity:0}:{opacity:0,transform:'translateY(40px)'},{}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});
   if(j?.ev){kk.innerHTML=evKart();return}
   kk.innerHTML=j?`<div class="c"><button class="row" data-g="is" data-a="${esc(j.no)}">${pin(j).replace('class="pn"','class="pn" width="30" height="38" style="flex:none"')}<span class="f1"><span class="w el">${esc(j.ad)}</span><span class="l el">${esc(j.tip)}${j.se?', SLA '+esc(slaYazi(j)):''}</span>${p?.k?'':`<span class="l el or">${p?.s?'Adresi şüpheli':'Yeri kesin değil'}</span>`}</span>${I('go')}</button><a class="btn ${yolS(j)}" style="margin-top:10px" href="${esc(yol(j))}">${I('nav')}${yolYazi(j)}</a>${A.yol==='panel'?'':navDug(j)}${yerKart(j)}</div>`:'';
 }
