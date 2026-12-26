@@ -3,6 +3,7 @@ const $=(s,r=document)=>r.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']
 const kay={al(k,b){try{return JSON.parse(localStorage.getItem(k))??b}catch{return b}},yaz(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 // Web sürümünde (web/web.js) bağlantı, ayar ve istekler tpWeb üzerinden gider; Claude'daki sayfada bu yoktur.
 const WEB=self.tpWeb||null;
+if(WEB)WEB.bos=()=>$('#yp').hidden&&$('#mn').hidden&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')&&!['gonder','tur','harita'].includes(G[G.length-1][0]);
 // Ana ekrandan açılan iPhone uygulamasında bağlantı Safari'de açılsın; uygulama içi pencerede TeknoDesk oturumu ve betikler yoktur.
 const FORM=(self.navigator?.standalone===true?'x-safari-':'')+'https://teknodesk.teknosergroup.com/TEKNODESK/SAPCONTENT/Forms/',LISTE=FORM+'SapIsEmriDownloadAndList.aspx?operationtype=POS',KOPRU='https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/TEKNOSER-Kopru.user.js';
 
@@ -203,10 +204,11 @@ function kutuHarita(w,h,[u,r,a,l],boy,sec='',odak=null){
 const BOL={is:'Sıradaki iş',sayi:'İş sayıları',oran:'Başarı oranın',depo:'Depoya verilecek cihazlar',harita:'Harita',sim:'SIM barkodu',malzeme:'Stoktaki cihaz sayıları',uyari:'Uyarılar',rota:'Günün rotası',sira:'Sonraki 3 iş',son:'Son kapanan 3 iş'},EK=['rota','sira','son'];
 const UY={doldu:['re','SLA doldu'],az:['or','Süresi az kalan'],yeni:['bl','Yeni iş'],banka:['or','Bankadan alınacak cihaz'],adres:['or','Farklı adres'],randevu:['mi','Randevu önerisi'],oncelik:['bl','QNB ve YKB kurulumu'],form:['re','Servis formu eksik'],malzeme:['or','Eksik malzeme'],depo:['or','Depoya verilecek cihaz'],mac:['or',"Mac'ten bilgi gelmiyor"]};
 const RENK={mint:['#98e4c5','#112b24','Mint'],mavi:['#a1cafa','#0f2740','Mavi'],turkuaz:['#86dbe6','#0b2a30','Turkuaz'],mor:['#cbb7ff','#251747','Mor'],gri:['#dde6e9','#1b2226','Açık gri']};
-const AYAR0={g:'tek',c:'mint',yol:'yandex',esik:60,b:{},u:{}};
+const AYAR0={g:'cam',gs:2,c:'mint',yol:'yandex',esik:60,b:{},u:{}};
 function ayarSuz(o){
   const r={...AYAR0,b:{},u:{}},nes=x=>x&&typeof x==='object'?x:{};o=nes(o);const ob=nes(o.b),ou=nes(o.u);
-  if(Object.hasOwn(GOR,o.g))r.g=o.g;if(Object.hasOwn(RENK,o.c))r.c=o.c;if(o.yol==='google')r.yol='google';if([30,60,120].includes(o.esik))r.esik=o.esik;
+  // gs: kullanıcı Cam'i seçti (2026-12-26); daha eski kayıttaki görünüm bir kez Cam'e geçer.
+  if(o.gs===2&&Object.hasOwn(GOR,o.g))r.g=o.g;if(Object.hasOwn(RENK,o.c))r.c=o.c;if(o.yol==='google')r.yol='google';if([30,60,120].includes(o.esik))r.esik=o.esik;
   for(const k in BOL)if(Object.hasOwn(ob,k))r.b[k]=ob[k]?1:0;for(const k in UY)if(Object.hasOwn(ou,k))r.u[k]=ou[k]?1:0;
   return r;
 }
@@ -223,7 +225,7 @@ function gonder(ad){
   k.yolda=k.bekleyen;k.bekleyen={};const v={...k.sunucu,...k.yolda};
   db.doc('ayar/'+(ad==='ayar'?'panel':ad)).set(v).then(()=>{k.sunucu=v;k.yolda=null;gonder(ad)},()=>{k.yolda=null;if(ad==='ayar')bildir('Ayar yalnız bu telefonda kaldı')});
 }
-function ayarla(p){A={...A,...p};kay.yaz('ts-panel-ayar',A);uygula();Object.assign(kayit.ayar.bekleyen,p);gonder('ayar')}
+function ayarla(p){A={...A,...p};kay.yaz('ts-panel-ayar',A);uygula();Object.assign(kayit.ayar.bekleyen,p,{g:A.g,gs:2});gonder('ayar')}
 function ayarDinle(){
   return db.collection('ayar').onSnapshot(s=>{
     const n={};s.docs.forEach(d=>n[d.id]=d.data());
@@ -241,8 +243,6 @@ function kucuk(k){
     tek:r(4,8,52,11,'#4a381d')+d(10,13.5,O)+r(42,11,10,5,O)+[4,17.5,31,44.500].map(x=>r(x,22,11.5,12)).join('')+r(4,37,33,18,H)+d(14,45,O)+d(26,48,M)+r(39.5,37,16.5,18)+r(4,58,52,15)+c(9,62,9),
     cizgi:r(4,8,52,31)+r(8,12,10,7,'var(--t)',1.5)+r(8,26,42,2.6,M,1.3)+d(14,23,O)+d(27,23,'#9b50e5')+d(41,23,'#3d8af5')+r(4,33,52,8,'#4a381d')+r(4,44,31,15,H)+r(38,44,18,15)+[41,45,49].map((x,i)=>r(x,55-i*3,2.6,3+i*3,i===2?M:Y,1)).join('')+r(4,62,52,13)+c(9,65,7),
     cam:`<circle cx="52" cy="6" r="30" fill="#ffb454" opacity=".28"/><circle cx="4" cy="52" r="28" fill="#3fa3b0" opacity=".3"/>`+r(4,8,52,17,'#ffffff24',5)+r(4,8,32,17,'#ffb45455',5)+r(4,28,52,20,'#ffffff24',5)+`<path d="M10 43 20 34l12 5 16-7" stroke="${M}" stroke-width="2.200" fill="none"/>`+r(4,51,52,10,'#ffffff24',5)+r(8,72,44,8,'#ffffff30',4),
-    gece:r(0,0,60,40,H,0)+`<path d="M10 34 18 20l16 4 14-14" stroke="${M}" stroke-width="2.600" fill="none"/>`+d(10,34,O)+d(18,20,'#9b50e5')+d(34,24,'#50ba3d')+d(48,10,'#3d8af5')+r(4,36,52,24,'var(--k)',5)+[41,47,53].map(y=>d(10,y+1,M)+r(16,y,30,2.4,Y,1.2)).join('')+r(8,72,44,8,'#ffffff30',4),
-    tabela:r(4,8,52,22,'#00694c',4)+`<path d="M12 13l5 6h-3v7h-4v-7H7z" fill="#fff"/>`+r(21,13,28,4,'#fff',1)+r(21,20,16,4,'#ffd23e',1)+r(4,33,52,18,'#0d5297',4)+[37,42,47].map(y=>r(8,y,26,2,'#fff',1)+r(46,y,6,2,'#fff',1)).join('')+[4,17.5,31,44.5].map(x=>r(x,54,11.5,9)).join('')+r(4,66,25,8,'#ffc42e')+r(31,66,25,8,'#ffc42e'),
     harita:r(0,0,60,42,H,0)+'<path d="M0 26 22 20 60 29M24 0l-6 42" stroke="#58727a" stroke-width="2.500" fill="none"/>'+d(16,14,O)+d(34,24,'#9b50e5')+d(46,12,'#50ba3d')+`<path d="M0 42q0-5 5-5h50q5 0 5 5v42H0z" fill="var(--bg)"/>`+[6,19.500,33,46.500].map(x=>r(x,43,7.5,5,'var(--t)',1.5)).join('')+r(4,53,52,19)+r(8,63,26,6,M),
   }[k]}</svg>`;
 }
@@ -291,6 +291,7 @@ const eksikN=()=>(D().eksik||[]).reduce((a,e)=>a+ +e.n,0),simN=()=>simler().redu
 const mah=j=>esc(j.su?'bankadan alınacak':(mahalle(j.adr+' '+j.ilce)||[j.ilce])[0]),enP=()=>Math.min(innerWidth,470);
 const simCizgi=()=>{const x=simler()[0];if(!x)return'';const b=kod128(x.s[0]);return `<svg class="mb" viewBox="0 0 ${b.n} 60" preserveAspectRatio="none" aria-hidden="true">${b.r}</svg>`};
 const simYok='Yanında SIM görünmüyor';
+const simKutu=()=>{const S=simler();return `<div class="c sm"><button class="row sp" data-g="sim"><span><span class="w" style="font-size:16px">SIM barkodu</span><small>${S.length?'Bankaya dokun, ana telefona okut':simYok}</small></span>${simCizgi()}</button>${S.length?`<div class="bk">${bankalar(4)}</div>`:''}</div>`};
 const bankalar=n=>simler().slice(0,n).map(x=>`<button data-g="sim" data-a="${esc(x.k)}"><span class="el"><i class="sw" style="background:${renk(x.k)}"></i>${esc(simAd(x.k,1))}</span><small>${x.s.length} kart</small></button>`).join('');
 const minik=(w,h,pay,boy,c='')=>`<button class="c mp ${c}" data-g="harita" aria-label="Büyük haritayı aç">${kutuHarita(w,h,pay,boy)}</button>`;
 const iki=(c,a,b)=>a||b?`<div class="${c}">${a||''}${b||''}</div>`:'';
@@ -308,11 +309,11 @@ function ekler(){
 }
 const GOR={
 tek:{ad:'Tek ekran',b:['is','sayi','oran','depo','harita','malzeme','sim','uyari'],ciz(){
-  const n=sonraki(),S=simler(),u=uyarilar().filter(x=>x.k!=='depo'),t=ac('malzeme')?2/3:1;
+  const n=sonraki(),u=uyarilar().filter(x=>x.k!=='depo'),t=ac('malzeme')?2/3:1;
   return ust()+(ac('is')?n?`<div class="c nx"><button class="row" data-g="is" data-a="${esc(n.no)}">${pin(n)}<span class="f1"><span class="w el">${esc(n.ad)}</span><span class="el">${esc(n.tip)}, SLA ${esc(slaYazi(n))}</span></span>${kalanH(n)}</button><a class="go" href="${esc(yol(n))}" aria-label="${esc(n.ad)} için yol tarifi">${I('nav')}</a></div>`:'<div class="c bos"><span class="w">Süresi yaklaşan iş yok</span></div>':'')+
   (ac('sayi')?`<div class="q q3">${st(say('toplam'),'Açık',say('yeni')?say('yeni')+' yeni':'iş','isler','bl')}${st(say('kapama'),'Kapanan','bugün','kapanan')}${st(say('proje'),'Proje',say('gunluk')+' günlük','isler')}</div>`:'')+oranDepo()+
   iki('mm',ac('harita')&&minik((enP()-36)*t,150,[28,26,14,26],.74),ac('malzeme')&&bagKutu())+
-  (ac('sim')?`<div class="c sm"><button class="row sp" data-g="sim"><span><span class="w" style="font-size:16px">SIM barkodu</span><small>${S.length?'Bankaya dokun, ana telefona okut':simYok}</small></span>${simCizgi()}</button>${S.length?`<div class="bk">${bankalar(4)}</div>`:''}</div>`:'')+
+  (ac('sim')?simKutu():'')+
   (ac('uyari')?u.length?`<div class="q" style="grid-template-columns:repeat(${Math.min(3,u.length)},minmax(0,1fr))">${u.slice(0,3).map(x=>`<button class="c wa" data-g="uyarilar"><b class="${x.c}">${x.n}</b>${x.t}</button>`).join('')}</div>`:'<div class="c l">Uyarı yok</div>':'');
 }},
 cizgi:{ad:'Gün çizgisi',b:['is','sayi','oran','depo','harita','malzeme','sim','uyari'],ciz(){
@@ -333,37 +334,19 @@ ${ac('uyari')?`<div class="cp">${u.map(x=>`<button data-g="${x.k==='malzeme'?'ek
 ${iki('h2g',ac('sim')&&`<button class="c sm" data-g="sim"><span class="row sp"><span class="w">SIM okut</span><small>${simN()} kart</small></span>${simCizgi()||`<small>${simYok}</small>`}</button>`,ac('malzeme')&&`<button class="c h2c" data-g="stok"><b>${topla(s.cihaz)}</b>cihaz stokta${eksikYazi()}</button>`)}</section>`;
 }},
 cam:{ad:'Cam',b:['is','rota','sayi','oran','sim','depo','malzeme','uyari'],ciz(){
-  const n=sonraki(),R=ac('rota')&&rotaEv(),u=uyarilar().filter(x=>x.k!=='depo'),S=simler(),v=oran()?.v.b,s=stok(),t=(a,b,g,c='')=>`<button data-g="${g}"><b class="${c}">${a}</b>${b}</button>`;
+  const n=sonraki(),R=ac('rota')&&rotaEv(),u=uyarilar().filter(x=>x.k!=='depo'),v=oran()?.v.b,s=stok(),t=(a,b,g,c='')=>`<button data-g="${g}"><b class="${c}">${a}</b>${b}</button>`;
   hava(n);
   return ust()+(!ac('is')?'':n?`<section class="c cm1 ${acil(n)}"><i style="width:${gecen(n)}%"></i><button class="row" data-g="is" data-a="${esc(n.no)}">${pin(n)}<span class="f1"><span class="w el">${esc(n.ad)}</span><span class="l el">${esc(n.tip)}, ${mah(n)}</span></span></button><div class="cm2">${kalanH(n)}<span class="f1">SLA ${esc(slaYazi(n))}</span><a class="btn" href="${esc(yol(n))}">${I('nav')}Yola çık</a></div></section>`:'<div class="c w">Süresi yaklaşan iş yok</div>')+
   (R?R.D.length?rotaKutu(R,enP()-28,172,'cm3'):minik(enP()-28,172,[29,30,10,30],.85,'cm3'):'')+
   (ac('sayi')||ac('oran')?`<div class="c cm5">${ac('sayi')?t(say('toplam'),'açık','isler')+t(say('yeni'),'yeni','isler','bl')+t(say('kapama'),'kapandı','kapanan','mi'):''}${ac('oran')?t(v==null?'-':yuzde(Math.round(v)),'başarı','ist'):''}</div>`:'')+
-  (ac('sim')?`<div class="c cm6"><button data-g="sim" class="cm7" aria-label="SIM barkodunu aç">${simCizgi()||`<span class="l">${simYok}</span>`}</button><div class="cm8">${bankaDug(3)}</div></div>`:'')+
+  (ac('sim')?simKutu():'')+
   (ac('depo')||ac('malzeme')||ac('uyari')?`<div class="cp">${ac('depo')&&depo().length?`<button data-g="depo"><b class="or">${depo().length}</b>depoya verilecek</button>`:''}${ac('malzeme')?`<button data-g="stok"><b>${topla(s.cihaz)}</b>cihaz stokta</button>${eksikN()?`<button data-g="eksik"><b class="or">${eksikN()}</b>eksik</button>`:''}`:''}${ac('uyari')?u.filter(x=>x.k!=='malzeme').map(x=>`<button data-g="uyarilar"><b class="${x.c}">${x.n}</b>${x.t}</button>`).join(''):''}</div>`:'');
 }},
-gece:{ad:'Yol',b:['rota','is','sayi','sim','depo','oran','malzeme','uyari'],s:'rota',ciz(){
-  const n=sonraki(),R=rotaEv(),u=uyarilar().filter(x=>x.k!=='depo'),D0=R.D.slice(0,3),v=oran()?.v.b,s=stok(),t=(a,b,g,c='')=>`<button data-g="${g}"><b class="${c}">${a}</b>${b}</button>`,w=enP();
-  hava(n);
-  return `<div class="gc0"><button class="tm" data-g="rota" aria-label="Günün rotasını aç">${R.D.length?rotaHarita(R,w,316,[100,42,66,42]):kutuHarita(w,316,[96,40,64,40],1.05)}</button>${ust()}</div>
-<section class="gc1">${ac('is')&&D0.length?`<div class="c gc2"><ol class="gc3">${D0.map((e,i)=>`<li class="${durakC(e)}${i?'':' ilk'}"><button data-g="is" data-a="${esc(e.j.no)}"><span class="gc4">${i+1}</span><span class="f1"><span class="w el">${esc(e.j.ad)}</span>${i?'':`<span class="l el">${esc(e.j.tip)}, ${mah(e.j)}</span>`}</span><span class="gc5"><b>${saat(e.v)}</b>${i?'':`<small>${e.dol?'SLA doldu':'SLA '+esc(slaYazi(e.j))}</small>`}</span></button></li>`).join('')}</ol><div class="gc6"><a class="btn p" href="${esc(yol(D0[0].j))}">${I('nav')}Yola çık</a><button class="btn" data-g="rota">${R.D.length>3?`${R.D.length-3} durak daha`:'Rotayı aç'}</button></div></div>`:'<div class="c w">Bugün için durak yok</div>'}
-${ac('sayi')||ac('oran')?`<div class="cm5 gc7">${ac('sayi')?t(say('toplam'),'açık','isler')+t(say('yeni'),'yeni','isler','bl')+t(say('kapama'),'kapandı','kapanan','mi'):''}${ac('oran')?t(v==null?'-':yuzde(Math.round(v)),'başarı','ist'):''}</div>`:''}
-${ac('sim')?`<div class="c cm6"><button data-g="sim" class="cm7" aria-label="SIM barkodunu aç">${simCizgi()||`<span class="l">${simYok}</span>`}</button><div class="cm8">${bankaDug(3)}</div></div>`:''}
-${ac('depo')||ac('malzeme')||ac('uyari')?`<div class="cp">${ac('depo')&&depo().length?`<button data-g="depo"><b class="or">${depo().length}</b>depoya verilecek</button>`:''}${ac('malzeme')?`<button data-g="stok"><b>${topla(s.cihaz)}</b>cihaz stokta</button>`:''}${ac('uyari')?u.map(x=>`<button data-g="${x.k==='malzeme'?'eksik':'uyarilar'}"><b class="${x.c}">${x.n}</b>${x.t}</button>`).join(''):''}</div>`:''}</section>`;
-}},
-tabela:{ad:'Tabela',b:['is','rota','sayi','sim','depo','oran','malzeme','uyari'],ciz(){
-  const n=sonraki(),R=ac('rota')&&rotaEv(),u=uyarilar().filter(x=>x.k!=='depo'),v=oran()?.v.b,s=stok(),L=R?R.D.filter(e=>e.j!==n).slice(0,3):[],e0=R&&R.D.find(e=>e.j===n),t=(a,b,g,c='')=>`<button class="tb4 ${c}" data-g="${g}"><b>${a}</b>${b}</button>`;
-  return ust()+(!ac('is')?'':n?`<div class="tb1 ${acil(n)}"><a class="tb2" href="${esc(yol(n))}" aria-label="${esc(n.ad)} için yol tarifi"><svg viewBox="0 0 40 60" aria-hidden="true"><path d="M20 4 36 24H26v32H14V24H4z" fill="currentColor"/></svg></a><button class="f1" data-g="is" data-a="${esc(n.no)}"><span class="w">${esc(n.ad)}</span><span class="tbs">${esc(n.tip)}, ${mah(n)}</span><span class="tb3">${kalanH(n)}<span>SLA ${esc(slaYazi(n))}</span></span></button></div>`:'<div class="tb1 min"><span class="w">Süresi yaklaşan iş yok</span></div>')+
-  (L.length?`<button class="tb5" data-g="rota"><span class="tb6"><span class="w">Günün rotası</span><span>${R.D.length} durak</span></span>${L.map(e=>`<span class="tb7"><span class="el">${esc(e.j.ad)}</span><b>${saat(e.v)}</b></span>`).join('')}<span class="tb6 alt"><span>${R.hazir?'Toplam yol':'Yollar hesaplanıyor'}</span><b>${R.hazir?kmY(R.km):''}</b></span></button>`:'')+
-  (ac('sayi')||ac('oran')?`<div class="tb8">${ac('sayi')?t(say('toplam'),'açık','isler')+t(say('yeni'),'yeni','isler')+t(say('kapama'),'kapandı','kapanan'):''}${ac('oran')?t(v==null?'-':yuzde(Math.round(v)),'başarı','ist'):''}</div>`:'')+
-  (ac('sim')?`<div class="tb9"><button data-g="sim" aria-label="SIM barkodunu aç">${simCizgi()||simYok}</button><div class="cm8">${bankaDug(3)}</div></div>`:'')+
-  (ac('uyari')||ac('depo')||ac('malzeme')?`<div class="tb10">${[ac('depo')&&depo().length&&['depo',depo().length,'depoya verilecek'],ac('malzeme')&&eksikN()&&['eksik',eksikN(),'malzeme eksik'],...(ac('uyari')?u.filter(x=>x.k!=='malzeme'&&x.k!=='az').map(x=>['uyarilar',x.n,x.t]):[])].filter(Boolean).slice(0,4).map(([g,a,b])=>`<button data-g="${g}"><b>${a}</b>${b}</button>`).join('')}</div>`:'');
-}},
 };
-// Yeni görünümlerin ortak parçaları
+// Cam görünümünün parçaları
 const rotaEv=()=>{const R=rotaKur();if(!R.hazir)setTimeout(rotaHesap);return R};
 const gecen=j=>j.ss&&j.se>j.ss?Math.min(100,Math.max(0,(Date.now()-j.ss)/(j.se-j.ss)*100)):0;
 const hava=n=>document.documentElement.style.setProperty('--hv',`var(--${{kir:'r',tur:'o',min:'m'}[acil(n)]})`);
-const bankaDug=n=>simler().slice(0,n).map(x=>`<button data-g="sim" data-a="${esc(x.k)}" style="background:${renk(x.k)};color:${parse(x.k).bank==='VAK'?'#2a2000':'#fff'}"><span class="el">${esc(simAd(x.k,1))}</span><b>${x.s.length}</b></button>`).join('');
 const rotaKutu=(R,w,h,c)=>{const g=rotaGec(R);return `<button class="c mp ${c}" data-g="rota" aria-label="Günün rotasını aç">${rotaHarita(R,w,h,[40,30,40,26],.82)}<span class="cm4"><b>${R.D.length} durak</b>${R.hazir?`<span>${kmY(R.km)} yol</span>`:''}${g?`<span class="re">${g} iş yetişmiyor</span>`:`<span>${saat(R.bitis)}'da biter</span>`}</span></button>`};
 // Gün çizgisi: bugünün işleri SLA'larının dolacağı saatte durur
 function gunCizgisi(){

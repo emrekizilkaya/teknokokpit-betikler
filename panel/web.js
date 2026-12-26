@@ -8,6 +8,7 @@ const API='https://api.github.com',HAM='https://gist.githubusercontent.com/emrek
 const $=s=>document.querySelector(s),al=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},yaz=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const coz64=s=>Uint8Array.from(atob(s.replace(/\s/g,'').replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),yaz64=b=>{let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s)};
 const onalti=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join(''),bekle=ms=>new Promise(r=>setTimeout(r,ms));
+const SURUM=(document.currentScript?.src||'').split('?')[1]||'';
 const tamEkran=navigator.standalone===true||matchMedia('(display-mode:standalone)').matches;
 
 /* ---- bağlantı: karekoddaki 64 bayt (iki notun kimliği ve anahtar) ---- */
@@ -120,7 +121,7 @@ function baglantiEkrani(){
   ekran(`<img src="simge.png" alt=""><h1>Telefonu Mac'e bağla</h1><p>Mac'te açılan karekodu telefonunun kamerasıyla okut. Kopyaladığın bağlantı varsa buraya yapıştır.</p><textarea id="tpb" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Bağlantı"></textarea><button class="btn p" data-tp="bagla">Bağla</button><p class="ht" role="alert"></p>`);
 }
 const saat=t=>new Date(t).toLocaleTimeString('tr',{hour:'2-digit',minute:'2-digit'});
-const kart=()=>`<h2>Bağlantı</h2><div class="c"><span class="w">${durum.t?'Son kontrol '+saat(durum.t):'Henüz bağlanmadı'}</span><p class="l" style="margin:3px 0 10px">${durum.hata?'Bağlantı kurulamadı, yeniden denenecek.':'Bir iki dakikada bir yenilenir.'}</p><button class="btn" data-tp="sil">Bu telefonun bağlantısını sil</button></div><p class="l" style="margin-top:8px">Ayarların bu telefonda saklanır.</p>`;
+const kart=()=>`<h2>Sürüm</h2><div class="c"><span class="w">Panel sürümü ${SURUM.slice(0,6)||'bilinmiyor'}</span><p class="l" style="margin:3px 0 10px">Yenisi çıkınca panel kendisi yenilenir.</p><button class="btn" data-tp="guncel">Şimdi denetle</button></div><h2>Bağlantı</h2><div class="c"><span class="w">${durum.t?'Son kontrol '+saat(durum.t):'Henüz bağlanmadı'}</span><p class="l" style="margin:3px 0 10px">${durum.hata?'Bağlantı kurulamadı, yeniden denenecek.':'Bir iki dakikada bir yenilenir.'}</p><button class="btn" data-tp="sil">Bu telefonun bağlantısını sil</button></div><p class="l" style="margin-top:8px">Ayarların bu telefonda saklanır.</p>`;
 // TeknoDesk'in açık olduğu telefona yalnız paneli yenileme yetkisi gider: notun kimliği ve anahtar. İşlem isteğinin adresi (i) verilmez.
 const iphone=/iPhone|iPad|iPod/.test(navigator.userAgent);
 const telBagla=(liste,ffde)=>{if(!bag)return'';const u=liste+'#ts-panel='+bag.tel,n=veri.panel?.nabiz;return`<h2>Mac'siz yenileme</h2><div class="c">${n?.tel?`<span class="w">Bilgiler telefondan geliyor</span>`:''}<p class="l">Mac kapalıyken, TeknoDesk'in iş listesi Android telefonunda Firefox'ta açıldıkça bu panel de yenilenir. Bir kez bağlamak yeter. O telefonda Cihaz eşitleme açık olmalı.</p>${iphone?'':`<a class="btn p" style="margin-top:10px" href="${ffde(u)}">TeknoDesk'i bağla</a>`}<button class="btn" style="margin-top:10px" data-tp="telkopya">Bağlantıyı kopyala</button><p class="l" style="margin-top:6px">${iphone?'Android telefonuna gönder, orada Firefox\'ta aç.':'TeknoDesk başka telefondaysa bağlantıyı orada, Firefox\'ta aç.'} Kimseyle paylaşma.</p></div>`};
@@ -129,6 +130,7 @@ document.addEventListener('click',async e=>{
   const d=e.target.closest('[data-tp]');if(!d)return;const k=d.dataset.tp;
   if(k==='kopya'){try{await navigator.clipboard.writeText(location.origin+location.pathname+'#b='+$('#tp').dataset.b);d.textContent='Kopyalandı'}catch{hata('Kopyalanamadı')}}
   else if(k==='telkopya'){try{await navigator.clipboard.writeText('https://teknodesk.teknosergroup.com/TEKNODESK/SAPCONTENT/Forms/SapIsEmriDownloadAndList.aspx?operationtype=POS#ts-panel='+bag.tel);d.textContent='Kopyalandı'}catch{d.textContent='Kopyalanamadı'}}
+  else if(k==='guncel'){d.textContent='Bakılıyor';const s=await denetle(true);if(d.isConnected)d.textContent=s==='yeni'?'Yeni sürüm iniyor':s==='ayni'?'En yeni sürüm bu':'Bakılamadı, bağlantını kontrol et'}
   else if(k==='burada')basla($('#tp').dataset.b);
   else if(k==='bagla'){const b=ayikla($('#tpb').value.trim());b?basla(b):hata('Bu bağlantı eksik ya da yanlış. Mac\'teki pencereden yeniden kopyala.')}
   else if(k==='sil'){if(d.dataset.emin){for(const x of['tp-bag','tp-son','tp-islem','tp-ayar'])yaz(x,null);location.replace(location.pathname)}else{d.dataset.emin=1;d.textContent='Emin misin? Bir daha bas'}}
@@ -147,5 +149,18 @@ if(gelen&&tamEkran||!gelen&&kayitli){const b=gelen||kayitli;if(gelen)history.rep
 else addEventListener('DOMContentLoaded',()=>gelen?eklemeEkrani(gelen):baglantiEkrani());
 // Sayfa açıkken karekod okutulursa Safari yalnız adresin sonunu değiştirir, sayfa yeniden yüklenmez.
 addEventListener('hashchange',()=>{const b=ayikla(location.hash);if(b)tamEkran?basla(b):eklemeEkrani(b)});
-if('serviceWorker'in navigator&&/^https:|^http:\/\/localhost/.test(location.href))navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* ---- yeni sürüm: iPhone uygulamayı arkada açık tutar, geri dönünce sayfayı yeniden yüklemez. Her dönüşte bakılır, inince panel boştayken yenilenir. ---- */
+const SW=/^https:|^http:\/\/localhost/.test(location.href)?navigator.serviceWorker:null;let sonDenet=0,sonDok=0;
+async function denetle(zorla){
+  if(!SW||!zorla&&(document.hidden||Date.now()-sonDenet<6e4))return'';sonDenet=Date.now();
+  try{const r=await SW.getRegistration();if(!r)return'';await r.update();return r.installing||r.waiting||r.active?.state==='activating'?'yeni':'ayni'}catch{return''}
+}
+if(SW){
+  let vardi=!!SW.controller,yenileniyor=false;
+  const yenile=()=>{if(yenileniyor)return;if(self.tpWeb.bos?.()&&(document.hidden||Date.now()-sonDok>1500)){yenileniyor=true;location.reload()}else setTimeout(yenile,1500)};
+  SW.addEventListener('controllerchange',()=>{if(vardi)yenile();vardi=true});
+  addEventListener('pointerdown',()=>{sonDok=Date.now()},{capture:true,passive:true});
+  document.addEventListener('visibilitychange',()=>denetle());addEventListener('pageshow',()=>denetle());setInterval(denetle,6e5);
+  SW.register('sw.js').catch(()=>{});
+}
 })();
