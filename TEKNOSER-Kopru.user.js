@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER Köprü
 // @namespace    teknodesk-aktar
-// @version      5.59.202612252357
+// @version      5.59.202612260918
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/TEKNOSER-Kopru.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/TEKNOSER-Kopru.user.js
 // @description  Panelden seçilen cihazları TeknoDesk stok formuna ekler. Mac gerekmez, SAP'a gönder'e sen basarsın.
@@ -25,8 +25,8 @@
     if(!o||o.v!==1||!['gonder','tur'].includes(o.is)||!(Math.abs(Date.now()-o.t)<432e5)||!Array.isArray(o.L)||!o.L.length||o.L.length>60)return null;
     const L=o.L.filter(x=>Array.isArray(x)&&/^[\w./-]{3,40}$/.test(x[0])&&/^[\w./-]{2,60}$/.test(x[1])&&TURS.includes(x[2])).map(x=>x.slice(0,3));
     if(L.length!==o.L.length||new Set(L.map(x=>x[0])).size!==L.length)return null;
-    if(o.is==='tur'?!TURS.includes(o.yeni)||L.some(x=>x[2]===o.yeni):o.depo!=='0778')return null;
-    return{v:1,id:String(o.t)+'-'+L.length+'-'+L[0][0],t:Date.now(),is:o.is,L,...(o.is==='tur'?{yeni:o.yeni}:{depo:'0778'}),yok:{},h:0};
+    if(o.is==='tur'?!TURS.includes(o.yeni)||L.some(x=>x[2]===o.yeni):!/^(?:0778|(?=\d*[a-z])[a-z0-9]{4,80})$/.test(o.depo||''))return null;
+    return{v:1,id:String(o.t)+'-'+L.length+'-'+L[0][0],t:Date.now(),is:o.is,L,...(o.is==='tur'?{yeni:o.yeni}:{depo:o.depo}),yok:{},h:0};
   }
   function adresOku(){
     const b=location.hash.slice(1).split('&'),bul=k=>b.find(x=>x.startsWith(k+'='))?.slice(k.length+1),i=bul('ts-islem'),p=bul('ts-panel');if(!i&&!p)return;
@@ -95,7 +95,14 @@
       return{mevcut:bir(/^mevcutdepo/),hedef:bir(/^hedefdepo/)};
     }
     const depoYazi=k=>(!k?'':k.tagName==='SELECT'?k.selectedOptions[0]?.text:k.querySelector('.rcbInput')?.value)?.trim()||'';
-    const depoMu=s=>new RegExp('^'+i.depo+'(?!\\d)').test(String(s).trim());
+    // i.depo: '0778' ya da telefonda sitenin listesinden seçilen deponun tam adı (norm). Tam ad bire bir tutmalıdır.
+    const depoMu=s=>/^\d+$/.test(i.depo)?new RegExp('^'+i.depo+'(?!\\d)').test(String(s).trim()):norm(s).slice(0,80)===i.depo;
+    const depoAd=s=>String(s??'').replace(/\s+/g,' ').trim().slice(0,80);
+    // Kutunun listesi: depolar ve teknisyenler, sitenin yazdığı adla
+    const depoListe=k=>{let L=[];if(k?.tagName==='SELECT')L=[...k.options].map(o=>({ad:o.text,sec:()=>degistir(k,o.value)}));
+      else{const l=window.$find?.(k?.id)?.get_items?.();for(let j=0;j<(l?.get_count()||0);j++){const o=l.getItem(j);L.push({ad:o.get_text(),sec:()=>o.select()})}}
+      return L.map(x=>({...x,ad:depoAd(x.ad)})).filter(x=>!/^(seciniz.*)?$/.test(norm(x.ad)))};
+    const tumKutu=()=>{const L=[...form.querySelectorAll('input[type=checkbox]')].filter(e=>!e.closest('.RadGrid,table.rgMasterTable')&&/^tumdepolar/.test(norm(yazi(e.labels?.[0])||yazi(e.parentElement))));return L.length===1?L[0]:null};
     const depoKod=s=>/^\s*(\d{3,6})(?!\d)/.exec(s)?.[1]||'';
     const girdi=c=>c&&[...c.querySelectorAll('input')].find(x=>!/^(hidden|checkbox|radio|button|submit|image)$/.test(x.type)&&!x.disabled&&!x.readOnly);
     const adetOku=r=>{const g=girdi(r.h.adet);return r.h.adet?say(g?g.value:yazi(r.h.adet)):NaN};
@@ -105,7 +112,7 @@
     function degistir(k,v){k.value=v;for(const t of ['input','change'])k.dispatchEvent(new Event(t,{bubbles:true}))}
     
     const GONDER=/^sapa?gonder$/,EKLE=/^stoktanmalzemeekle$/;
-    return{norm,yazi,TUR,tur,ana,form,dugme,kapali,tablo,seri,kodu,bekleyen,depolar,depoYazi,depoMu,girdi,adetOku,turOku,yeniKutu,degistir,GONDER,EKLE};
+    return{norm,yazi,TUR,tur,ana,form,dugme,kapali,tablo,seri,kodu,bekleyen,depolar,depoYazi,depoMu,depoAd,depoListe,tumKutu,girdi,adetOku,turOku,yeniKutu,degistir,GONDER,EKLE};
   }
   const mesgul=()=>document.readyState!=='complete'||!!window.Sys?.WebForms?.PageRequestManager?.getInstance?.()?.get_isInAsyncPostBack?.();
 
@@ -150,13 +157,15 @@
     if(j.is==='gonder'){
       const k=h.depolar().hedef;if(!k)return serit('Hedef depo kutusu tanınmadı','Formu elle doldur.',[vz],'uyar');
       if(!h.depoMu(h.depoYazi(k))){
-        if(Date.now()-gel<3500)return serit('Hedef depo seçiliyor','0778 Güneşli');
-        if(j.h>=2)return serit('Hedef depoyu sen seç','Site 0778 seçimini kabul etmedi. Listeden 0778 Güneşli\'yi seç.',[vz],'uyar');
-        let sec=null;
-        if(k.tagName==='SELECT'){const o=[...k.options].filter(x=>h.depoMu(x.text));if(o.length===1)sec=()=>h.degistir(k,o[0].value)}
-        else{const l=window.$find?.(k.id)?.get_items?.(),o=[];for(let n=0;n<(l?.get_count()||0);n++)if(h.depoMu(l.getItem(n).get_text()))o.push(l.getItem(n));if(o.length===1)sec=()=>o[0].select()}
-        if(sec){koy(j,{h:j.h+1});gel=Date.now();sec()}
-        return serit('Hedef depo seçiliyor','0778 Güneşli');
+        const gun=j.depo==='0778'?'0778 Güneşli':'';
+        if(Date.now()-gel<3500)return serit('Hedef depo seçiliyor',gun);
+        if(j.h>=2)return serit('Hedef depoyu sen seç','Site seçimi kabul etmedi. Hedef Depo kutusundan sen seç.',[vz],'uyar');
+        const o=h.depoListe(k).filter(x=>h.depoMu(x.ad)),t=h.tumKutu();
+        if(o.length===1){koy(j,{h:j.h+1});gel=Date.now();o[0].sec()}
+        // İlk liste kısadır; seçtiğin depo onda yoksa sitenin "Tüm Depolar" kutusu bir kez işaretlenir.
+        else if(!o.length&&t&&!t.checked&&!j.td){koy(j,{td:Date.now()});gel=Date.now();t.click()}
+        else if(Date.now()-Math.max(gel,j.td||0)>9e3)return serit('Hedef depoyu sen seç','Seçtiğin depo sitenin listesinde bulunamadı.',[vz],'uyar');
+        return serit('Hedef depo seçiliyor',gun);
       }
     }
     if(!ist.length)return serit('Cihaz forma eklenemedi',yokL.slice(0,5).join('\n')+'\nPaneldeki stok eski olabilir.',[['Kapat',()=>{bitir(j);serit('')},1]],'uyar');
@@ -193,7 +202,7 @@
     if(sorun.length)return serit('Göndermeden önce bak',sorun.slice(0,4).join('\n')+yokY,[kp],'uyar');
     // 05 üstte "Henüz gönderilmedi" yazar; söylenecek başka şey yoksa bu şerit kartları örtmeden çekilir.
     if(bes()&&!yab.length&&!yokL.length){hz||=Date.now();if(Date.now()-hz>4500){bitir(j);return serit('')}}
-    serit('Form hazır, gönderilmedi',`${adet(var_.length)}, ${j.is==='tur'?'yeni tür '+h.TUR[j.yeni]:'hedef 0778 Güneşli'}. Kontrol et, sonra SAP'a gönder'e sen bas.${yab.length?`\nFormda senin seçmediğin ${yab.length} malzeme daha var.`:''}${yokY}`,[kp],yab.length||yokL.length?'uyar':'iyi');
+    serit('Form hazır, gönderilmedi',`${adet(var_.length)}, ${j.is==='tur'?'yeni tür '+h.TUR[j.yeni]:'hedef '+h.depoAd(h.depoYazi(h.depolar().hedef))}. Kontrol et, sonra SAP'a gönder'e sen bas.${yab.length?`\nFormda senin seçmediğin ${yab.length} malzeme daha var.`:''}${yokY}`,[kp],yab.length||yokL.length?'uyar':'iyi');
   }
 
   /* ---- stok penceresi: yalnız kullanıcı az önce "Forma ekle"ye bastıysa çalışır ---- */
@@ -232,7 +241,16 @@
     tamam=true;yaz(PEN,null,sessionStorage);koy(j,{yok});serit('Forma ekleniyor','');b.click();
   }
 
+  // Hedef depo listesi: stok transferi ekranı açıkken sitenin kutusundan okunur, panelde arayıp seçmek için saklanır. Kutuya dokunulmaz.
+  let dk=0;
+  function depoSakla(){
+    if(sayfa!=='stockassign'||Date.now()-dk<4e3||mesgul()||!document.querySelector('form'))return;dk=Date.now();
+    const h=oku({is:'gonder',depo:'0778'}),k=h.depolar().hedef,L=k?h.depoListe(k).map(x=>x.ad).slice(0,3000):[];if(!L.length)return;
+    const a=h.tumKutu()?.checked?'h':'y',d=al('ts-depolar')||{},e=d[a];if(e?.L?.join('|')===L.join('|')&&Date.now()-e.t<432e5)return;
+    yaz('ts-depolar',{...d,[a]:{t:Date.now(),L}});
+  }
   function tur(){
+    depoSakla();
     const j=is();if(!j)return kutu&&son.includes('Tamam')?0:durum();
     if(document.getElementById('txtPassword'))return serit('TeknoDesk\'e gir',`Giriş yapınca ${adet(j.L.length)} forma eklenecek.`);
     if(mesgul())return;
