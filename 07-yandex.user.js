@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612242104
+// @version      5.59.202612260916
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -19,12 +19,22 @@
 
 (() => {
   'use strict';
-  // Çerçevelerde yalnız iş haritasının içindeki Yandex haritası (01 açar, #ts-live) için çalışır.
-  if(/^\/map-widget\//.test(globalThis.location?.pathname)){if(location.hash==='#ts-live')mapFrame();return}
+  // Çerçevelerde yalnız 01'in açtığı Yandex haritası için çalışır: #ts-live iğneleri de bizim çizdiğimiz iş haritası, #ts-map ötekiler (rota, arama, karttaki küçük harita).
+  if(/^\/map-widget\//.test(globalThis.location?.pathname)){if(/^#ts-(?:live|map)$/.test(location.hash))mapFrame(location.hash==='#ts-live');return}
   if(typeof window==='object'&&window.frameElement)return;
   // Yandex'in iğneleri (pt) görünmez; yerlerini 01'e bildirir, 01'in verdiği iğne resimlerini onlara bağlar. Harita kaydırılınca ve
   // yakınlaşınca iğneler yerinde kalır. 01'den HTML alınmaz, yalnız sayı ve <img> içinde duran SVG; iş adı ve numarası bu sayfaya girmez.
-  function mapFrame(){
+  function mapFrame(live){
+    // Yandex telefonda haritayı WebGL ile çizer; motor, yazı tipi ve parçalar için 2 MB daha iner, zayıf hatta zemin 10 saniye boş kalır.
+    // Sayfanın ayarında bu kapatılınca hazır resim karoları gelir (ölçüm: 10,7 yerine 4,1 sn, yeniden açılışta 3,6 yerine 0,5 sn). Ayar bulunamazsa harita eskisi gibi açılır.
+    const light=()=>{
+      const c=document.querySelector('script.config-view');
+      if(!c||!c.nextSibling&&document.readyState==='loading')return document.readyState==='complete';
+      c.textContent=c.textContent.replace('"isVectorEnabled":true','"isVectorEnabled":false');
+      return true;
+    };
+    if(!light()){const wait=new MutationObserver(()=>{if(light())wait.disconnect()});wait.observe(document,{subtree:true,childList:true})}
+    if(!live)return;
     const home='https://teknodesk.teknosergroup.com',tell=m=>window.parent.postMessage('ts-map:'+JSON.stringify(m),home);
     const css=document.createElement('style'),pins=new Map();
     css.textContent='html:not([data-ts-map]) .map-placemark,[data-ts-own]>.map-placemark{visibility:hidden}.ts-pin,.ts-line{position:absolute}'+
