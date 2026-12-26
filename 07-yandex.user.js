@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612260932
+// @version      5.59.202612260936
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -828,12 +828,13 @@
         const no=String(o?.no||'').trim(),c=candidate(o);
         if(!c?.card)continue;
         const bad=c.name+' · adres şüpheli',at=n=>items.some(e=>key(e.list)===key(c.list)&&key(e.note)===key(n)),t=tried[no];
-        if(!at(bad)||t&&(t.n>=3||now-t.t<1800000))continue;
+        if(!at(bad)||t&&(t.n>=3||now-t.t<(t.n===1?300000:1800000)))continue;
         tried[no]={n:(t?.n||0)+1,t:now};GM_setValue(upKey,tried);
         status='Yandex\'te yer düzeltiliyor';show();
+        const log=r=>{const x=GM_getValue(upKey,{});if(x[no])x[no].r=r.message;GM_setValue(upKey,x);return r.message};
         let ok=at(c.name);
-        if(!ok)ok=/^✓ (?:Liste ve not kaydedildi|Zaten kayıtlı)$/.test((await send({...c,...c.card,mode:'resume'})).message);
-        if(ok&&enabled()&&online())await send({q:'',org:'/maps/107759/arnavutkoy/?bookmarks=true&mode=bookmarks',mode:'remove',name:bad,list:c.list,automatic:true});
+        if(!ok)ok=/^✓ (?:Liste ve not kaydedildi|Zaten kayıtlı)$/.test(log(await send({...c,...c.card,mode:'resume'})));
+        if(ok&&enabled()&&online())log(await send({q:'',org:'/maps/107759/arnavutkoy/?bookmarks=true&mode=bookmarks',mode:'remove',name:bad,list:c.list,automatic:true}));
         status='';show();
         return;
       }
