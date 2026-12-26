@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612260916
+// @version      5.59.202612260932
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -101,6 +101,14 @@
   // isy: işyeri adı (tam eşleşme), adr: kayıtlı/açıklama adresinde geçen parça (isteğe bağlı), q: Yandex'te aranacak doğru adres.
   const LEARN=[
     {isy:'HASAN ÖZDEMİR İNŞAAT',q:'Hadımköy Mah., Cahit Sıtkı Tarancı Cad., No:86, Arnavutköy, İstanbul'},
+    // Yandex'teki yeri de belli olanlar (kullanıcı isteği, 26.12.2026). org ve title: Yandex kartının yolu ve başlığı. street: bina belli, dükkân belli değil; iğne kesik çizgili kalır.
+    {isy:'EMSALSİZ AYAKKABI',adr:'YEŞİLOVA',q:'Yeşilova Cad., No:34, İmrahor Mah., Arnavutköy, İstanbul',title:'Yeşilova Cad., No:34',org:'/maps/107759/arnavutkoy/house/yesilova_cad_no_34/ZkEYcQJjTkAFQFprfX5zcXRrbQ==',point:{a:41.220889,o:28.753752}},
+    {isy:'SEGA PET AKVARYUM SA',adr:'DELİKLİKAYA',q:'Deliklikaya-Altınşehir Yolu, No:13Y, Deliklikaya Mah., Arnavutköy, İstanbul',title:'Segapet Akvaryum',org:'/maps/org/segapet_akvaryum/231768919427',point:{a:41.120192,o:28.657359}},
+    {isy:'COLİNS İSTANBUL AVLU 34',q:'Eski Edirne Asfaltı Cad., No:1405, Arnavutköy Merkez Mah., Arnavutköy, İstanbul',title:"Colin's",org:'/maps/org/colin_s/99993621062',point:{a:41.183875,o:28.735563}},
+    {isy:'BARIŞTEPE PETROL TİCARET LİMİT',adr:'BAYRAK CAD',q:'Bayrak Cad., No:2B, Haraççı Mah., Arnavutköy, İstanbul',title:'Shell & Turcas Petrol',org:'/maps/org/shell_turcas_petrol/184170714081',point:{a:41.179077,o:28.703153}},
+    {isy:'CHRISTIAN DIOR İSTANBUL MAĞAZACI',adr:'HAVALİMANI',q:'Terminal Cad., No:1, Tayakadın Mah., Arnavutköy, İstanbul',title:'Dior',org:'/maps/org/dior/184269780020',point:{a:41.262261,o:28.742242}},
+    {isy:'KAFKAS AYAKKABI SANAYİ TİCARET',adr:'FERSAH CAD',q:'Fersah Cad., No:108, Deliklikaya Mah., Arnavutköy, İstanbul',title:'Kafkas Ayakkabi',org:'/maps/org/kafkas_ayakkabi/156571908380',point:{a:41.12181,o:28.66038}},
+    {isy:'İÇTUR YİYECEK VE İÇECEK HİZ.TU',adr:'HAVALİMANI',q:'Terminal Cad., No:1, Tayakadın Mah., Arnavutköy, İstanbul',point:{a:41.2615,o:28.7436,street:true}},
   ];
   function learned(o){
     const isy=norm(o&&o.isy),raw=norm((o&&o.adr||'')+' '+(o&&o.ac||''));
@@ -111,7 +119,7 @@
   const PLACED=[
     {isy:'SINIRLI SORUMLU BAHCESEHIR KARMA',adr:'RUMİ CADDESİ',org:'/maps/org/baykar_fen_lisesi/41152133630',point:{a:41.080516,o:28.663844}},
   ];
-  const placed=o=>PLACED.find(e=>norm(e.isy)===norm(o&&o.isy)&&norm(o&&o.adr).includes(norm(e.adr)))||null;
+  const placed=o=>PLACED.find(e=>norm(e.isy)===norm(o&&o.isy)&&norm(o&&o.adr).includes(norm(e.adr)))||(e=>e?.point?e:null)(learned(o));
   // Kapanınca Yandex'ten silinmeyecek işler (kullanıcı isteği, 24.12.2026): Darı Sokak'taki Şok Market ÖKC (başka Şok işleri de var, ad ve sokak birlikte tutmalı), Ulus ve Kongu Petrol (yalnız ad).
   const KEEP=[{isy:/\bsok/,adr:/\bdari ?(?:sokak|sokagi|sok|sk|s)\b/},{isy:/\bulus\b/},{isy:/\bkongu/}];
   const kept=o=>KEEP.some(e=>e.isy.test(norm(o&&o.isy))&&(!e.adr||e.adr.test(norm((o&&o.adr||'')+' '+(o&&o.ac||'')))));
@@ -219,8 +227,15 @@
     return '';
   }
   // Bark (anahtar teknodesk'te localStorage 'ts-bark'; 01 ile aynı). GET + no-referrer.
-  function bark(title,body,url,kind){try{const k=localStorage.getItem('ts-bark');if(!k)return;const i=new Image();i.referrerPolicy='no-referrer';
-    i.src='https://api.day.app/'+encodeURIComponent(k)+'/'+encodeURIComponent(title)+'/'+encodeURIComponent(body||' ')+'?group=TEKNOSER&icon='+encodeURIComponent('https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/simge-'+(kind||'is')+'.png')+'&sound=alarm'+(url?'&url='+encodeURIComponent(url):'');}catch{}}
+  function bark(title,body,url,kind){try{const k=localStorage.getItem('ts-bark');if(!k)return;
+    const u='/'+encodeURIComponent(title)+'/'+encodeURIComponent(body||' ')+'?group=TEKNOSER&icon='+encodeURIComponent('https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/simge-'+(kind||'is')+'.png')+'&sound=alarm'+(url?'&url='+encodeURIComponent(url):'');
+    // Mac'teki Firefox göndermez, sıraya yazar (01 tsBark ile aynı): TEKNOSER uygulaması zaten gönderiyor, kapalıysa 09 gönderir.
+    const ua=navigator.userAgent||'';
+    if(/Macintosh/.test(ua)&&/Firefox\//.test(ua)&&!(navigator.maxTouchPoints>1)&&localStorage.getItem('ts-mac-monitor')==='1'){
+      let q=[];try{q=JSON.parse(localStorage.getItem('ts-bark-sira'))||[]}catch{}
+      q.push({t:Date.now(),p:u});localStorage.setItem('ts-bark-sira',JSON.stringify(q.slice(-20)));return;
+    }
+    const i=new Image();i.referrerPolicy='no-referrer';i.src='https://api.day.app/'+encodeURIComponent(k)+u;}catch{}}
   function choose(card){
     const part=s=>text(card.querySelector('.tbar '+s)),no=card.querySelector('.bno')?.dataset?.c;
     let o;try{o=JSON.parse(localStorage.getItem('isemri_v1')||'{}')[no]}catch{}
@@ -389,7 +404,8 @@
       return {q:q||br.branch,name,list,automatic:true,smart:true,org,bank:br.branch.split(' · ')[0],branch:br.branch};
     }
     const hint=L||noteAdr(o.adr,o.ac)?null:tsNoteHint(o.adr,o.ilce,o.ac);
-    if(list)return {q:cleanQ(q)||(q+(norm(q).includes(home.dist)?'':' '+home.place+' İstanbul')),name,list,automatic:true,smart:true,hint,alt:(a=>a&&!contact(a)?a:'')(roadParts(q,1)?.road),...home};
+    const card=L?.org&&!L.point?.street?{org:L.org,title:L.title}:undefined;
+    if(list)return {card,q:cleanQ(q)||(q+(norm(q).includes(home.dist)?'':' '+home.place+' İstanbul')),name,list,automatic:true,smart:true,hint,alt:(a=>a&&!contact(a)?a:'')(roadParts(q,1)?.road),...home};
   }
   // Otomatik eklenmeyen işin nedeni (iPhone bildirimi için).
   function skipWhy(o){
@@ -713,6 +729,12 @@
       }
       // Şubenin Yandex kartı belli; arama yapmadan onu aç.
       if(job.org)return (await send(job)).message;
+      // Öğrenilen işyerinin kartı belli. Yandex kartı değiştirmişse aşağıdaki aramaya geçilir.
+      if(job.card){
+        const r0=await send({...job,...job.card,mode:'resume'});
+        if(!/^Kayıt hedefi değişti/.test(r0.message))return r0.message;
+        if(!enabled()||!online())return 'Bağlantı bekleniyor';
+      }
       const r1=await send({...job,mode:'org',addr:job.q,q:job.name+' '+(job.place||'Arnavutköy')});
       if(r1.message.startsWith('✓'))return r1.message+' · işyeri';
       if(!/^(Adres şüpheli|Adres bulunamadı|İşyeri eşleşmedi|İşyeri bulunamadı)$/.test(r1.message))return r1.message;
@@ -795,6 +817,26 @@
       }
       GM_setValue(fixKey,{jobs,blank:Object.fromEntries(named.map(k=>[k,1])),wait:0});
       if(x.lost.length)setTimeout(wake,1000);
+    }
+    // Kartı sonradan öğrenilen iş Yandex'te hâlâ "adres şüpheli" duruyorsa önce doğru yer kaydedilir; o doğrulanınca yalnız şüpheli kayıt silinir.
+    const upKey='tsY-duzelt-v1';
+    async function correct(){
+      if(!online()||!enabled()||!frame()||!GM_getValue(autoKey,false)||loadQueue().items.some(i=>i.due<=Date.now()))return;
+      const items=GM_getValue(placesKey,{})?.items||[],tried=GM_getValue(upKey,{}),now=Date.now();
+      for(const no in tried)if(now-tried[no].t>30*86400000)delete tried[no];
+      for(const o of Object.values(readOrders())){
+        const no=String(o?.no||'').trim(),c=candidate(o);
+        if(!c?.card)continue;
+        const bad=c.name+' · adres şüpheli',at=n=>items.some(e=>key(e.list)===key(c.list)&&key(e.note)===key(n)),t=tried[no];
+        if(!at(bad)||t&&(t.n>=3||now-t.t<1800000))continue;
+        tried[no]={n:(t?.n||0)+1,t:now};GM_setValue(upKey,tried);
+        status='Yandex\'te yer düzeltiliyor';show();
+        let ok=at(c.name);
+        if(!ok)ok=/^✓ (?:Liste ve not kaydedildi|Zaten kayıtlı)$/.test((await send({...c,...c.card,mode:'resume'})).message);
+        if(ok&&enabled()&&online())await send({q:'',org:'/maps/107759/arnavutkoy/?bookmarks=true&mode=bookmarks',mode:'remove',name:bad,list:c.list,automatic:true});
+        status='';show();
+        return;
+      }
     }
     // Kapanan işleri izle: açıkken listesiyle kaydedilir; 30 dk boyunca açık listede görünmezse Yandex kaydı silinir.
     const watchKey='tsY-watch';
@@ -885,6 +927,7 @@
     setTimeout(()=>work(sweep),20000);setInterval(()=>work(sweep),5*60000);
     setInterval(()=>work(fixNotes),30000);
     setInterval(()=>work(repair),120000);
+    setInterval(()=>work(correct),45000);
     return show;
   }
   // Harita için aynı adres kuralları. Sıraya, Favoriler'e ve bildirimlere dokunmaz.

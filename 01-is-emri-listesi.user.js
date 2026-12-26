@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612260931
+// @version      5.59.202612260932
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -67,7 +67,12 @@
   // Yuvarlak simge türü söyler: 'is' mint, 'sla' kırmızı (sesli), 'uyari' sarı. icon verilirse işin Yandex listesindeki simge (tsListIcon) kullanılır; SLA'da aynı simge kırmızı zeminde.
   // Dosyalar simgeler/ klasöründen yayinla.sh ile çıkar. Renk adın içindedir: Bark resmi adresine göre sakladığı için renk değişince ad da değişmeli.
   const TS_SIMGE='https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/simge-';
-  function tsBark(key,title,body,kind,icon){try{if(!key)return;const u='https://api.day.app/'+encodeURIComponent(key)+'/'+encodeURIComponent(title)+'/'+encodeURIComponent(body||' ')+'?group=TEKNOSER&icon='+encodeURIComponent(TS_SIMGE+(icon||(kind==='banka'?'is':kind||'is'))+'.png')+(kind==='sla'?'&level=timeSensitive&sound=alarm':kind==='banka'?'&level=timeSensitive&sound=bell':'&sound=alarm');const i=new Image();i.referrerPolicy='no-referrer';i.src=u;}catch(e){}}
+  function tsBark(key,title,body,kind,icon,sira){try{if(!key)return;const u='/'+encodeURIComponent(title)+'/'+encodeURIComponent(body||' ')+'?group=TEKNOSER&icon='+encodeURIComponent(TS_SIMGE+(icon||(kind==='banka'?'is':kind||'is'))+'.png')+(kind==='sla'?'&level=timeSensitive&sound=alarm':kind==='banka'?'&level=timeSensitive&sound=bell':'&sound=alarm');
+    // Mac'te TEKNOSER uygulaması aynı bildirimi zaten gönderir. Oradaki Firefox göndermez, sıraya yazar; uygulama kapalıysa 09 widget-sunucu.py gönderir (çift bildirim, 2026-12-26).
+    if(sira&&tsMacFirefox()){let q=[];try{q=JSON.parse(localStorage.getItem('ts-bark-sira'))||[];}catch(e){}q.push({t:Date.now(),p:u});localStorage.setItem('ts-bark-sira',JSON.stringify(q.slice(-20)));return;}
+    const i=new Image();i.referrerPolicy='no-referrer';i.src='https://api.day.app/'+encodeURIComponent(key)+u;}catch(e){}}
+  function tsMacFirefox(){const u=navigator.userAgent||'';return /Macintosh/.test(u)&&/Firefox\//.test(u)&&!(navigator.maxTouchPoints>1)&&localStorage.getItem('ts-mac-monitor')==='1';}
+  try{if(tsMacFirefox()&&!localStorage.getItem('ts-bark-sira'))localStorage.setItem('ts-bark-sira','[]');}catch(e){}
   // Tam adres ya da yalnız anahtar kabul edilir; büyük harf (Api.Day.App), boşluk, görünmez karakter, sondaki / veya parametreler sorun olmaz.
   function tsBarkKey(v){const t=String(v||'').replace(/[\s\u00A0\u200B-\u200D\u2060\uFEFF]/g,'');return t.split(/[\/?#&=]/).find(x=>/^[A-Za-z0-9]{16,40}$/.test(x))||'';}
   // Kurulum bağlantısı: ...#ts-bark=<anahtar> açılınca anahtar bu cihaza kaydedilir; bağlantının diğer parçaları (ör. ts-mac-monitor) korunur.
@@ -5612,7 +5617,7 @@ body :is(div,form,table){min-height:0!important}`;
   function ask(){try{if(window.Notification&&Notification.permission==='default')Notification.requestPermission();}catch(e){}}
   document.addEventListener('click',ask,{once:true,capture:true});
   // Bark: üye işyeri adı, iş türü ve SLA süresi gider (ad yoksa bildirim no). Anahtar yoksa hiçbir şey gönderilmez.
-  window.tsPush=function(title,message,kind,icon){var t='';try{t=localStorage.getItem('ts-bark')||'';}catch(e){}if(!t)return;tsBark(t,title,message,kind,icon);};
+  window.tsPush=function(title,message,kind,icon){var t='';try{t=localStorage.getItem('ts-bark')||'';}catch(e){}if(!t)return;tsBark(t,title,message,kind,icon,true);};
   // Başlık telefonda tek satır: uzun ad kısalır ki "SLA 60 dk" görünsün; tam ad o zaman metne yazılır.
   function shortName(n){n=String(n||'').trim();if(n.length<=20)return n;var c=n.slice(0,19),i=c.lastIndexOf(' ');return c.slice(0,i>8?i:19).replace(/[\s.,&\/-]+$/,'')+'…';}
   function fullName(n){n=String(n||'').trim();return n.length>20?'🏪 '+n+'\n':'';}
