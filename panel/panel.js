@@ -451,6 +451,12 @@ const aciliyet=j=>j.se?acil(j):'yok';
 const slaHap=j=>{const[a]=kalan(j);return j.se?`<span class="sl ${aciliyet(j)}">${a==='Doldu'?'SLA doldu':`${j.sa&&gun(j.se)==='Bugün'?'Bitiş '+saat(j.se)+' ':j.sa&&a===gun(j.se)?'Bitiş ':''}${kalanH(j)}${j.sa&&a===gun(j.se)?saat(j.se):''}`}</span>`:'<span class="sl yok">SLA yok</span>'};
 const tarihSaat=t=>new Date(t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})+' '+saat(t);
 const sade=n=>String(n||'').replace(/^0+(?=\d)/,'');
+// Uzun açıklamanın iki satırı görünür, dokununca tamamı açılır (kullanıcı isteği, 2026-12-27). Açıkken yazı seçilip kopyalanabilir.
+function acikKutu(j){
+  const t=String(j.ac||'').trim(),uz=t.length>70||t.includes('\n'),a=secim.akn===j.no;
+  if(!uz)return`<div class="ak"><b>Açıklama</b>${esc(t)||`<span class="l">${j.ac===undefined&&!D().ornek?'Bu işin açıklaması gelmedi.':'Açıklama yazılmamış.'}</span>`}</div>`;
+  return`<div class="ak uz${a?' a':''}"><button data-akn="${esc(j.no)}" aria-expanded="${a}"><b>Açıklama</b>${I('go')}</button><p>${esc(t)}</p></div>`;
+}
 // Adres kısa görünür, dokununca tam adres ile Google ve Yandex açılır. Git hep aynı satırdadır (kullanıcı isteği, 2026-12-27).
 const sokakNe=a=>{const m=/^.*?\bMAH(?:ALLES[İI]|\.)?(?=[\s,])[\s,]*(.+)$/i.exec(String(a||''));return m?m[1]:String(a||'')};
 function adrKutu(j){
@@ -464,8 +470,8 @@ function govde(j,tam){
 ${ad||j.sn||ipBanka(j)?`<div class="kt0">${tam?'':`<p class="dn0 el">${cad}</p>`}<div class="ds">${j.sn&&!tam?`<button class="sb f1" data-bk="${esc(j.sn)}" aria-label="Cihazın barkodunu aç, seri ${esc(j.sn)}">${I('bar')}${seriH(j.sn)}</button>`:tam?`<p class="f1 el">${cad}</p>`:'<span class="f1"></span>'}<button class="ipd" data-g="ip" data-a="${esc(j.no)}" aria-label="Bankaların IP listesi">${I('ag')}IP</button></div>${j.sn&&tam?`<button class="pp pk" data-bk="${esc(j.sn)}" aria-label="Barkodu büyüt, seri ${esc(j.sn)}">${barkod(j.sn,enP()-28)}${seriH(j.sn)}</button>`:j.sn?'':'<p class="l" style="margin-top:4px">İşte cihaz seri numarası yazmıyor.</p>'}</div>`:''}
 <div class="sk ${aciliyet(j)}"><div class="row"><span><small>${j.se?'Kalan':'SLA'}</small>${j.se?kalanH(j):'<b>Yok</b>'}</span><span class="tz">${j.ss?`Başlangıç <b>${tarihSaat(j.ss)}</b><br>`:j.ge?`Geldi <b>${geldi(j)}</b><br>`:''}${j.se?`Bitiş <b>${j.sa?tarihSaat(j.se):gun(j.se)+' gün sonu'}</b>`:''}</span></div>${ss!==null?`<span class="cb"><i style="width:${ss}%"></i></span>`:''}${j.rs?`<small style="margin-top:7px">Randevu girilebilecek son an: <b>${gun(j.rs)} ${saat(j.rs)}</b></small>`:''}</div>
 ${adrKutu(j)}
-${j.w?.includes('adres')?'<p class="not"><b>Açıklamada başka bir adres yazıyor.</b> Yola çıkmadan aşağıyı oku.</p>':''}
-<div class="ak"><b>Açıklama</b>${esc(j.ac)||`<span class="l">${j.ac===undefined&&!D().ornek?'Bu işin açıklaması gelmedi.':'Açıklama yazılmamış.'}</span>`}</div></div>`;
+${j.w?.includes('adres')?'<p class="not"><b>Açıklamada başka bir adres yazıyor.</b> Yola çıkmadan açıklamanın tamamını oku.</p>':''}
+${acikKutu(j)}</div>`;
 }
 function kart(j){
   const a=secim.acik===j.no;
@@ -979,6 +985,7 @@ document.addEventListener('click',async e=>{
   if(d.sira)return barkodAc(d.sira.split('|'));
   if('ypk'in d)return ypKapat();
   if(d.ypi){yp.i=Math.max(0,Math.min(yp.L.length-1,yp.i+ +d.ypi));return ypCiz()}
+  if(d.akn){const k=b.parentNode,p=k.lastChild,h=p.offsetHeight,a=k.classList.toggle('a');secim.akn=a?d.akn:'';b.setAttribute('aria-expanded',a);if(!azHar())p.animate([{height:h+'px',overflow:'hidden'},{height:p.offsetHeight+'px',overflow:'hidden'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'});return}
   if(d.adk){const k=b.closest('.kt0').querySelector('.adx'),a=k.classList.toggle('a');secim.adr=a?d.adk:'';k.inert=!a;return b.setAttribute('aria-expanded',a)}
   if(d.ac){secim.acik=secim.acik===d.ac?'':d.ac;lstCiz();$('.kr.ac .gv')?.classList.add('acil');const k=$(`[data-ac="${CSS.escape(d.ac)}"]`);if(k&&k.getBoundingClientRect().top<0)k.scrollIntoView({block:'start'});return}
   if('evs'in d)return evSure();if(d.har)return harSec(d.har);if('hart'in d){const i=$('#harq');i.value='';harAra('');return i.focus()}if('stoko'in d)return stokIste(1);
