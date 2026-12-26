@@ -1357,6 +1357,8 @@ function telefon(){
     if(yerIz()!==yerSon){yerSon=yerIz();return yerCiz()}
     for(const k of document.querySelectorAll('#gor [data-kalan]')){const j=bul(k.dataset.kalan);if(j&&j.se>Date.now())k.outerHTML=kalanH(j);else if(j&&k.innerText.trim()!=='Doldu'){ciz();break}}
   },20000);
+  // Web paneli açıkken bankanın yanından geçilirse bekleyen gerialım söylenir (nav.js)
+  const gozle=()=>{if(V.ozet&&navVar())navi().gozle()};setTimeout(gozle,2500);setInterval(gozle,20000);document.addEventListener('visibilitychange',gozle);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)gezYaz();else if(!document.hidden&&V.ozet&&G[G.length-1][0]!=='harita')ciz()});
   return()=>{birak();birakA();birakI()};
 }
