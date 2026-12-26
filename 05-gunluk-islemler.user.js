@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612261053
+// @version      5.59.202612261534
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -976,12 +976,13 @@ button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:dis
     const adres=a=>metin(telsiz(String(a||'').replace(KISI,'$1')),140).replace(/[ ,;:\-/(]+$/,''),aciklama=a=>metin(telsiz(String(a||'')),900);
     const d=nes('ts-widget'),hepsi=nes('isemri_v1');if(d.v!==1||!sayi(d.t)||!Object.keys(hepsi).length)return null;
     const an=new Date(simdi),gunSaat=(g,s,dk)=>new Date(an.getFullYear(),an.getMonth(),an.getDate()+g,s,dk).getTime();
-    // Randevu Önerisi (09 randevu_ekle): SLA'sı sıradaki 10:30'dan önce dolan açık iş
-    const ozet=new Map((Array.isArray(d.isler)?d.isler:[]).filter(j=>j&&typeof j==='object').map(j=>[String(j.no),{...j,w:Array.isArray(j.w)?[...j.w]:[]}])),sinir=gunSaat(simdi>=gunSaat(0,10,30)?1:0,10,30);
-    const okcSon=t=>{const x=new Date(t),y=(g,s,dk)=>new Date(x.getFullYear(),x.getMonth(),x.getDate()+g,s,dk).getTime();return t>=y(0,20,0)?y(0,20,0):t>y(0,9,30)?t:y(-1,20,0)};
+    // Randevu Önerisi (09 randevu_ekle): SLA'sı sıradaki 10:30'dan önce dolan açık iş. Pazar çalışılmaz, Cumartesi sınır Pazartesi 10:30'dur; gerialım yalnız Yapı Kredi'de sayılır.
+    const pazar=t=>new Date(t).getDay()===0;let sg=simdi>=gunSaat(0,10,30)?1:0;if(pazar(gunSaat(sg,10,30)))sg++;
+    const ozet=new Map((Array.isArray(d.isler)?d.isler:[]).filter(j=>j&&typeof j==='object').map(j=>[String(j.no),{...j,w:Array.isArray(j.w)?[...j.w]:[]}])),sinir=gunSaat(sg,10,30);
+    const okcSon=t=>{const x=new Date(t),y=(g,s,dk)=>new Date(x.getFullYear(),x.getMonth(),x.getDate()+g,s,dk).getTime();const s=t>=y(0,20,0)?y(0,20,0):t>y(0,9,30)?t:y(-1,20,0);if(!pazar(s))return s;const c=new Date(s),e=new Date(c.getFullYear(),c.getMonth(),c.getDate()-1,20).getTime();return e>simdi?e:s};
     const acikO=Object.values(hepsi).filter(o=>o&&typeof o==='object'&&o.st==='open');
     for(const o of acikO){
-      if(!o.se)continue;const son=o.se+(o.he?0:86399000);if(!(simdi<son&&son<sinir))continue;
+      if(!o.se)continue;const son=o.se+(o.he?0:86399000);if(!(simdi<son&&son<=sinir))continue;if(/geri ?alim/.test(fold(o.tip))&&!/bankadan randevulu/.test(fold(o.ac))&&!/^(ykb|yap)/.test(fold(o.mus)))continue;
       const j=ozet.get(String(o.no))||{w:[]};j.w.push('randevu');if(fold([o.tip,o.mus,o.mc,o.mk,o.md].map(x=>x||'').join(' ')).includes('okc'))j.rs=okcSon(son);ozet.set(String(o.no),j);
     }
     const yer={};for(const[no,v]of Object.entries(nes('ts-yer')))if(v&&typeof v.a==='number'&&typeof v.o==='number'&&v.a>40.7&&v.a<41.75&&v.o>27.4&&v.o<29.95)yer[no.replace(/^0+/,'')]=[v.a,v.o,v.s?1:0];

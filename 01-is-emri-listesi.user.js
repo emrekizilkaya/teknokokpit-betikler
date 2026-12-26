@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612260932
+// @version      5.59.202612261534
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -5633,12 +5633,22 @@ body :is(div,form,table){min-height:0!important}`;
     t.onclick=function(){t.remove();};document.body.append(t);setTimeout(function(){t.remove();},20000);
   }
   function appointmentLine(r){return r.when+' · '+r.name+(r.okc?' · '+r.okc:'');}
-  function appointmentNotice(rows){
+  // Cumartesi: yarın Pazar, çalışılmıyor. Pazar ve Pazartesi 10:30'a kadar dolan işlere bugün randevu girilmeli.
+  function sundayNotice(l,last){
+    if(!l.length)return;
+    var why='🛑 Yarın Pazar, çalışmıyorsun',top=last?'⏰ ':'📅 ',one=l.length===1&&l[0];
+    try{if(window.Notification&&Notification.permission==='granted')new Notification('Randevu gir · Yarın Pazar',{body:l.map(appointmentLine).join('\n'),tag:'ts-pazar',renotify:true});}catch(e){}
+    if(one)window.tsPush(top+shortName(one.name)+' · Randevu gir',fullName(one.name)+'⏳ SLA '+one.when+(one.okc?'\n💳 '+one.okc:'')+'\n'+why,'uyari');
+    else for(var i=0;i<l.length;i+=6)window.tsPush(top+l.length+' iş · Randevu gir',why+'\n'+l.slice(i,i+6).map(function(r){return '⏳ '+appointmentLine(r);}).join('\n'),'uyari');
+    try{navigator.vibrate&&navigator.vibrate([250,120,250]);}catch(e){}
+  }
+  function appointmentNotice(rows,last){
     var title='Randevu Önerisi',line=appointmentLine;
     suggested=rows.sort(function(a,b){return a.lim-b.lim;});checked=true;
     // Menüdeki sayı öteki sayfalarda da buradan okunur.
     try{localStorage.setItem('ts-randevu-adet',rows.length+' '+Date.now());}catch(e){}
-    var fresh=rows.filter(function(r){return r.fresh;});
+    var fresh=rows.filter(function(r){return r.fresh&&!r.sunday;}),off=rows.filter(function(r){return r.sunday&&(r.fresh||last);});
+    sundayNotice(off,last);
     if(fresh.length){
       var body=fresh.map(line).join('\n');
       try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body:body,tag:'ts-appointment-'+fresh[0].id});}catch(e){}
@@ -5647,13 +5657,14 @@ body :is(div,form,table){min-height:0!important}`;
       if(one)window.tsPush('📅 '+shortName(one.name)+' · '+title,fullName(one.name)+'⏳ SLA '+one.when+(one.okc?'\n💳 '+one.okc:''),'uyari');
       else for(var i=0;i<fresh.length;i+=6)window.tsPush('📅 '+title+' · '+fresh.length+' iş',fresh.slice(i,i+6).map(function(r){return '⏳ '+line(r);}).join('\n'),'uyari');
     }
-    appointmentStrip(fresh.length>0);
+    appointmentStrip(fresh.length+off.length>0);
   }
   // Üstteki şerit. × ile kapatılınca ☰ menüdeki "Randevu önerisi" açılana kadar gizli kalır; telefona giden bildirim sürer.
+  // Pazar uyarısı bunun dışında: önceden kapatılmış şerit Cumartesi yeniden çıkar, o gün kapatılırsa gizli kalır.
   var HIDE='ts-randevu-gizle',suggested=[],checked=false;
   function appointmentStrip(open){
-    var box=document.getElementById('ts-appointment'),search=document.getElementById('tdk-search'),hidden=false;
-    try{hidden=!!localStorage.getItem(HIDE);}catch(e){}
+    var box=document.getElementById('ts-appointment'),search=document.getElementById('tdk-search'),hidden=false,sunday=suggested.some(function(r){return r.sunday;});
+    try{var h=localStorage.getItem(HIDE);hidden=!!h&&(!sunday||h===new Date().toDateString());}catch(e){}
     if(!search||!suggested.length||hidden){if(box)box.remove();return;}
     if(!box){
       box=document.createElement('div');box.id='ts-appointment';box.className='tdk-keep';
@@ -5665,12 +5676,12 @@ body :is(div,form,table){min-height:0!important}`;
       shut.style.cssText='position:absolute;top:0;right:0;display:grid;place-items:center;width:48px;height:44px;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:#98f1ce;cursor:pointer';
       shut.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
       var tint=document.createElement('style');tint.textContent='html[data-ts-theme=light] #ts-appointment>button{color:#14503a!important}';
-      shut.onclick=function(){try{localStorage.setItem(HIDE,'1');}catch(e){}box.remove();};
+      shut.onclick=function(){try{localStorage.setItem(HIDE,new Date().toDateString());}catch(e){}box.remove();};
       det.append(head,list);box.append(det,shut,tint);search.after(box);
     }
     var d=box.firstElementChild,text=suggested.map(appointmentLine).join('\n');
     if(d.lastElementChild.textContent!==text){
-      d.firstElementChild.textContent='Randevu Önerisi · '+suggested.length+' iş';
+      d.firstElementChild.textContent='Randevu Önerisi · '+suggested.length+' iş'+(sunday?' · Yarın Pazar':'');
       d.lastElementChild.textContent=text;
     }
     if(open)d.open=true;
@@ -5682,20 +5693,30 @@ body :is(div,form,table){min-height:0!important}`;
     if(suggested.length)appointmentStrip(true);else alert('Şu an randevu önerilecek iş yok.');
   };
   // Randevu önerisi gün boyu çalışır; sınır her zaman sıradaki 10:30'dur (gece yarısı ertesi güne atlamaz).
-  function nextMorning(now){var d=new Date(now);if(d.setHours(10,30,0,0)<=now)d.setDate(d.getDate()+1);return d.getTime();}
+  // Pazar çalışılmaz: Cumartesi 10:30'dan sonra sınır Pazartesi 10:30'dur (kullanıcı isteği, 2026-12-26). 09 randevu_ekle ve 11 kopru.js aynı kuralı kullanır.
+  function nextMorning(now){var d=new Date(now);if(d.setHours(10,30,0,0)<=now)d.setDate(d.getDate()+1);if(d.getDay()===0)d.setDate(d.getDate()+1);return d.getTime();}
+  // Gerialımın SLA'sı önemli değildir, randevu önerilmez; Yapı Kredi gerialımı önemlidir. Bankadan randevulu olan arıza sayılır.
+  function plainReturn(o){
+    var f=function(s){return String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/\s+/g,' ').trim();};
+    return /geri ?alim/.test(f(o.tip))&&!/bankadan randevulu/.test(f(o.ac))&&!/^(?:ykb|yap)/.test(f(o.mus));
+  }
   // ÖKC işlerinde (tür, banka veya cihaz kodunda OKC) randevu yalnız 09:30–20:00 arasında girilebilir.
   function isOkc(o){return /okc/.test([o.tip,o.mus,o.mc,o.mk,o.md].join(' ').toLocaleLowerCase('tr').replace(/ö/g,'o'));}
   function clockAt(t,h,m){return new Date(t).setHours(h,m,0,0);}
   function okcOpen(t){return t>=clockAt(t,9,30)&&t<clockAt(t,20,0);}
-  // SLA bitmeden randevu girilebilecek son an: gece/sabah biten işte önceki 20:00.
-  function okcLimit(end){
+  // SLA bitmeden randevu girilebilecek son an: gece/sabah biten işte önceki 20:00. Bu an Pazar'a düşerse Cumartesi 20:00.
+  function okcLimit(end,now){
+    var t=okcLast(end),d=new Date(t);if(d.getDay()!==0)return t;
+    d.setDate(d.getDate()-1);d.setHours(20,0,0,0);return d.getTime()>now?d.getTime():t;
+  }
+  function okcLast(end){
     if(end>=clockAt(end,20,0))return clockAt(end,20,0);
     if(end>clockAt(end,9,30))return end;
     var d=new Date(end);d.setDate(d.getDate()-1);return d.setHours(20,0,0,0);
   }
   function okcText(end,now){
-    if(okcOpen(now))return okcLimit(end)<end?'ÖKC: randevuyu en geç 20:00\'de gir':'ÖKC';
-    return okcLimit(end)>now?'ÖKC: randevu girişi 09:30\'da açılır':'ÖKC: randevu girişi kapalı (09:30–20:00)';
+    if(okcOpen(now))return okcLimit(end,now)<end?'ÖKC: randevuyu en geç 20:00\'de gir':'ÖKC';
+    return okcLimit(end,now)>now?'ÖKC: randevu girişi 09:30\'da açılır':'ÖKC: randevu girişi kapalı (09:30–20:00)';
   }
   // 20:00'de giriş kapanmadan 60/30/5 dk kala, SLA'sı ertesi girişten önce dolacak ÖKC işleri tek bildirimde.
   function okcClosing(rows,th,left){
@@ -5711,19 +5732,21 @@ body :is(div,form,table){min-height:0!important}`;
   function check(){
     var closing=[],closeTh=0,closeLeft=0;
     var all=read('isemri_v1')||{},fired=read(KEY)||{},now=Date.now(),changed=false;
-    var day=new Date(now),suggest=preferredModeOn(),rows=[];
+    var day=new Date(now),suggest=preferredModeOn(),rows=[],saturday=day.getDay()===6;
     var midnight=day.setHours(24,0,0,0),cutoff=nextMorning(now),booked=suggest?read('ts-not-closed')||{}:{};
     Object.keys(fired).forEach(function(k){if(now-fired[k]>2*86400000){delete fired[k];changed=true;}});
     Object.keys(all).forEach(function(id){
       var o=all[id];if(!o||o.st==='done'||!o.se)return;
       var end=Number(o.se)+(o.he?0:86399000),left=(end-now)/60000;if(!(left>0))return;
       var okc=isOkc(o),waiting=o.st==='open'&&!booked[o.no||id];
-      if(suggest&&end<cutoff&&waiting){
+      // Önceden randevu girilmiş işin yeni SLA'sı Pazar'a denk gelebilir: bir günden eski kayıt Pazar uyarısını durdurmaz.
+      var sunday=saturday&&end>=midnight,old=sunday&&o.st==='open'&&now-(Number((booked[o.no||id]||{}).t)||0)>20*3600000;
+      if(suggest&&end<=cutoff&&(waiting||old)&&!plainReturn(o)){
         var no=String(o.no||id),key='appointment:'+no+':'+end,at=new Date(end);
-        var when=(end<midnight?'Bugün ':'Yarın ')+String(at.getHours()).padStart(2,'0')+':'+String(at.getMinutes()).padStart(2,'0');
+        var when=(end<midnight?'Bugün ':sunday?['Pazar ','Pazartesi '][at.getDay()]:'Yarın ')+String(at.getHours()).padStart(2,'0')+':'+String(at.getMinutes()).padStart(2,'0');
         // Giriş kapalıyken bildirilen ÖKC işi, saat açılınca bir kez daha bildirilir.
-        var mark=okc&&!okcOpen(now)?key+':kapali':key,fresh=!fired[key]&&!fired[mark],lim=okc?okcLimit(end):end;
-        var row={id:no,end:end,lim:lim,when:when,name:String(o.isy||o.mus||'').trim().slice(0,60)||no.replace(/^0+/,''),okc:okc?okcText(end,now):'',fresh:fresh,job:o};
+        var mark=okc&&!okcOpen(now)?key+':kapali':key,fresh=!fired[key]&&!fired[mark],lim=okc?okcLimit(end,now):end;
+        var row={id:no,end:end,lim:lim,when:when,name:String(o.isy||o.mus||'').trim().slice(0,60)||no.replace(/^0+/,''),okc:okc?okcText(end,now):'',fresh:fresh,sunday:sunday,job:o};
         rows.push(row);
         if(fresh){fired[mark]=now;changed=true;}
         if(okc&&okcOpen(now)&&lim<end){
@@ -5742,9 +5765,12 @@ body :is(div,form,table){min-height:0!important}`;
       try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400]);}catch(e){}
       toast(msg);
     });
+    // Cumartesi 18:00'de hâlâ randevusu girilmemiş işler bir kez daha bildirilir.
+    var lastKey='pazar:'+new Date(now).toDateString(),last=new Date(now).getHours()>=18&&!fired[lastKey]&&rows.some(function(r){return r.sunday;});
+    if(last){fired[lastKey]=now;changed=true;}
     if(changed)try{localStorage.setItem(KEY,JSON.stringify(fired));}catch(e){}
     okcClosing(closing,closeTh,closeLeft);
-    appointmentNotice(rows);
+    appointmentNotice(rows,last);
     newJobs(all);
   }
   // Yeni iş: listede ilk kez görülen açık iş için bildirim. İlk çalışmada mevcut işler yalnız kaydedilir; liste boşsa karşılaştırma yapılmaz.

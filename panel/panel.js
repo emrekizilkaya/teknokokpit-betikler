@@ -284,6 +284,9 @@ function kucuk(k){
   }[k]}</svg>`;
 }
 
+/* Pazar çalışılmaz: Cumartesi günü Pazar ve Pazartesi 10:30'a kadar dolan işe randevu önerisi gelir (09 randevu_ekle, 11 kopru.js). */
+const randevuYazi=j=>{const p=new Date().getDay()===6&&gunNo(j.se)>gunNo(Date.now());return j.rs?`Randevu ver, son an ${gun(j.rs)==='Bugün'?'':gun(j.rs)+' '}${saat(j.rs)}${p?' · Yarın Pazar':''}`:p?'Yarın Pazar, bugün randevu gir':'Randevu öneriliyor'};
+
 /* ---- bildirim paneli: bir işin bütün uyarıları tek satırda. Okundu bilgisi "iş:uyarı" olarak tutulur. ---- */
 let okundu=new Set(kay.al('ts-okundu',[])),blYeni=null;
 function bildirimler(){
@@ -291,7 +294,7 @@ function bildirimler(){
   const ekle=(k,ad,b,y,g,a)=>{if(uyAc(k))R.push({ks:[k+':'+ad],s:sira.indexOf(k),c:UY[k][0],b,y:[y],g,a})};
   for(const j of L){
     const dk=Math.ceil((j.se-now)/DK),w=j.w||[],N=[['doldu',j.se&&j.se<=now,'SLA doldu'],['az',j.sa&&j.se>now&&dk<=A.esik,`SLA'ya ${sure(dk)} kaldı`],['yeni',j.ye,'Yeni iş'],['banka',j.su,j.su?.ad?'Bankadan alınacak: '+j.su.ad:'Bankadan alınacak, şubesi belli değil'],['adres',w.includes('adres'),'Açıklamada başka adres yazıyor'],
-      ['randevu',w.includes('randevu'),j.rs?`Randevu ver, son an ${gun(j.rs)==='Bugün'?'':gun(j.rs)+' '}${saat(j.rs)}`:'Randevu öneriliyor'],['oncelik',w.includes('qnb')||w.includes('ykb'),'Öncelikli kurulum']].filter(x=>x[1]&&uyAc(x[0]));
+      ['randevu',w.includes('randevu'),randevuYazi(j)],['oncelik',w.includes('qnb')||w.includes('ykb'),'Öncelikli kurulum']].filter(x=>x[1]&&uyAc(x[0]));
     if(N.length)R.push({ks:N.map(x=>j.no+':'+x[0]),s:sira.indexOf(N[0][0]),c:UY[N[0][0]][0],b:j.ad,y:N.map(x=>x[2]),g:'is',a:j.no,j});
   }
   const E0=D().eksik||[],f=Number(D().say?.form)||0;
