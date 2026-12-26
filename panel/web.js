@@ -118,7 +118,10 @@ async function gitGeldi(m){
   const d=await ac('git',String(m||'')).catch(()=>null);
   // İki sunucu aynı isteği ayrı ayrı getirir; sayfa yeniden açılınca eskisi de gelir. Her istek bir kez uygulanır.
   if(!d||!/^\d{4,14}$/.test(d.no)||!(d.t>(al('tp-git-son')||0)))return;yaz('tp-git-son',d.t);
-  const dene=n=>{if(self.tpWeb.git?.(d.no,!n)===false&&n){if(n===6)tur(true);setTimeout(dene,900,n-1)}};dene(6);
+  const dene=n=>{
+    if(n<6&&d.t!==al('tp-git-son'))return; // Beklerken yeni bir hedef geldiyse eskisini açma.
+    if(self.tpWeb.git?.(d.no,!n)===false&&n){if(n===6)tur(true);setTimeout(dene,900,n-1)}
+  };dene(6);
 }
 document.addEventListener('visibilitychange',()=>{aktarmaDinle();gitDinle();if(!document.hidden)tur(Date.now()-sonP>8000)});
 addEventListener('online',()=>tur(true));

@@ -9,7 +9,7 @@ if(WEB)WEB.git=(no,sonHak)=>{
   if(!j)return sonHak&&V.ozet?bildir('Mozilla\'dan gelen iş listede yok'):false;
   if(['gonder','tur','hedef'].includes(son[0])||/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName||''))return bildir('Mozilla\'dan Git: '+j.ad);
   if(son[0]==='nav'&&son[1]===j.no)return true;
-  if(navVar()&&yer(j))git('nav',j.no);else{git('is',j.no);bildir('Yeri bilinmiyor, iş kartı açıldı')}
+  if(navVar()&&yer(j))git('nav',j.no,true);else{git('is',j.no,true);bildir('Yeri bilinmiyor, iş kartı açıldı')}
   return true;
 };
 if(WEB)WEB.bos=()=>$('#yp').hidden&&$('#mn').hidden&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')&&!['gonder','tur','harita','nav'].includes(G[G.length-1][0]);
@@ -841,7 +841,7 @@ function cubuk(){
 }
 function git(ad,a,bastan){
   blKapat();mnKapat();ypKapat();const son=G[G.length-1];if(son[0]===ad&&son[1]===a&&['ayar','ara','is'].includes(ad))return;son[2]=scrollY;if(son[0]==='harita')golge=[...$('#gor').childNodes].map(n=>n.cloneNode(true));
-  if((bastan||NAV.some(n=>n[0]===ad))&&a===undefined){G=ad==='panel'?[['panel']]:[['panel'],[ad]];if(ad!=='stok')secMod=''}
+  if(bastan||(a===undefined&&NAV.some(n=>n[0]===ad))){G=ad==='panel'?[['panel']]:[['panel'],[ad,a]];if(ad!=='stok')secMod=''}
   else G.push([ad,a]);
   secim.gizli='';if(ad==='sim'&&a)secim.sim={k:a,i:0};
   yeniEkran(0,false,G.length>2||!NAV.some(n=>n[0]===ad)?1:0);if(ad==='ara')$('#ara')?.focus();

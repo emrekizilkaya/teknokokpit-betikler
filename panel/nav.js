@@ -273,7 +273,7 @@ function navAc(no){
   document.body.classList.add('sur');navCiz0();
   if(NV.g)navHesap();else navAgAl();navAgAl().then(navSesAl);
   if(KN.p&&Date.now()-KN.t<6e4)NV.k={x:KN.p.x*20,y:KN.p.y*20,d:30,v:0,yon:null,t:Date.now()};
-  navDinle();navAlt();navHesap();navDon2();
+  navDinle();navUst();navAlt();navHesap();navDon2();
 }
 function navKapat(){
   if(NV.iz!=null){navigator.geolocation.clearWatch(NV.iz);NV.iz=null}if(!NV.mod)return;
@@ -326,7 +326,7 @@ const navMs=m=>{const y=navYuv(m);return y>=1000?`${(y/1000).toLocaleString('tr-
 // Parmak basılıyken kart yeniden çizilmez; yoksa dokunulan düğme değişir ve dokunuş boşa gider.
 const navKoy=(e,h)=>{if(e&&e._h!==h&&!(NV.tut&&Date.now()-NV.tut<1500)){e._h=h;e.innerHTML=h}};
 function navUst(){
-  const k0=$('#nu'),u=$('#nu1');if(!u)return;navUyariCiz();const x=`<button class="ib" data-geri aria-label="Navigasyonu kapat">${I('x')}</button>`;
+  const k0=$('#nu'),u=$('#nu1');if(!u)return;navUyariCiz();const x=`<button class="ib" data-nav="bitir" aria-label="Navigasyonu kapat">${I('x')}</button>`;
   if(NV.mod!=='git'){navKoy(u,x);k0.className='';return}k0.className='ac';
   if(NV.disi)return navKoy(u,`<div class="nt"><svg class="nok" width="42" height="42" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5"/></svg><span class="f1"><b class="nm1">Rotadan çıktın</b><span class="nad">Yeni yol hesaplanıyor</span></span></div>`);
   const T=NV.T,M=T.R.M[T.i],n=T.R.M[T.i+1],k=Math.max(0,M.m-NV.ds),ad=M.tip==='var'?NV.ad:M.ad||(M.tip==='kal'?navIs(M).replace(/^./,c=>c.toLocaleUpperCase('tr')):'');
@@ -603,14 +603,15 @@ function navParmak(c){
 // Yandex'teki gibi: haritayı elle gezdirdikten sonra araç ilerliyorsa 10 saniye dokunulmayınca harita kendiliğinden araca döner
 function navDevam(){NV.sc=null;NV.hedef=null;NV.izle=true;navAlt();navDon2()}
 function navTik(k){
-  NV.tut=0;NV.dokT=Date.now();navUyan();
+  NV.tut=0;NV.dokT=Date.now();
+  if(k==='bitir')return git('panel');
+  navUyan();
   if(k.startsWith('is:')){NV.sec=k.slice(3);NV.secT=Date.now();NV.uy1=null}
   else if(k==='kapat')NV.sec=null;
   else if(k==='uyx')NV.uy1=null;
   else if(k==='ozet'){NV.ac=NV.ac?0:1;NV.acT=Date.now()}
   else if(k==='hedef')return NV.sec&&degis(NV.sec);
   else if(k==='basla')navBasla();
-  else if(k==='bitir'){NV.mod='bak';navSus();NV.wl?.release?.().catch(()=>{});NV.wl=null;NV.disi=false;NV.sec=NV.uy1=null;NV.ac=0;NV.uq=[];navHesap();navSigdir()}
   else if(k==='ses'){const s={1:2,2:0,0:1}[+navTer().ses],b=$('[data-nav=ses]');navYaz({ses:s});b.dataset.s=s;b.setAttribute('aria-label',navSesAd[s]);s?navKonus(s===1?NSOZ.tumu:NSOZ.uyari,true,1):navSus()}
   else if(k==='rota'){if(NV.sc)navDevam();else{navSecAra(1);navAlt();navSigdir()}}
   else if(k.startsWith('rs:'))navSecim(+k.slice(3));
