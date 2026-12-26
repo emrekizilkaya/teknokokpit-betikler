@@ -831,7 +831,7 @@ function haritaKur(ilk,no){
   // Bir işe girip geri dönünce harita bıraktığın yerde ve yakınlıkta açılır.
   // Ekran yeniden kurulunca sokaklar da yeniden çizilir; yoksa aynı yerde boş kalırdı.
   SK.son='';SK.b=null;
-  if(ilk){if(!H.var||no)haritaSigdir();if(no)haritaSec(no,true);else haritaSec(H.no&&bul(H.no)?H.no:null);H.var=true;dinle($('#hr'))}else haritaCiz();
+  if(ilk){if(!H.var||no)haritaSigdir();if(no)haritaSec(no,true);else haritaSec(H.no&&bul(H.no)?H.no:null);H.var=true;haritaDinle($('#hr'))}else haritaCiz();
 }
 function haritaCiz(){
   $('#hb').setAttribute('transform',`translate(${H.x} ${H.y}) scale(${H.k})`);$('#hr').style.cssText=`--yk:${Math.min(2,.6+H.k*.35).toFixed(2)};--yb:${Math.min(1,Math.max(.3,H.k*.5)).toFixed(2)}`;
@@ -936,7 +936,7 @@ function konumum(){
   if(!navigator.geolocation)return yok();
   yok(1);navigator.geolocation.getCurrentPosition(p=>{if(!$('#hr'))return;$('#hk').innerHTML='';H.ben=duz(p.coords.latitude,p.coords.longitude);const r=$('#hr').getBoundingClientRect();H.k=Math.max(H.k,2);H.x=r.width/2-H.ben.x*H.k;H.y=r.height*.45-H.ben.y*H.k;haritaCiz()},()=>{if($('#hr'))yok()},{timeout:8000,maximumAge:60000});
 }
-function dinle(s){
+function haritaDinle(s){
   const p=new Map();let hareket=0,ar=0;haritaBirak=()=>p.clear();
   const n=e=>{const r=s.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
   s.onpointerdown=e=>{p.set(e.pointerId,n(e));if(p.size===1)hareket=0;ar=0;try{s.setPointerCapture(e.pointerId)}catch{}};
