@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612262212
+// @version      5.59.202612262225
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -7804,7 +7804,10 @@ startDetailSession();
     for(const k of document.querySelectorAll(KUTU)){
       if(k.__tsBk?.isConnected){k.__tsBk.__yer();continue}
       if(k.disabled||k.readOnly||k.parentElement?.querySelector('.ts-bk'))continue;
-      window.tsKamera.kutu(k,{ad:/^\s*sim/i.test(k.closest('tr')?.querySelector('[data-tdk551-material-cell=title]')?.textContent||'')?'SIM kartı okut':'Seri numarasını okut',verildi:ver});
+      const sim=/^\s*sim/i.test(k.closest('tr')?.querySelector('[data-tdk551-material-cell=title]')?.textContent||'');
+      // Kurulan SIM kutusunda elindeki SIM'lerden de seçilir (01 tsSimSec). Numara yalnız yazılır, F8 gitmez; kaleme kullanıcı basar.
+      const stok=sim&&window.tsSimSec&&!/_Alinan/i.test(k.id+k.name)&&!k.closest('[id$="_Alinan" i]')?{ad:'Stoktan SIM seç',sec:window.tsSimSec}:null;
+      window.tsKamera.kutu(k,{ad:sim?'SIM kartı okut':'Seri numarasını okut',verildi:ver,stok});
     }
   }
   let istek=null;

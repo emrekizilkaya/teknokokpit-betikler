@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612262218
+// @version      5.59.202612262225
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -855,22 +855,32 @@ function tsKameraAc(tur,o){
 // Seri kutusunun sağına barkod düğmesi koyar; kutu doluyken gizlenir. Numarayı kutuya yazar, gerisini `verildi` yapar.
 function tsBarkodKutu(inp,o={}){
   if(!inp?.parentElement||inp.__tsBk?.isConnected)return inp?.__tsBk||null;
-  const b=document.createElement('button'),kap=inp.parentElement;b.type='button';b.className='ts-bk-dis';b.setAttribute('aria-label','Barkodu kamerayla oku');
-  b.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M3 8V5a1 1 0 0 1 1-1h3M17 4h3a1 1 0 0 1 1 1v3M21 16v3a1 1 0 0 1-1 1h-3M7 20H4a1 1 0 0 1-1-1v-3M7 8.500v7M10.500 8.500v7M13.500 8.500v7M17 8.500v7"/></svg>';
-  const st=(k,d)=>{if(b.style.getPropertyValue(k)!==d)b.style.setProperty(k,d,'important');};
-  for(const [k,d] of Object.entries({position:'absolute','z-index':'3',width:'42px','min-width':'0',height:'42px','min-height':'0','max-width':'none',margin:'0',padding:'0',border:'0',background:'none','box-shadow':'none',color:'var(--c-m,#1f6b50)','-webkit-text-fill-color':'currentColor','place-items':'center',cursor:'pointer',float:'none'}))st(k,d);
-  const yer=()=>{
-    const acik=!inp.value&&!inp.disabled&&!inp.readOnly&&inp.offsetWidth>70;st('display',acik?'grid':'none');if(!acik)return;
-    if(getComputedStyle(kap).position==='static')kap.style.setProperty('position','relative','important');
-    st('left',inp.offsetLeft+inp.offsetWidth-43+'px');st('top',Math.round(inp.offsetTop+(inp.offsetHeight-42)/2)+'px');st('right','auto');st('bottom','auto');
-  };
-  b.addEventListener('click',async e=>{
-    e.preventDefault();e.stopPropagation();const no=await tsKameraAc('barkod',{ad:o.ad||'Seri numarasını okut',liste:o.liste});if(!no)return;
-    const k=inp.isConnected?inp:inp.id&&document.getElementById(inp.id);if(!k)return;
+  const kap=inp.parentElement,hepsi=[];
+  const yaz=no=>{
+    const k=inp.isConnected?inp:inp.id&&document.getElementById(inp.id);if(!k)return null;
     const w=window.$find?.(k.id);if(w?.set_value)w.set_value(no);else k.value=no;
-    k.dispatchEvent(new Event('input',{bubbles:true}));k.dispatchEvent(new Event('change',{bubbles:true}));yer();o.verildi?.(k,no);
-  });
-  inp.addEventListener('input',yer);inp.after(b);inp.__tsBk=b;b.__yer=yer;try{new ResizeObserver(yer).observe(inp);}catch(e){}yer();return b;
+    k.dispatchEvent(new Event('input',{bubbles:true}));k.dispatchEvent(new Event('change',{bubbles:true}));yer();return k;
+  };
+  const ekle=(ad,ic,al)=>{
+    const b=document.createElement('button');b.type='button';b.className='ts-bk-dis';b.setAttribute('aria-label',ad);
+    b.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block">'+ic+'</svg>';
+    b.__st=(k,d)=>{if(b.style.getPropertyValue(k)!==d)b.style.setProperty(k,d,'important');};
+    for(const [k,d] of Object.entries({position:'absolute','z-index':'3',width:'42px','min-width':'0',height:'42px','min-height':'0','max-width':'none',margin:'0',padding:'0',border:'0',background:'none','box-shadow':'none',color:'var(--c-m,#1f6b50)','-webkit-text-fill-color':'currentColor','place-items':'center',cursor:'pointer',float:'none'}))b.__st(k,d);
+    b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();al();});hepsi.push(b);return b;
+  };
+  // Düğmeler sağdan sola dizilir: barkod, varsa stoktan seç.
+  const yer=()=>{
+    const acik=!inp.value&&!inp.disabled&&!inp.readOnly&&inp.offsetWidth>70;
+    if(acik&&getComputedStyle(kap).position==='static')kap.style.setProperty('position','relative','important');
+    hepsi.forEach((b,n)=>{
+      b.__st('display',acik?'grid':'none');if(!acik)return;
+      b.__st('left',inp.offsetLeft+inp.offsetWidth-43-n*40+'px');b.__st('top',Math.round(inp.offsetTop+(inp.offsetHeight-42)/2)+'px');b.__st('right','auto');b.__st('bottom','auto');
+    });
+  };
+  const b=ekle('Barkodu kamerayla oku','<path d="M3 8V5a1 1 0 0 1 1-1h3M17 4h3a1 1 0 0 1 1 1v3M21 16v3a1 1 0 0 1-1 1h-3M7 20H4a1 1 0 0 1-1-1v-3M7 8.500v7M10.500 8.500v7M13.500 8.500v7M17 8.500v7"/>',async()=>{const no=await tsKameraAc('barkod',{ad:o.ad||'Seri numarasını okut',liste:o.liste}),k=no&&yaz(no);if(k)o.verildi?.(k,no);});
+  // Stoktan seçilen numara elle yazılmış gibi yalnız kutuya yazılır; kaleme kullanıcı basar.
+  if(o.stok)ekle(o.stok.ad,'<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM9.500 11h5v6h-5ZM9.500 14h5"/>',async()=>{const no=await o.stok.sec();if(no)yaz(no);});
+  inp.addEventListener('input',yer);inp.after(...hepsi);inp.__tsBk=b;b.__yer=yer;try{new ResizeObserver(yer).observe(inp);}catch(e){}yer();return b;
 }
 // Yalnız dosya kutusunu doldurur, "Dosyayı yükle"ye basmaz (03'te aktarım bitince formun kendi kuralı işler, elle seçilen dosyadaki gibi).
 async function tsFotoYukle(o){
@@ -6143,6 +6153,8 @@ body :is(div,form,table){min-height:0!important}`;
     const ok=a&&a.t&&a.k&&typeof a.k==='object'?a:null;
     return ok&&b?(ok.t>=b.t?ok:b):ok||b;
   }
+  // İşin bankası: önce cihaz kodundan, yoksa müşteri adından.
+  const bankOf=o=>parse(o.mc).bank||(CLIENT.find(c=>c[0].test(fold(o.mus).replace(/[^a-z0-9]/g,'')))||[])[1]||'';
   function plan(all,st){
     const dev={},sim={},adp={},parts=[],unknown=[],depot=[];
     const end=o=>o.se?Number(o.se)+(o.he?0:86399000):0;
@@ -6166,7 +6178,7 @@ body :is(div,form,table){min-height:0!important}`;
       if(w.mz){j.text=String(o.mt||'').trim();parts.push(j);continue;}
       if(note){j.text=note;j.note=true;parts.push(j);}
       if(depo)depot.push({bank:'OKC',bankName:BANKS.OKC,model:parse(o.mc).model,name:name(parse(o.mc).model),serial:String(o.sn||o.rs||'').trim(),need:1,miss:0,job:j,key:'DEPO|'+j.no});
-      const p=parse(o.mc),bank=p.bank||(CLIENT.find(c=>c[0].test(fold(o.mus).replace(/[^a-z0-9]/g,'')))||[])[1]||'';
+      const p=parse(o.mc),bank=bankOf(o);
       if(w.dev){
         if(!p.model||!bank)unknown.push(j);
         else{const k=bank+'|'+p.model;(dev[k]=dev[k]||{bank,model:p.model,jobs:[]}).jobs.push(j);
@@ -6194,6 +6206,50 @@ body :is(div,form,table){min-height:0!important}`;
     return {t:st?.t||0,jobs:jobs.length,devices,sims:cards,adapters,depot,parts,unknown,needDev:sum(devices,'need'),needSim:sum(cards,'need'),needAdp:sum(adapters,'need'),missDev:sum(devices,'miss'),missSim:sum(cards,'miss'),missAdp:sum(adapters,'miss'),miss:sum([...devices,...cards,...adapters],'miss')};
   }
   window.tsTake={parse,wants,stock,plan,kind,now:()=>plan(read('isemri_v1'),stock())};
+  // İş emrindeki SIM kutusu (02): elindeki sağlam SIM'ler bankasına göre. Seçilen yalnız geri verilir, kutuya 01 `tsBarkodKutu` yazar (kullanıcı isteği, 2026-12-27).
+  const SEC='ts-sim-secildi';
+  function simler(){
+    const live=read('ts-stok-guncel'),rec=read('ts-stok-kayit')||{},son=read(SEC)||{},g=new Map();let t=0,kusurlu=0;
+    for(const s of Array.isArray(live)?live:[]){
+      const r=rec[s];if(!r||r.cikis||!r.ad||!parse(r.ad).sim)continue;
+      t=Math.max(t,r.son||0);if(r.durum!=='saglam'){kusurlu++;continue;}
+      const kod=r.ad.replace(/^(GSM|SIM|_)+/,''),bank=parse(r.ad).bank||kod;
+      const x=g.get(bank)||{bank,ad:BANKS[bank]||kod,l:[]};x.l.push({s,kod:r.ad,al:r.al||r.ilk||0,sec:son[s]||null});g.set(bank,x);
+    }
+    // Eskiden beri duran önde; başka işte az önce seçilen en sonda.
+    for(const x of g.values())x.l.sort((a,b)=>!!a.sec-!!b.sec||a.kod.localeCompare(b.kod)||a.al-b.al||a.s.localeCompare(b.s));
+    return {t,kusurlu,g:[...g.values()].sort((a,b)=>b.l.length-a.l.length||a.ad.localeCompare(b.ad,'tr'))};
+  }
+  window.tsSimSec=()=>new Promise(cevap=>{
+    let no='';new URLSearchParams(location.search).forEach((v,k)=>{if(k.toLowerCase()==='bildirimno')no=v.replace(/^0+/,'');});
+    const is=Object.values(read('isemri_v1')||{}).find(o=>o&&String(o.no||'').trim().replace(/^0+/,'')===no),{t,g,kusurlu}=simler();
+    const esc=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),banka=is&&no?bankOf(is):'';
+    let sec=g.some(x=>x.bank===banka)?banka:'',ara='',sonuc=null;
+    const saat=t?new Date(t).toLocaleString('tr-TR',{...(Date.now()-t>432e5?{day:'numeric',month:'long'}:{}),hour:'2-digit',minute:'2-digit'}):'';
+    const liste=()=>{
+      const q=ara.replace(/\D/g,''),gr=g.map(x=>({...x,l:x.l.filter(y=>!q||y.s.includes(q))})).filter(x=>x.l.length&&(q||!sec||x.bank===sec));
+      if(!g.length)return '<p class="bos">'+(t?'Elinde sağlam SIM görünmüyor.':'Stok listesi bu telefonda yok. Menüden Stok listele\'yi bir kez aç.')+'</p>';
+      if(!gr.length)return '<p class="bos">Bu numarayla SIM yok.</p>';
+      return gr.map(x=>{const kodlar=new Set(x.l.map(y=>y.kod)).size>1;return (sec&&!q?'':'<h3>'+esc(x.ad)+'<i>'+x.l.length+'</i></h3>')+'<div class="n">'+x.l.map(y=>'<button type="button" data-s="'+esc(y.s)+'"><b>'+esc(y.s)+'</b>'+(y.sec?'<small class="u">'+(y.sec.no===no?'Bu işte seçtin':'Başka işte seçtin')+'</small>':kodlar?'<small>'+esc(y.kod)+'</small>':'')+'</button>').join('')+'</div>';}).join('');
+    };
+    const cip=()=>g.length>1?[{bank:'',ad:'Hepsi'},...g.filter(x=>x.bank===banka),...g.filter(x=>x.bank!==banka)].map(x=>'<button type="button" data-b="'+esc(x.bank)+'" aria-pressed="'+(x.bank===sec)+'">'+esc(x.ad)+(x.l?'<i>'+x.l.length+'</i>':'')+'</button>').join(''):'';
+    const root=window.tsPencere('Stoktan SIM seç','Numara kutuya yazılır, kaydetmek için kaleme bas',
+      '<label class="a"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/></svg><input type="text" inputmode="numeric" autocomplete="off" placeholder="Numaradan ara" aria-label="Numaradan ara"></label>'
+      +(banka&&!sec&&g.length?'<div class="c yok">Elinde '+esc(BANKS[banka]||banka)+' SIM\'i görünmüyor.</div>':'')+'<div class="b"></div><div class="g"></div>'
+      +(saat?'<p class="bos">Stok okunma: '+saat+(Date.now()-t>864e5?' · liste eski olabilir':'')+(kusurlu?'<br>Şüpheli ya da arızalı '+kusurlu+' SIM burada yok.':'')+'</p>':''),
+      (e,d)=>{
+        const s=e.target.closest('[data-s]'),b=e.target.closest('[data-b]');
+        if(s){sonuc=s.dataset.s;d.close();}else if(b){sec=b.dataset.b;ciz();}
+      },
+      '.b{display:flex;gap:7px;overflow-x:auto;margin:0 -14px;padding:2px 14px;scrollbar-width:none}.b:empty{display:none}.b button{flex:none;display:flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border-radius:22px;background:var(--k);box-shadow:inset 0 0 0 1px var(--c);font:650 14.5px system-ui;white-space:nowrap}i{font:650 13px system-ui;color:var(--s)}.b [aria-pressed=true]{background:var(--m);color:var(--md);box-shadow:none}.b [aria-pressed=true] i{color:inherit}'
+      +'h3{display:flex;align-items:baseline;gap:7px;margin:8px 2px 7px}.n{border-radius:18px;background:var(--k);border:1px solid var(--c);overflow:hidden}.n button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;padding:7px 15px}.n button+button{border-top:1px solid var(--c)}.n button:active{background:var(--m);color:var(--md);opacity:1}.n b{font:650 18px/1.2 system-ui;font-variant-numeric:tabular-nums;letter-spacing:.6px;white-space:nowrap}.n small{color:var(--s);font-size:12px;text-align:right;overflow-wrap:anywhere}.n .u{color:var(--o)}.yok{color:var(--o)}');
+    const ciz=()=>{root.querySelector('.b').innerHTML=ara?'':cip();root.querySelector('.g').innerHTML=liste();};ciz();
+    root.querySelector('input').addEventListener('input',e=>{ara=e.target.value;ciz();});
+    root.querySelector('dialog').addEventListener('close',()=>{
+      if(sonuc)try{const m=read(SEC)||{},n=Date.now();for(const k in m)if(n-m[k].t>2*864e5)delete m[k];m[sonuc]={no,t:n};localStorage.setItem(SEC,JSON.stringify(m));}catch(e){}
+      cevap(sonuc);
+    });
+  });
   // Mac'te (09 okur): gün sonu özeti ve sabah uyarısı için eksik listesi. İşyeri adı içermez.
   if(/SapIsEmriDownloadAndList\.aspx/i.test(location.pathname)&&(/Macintosh/.test(navigator.userAgent)&&read('ts-mac-monitor')||localStorage.getItem('ts-panel-bag'))){
     setInterval(()=>{
