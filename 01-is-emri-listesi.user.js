@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612252357
+// @version      5.59.202612260705
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -39,7 +39,9 @@
   }
   function sheetsReset(){/* OFF→ON dönüşünde tüm kurallar baştan işlenir */for(const sh of document.styleSheets)sheets.delete(sh);for(const f of document.querySelectorAll('iframe,frame')){try{for(const sh of f.contentDocument.styleSheets)sheets.delete(sh)}catch(e){}}}
   let tsLast=0;const kick=()=>{if(queued)return;queued=true;const w=performance.now()<4000?0:tsLast+150-performance.now();if(w>0)setTimeout(()=>requestAnimationFrame(run),w);else requestAnimationFrame(run)};
-  function hook(doc){if(docs.has(doc))return;docs.add(doc);new MutationObserver(kick).observe(doc,{childList:true,subtree:true,attributes:true,attributeFilter:['style']});doc.addEventListener('load',kick,true);const w=doc.defaultView;if(w){w.addEventListener('beforeprint',()=>{printing=true;run()});w.addEventListener('afterprint',()=>{printing=false;kick()})}}
+  // Yalnız yazı boyutu getirebilecek değişiklikte taranır: yeni öğe, yeni biçim metni ya da öğenin kendi yazı boyutu. Sayaç ve kaydırma çubuğu tetiklemez.
+  const needs=m=>{if(m.type!=='attributes'){for(const n of m.addedNodes)if(n.nodeType===1||m.target.nodeName==='STYLE')return true;return false}const st=m.target.style,v=st&&st.fontSize;if(!v)return false;const d=done.get(st);return !d||d[2]!==v};
+  function hook(doc){if(docs.has(doc))return;docs.add(doc);new MutationObserver(r=>{if(!queued&&r.some(needs))kick()}).observe(doc,{childList:true,subtree:true,attributes:true,attributeFilter:['style']});doc.addEventListener('load',kick,true);const w=doc.defaultView;if(w){w.addEventListener('beforeprint',()=>{printing=true;run()});w.addEventListener('afterprint',()=>{printing=false;kick()})}}
   hook(document);addEventListener('tdk-mode-557',kick);addEventListener('pageshow',kick);addEventListener('focus',kick);kick();
 })();
 
@@ -284,7 +286,16 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
   // filter:invert alanları görsel renge çevrilerek hesaplanır. Koyu temada işaretler geri alınır.
   (function tsReadable(){
     const DARK=[23,51,43],LIGHT=[244,250,247],seen=new WeakSet();
-    const rgb=s=>{const m=/rgba?\(([^)]+)\)/.exec(s||'');if(!m)return null;const p=m[1].split(/[\s,/]+/).filter(Boolean).map(Number);return [p[0],p[1],p[2],p.length>3?p[3]:1];};
+    // Aynı renk metni sayfada yüzlerce kez geçer; bir kez çözülür (dönen dizi değiştirilmez).
+    const parsed=new Map();
+    const rgb=s=>{
+      if(!s)return null;
+      let c=parsed.get(s);if(c!==undefined)return c;
+      const m=/rgba?\(([^)]+)\)/.exec(s);
+      if(!m)c=null;else{const p=m[1].split(/[\s,/]+/).filter(Boolean).map(Number);c=[p[0],p[1],p[2],p.length>3?p[3]:1];}
+      if(parsed.size>600)parsed.clear();
+      parsed.set(s,c);return c;
+    };
     const lum=c=>{const f=v=>(v/=255)<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4);return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2]);};
     const ratio=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
     const mix=(a,b,t)=>[0,1,2].map(i=>a[i]*t+b[i]*(1-t));
@@ -296,7 +307,7 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
     function info(el,w,memo){
       let r=memo.get(el);if(r)return r;
       const p=el.parentElement?info(el.parentElement,w,memo):{bg:[255,255,255],inv:false,op:1};
-      const cs=w.getComputedStyle(el),f=/invert\(\s*(1|100%|0?\.[5-9]\d*|[5-9]\d%)?\s*\)/.test(cs.filter);
+      const cs=w.getComputedStyle(el),flt=cs.filter,f=flt!=='none'&&/invert\(\s*(1|100%|0?\.[5-9]\d*|[5-9]\d%)?\s*\)/.test(flt);
       const iv=p.inv!==f,img=cs.backgroundImage||'',g=/gradient/.test(img)&&rgb(img),own=g||rgb(cs.backgroundColor);
       let bg=p.bg;
       if(img!=='none'&&!g)bg=null;
@@ -328,15 +339,16 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
     const lightOf=(c,field)=>{if(field)return 'rgb(255,255,255)';const g=(c[0]+c[1]+c[2])/3,v=Math.min(255,Math.round(234+g*.45));return 'rgb('+(v-3)+','+v+','+(v-2)+')';};
     // Yalnız ekranda olan parçalar gezilir. Kapalı sekme ve pencereler burada bekler, açıldıkları anda taranır.
     const closed=new Set();
+    const walker=(doc,w,part)=>doc.createTreeWalker(part,1,{acceptNode(el){
+      if(SKIP.test(el.tagName))return 2;
+      if(w.getComputedStyle(el).display==='none'){closed.add(el);return 2;}
+      return 1;
+    }});
     function shown(doc,w,part){
       const out=[];
       if(part!==doc.body&&!part.getClientRects().length&&w.getComputedStyle(part).display!=='contents'){closed.add(part);return out;}
       out.push(part);
-      const tw=doc.createTreeWalker(part,1,{acceptNode(el){
-        if(SKIP.test(el.tagName))return 2;
-        if(w.getComputedStyle(el).display==='none'){closed.add(el);return 2;}
-        return 1;
-      }});
+      const tw=walker(doc,w,part);
       while(tw.nextNode())out.push(tw.currentNode);
       return out;
     }
@@ -345,7 +357,7 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
       const memo=new Map(),jobs=[];
       const skipUp=el=>{if(!el||el===doc.documentElement)return false;let r=memo.get(el);if(r!==undefined)return r;const cs=w.getComputedStyle(el);
         r=(cs.position==='fixed'&&!(el.offsetWidth>=w.innerWidth*.9&&el.offsetHeight>=w.innerHeight*.8))||/invert\(/.test(cs.filter)||el.hasAttribute('data-ts-rd-skip')||skipUp(el.parentElement);memo.set(el,r);return r;};
-      for(const el of part===doc.body?[doc.documentElement,...list]:list){
+      for(const el of list[0]===doc.body?[doc.documentElement,...list]:list){
         if(!el.dataset||el.dataset.tsLp)continue;
         const cs=w.getComputedStyle(el);if(cs.display==='none')continue;
         const bg=rgb(cs.backgroundColor),img=cs.backgroundImage||'none',gr=/gradient/.test(img)?rgb(img):null;
@@ -362,7 +374,7 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
         if(color)lpSet(el,'background-color','tsLpB',color);
         if(dbd)lpSet(el,'border-color','tsLpD','#c9d8d1');
       }
-      if(jobs.length&&doc===document)again.add(part);
+      if(job&&jobs.length&&doc===document)again.add(part);
     }
     // Rengi yavaş geçen ya da perde arkasında duran yazı ilk bakışta doğru ölçülemez: kısa süre sonra bir kez daha bakılır.
     const again=new Set(),faint=new Set();let eyes=0,eyeTimer=0;
@@ -372,54 +384,96 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
       eyeTimer=0;
       for(const part of again)if(part.isConnected)dirty.add(part);
       again.clear();
+      const memo=new Map(),slide=faint.size?moving():null;
       for(const el of faint){
         if(!el.isConnected){faint.delete(el);continue;}
-        const n=info(el,window,new Map());
-        if(n.cs.visibility==='visible'&&n.op>=.15&&!sliding(el,moving())){faint.delete(el);dirty.add(el);}
+        const n=info(el,window,memo);
+        if(n.cs.visibility==='visible'&&n.op>=.15&&!sliding(el,slide)){faint.delete(el);dirty.add(el);}
       }
       if(dirty.size)kick();
       if(faint.size&&eyes++<12)eyeTimer=setTimeout(look,400);
     };
+    const lightNow=()=>root.dataset.tsTheme==='light'&&!(job&&root.hasAttribute('data-job-native'));
+    const undoAll=doc=>{for(const e of doc.querySelectorAll('[data-ts-rd]'))undo(e);for(const e of doc.querySelectorAll('[data-ts-lp]'))lpUndo(e);};
+    // İç çerçeve bu denetleyicinin kendi kopyasını taşıyorsa (iş listesi) onu yalnız kendisi tarar; aynı kartlar iki kez ölçülmez.
+    const hooked=new WeakSet();
+    const framesIn=(doc,part)=>{
+      const out=[];
+      for(const f of part.querySelectorAll('iframe')){
+        // Sonradan yüklenen ya da başka sayfaya geçen pencere yüklendiği anda taranır.
+        if(!hooked.has(f)){hooked.add(f);f.addEventListener('load',()=>{if(!job)try{const d=f.contentDocument;if(d&&!f.contentWindow.__tsReadable)scan(d);}catch{}});}
+        try{const d=f.contentDocument;if(d&&d!==doc&&!f.contentWindow.__tsReadable)out.push(d);}catch{}
+      }
+      return out;
+    };
     function scan(doc,part=doc.body){
       const w=doc.defaultView;if(!w||!doc.body)return;
       watch(doc);
-      if(root.dataset.tsTheme!=='light'||(job&&root.hasAttribute('data-job-native'))){for(const e of doc.querySelectorAll('[data-ts-rd]'))undo(e);for(const e of doc.querySelectorAll('[data-ts-lp]'))lpUndo(e);}
-      else{
-        const list=shown(doc,w,part);
-        try{lightPaint(doc,w,part,list);}catch{}
-        const memo=new Map(),jobs=[],slide=job&&doc===document?moving():new Set();
-        for(const el of list){
-          if(el===doc.body)continue;
-          const field=/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
-          if(field?NOFIELD.test(el.type||''):!hasText(el))continue;
-          if(el.closest('[data-ts-rd-skip]'))continue;
-          if(el.disabled||!el.getClientRects().length)continue;
-          const n=info(el,w,memo),cs=n.cs;
-          if(cs.visibility!=='visible'||n.op<.15||sliding(el,slide)){if(job&&doc===document)faint.add(el);continue;}
-          if(!n.bg)continue;
-          let fg=rgb(cs.webkitTextFillColor)||rgb(cs.color);
-          if(!fg||fg[3]===0)continue;
-          if(n.inv)fg=inv(fg);
-          const seenFg=mix(fg,n.bg,fg[3]*n.op),size=parseFloat(cs.fontSize)||14;
-          const big=size>=18.6||(size>=14&&+cs.fontWeight>=700);
-          if(ratio(seenFg,n.bg)>=(big?3:4.5))continue;
-          // Rengin tonu korunur: hedef (koyu/açık) yönüne yeterli kontrasta kadar yaklaştırılır.
-          const need=big?3:4.5,to=ratio(DARK,n.bg)>=ratio(LIGHT,n.bg)?DARK:LIGHT;
-          let want=to;for(let t=.8;t>.05;t-=.1){const c=mix(fg,to,t);if(ratio(mix(c,n.bg,n.op),n.bg)>=need){want=c;break;}}
-          jobs.push([el,css(n.inv?inv(want):want)]);
-        }
-        for(const [el,color] of jobs){
-          if(!el.dataset.tsRd){
-            el.dataset.tsRdC=el.style.getPropertyPriority('color')==='important'?'!|'+el.style.getPropertyValue('color'):'|'+el.style.getPropertyValue('color');
-            el.dataset.tsRdF=el.style.getPropertyPriority('-webkit-text-fill-color')==='important'?'!|'+el.style.getPropertyValue('-webkit-text-fill-color'):'|'+el.style.getPropertyValue('-webkit-text-fill-color');
-            el.dataset.tsRd='1';
-          }
-          el.style.setProperty('color',color,'important');
-          el.style.setProperty('-webkit-text-fill-color',color,'important');
-        }
-      }
-      for(const f of part.querySelectorAll('iframe')){try{const d=f.contentDocument;if(d&&d!==doc)scan(d);}catch{}}
+      if(!lightNow())undoAll(doc);
+      else check(doc,w,part,shown(doc,w,part));
+      for(const d of framesIn(doc,part))scan(d);
     }
+    function check(doc,w,part,list){
+      try{lightPaint(doc,w,part,list);}catch{}
+      const memo=new Map(),jobs=[],slide=job&&doc===document?moving():new Set();
+      for(const el of list){
+        if(el===doc.body)continue;
+        const field=/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+        if(field?NOFIELD.test(el.type||''):!hasText(el))continue;
+        if(el.closest('[data-ts-rd-skip]'))continue;
+        if(el.disabled||!el.getClientRects().length)continue;
+        const n=info(el,w,memo),cs=n.cs;
+        if(cs.visibility!=='visible'||n.op<.15||sliding(el,slide)){if(job&&doc===document)faint.add(el);continue;}
+        if(!n.bg)continue;
+        let fg=rgb(cs.webkitTextFillColor)||rgb(cs.color);
+        if(!fg||fg[3]===0)continue;
+        if(n.inv)fg=inv(fg);
+        const seenFg=mix(fg,n.bg,fg[3]*n.op),size=parseFloat(cs.fontSize)||14;
+        const big=size>=18.6||(size>=14&&+cs.fontWeight>=700);
+        if(ratio(seenFg,n.bg)>=(big?3:4.5))continue;
+        // Rengin tonu korunur: hedef (koyu/açık) yönüne yeterli kontrasta kadar yaklaştırılır.
+        const need=big?3:4.5,to=ratio(DARK,n.bg)>=ratio(LIGHT,n.bg)?DARK:LIGHT;
+        let want=to;for(let t=.8;t>.05;t-=.1){const c=mix(fg,to,t);if(ratio(mix(c,n.bg,n.op),n.bg)>=need){want=c;break;}}
+        jobs.push([el,css(n.inv?inv(want):want)]);
+      }
+      for(const [el,color] of jobs){
+        if(!el.dataset.tsRd){
+          el.dataset.tsRdC=el.style.getPropertyPriority('color')==='important'?'!|'+el.style.getPropertyValue('color'):'|'+el.style.getPropertyValue('color');
+          el.dataset.tsRdF=el.style.getPropertyPriority('-webkit-text-fill-color')==='important'?'!|'+el.style.getPropertyValue('-webkit-text-fill-color'):'|'+el.style.getPropertyValue('-webkit-text-fill-color');
+          el.dataset.tsRd='1';
+        }
+        el.style.setProperty('color',color,'important');
+        el.style.setProperty('-webkit-text-fill-color',color,'important');
+      }
+    }
+    // Tam tarama ekran boştayken küçük dilimlerle yürür; dokunma ve kaydırma arada beklemez (iş emri ekranı dışındaki sayfalar).
+    function* pieces(doc){
+      const w=doc.defaultView;if(!w||!doc.body)return;
+      watch(doc);
+      if(!lightNow()){undoAll(doc);return;}
+      const tw=walker(doc,w,doc.body);
+      let list=[doc.body];
+      while(tw.nextNode()){list.push(tw.currentNode);if(list.length>=30){check(doc,w,doc.body,list);list=[];yield;}}
+      if(list.length)check(doc,w,doc.body,list);
+      yield;
+      for(const d of framesIn(doc,doc.body))yield* pieces(d);
+    }
+    let sweeping=null,sweepTimer=0,sweptAt=0,stale=false,rerun=false;
+    const idle=window.requestIdleCallback?f=>window.requestIdleCallback(f,{timeout:500}):f=>setTimeout(f,16);
+    function pump(){
+      if(!sweeping)return;
+      if(document.hidden){sweeping=null;stale=true;return;}
+      if(performance.now()-lastScroll<250){setTimeout(pump,260);return;}
+      const end=performance.now()+4;
+      try{let r;do r=sweeping.next();while(!r.done&&performance.now()<end);if(r.done)sweeping=null;}catch{sweeping=null;}
+      if(sweeping)idle(pump);
+      else if(rerun){rerun=false;sweep(300);}
+    }
+    const sweep=ms=>{
+      if(sweeping){rerun=true;return;}
+      if(sweepTimer)return;
+      sweepTimer=setTimeout(()=>{sweepTimer=0;stale=false;sweptAt=performance.now();sweeping=pieces(document);idle(pump);},ms);
+    };
     // Kaydırma sırasında ve hemen sonrasında ölçüm yapılmaz (kasma); metin (SLA sayacı) değişimi tetiklemez.
     // Kaydırma sırasında en çok 1 sn ertelenir; iç liste çerçevesinde metin (SLA sayacı) değişimi tetiklemez.
     let timer=0,lastScroll=0,since=0,lastRun=0;
@@ -435,8 +489,8 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
       const parts=all.length>60?[]:all.filter(p=>p.isConnected&&!all.some(q=>q!==p&&q.contains(p)));
       try{
         if(all.length&&!parts.length&&all.length<=60)return;
-        if(!parts.length||parts.includes(document.body))scan(document);
-        else for(const part of parts)scan(document,part);
+        if(!parts.length||parts.includes(document.body)){sweeping=null;sweptAt=now;stale=false;scan(document);}
+        else for(const part of parts)scan(part.ownerDocument,part);
       }catch{}
       if(job&&!eyeTimer&&(again.size||faint.size)){eyes=0;eyeTimer=setTimeout(look,450);}
     };
@@ -456,18 +510,49 @@ html[data-ts-theme=light] body #cats#cats>button:not(.on){background:#eef5f2!imp
           }
           if(!dirty.size)return;
         }else dirty.add(document.body);
-      }else if(Array.isArray(records)&&!records.some(m=>m.type!=='attributes'||m.oldValue!==m.target.getAttribute(m.attributeName)&&(m.attributeName!=='style'||closed.has(m.target))))return;
+      }else if(Array.isArray(records)){
+        // Koyu temada ölçülecek bir şey yoktur; yalnız tema değişince çalışılır.
+        const themed=records.some(m=>m.attributeName==='data-ts-theme'&&m.oldValue!==m.target.getAttribute('data-ts-theme'));
+        if(themed)dirty.add(document.body);
+        else if(!lightNow())return;
+        else for(const m of records)changed(m);
+        if(!dirty.size)return;
+      }else dirty.add(document.body);
       kick();
     };
+    // Sayaç gibi zaten yazısı olan öğede yalnız metin değişince renk değişmez; o öğe yeniden ölçülmez.
+    const written=new WeakSet();
+    const text=el=>{if(!el||el.nodeType!==1||written.has(el)||SKIP.test(el.tagName)||!hasText(el))return;written.add(el);dirty.add(el);};
+    function changed(m){
+      const el=m.target;
+      if(m.type==='characterData')return text(el.parentElement);
+      if(m.type==='childList'){
+        if(el.tagName==='STYLE')return sweep(300);
+        const added=[...m.addedNodes].filter(n=>n.nodeType===1);
+        if(added.some(n=>/^(STYLE|LINK|IFRAME)$/.test(n.tagName)||n.querySelector('iframe')))sweep(200);
+        const own=added.filter(n=>n.isConnected&&!SKIP.test(n.tagName));
+        if(own.length>8)dirty.add(el);else for(const n of own)dirty.add(n);
+        if(!added.length&&m.addedNodes.length)text(el);
+        else if(own.length)stale=true;
+        return;
+      }
+      if(m.oldValue===el.getAttribute(m.attributeName)||m.attributeName==='style'&&!closed.has(el))return;
+      stale=true;
+      if(el===el.ownerDocument.documentElement||el===el.ownerDocument.body){if(m.attributeName!=='style')sweep(200);return;}
+      dirty.add(el);
+    }
     function watch(doc){
       if(seen.has(doc))return;seen.add(doc);
       new MutationObserver(later).observe(doc.documentElement,{childList:true,subtree:true,characterData:!job&&doc===document,attributes:true,attributeOldValue:true,attributeFilter:['class','style','hidden','open','data-ts-theme','data-job-native','aria-expanded','disabled']});
       doc.addEventListener('scroll',()=>{lastScroll=performance.now();},{capture:true,passive:true});
-      if(!job)doc.addEventListener('click',()=>setTimeout(later,200),true);
+      if(!job)doc.addEventListener('click',()=>{if(lightNow())sweep(400);},true);
+      if(!job)doc.addEventListener('input',()=>{lastScroll=performance.now();},{capture:true,passive:true});
       doc.defaultView?.addEventListener('load',later);
     }
+    window.__tsReadable=1;
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
-    if(!job)setInterval(later,6000);
+    // Gözlemcinin göremediği değişiklikler için arada bir tam tur; hiçbir şey değişmediyse dakikada bir.
+    if(!job)setInterval(()=>{if(!document.hidden&&lightNow()&&(stale||performance.now()-sweptAt>60000))sweep(0);},6000);
   })();
 }
 
@@ -1758,6 +1843,13 @@ function openCardJob(no) {
     .replace('function yl(q)',()=>tsPosYandexStreet.toString()+'\nfunction yl(q)')
     .replaceAll('esc(yl(q))','esc(org||yl(tsPosYandexStreet(label||q,q)))');
 
+  // Aramada her harfte bütün kartlar yeniden çizilir: sadeleştirilen metin, banka eşlemesi ve tarih biçimleyicisi saklanır.
+  APP=APP.replace('function fold(s){return ',"var FK=new Map();function fold(s){s=s||'';if(typeof s!=='string'||s.length>600)return fold0(s);var r=FK.get(s);if(r===undefined){if(FK.size>3000)FK.clear();FK.set(s,r=fold0(s))}return r}\nfunction fold0(s){return ")
+    .replace('function tsBank(value){',"var BKM=new Map();function tsBank(value){var k=String(value||''),r=BKM.get(k);if(r===undefined){if(BKM.size>500)BKM.clear();BKM.set(k,r=tsBank0(k)||null)}return r||undefined}\nfunction tsBank0(value){")
+    .replaceAll("new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'long'})","tsDf('long')")
+    .replaceAll("new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'short'})","tsDf('short')")
+    .replace('function openedLabel(t){',"var DFM={};function tsDf(m){return DFM[m]||(DFM[m]=new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:m}))}\nfunction openedLabel(t){");
+
   // Açık iş kartı için yeni görünüm (varsayılan). Filtreler panelindeki düğmeyle eskiye dönülür (localStorage 'ts-card2'='0').
   // Kapalıyken hiçbir kural uygulanmaz: eski görünüm aynen kalır.
   (function(){
@@ -2378,6 +2470,14 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
         if(!prm&&waiting)session.timeout(sync,60);
       }catch{failure('Sorgu başlatılamadı.');}
     }
+    // Doğrulanmış tablo, yazısı ve planlama seçimi aynı duruyorsa her hücre yeniden ölçülmez (kaydırırken takılma yapıyordu);
+    // yine de her beşinci denetim tam yapılır.
+    let settled=null,settledRuns=0;
+    function sameList(){
+      const s=settled;
+      return !!s&&++settledRuns%5!==0&&panel?.isConnected&&panel.__tsv===s.data&&s.table.isConnected&&s.select.isConnected&&
+        s.select.selectedIndex===s.index&&s.table.textContent===s.text;
+    }
     function sync(){
       if(!session.active||signedOut())return;
       bindManager();
@@ -2392,6 +2492,7 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
       const now=Date.now();
       const busy=manager()?.get_isInAsyncPostBack?.()||[...document.querySelectorAll('.RadAjaxLoadingPanel,[aria-busy=true]')].some(e=>!e.closest('#tdk-box,#ts-entry')&&nativeUsable(e));
       if(busy){if(waiting)waiting.busy=true;stable=null;if(now-(waiting?.at||started)>20000&&!valid)failure('SAP yanıtı gecikti. Liste doğrulanamadı.');return;}
+      if(valid&&!waiting&&sameList())return;
       const d=extract(),choice=selectAllPlanning(null,false,true),selected=choice?.el.selectedOptions[0];
       if(d)session.header=d.header;
       if(!receivedAll && tries>0 && selected?.defaultSelected && allLabel(selected.textContent) && !waiting && performance.getEntriesByType('navigation')[0]?.type==='navigate')receivedAll=true;
@@ -2429,7 +2530,11 @@ try{const z=doc.createElement('style');z.textContent='html,body{touch-action:man
         else if(!valid && now-started>35000)failure('İş listesi alınamadı.');
         return;
       }
-      if(valid&&data&&panel?.isConnected&&panel.__tsv===data)return;
+      if(valid&&data&&panel?.isConnected&&panel.__tsv===data){
+        settled=choice&&d.table?{data,table:d.table,text:d.table.textContent,select:choice.el,index:choice.el.selectedIndex}:null;
+        return;
+      }
+      settled=null;
       const grid=d?.table?.closest('.RadGrid')||d?.header?.closest('.RadGrid');
       const paged=Array.from(grid?.querySelectorAll('.rgNumPart a:not(.rgCurrentPage),.rgPageNext:not(:disabled):not(.aspNetDisabled):not([aria-disabled=true])')||[]).some(nativeUsable);
       const total=totalFor(d)??(!paged && receivedAll && assignmentFloor>0?assignmentFloor:null);
