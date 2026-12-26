@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612261006
+// @version      5.59.202612261701
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -2385,7 +2385,7 @@ function attachClosePrint(manager) {
       'html[data-ts-theme=light] #tdk-ip-dlg{background:#f7fffb;color:#17332b;border-color:#9fcdb6;box-shadow:0 10px 32px #1a3a2a33}html[data-ts-theme=light] #tdk-ip-dlg::backdrop{background:rgba(20,40,30,.45)}'+
       '#tdk-ip-dlg .dv{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:-2px 0 8px;padding:6px 9px;border-radius:9px;background:#ffffff12;font:700 12px/1.3 ui-monospace,Consolas,monospace}#tdk-ip-dlg .dv span{opacity:.75;overflow-wrap:anywhere;text-align:right}#tdk-ip-dlg .dv b i{font-style:normal;color:#ff7a45}html[data-ts-theme=light] #tdk-ip-dlg .dv{background:#0b62490f}html[data-ts-theme=light] #tdk-ip-dlg .dv b i{color:#c2410c}html[data-ts-theme=light] #tdk-ip-dlg h3{color:#2f7d61}html[data-ts-theme=light] #tdk-ip-dlg .r{border-color:#d3e2dc}html[data-ts-theme=light] #tdk-ip-dlg .ip b{color:#b3261e}html[data-ts-theme=light] #tdk-ip-dlg button.x{background:#2f8f6a;color:#fff}';
     st.textContent+='#tdk-ip-dlg h4{margin:12px 0 2px;font:800 14px system-ui;color:#c9f5e4;border-left:4px solid var(--bk,#5fae8e);padding-left:7px}#tdk-ip-dlg h4 small{font-weight:600;opacity:.7;margin-left:6px}'+
-      '#tdk-ip-dlg{max-height:86vh;overflow:auto}html[data-ts-theme=light] #tdk-ip-dlg h4{color:#17332b}'+
+      '#tdk-ip-dlg{max-height:86vh;overflow:auto}html[data-ts-theme=light] #tdk-ip-dlg h4{color:#17332b}#tdk-ip-dlg [hidden]{display:none}#tdk-ip-dlg .tdk-ipq{box-sizing:border-box;width:100%;height:50px;padding:0 14px;border:1px solid #ffffff2b;border-radius:15px;background:#0e171b;color:inherit;font:600 16px system-ui}html[data-ts-theme=light] #tdk-ip-dlg .tdk-ipq{background:#fff;border-color:#9fcdb6}'+
       'button.tdk-ip-bank{min-width:48px;min-height:40px;padding:0 10px;border:1px solid #4c8f78;border-radius:10px;background:#1f5d4c;color:#c9f5e4;font:800 14px system-ui;cursor:pointer;-webkit-user-select:none;user-select:none}'+
       '#tdk-ip-all{display:block;width:calc(100% - 16px);margin:6px 8px 10px;min-height:46px;border:1px solid #4c8f78;border-radius:12px;background:#1f5d4c;color:#c9f5e4;font:800 15px system-ui;cursor:pointer}'+
       'html[data-ts-theme=light] :is(button.tdk-ip-bank,#tdk-ip-all){background:#e3f4ec;color:#0b6249;border-color:#5fae8e}';
@@ -2457,7 +2457,11 @@ function attachClosePrint(manager) {
   function all(){
     var dev=openerDev(),type=devType(dev.model,dev.con);
     var d=dialog('Tüm bankaların IP bilgileri'+(type?(type==='m'?' · Mobil':' · Sabit'):''));
-    TS_BANK_IP.forEach(function(b){var h=document.createElement('h4');h.textContent=b[1];d.append(h);ips(d,b,type);});
+    var q=document.createElement('input');q.type='search';q.placeholder='Banka veya IP ara';q.setAttribute('aria-label','Banka veya IP ara');q.className='tdk-ipq';d.append(q);
+    var L=TS_BANK_IP.map(function(b){var k=document.createElement('div'),h=document.createElement('h4');h.textContent=b[1];k.append(h);ips(k,b,type);d.append(k);return k;}),bos=document.createElement('div');
+    bos.className='note';bos.textContent='Aranan banka veya IP bulunamadı.';bos.hidden=true;d.append(bos);
+    var sade=function(t){return t.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');};
+    q.oninput=function(){var a=sade(q.value.trim()).replace(/:\d*$/,''),n=0;L.forEach(function(k){k.hidden=!!a&&sade(k.textContent).indexOf(a)<0;if(!k.hidden)n++;});bos.hidden=n>0;};
     show(d);
   }
   window.__tdkIp={css:css,job:job,card:card,all:all};

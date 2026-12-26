@@ -101,11 +101,26 @@ async function durumGeldi(m){
 let sonP=0,zam=0;
 async function tur(zorla){
   clearTimeout(zam);if(mesgul||document.hidden||!bag)return;mesgul=true;
-  try{if(zorla===true||Date.now()-sonP>=75000){sonP=Date.now();await panelOku()}aktarmaDinle()}
+  try{if(zorla===true||Date.now()-sonP>=75000){sonP=Date.now();await panelOku()}aktarmaDinle();gitDinle()}
   catch(e){durum.hata=String(e?.message||e).slice(0,60)}
   finally{mesgul=false;zam=setTimeout(tur,10000)}
 }
-document.addEventListener('visibilitychange',()=>{aktarmaDinle();if(!document.hidden)tur(Date.now()-sonP>8000)});
+/* ---- Mozilla'dan Git: Android'deki iş kartında Git'e basınca iş burada açılır. Yalnız karekod bir kez gösterildiyse dinlenir. ---- */
+let gitE=[];
+async function gitDinle(){
+  if(!bag||al('tp-git')!==1||document.hidden){for(const e of gitE)e.close();gitE=[];return}
+  if(gitE.length)return;gitE=[{close(){}}];
+  const k=coz64(bag.tel).slice(16),konu='tg'+onalti(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('teknoser-git:'+onalti(k))))).slice(0,40);
+  if(document.hidden){gitE=[];return}
+  gitE=AKTARMA.map(s=>{const e=new EventSource(s+'/'+konu+'/sse?since=10m');e.onmessage=o=>{try{gitGeldi(JSON.parse(o.data).message)}catch{}};return e});
+}
+async function gitGeldi(m){
+  const d=await ac('git',String(m||'')).catch(()=>null);
+  // İki sunucu aynı isteği ayrı ayrı getirir; sayfa yeniden açılınca eskisi de gelir. Her istek bir kez uygulanır.
+  if(!d||!/^\d{4,14}$/.test(d.no)||!(d.t>(al('tp-git-son')||0)))return;yaz('tp-git-son',d.t);
+  const dene=n=>{if(self.tpWeb.git?.(d.no,!n)===false&&n){if(n===6)tur(true);setTimeout(dene,900,n-1)}};dene(6);
+}
+document.addEventListener('visibilitychange',()=>{aktarmaDinle();gitDinle();if(!document.hidden)tur(Date.now()-sonP>8000)});
 addEventListener('online',()=>tur(true));
 
 /* ---- ekranlar ---- */
@@ -125,15 +140,41 @@ const kart=()=>`<h2>Sürüm</h2><div class="c"><span class="w">Panel sürümü $
 // TeknoDesk'in açık olduğu telefona yalnız paneli yenileme yetkisi gider: notun kimliği ve anahtar. İşlem isteğinin adresi (i) verilmez.
 const iphone=/iPhone|iPad|iPod/.test(navigator.userAgent);
 const telBagla=(liste,ffde)=>{if(!bag)return'';const u=liste+'#ts-panel='+bag.tel,n=veri.panel?.nabiz;return`<h2>Mac'siz yenileme</h2><div class="c">${n?.tel?`<span class="w">Bilgiler telefondan geliyor</span>`:''}<p class="l">Mac kapalıyken, TeknoDesk'in iş listesi Android telefonunda Firefox'ta açıldıkça bu panel de yenilenir. Bir kez bağlamak yeter. O telefonda Cihaz eşitleme açık olmalı.</p>${iphone?'':`<a class="btn p" style="margin-top:10px" href="${ffde(u)}">TeknoDesk'i bağla</a>`}<button class="btn" style="margin-top:10px" data-tp="telkopya">Bağlantıyı kopyala</button><p class="l" style="margin-top:6px">${iphone?'Android telefonuna gönder, orada Firefox\'ta aç.':'TeknoDesk başka telefondaysa bağlantıyı orada, Firefox\'ta aç.'} Kimseyle paylaşma.</p></div>`};
-self.tpWeb={ayar:()=>`<div id="tpk">${kart()}</div>`,telBagla};
+/* Karekod: bayt kipi, L düzeyi, sürüm 1-10 (271 karaktere kadar). */
+function kare(yazi){
+  const E=[7,10,15,20,26,18,20,24,30,18],BL=[1,1,1,1,1,2,2,2,2,4],TP=[26,44,70,100,134,172,196,242,292,346],D=new TextEncoder().encode(yazi);
+  let v=1;while(v<=10&&D.length+(v>9?3:2)>TP[v-1]-E[v-1]*BL[v-1])v++;if(v>10)return null;
+  const n=17+4*v,ec=E[v-1],b=BL[v-1],top=TP[v-1]-ec*b,bit=[],it=(x,k)=>{while(k--)bit.push(x>>k&1)};
+  it(4,4);it(D.length,v>9?16:8);for(const x of D)it(x,8);it(0,Math.min(4,top*8-bit.length));while(bit.length%8)bit.push(0);
+  const V=[];for(let i=0;i<bit.length;i+=8)V.push(bit.slice(i,i+8).reduce((a,x)=>a*2+x,0));for(let i=0;V.length<top;i++)V.push(i%2?17:236);
+  const carp=(x,y)=>{let z=0;for(let i=7;i>=0;i--){z=z<<1^(z>>7)*285;if(y>>i&1)z^=x}return z};
+  let g=Array(ec).fill(0);g[ec-1]=1;for(let i=0,r=1;i<ec;i++,r=carp(r,2))for(let j=0;j<ec;j++){g[j]=carp(g[j],r);if(j+1<ec)g[j]^=g[j+1]}
+  const kisa=Math.floor(top/b),uzun=top%b,A=[],B=[];for(let i=0,p=0;i<b;i++){const u=kisa+(i>=b-uzun?1:0),d=V.slice(p,p+=u),r=Array(ec).fill(0);for(const x of d){const f=x^r.shift();r.push(0);g.forEach((c,j)=>r[j]^=carp(c,f))}A.push(d);B.push(r)}
+  const son=[];for(let i=0;i<=kisa;i++)for(const d of A)if(i<d.length)son.push(d[i]);for(let i=0;i<ec;i++)for(const r of B)son.push(r[i]);
+  const M=Array.from({length:n},()=>Array(n).fill(0)),F=M.map(r=>r.map(()=>0)),koy=(x,y,k)=>{if(x>=0&&y>=0&&x<n&&y<n){M[y][x]=k?1:0;F[y][x]=1}};
+  for(let i=0;i<n;i++){koy(6,i,i%2===0);koy(i,6,i%2===0)}
+  for(const[cx,cy]of[[3,3],[n-4,3],[3,n-4]])for(let y=-4;y<5;y++)for(let x=-4;x<5;x++){const u=Math.max(Math.abs(x),Math.abs(y));koy(cx+x,cy+y,u!==2&&u!==4)}
+  const H=v<2?[]:v<7?[6,n-7]:[6,Math.floor((n-1)/2),n-7];for(const x of H)for(const y of H)if(!(x===6&&y===6||x===6&&y===n-7||x===n-7&&y===6))for(let j=-2;j<3;j++)for(let i=-2;i<3;i++)koy(x+i,y+j,Math.max(Math.abs(i),Math.abs(j))!==1);
+  let r=8;for(let i=0;i<10;i++)r=r<<1^(r>>9)*1335;const f=(8<<10|r)^21522,fb=i=>f>>i&1; // L düzeyi, maske 0
+  for(let i=0;i<6;i++)koy(8,i,fb(i));koy(8,7,fb(6));koy(8,8,fb(7));koy(7,8,fb(8));for(let i=9;i<15;i++)koy(14-i,8,fb(i));for(let i=0;i<8;i++)koy(n-1-i,8,fb(i));for(let i=8;i<15;i++)koy(8,n-15+i,fb(i));koy(8,n-8,1);
+  if(v>6){let q=v;for(let i=0;i<12;i++)q=q<<1^(q>>11)*7973;const w=v<<12|q;for(let i=0;i<18;i++){const a=n-11+i%3,c=Math.floor(i/3);koy(a,c,w>>i&1);koy(c,a,w>>i&1)}}
+  let k=0;for(let s=n-1;s>0;s-=2){if(s===6)s=5;for(let t=0;t<n;t++)for(let j=0;j<2;j++){const x=s-j,y=(s+1&2)===0?n-1-t:t;if(!F[y][x]){const bt=k<son.length*8?son[k>>3]>>(7-(k&7))&1:0;k++;M[y][x]=bt^((x+y)%2===0?1:0)}}}
+  return M;
+}
+const kareSvg=m=>`<svg viewBox="-3 -3 ${m.length+6} ${m.length+6}" role="img" aria-label="Bağlantı karekodu" shape-rendering="crispEdges" style="display:block;width:100%;max-width:320px;margin:12px auto 0;background:#fff;border-radius:14px"><path fill="#000" d="${m.map((r,y)=>r.map((x,i)=>x?`M${i} ${y}h1v1h-1z`:'').join('')).join('')}"/></svg>`;
+const TD='https://teknodesk.teknosergroup.com/TEKNODESK/SAPCONTENT/Forms/SapIsEmriDownloadAndList.aspx?operationtype=POS#ts-panel=';
+let kareAcik=false;
+const gitKart=()=>!bag?'':`<h2>Mozilla'dan Git</h2><div class="c"><p class="l">Android'deki iş kartında Git'e basınca navigasyon burada açılır. Panel o sırada kapalıysa, on dakika içinde açınca gelir.</p>${al('tp-git')==null?'':`<button class="an" role="switch" aria-checked="${al('tp-git')===1}" data-tp="git" style="margin-top:6px"><span class="f1">Mozilla'dan gelen Git</span><i></i></button>`}${kareAcik?`<p style="margin-top:10px">Android telefonunun kamerasıyla okut ve Firefox'ta aç. Kimseye gösterme.</p>${kareSvg(kare(TD+bag.tel))}<button class="btn" style="margin-top:12px" data-tp="telkopya">Bağlantıyı kopyala</button>`:''}<button class="btn${kareAcik?'':' p'}" style="margin-top:10px" data-tp="kare">${kareAcik?'Karekodu gizle':'Android\'i bağla: Karekodu göster'}</button></div>`;
+self.tpWeb={ayar:()=>`<div id="tpg">${gitKart()}</div><div id="tpk">${kart()}</div>`,kare,telBagla,tazele:()=>tur(true)};
 document.addEventListener('click',async e=>{
   const d=e.target.closest('[data-tp]');if(!d)return;const k=d.dataset.tp;
   if(k==='kopya'){try{await navigator.clipboard.writeText(location.origin+location.pathname+'#b='+$('#tp').dataset.b);d.textContent='Kopyalandı'}catch{hata('Kopyalanamadı')}}
-  else if(k==='telkopya'){try{await navigator.clipboard.writeText('https://teknodesk.teknosergroup.com/TEKNODESK/SAPCONTENT/Forms/SapIsEmriDownloadAndList.aspx?operationtype=POS#ts-panel='+bag.tel);d.textContent='Kopyalandı'}catch{d.textContent='Kopyalanamadı'}}
+  else if(k==='telkopya'){try{await navigator.clipboard.writeText(TD+bag.tel);if(al('tp-git')==null)yaz('tp-git',1);gitDinle();d.textContent='Kopyalandı'}catch{d.textContent='Kopyalanamadı'}}
+  else if(k==='kare'||k==='git'){if(k==='kare'){kareAcik=!kareAcik;if(kareAcik&&al('tp-git')==null)yaz('tp-git',1)}else yaz('tp-git',al('tp-git')===1?0:1);const e=$('#tpg');if(e)e.innerHTML=gitKart();gitDinle()}
   else if(k==='guncel'){d.textContent='Bakılıyor';const s=await denetle(true);if(d.isConnected)d.textContent=s==='yeni'?'Yeni sürüm iniyor':s==='ayni'?'En yeni sürüm bu':'Bakılamadı, bağlantını kontrol et'}
   else if(k==='burada')basla($('#tp').dataset.b);
   else if(k==='bagla'){const b=ayikla($('#tpb').value.trim());b?basla(b):hata('Bu bağlantı eksik ya da yanlış. Mac\'teki pencereden yeniden kopyala.')}
-  else if(k==='sil'){if(d.dataset.emin){for(const x of['tp-bag','tp-son','tp-islem','tp-ayar'])yaz(x,null);location.replace(location.pathname)}else{d.dataset.emin=1;d.textContent='Emin misin? Bir daha bas'}}
+  else if(k==='sil'){if(d.dataset.emin){for(const x of['tp-bag','tp-son','tp-islem','tp-ayar','tp-git','tp-git-son'])yaz(x,null);location.replace(location.pathname)}else{d.dataset.emin=1;d.textContent='Emin misin? Bir daha bas'}}
 });
 async function basla(b){
   try{await bagla(b)}catch{return baglantiEkrani()}

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612261534
+// @version      5.59.202612261701
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -314,7 +314,7 @@ const plainPages={
 const tsModeOn=()=>{try{return window.__tsPreferredModeOn?window.__tsPreferredModeOn():sessionStorage.getItem('tdk_tab_mode_557')!=='off';}catch{return true;}};
 // Stok defteri. Sitenin stok listelerinde alınma tarihi yok; cihazın stokta ilk göründüğü an bu tarayıcıda tutulur.
 // ts-stok-kayit: seri → {ad,durum,ilk,son,cikis?,al,once}. al: bu kez ilk görüldüğü okuma, once: onu göstermeyen önceki okuma (0: defterin ilk okuması).
-// ts-stok-okuma: {m|r:{t,s:[seri]}} son tam okumalar (m: Stoktan malzeme ekle, r: Stok listele). ts-stok-guncel: 01'in kullandığı seri listesi.
+// ts-stok-okuma: {m|r:{t,s:[seri]}} son tam okumalar (m: Stoktan malzeme ekle, r: Stok listele). ts-stok-guncel: iki okumadan hangisi yeniyse onun seri listesi (01 "Yanına al" ve telefon paneli kullanır).
 const stokDefter=window.tsStokDefter=(()=>{
   const K='ts-stok-kayit',G='ts-stok-guncel',O='ts-stok-okuma',DAY=864e5;
   const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d;}catch{return d;}};
@@ -348,7 +348,7 @@ const stokDefter=window.tsStokDefter=(()=>{
     // Listenin yarısından azı tutuyorsa başka bir deponun veya süzülmüş bir sorgunun listesidir.
     if(tam&&(prev.s.filter(s=>now.has(s)).length>=prev.s.length/2||t-prev.t>14*DAY)){
       for(const s of prev.s)if(!now.has(s)&&rec[s]&&!rec[s].cikis)rec[s].cikis=t;
-      all[src]={t,s:[...now]};put(O,all);if(src==='m')put(G,[...now]);
+      all[src]={t,s:[...now]};put(O,all);put(G,[...now]);
     }
     put(K,rec);
   }
@@ -369,25 +369,34 @@ const stokDefter=window.tsStokDefter=(()=>{
   const group=([a,b])=>a>=2?'eski':a===1||b!==Infinity&&b>0?'dun':'';
   return{write,load,age,label,group,last:src=>get(O,{})[src]?.t||0};
 })();
-// Mac'te iş listesi açıkken "Stok listele" 2 saatte bir görünmez çerçevede okunur (yalnız sorgu, 07-22). Sonuç deftere ve ts-stok-ozet'e yazılır.
+// Mac'te iş listesi açıkken "Stok listele" 15 dakikada bir görünmez çerçevede okunur (yalnız sorgu, 07-22). Sonuç deftere ve ts-stok-ozet'e yazılır.
+// Telefon panelindeki "Şimdi oku": 10 islem.swift ts-stok-iste yazıp haber verir, cevap ts-stok-cevap'tan okunur.
 (function stokOku(){
   if(!/^sapisemridownloadandlist$/.test(file)||!/Macintosh/.test(navigator.userAgent)||navigator.maxTouchPoints>1)return;
-  const TRY='ts-stok-dene',PATH=/\/Forms\/StockReport(?!.*(?:Send|Receive|Incoming|Coming|Transfer|Detail|Detay|EIrsaliye|Company))\w*\.aspx$/i,HOUR=36e5;
+  const TRY='ts-stok-dene',ISTE='ts-stok-iste',CEVAP='ts-stok-cevap',PATH=/\/Forms\/StockReport(?!.*(?:Send|Receive|Incoming|Coming|Transfer|Detail|Detay|EIrsaliye|Company))\w*\.aspx$/i,MIN=6e4;
   let busy=false,touched=0;
   for(const n of ['pointerdown','keydown','wheel'])addEventListener(n,()=>{touched=Date.now();},{capture:true,passive:true});
   const head=c=>norm(c.textContent).replace(/sirala$/,'');
-  function run(){
-    const h=new Date().getHours(),now=Date.now();
+  const asked=()=>{try{const q=JSON.parse(localStorage.getItem(ISTE));return q&&q.id&&Math.abs(Date.now()-q.t)<3*MIN?q:null;}catch{return null;}};
+  const reply=o=>{const q=asked();if(q)try{localStorage.setItem(CEVAP,JSON.stringify({id:q.id,...o}));if(o.d==='bitti')localStorage.removeItem(ISTE);}catch{}};
+  const WHY={'bağlantı':'Sitede "Stok listele" bağlantısı bulunamadı.',oturum:"TeknoDesk oturumu kapanmış. Mac'te giriş yap.",'zaman aşımı':'Site stok listesini vermedi. Biraz sonra yeniden dene.'};
+  function run(hand){
+    const h=new Date().getHours(),now=Date.now();hand=hand===true&&!!asked();
+    if(hand){
+      if(busy)return reply({d:'calisiyor',a:'Stok listesi okunuyor'});
+      if(!tsModeOn())return reply({d:'bitti',k:'hata',m:"Mac'te TEKNOSER görünümü kapalı. Onu aç."});
+      if(now-stokDefter.last('r')<MIN)return reply({d:'bitti',k:'tamam',m:'Stok az önce okundu.'});
+    }
     let last={};try{last=JSON.parse(localStorage.getItem(TRY))||{};}catch{}
-    if(busy||h<7||h>=22||now-touched<15000||!tsModeOn()||now-stokDefter.last('r')<2*HOUR||now-(last.t||0)<(last.e&&last.e!=='bağlantı'?HOUR:HOUR/6))return;
+    if(!hand&&(busy||h<7||h>=22||now-touched<15000||!tsModeOn()||now-stokDefter.last('r')<15*MIN||now-(last.t||0)<(last.e&&last.e!=='bağlantı'?20:10)*MIN))return;
     const link=[...document.links].find(a=>norm(a.textContent)==='stoklistele'&&a.origin===location.origin&&PATH.test(a.pathname));
     const note=e=>{try{localStorage.setItem(TRY,JSON.stringify({t:Date.now(),e}));}catch{}};
-    if(!link)return note('bağlantı');
-    busy=true;note('');
+    if(!link){note('bağlantı');return reply({d:'bitti',k:'hata',m:WHY['bağlantı']});}
+    busy=true;note('');reply({d:'calisiyor',a:'Stok listesi okunuyor'});
     const fr=document.createElement('iframe');
     fr.setAttribute('sandbox','allow-same-origin allow-scripts allow-forms');fr.setAttribute('aria-hidden','true');fr.tabIndex=-1;
     fr.style.cssText='position:fixed;left:-3000px;top:0;width:1200px;height:900px;border:0;opacity:0;pointer-events:none';
-    const stop=e=>{if(!busy)return;busy=false;clearTimeout(end);fr.remove();note(e||'');};
+    const stop=(e,n)=>{if(!busy)return;busy=false;clearTimeout(end);fr.remove();note(e||'');reply(e?{d:'bitti',k:'hata',m:WHY[e]||'Stok listesi okunamadı.'}:{d:'bitti',k:'tamam',m:n+' cihaz okundu.'});};
     const end=setTimeout(()=>stop('zaman aşımı'),90000);
     function parse(){
       if(!busy)return;
@@ -408,7 +417,7 @@ const stokDefter=window.tsStokDefter=(()=>{
       }
       if(!list.length)return stop('boş');
       try{localStorage.setItem('ts-stok-ozet',JSON.stringify({t:Date.now(),k,e:''}));}catch{}
-      stokDefter.write('r',list,true);stop();
+      stokDefter.write('r',list,true);stop('',list.length);
     }
     let step=0;
     fr.addEventListener('load',()=>{
@@ -433,7 +442,8 @@ const stokDefter=window.tsStokDefter=(()=>{
     });
     fr.src=link.href;document.body.append(fr);
   }
-  setTimeout(run,60000);setInterval(run,5*60000);
+  document.addEventListener('ts-stok-iste',()=>run(true));
+  setTimeout(run,20000);setInterval(run,2*MIN);
 })();
 // Mac'te iş listesi açıkken TeknoDesk ana sayfasındaki dört grafik (Başarılı Müdahale, Randevusuz, Anlık Kapama, SLA) 2 saatte bir okunur. Yalnız sayfa istenir, form gönderilmez.
 // ts-oran: {t,v:{b,r,a,s},g:{gün:[b,r,a,s]}}. Telefon paneli gösterir (09 panel.py).
@@ -565,7 +575,7 @@ const esitBirlestir=(()=>{
     if(m.canta&&diff('canta')){const h=JSON.stringify({d:m.canta.d,k:m.canta.k});put(K.canta,h);mark.canta={h,t:m.canta.t};}
     put(MARK,mark);
     for(const n of ['ozet','kayit','kap','acik','banka','yer'])if(m[n]&&diff(n))put(K[n],m[n]);
-    if(diff('okuma')){put(K.okuma,m.okuma);if(m.okuma.m&&str(m.okuma.m)!==str(l.okuma.m))put('ts-stok-guncel',list(m.okuma.m.s));}
+    if(diff('okuma')){put(K.okuma,m.okuma);const son=o=>[o.m,o.r].filter(Boolean).sort((x,y)=>y.t-x.t)[0],y=son(m.okuma);if(y&&str(y)!==str(son(l.okuma)))put('ts-stok-guncel',list(y.s));}
     for(const n in m.form)if(!l.form[n])put(FORM+n,'1');
   }
   const bytes=s=>new TextEncoder().encode(s),b64=u=>{let s='';u=new Uint8Array(u);for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s);},unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -994,6 +1004,7 @@ button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:dis
       const r={no:metin(o.no,20),ad:metin(o.isy||o.mus||o.no,60),mus:metin(o.mus,30),tip:metin(o.tip,40),mc:metin(o.mc,40),pr:o.pr?1:0,adr:adres(o.adr),ilce:metin(o.ilce,30),se:se&&(!geri||ykb)?se+(o.he?0:86399000):0,sa:o.he?1:0,rs:sayi(x.rs),w};
       for(const[k,v]of Object.entries({ac:aciklama(o.ac),sn:metin(o.sn,40),trm:metin(o.trm,20),uno:metin(o.uno,20),ss:o.hs?sayi(o.ss):0}))if(v)r[k]=v;
       if([sayi(o.ss),ilk(no)].some(t=>t&&gun(t)===gun(simdi)))r.ye=1;
+      const ge=sayi(o.opened)||sayi(o.ss)||ilk(no);if(ge)r.ge=ge;if(o.op||/ortak\s*pos/.test(tip))r.op=1;
       const s=sube[no];if(s&&typeof s==='object'){r.su={ad:metin(s.ad,60),adr:adres(s.adr),ilce:metin(s.ilce,30)};r.w=w.filter(k=>k!=='adres')}
       const p=yer[r.no.replace(/^0+/,'')];if(p)Object.assign(r,{a:yuv(p[0]),o:yuv(p[1]),m:p[2]});return r;
     }).sort((a,b)=>(a.se||9e15)-(b.se||9e15)||(a.ad<b.ad?-1:a.ad>b.ad?1:0));
@@ -1009,8 +1020,8 @@ button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:dis
     // Stok: SIM'ler, seri listesi ve adetler
     const kayit=nes('ts-stok-kayit'),guncel=[...new Set(dizi('ts-stok-guncel').map(String))],DR=['saglam','supheli','arizali'],kod=[],l=[],S={};let simt=0;
     for(const s of guncel){
-      const r=kayit[s];if(!r||typeof r!=='object'||r.cikis)continue;
-      if(r.durum==='saglam'&&String(r.ad).toUpperCase().includes('SIM')){(S[metin(r.ad,40)]||=[]).push(metin(s,30));simt=Math.max(simt,sayi(r.son))}
+      const r=kayit[s];if(!r||typeof r!=='object'||r.cikis)continue;simt=Math.max(simt,sayi(r.son));
+      if(r.durum==='saglam'&&String(r.ad).toUpperCase().includes('SIM'))(S[metin(r.ad,40)]||=[]).push(metin(s,30));
       if(!DR.includes(r.durum)||!r.ad)continue;const a=metin(r.ad,40);let k=kod.indexOf(a);if(k<0)k=kod.push(a)-1;
       l.push([metin(s,40).replace(/\|/g,''),k,DR.indexOf(r.durum),Math.floor(sayi(r.al||r.ilk)/1000),Math.floor(sayi(r.once)/1000)].join('|'));
     }
@@ -1095,22 +1106,15 @@ function mountNav(toggle,isStock){
   const bMn=button(bar,'Menü',()=>{if(document.dispatchEvent(new CustomEvent('ts-menu',{cancelable:true,detail:{view}})))alert('Menü için 01 İş Emri Listesi modülünü güncelle.');});
   bMn.setAttribute('aria-haspopup','dialog');
   bMn.innerHTML='<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
-  brand.innerHTML='<svg width="27" height="27" viewBox="0 0 32 32" aria-hidden="true"><path fill="#97e7c4" d="M2 5h28l-4 6h-8l-6 16H5l6-16H2z"/></svg>TEKNOSER';
+  brand.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>İşler';
+  bBc.dataset.ad='Barkod';bTr.dataset.ad='Transfer';incoming.dataset.ad='Gelen';bMn.dataset.ad='Menü';if(file==='stockassign')bTr.setAttribute('aria-current','page');
   bBc.innerHTML='<svg width="26" height="24" viewBox="0 0 26 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M2 8V3h5m12 0h5v5M2 16v5h5m12 0h5v-5M6 7v10m4-10v10m6-10v10m4-10v10"/><path stroke="#93eac2" d="M13 7v10"/></svg>';
   bTr.id='ts-transfer-open';bTr.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d3bbff" stroke-width="1.8" stroke-linejoin="round"><path d="M2 6h12v10H2zM14 10h4l4 3.5V16h-8z"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/></svg>';
   incoming.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffce8b" stroke-width="2" stroke-linejoin="round"><path d="M12 2v12m-5-5 5 5 5-5M3 12v8h18v-8"/></svg>';
   style.textContent=`
   @media screen{
-    html.tk-shelf body{padding-top:54px!important;margin:0!important}
-    html.tk-shelf #tdk-stock{top:54px!important}
-    html.tk-shelf #tdk-topnav{position:fixed!important;inset:0 0 auto!important;height:54px!important;display:grid!important;grid-template-columns:minmax(0,1fr) repeat(4,clamp(34px,10.6vw,42px));align-items:center;gap:4px;padding:6px;box-sizing:border-box;background:#122924;border-bottom:1px solid #427061;z-index:2147483000}
-    #tdk-topnav>a{display:flex;align-items:center;gap:4px;font:800 clamp(12px,3.7vw,17px) system-ui;color:#b5f5db;letter-spacing:-.5px;text-decoration:none}
-    #tdk-topnav>a svg{width:clamp(18px,5vw,27px);flex:none}
-    #tdk-topnav button{box-sizing:border-box;padding:0;margin:0;min-width:0;width:100%;display:flex;align-items:center;justify-content:center;height:40px;border-radius:10px;background:#203d35;color:#e6f6ef;border:1px solid #39574e;cursor:pointer}
-    #tdk-topnav button:active{background:#38515d}
-    html[data-ts-theme=light] body #tdk-topnav button[title="Stok transfer et"] svg{stroke:#3f1d8a!important}
-    html[data-ts-theme=light] body #tdk-topnav button[title="Barkod"] svg path+path{stroke:#0b5a3c!important}
-    @media(max-width:319px){#tdk-topnav>a{font-size:0}}
+    html.tk-shelf body{padding-top:0!important;padding-bottom:88px!important;margin:0!important}
+    html.tk-shelf #tdk-stock{top:0!important}
   }
   @media print{#tdk-topnav,#tk-ops{display:none!important}}`;
   document.head.append(style);document.documentElement.classList.add('tk-shelf');
@@ -1121,7 +1125,7 @@ let serialPath='';try{serialPath=localStorage.getItem('ts-serial-route')?.split(
 const serialRoute=serialPath.toLowerCase()===location.pathname.toLowerCase()||/^(?:sap)?sto(?:ck|k)(?:report)?seri(?:al)?(?:no)?(?:sorgu(?:lama)?|search|query|list)?$/.test(file);
 if(document.readyState==='loading'&&(plainPages[file]||(pages[file]||serialRoute)&&/\/SAPCONTENT\/(?:Forms|popup)\//i.test(location.pathname))){
   try{if(plainPages[file]?tsModeOn():sessionStorage.getItem('ts-native-view:'+file)!=='1'&&sessionStorage.getItem('tdk_tab_mode_557')!=='off'){
-    let holdBg='#17191d';try{const th=document.documentElement.dataset.tsTheme||localStorage.getItem('teknoser-theme');if(th!=='dark')holdBg='#edf3f0';}catch{}
+    let holdBg='#0f1619';try{const th=document.documentElement.dataset.tsTheme||localStorage.getItem('teknoser-theme');if(th!=='dark')holdBg='#e9f1ed';}catch{}
     // Açık temada bekleme zemini açık olmalı; aksi halde sayfa geçişinde bir an siyah görünür.
     const hold=document.createElement('style');hold.textContent='html{background:'+holdBg+'!important}body{visibility:hidden!important}';document.documentElement.append(hold);
     document.addEventListener('DOMContentLoaded',()=>hold.remove(),{once:true});setTimeout(()=>hold.remove(),2100);
@@ -1138,32 +1142,34 @@ function tsPlainStyle(){
   const st=document.createElement('style');st.id='ts-plain-css';
   const skip=':where(:not(#tk-ops,#tk-ops *,[data-tk-record],[data-tk-record] *,.RadCalendar,.RadCalendar *,.rcbSelected,.rcbHovered,.rlbSelected,.rlbSelected *))';
   st.textContent=`@media screen{
-html.ts-plain{--p-bg:var(--ts-page,#171d20);--p-card:#212b30;--p-tx:var(--ts-text,#edf6f1);--p-bd:#394e59;--p-in:#131e25;--p-mut:#b9d2c7;--p-ln:#a1cafa;--p-hd:#a8eed2;color-scheme:dark}
-html.ts-plain[data-ts-theme=light]{--p-card:var(--ts-panel,#fff);--p-bd:var(--ts-border,#adc6bb);--p-in:#fff;--p-mut:#456257;--p-ln:#1f5f9e;--p-hd:#25785a;color-scheme:light}
-html.ts-plain,html.ts-plain body{background:var(--p-bg)!important;color:var(--p-tx)!important;margin:0!important;font:14px/1.4 system-ui!important;overflow-x:hidden!important}
+html.ts-plain{--p-bg:var(--c-bg,#171d20);--p-card:var(--c-k,#212b30);--p-tx:var(--c-t,#edf6f1);--p-bd:var(--c-c,#394e59);--p-in:var(--c-in,#131e25);--p-mut:var(--c-s,#b9d2c7);--p-ln:#a1cafa;--p-hd:var(--c-t,#a8eed2);color-scheme:dark}
+html.ts-plain[data-ts-theme=light]{--p-ln:#1f5f9e;color-scheme:light}
+html.ts-plain{background:var(--p-bg)!important}html.ts-plain:not(#_a) body{background:none!important}
+html.ts-plain,html.ts-plain body{color:var(--p-tx)!important;margin:0!important;font:14px/1.4 system-ui!important;overflow-x:hidden!important}
 /* body kaydırma kutusu olursa sitenin overscroll-behavior:none kuralı parmakla kaydırmayı kilitliyor; yalnız html kayar. */
 html.ts-plain body{overflow:visible!important}
 html.ts-plain #wrapper>nav.navbar-static-top,html.ts-plain .navbar-static-side,html.ts-plain .banner:not(:has(input,button,select,textarea)){display:none!important}
-#ts-plain-head{padding:12px 12px 8px;font:750 18px/1.25 system-ui;color:var(--p-hd)}
-html.ts-plain.tk-ops #tk-ops{background:transparent!important;border-bottom:0!important;padding:12px 12px 8px!important}
-html.ts-plain.tk-ops #tk-ops strong{font:750 18px/1.25 system-ui!important;color:var(--p-hd)!important}
+#ts-plain-head{padding:14px 78px 10px 14px;font:800 24px/1.2 system-ui;letter-spacing:-.2px;color:var(--p-hd)}
+html.ts-plain.tk-ops #tk-ops{background:transparent!important;border-bottom:0!important;padding:14px 14px 10px!important}
+html.ts-plain.tk-ops #tk-ops strong{font:800 24px/1.2 system-ui!important;color:var(--p-hd)!important}
 html.ts-plain.tk-ops body form [data-tk-box]:not(fieldset){background:transparent!important;border:0!important;padding:0!important}
 html.ts-plain form :is(#wrapper,#page-wrapper,.content-main,.content,.inner,#page,.section,.section_content,.sct,.sct_left,.sct_right,.RadAjaxPanel,.row-s,.column,.column2,.inputs,.forms_,.controls-items-panel,.nbPanel){float:none!important;width:auto!important;max-width:100%!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;box-sizing:border-box!important;border:0!important}
-html.ts-plain form #page-wrapper{padding:0 12px 96px!important}
+html.ts-plain form #page-wrapper{padding:0 12px 96px!important;background:none!important}
 html.ts-plain form :is(div,section,fieldset,legend,table,tbody,thead,tr,td,th,p,ul,ol,li,h1,h2,h3,h4,h5,h6,center,label,span,b,strong,i,em,font,dl,dt,dd)${skip}{background-color:transparent!important;background-image:none!important;color:var(--p-tx)!important;-webkit-text-fill-color:currentColor!important;border-color:var(--p-bd)!important;text-shadow:none!important;box-shadow:none!important}
 html.ts-plain form :is(label,legend,.lbl)${skip}{color:var(--p-mut)!important;font:650 13px/1.35 system-ui!important}
 html.ts-plain form a:not([data-tk-record] *){color:var(--p-ln)!important}
 html.ts-plain form fieldset{width:auto!important;max-width:100%!important;min-width:0!important;margin:0 0 10px!important;padding:12px!important;box-sizing:border-box!important;background-color:var(--p-card)!important;border:1px solid var(--p-bd)!important;border-radius:14px!important}
 html.ts-plain form #pnlSearch:has(input,select,textarea):not(:has(fieldset)){margin:0 0 10px!important;padding:12px!important;background-color:var(--p-card)!important;border:1px solid var(--p-bd)!important;border-radius:14px!important;box-sizing:border-box!important;height:auto!important}
 html.ts-plain form .controls-panel{float:none!important;width:auto!important;height:auto!important;margin:0 0 8px!important;padding:0!important}
+html.ts-plain form :is(fieldset,.RadGrid,.table-responsive,table[id^=grd]){border-radius:18px!important}
 html.ts-plain form fieldset fieldset{padding:0!important;border:0!important;margin:0!important}
 html.ts-plain form :is(input:not([type=hidden],[type=submit],[type=button],[type=image],[type=checkbox],[type=radio],[type=file],[type=reset],.rcbInput),select,textarea):not([data-tk-record] *,.rgPager *,.RadCalendar *,.k-dialog *){width:100%!important;max-width:100%!important;min-height:44px!important;margin:4px 0 10px!important;padding:8px 10px!important;box-sizing:border-box!important;border:1px solid var(--p-bd)!important;border-radius:10px!important;background:var(--p-in)!important;color:var(--p-tx)!important;-webkit-text-fill-color:var(--p-tx)!important;font:600 16px/1.3 system-ui!important}
 html.ts-plain form :is(input,textarea):is(:disabled,[readonly]):not([type=submit],[type=button],.rcbInput){opacity:1!important;background:var(--p-card)!important;border-style:dashed!important}
 html.ts-plain form input[type=file]{max-width:100%!important;min-height:44px!important;padding:8px 0!important;color:var(--p-tx)!important;font:600 14px system-ui!important}
 html.ts-plain form :is(input[type=checkbox],input[type=radio]):not([data-tk-record] *){width:22px!important;height:22px!important;min-height:0!important;margin:4px 8px 4px 0!important;accent-color:#98e4c5;vertical-align:middle!important}
-html.ts-plain form :is(input[type=submit],input[type=button],input[type=reset],button,.btn):not(.rgPager *,.rcbArrowCell *,.RadCalendar *,[data-tk-record] *,.close,.riButton){height:auto!important;min-height:44px!important;padding:9px 14px!important;border:0!important;border-radius:10px!important;background:#a1cafa!important;color:#14253d!important;-webkit-text-fill-color:#14253d!important;font:700 14px/1.25 system-ui!important;text-shadow:none!important;box-shadow:none!important;white-space:normal!important;cursor:pointer}
-html.ts-plain form :is(input[type=submit],input[type=button]):is([value*=kaydet i],[value*=onayla i],[value*="gönder" i],[value*=bitir i],[value*="başlat" i],[value*="değiştir" i],[value*="güncelle" i],[value*=tamamla i],[value^=ekle i]){background:#98e4c5!important;color:#153528!important;-webkit-text-fill-color:#153528!important}
-html.ts-plain form :is(input[type=submit],input[type=button]):is([value^=sil i],[value*=" sil" i],[value*="reddet" i],[value*="iptal" i],[value*="İptal"]){background:#ffb3a9!important;color:#4a1410!important;-webkit-text-fill-color:#4a1410!important}
+html.ts-plain form :is(input[type=submit],input[type=button],input[type=reset],button,.btn):not(.rgPager *,.rcbArrowCell *,.RadCalendar *,[data-tk-record] *,.close,.riButton){height:auto!important;min-height:44px!important;padding:9px 14px!important;border:0!important;border-radius:10px!important;background:var(--c-ma)!important;color:var(--c-mat)!important;-webkit-text-fill-color:currentColor!important;font:700 14px/1.25 system-ui!important;text-shadow:none!important;box-shadow:none!important;white-space:normal!important;cursor:pointer}
+html.ts-plain form :is(input[type=submit],input[type=button]):is([value*=kaydet i],[value*=onayla i],[value*="gönder" i],[value*=bitir i],[value*="başlat" i],[value*="değiştir" i],[value*="güncelle" i],[value*=tamamla i],[value^=ekle i]){background:var(--c-m)!important;color:var(--c-md)!important;-webkit-text-fill-color:currentColor!important}
+html.ts-plain form :is(input[type=submit],input[type=button]):is([value^=sil i],[value*=" sil" i],[value*="reddet" i],[value*="iptal" i],[value*="İptal"]){background:var(--c-ki)!important;color:var(--c-kit)!important;-webkit-text-fill-color:currentColor!important}
 html.ts-plain form :is(input,button):disabled{opacity:.6!important;cursor:default}
 html.ts-plain form :is(.RadComboBox,.RadInput,.RadPicker,.RadListBox):not([data-tk-record] *,.rgPager *){width:100%!important;max-width:100%!important;box-sizing:border-box!important}
 html.ts-plain form .RadComboBox:not([data-tk-record] *,.rgPager *){margin:4px 0 10px!important;background:var(--p-in)!important;border:1px solid var(--p-bd)!important;border-radius:10px!important;overflow:hidden}
@@ -1174,7 +1180,7 @@ html.ts-plain form .RadComboBox .rcbArrowCell a{display:block!important;width:40
 html.ts-plain form .RadComboBox .rcbInput{height:40px!important;padding:0 10px!important;background:transparent!important;color:var(--p-tx)!important;-webkit-text-fill-color:var(--p-tx)!important;font:600 15px system-ui!important}
 html.ts-plain :is(.RadComboBoxDropDown,.rcbScroll,.rcbList,.rcbHeader,.rcbFooter){background:var(--p-card)!important;color:var(--p-tx)!important;border-color:var(--p-bd)!important}
 html.ts-plain .RadComboBoxDropDown li{padding:11px 12px!important;font:600 15px/1.35 system-ui!important;border-bottom:1px solid var(--p-bd)!important}
-html.ts-plain :is(.rcbHovered,.rcbSelected,.rlbSelected,.rlbSelected *){background:#98e4c5!important;color:#153528!important;-webkit-text-fill-color:#153528!important}
+html.ts-plain :is(.rcbHovered,.rcbSelected,.rlbSelected,.rlbSelected *){background:var(--c-m)!important;color:var(--c-md)!important;-webkit-text-fill-color:currentColor!important}
 html.ts-plain form .RadPicker{overflow:hidden!important}
 html.ts-plain form .RadPicker input[class*=rdfd_]{width:1px!important;height:1px!important;min-height:0!important;margin:0 0 -1px -1px!important;padding:0!important;border:0!important}
 html.ts-plain form .RadPicker :is(.rcTable,.rcInputCell){width:100%!important;padding:0!important;box-sizing:border-box!important}
@@ -1206,7 +1212,6 @@ html.ts-plain form .RadToolBar .rtbIcon{position:static!important;margin:0 6px 0
 html.ts-plain :is(.modal-content,.rwTable,.rwContent){background:var(--p-card)!important;color:var(--p-tx)!important}
 html.ts-plain :is(.has-error,.error,.validator,[id*=Validator]):not(:empty){color:#ff9e94!important}
 html.ts-plain[data-ts-theme=light] :is(.has-error,.error,.validator,[id*=Validator]):not(:empty){color:#b3261e!important}
-html.ts-plain #tk-mode-fallback{bottom:calc(14px + env(safe-area-inset-bottom))!important}
 }
 @media print{#ts-plain-head{display:none!important}}`;
   document.head.append(st);document.documentElement.classList.add('ts-plain');
@@ -1411,6 +1416,7 @@ if(sent){q('list').hidden=expanded&&!!lastList;q('filter').hidden=!form.querySel
         else if(/^(malzemeadi|malzemeaciklamasi|cihazadi|model)$/.test(k))role='name';
         else if(/^(serino|serinumarasi)$/.test(k))role='serial';
         else if(/^(saglam|supheli|arizali)$/.test(k)&&parseFloat(v.replace(',','.'))>0){role=k;states.add(k);}
+        else if(/^(saglam|supheli|arizali)$/.test(k)&&/^0*(?:[.,]0*)?$/.test(v))role='blank';
         else if(/^(malzemekodu|malzeme)$/.test(k))role='code';
         else if(arrival&&/^(adet|miktar)$/.test(k))role='qty';
         else if(arrival&&(/^(gonderilendepo|gonderendepo|tarih|depoadi)$/.test(k)||k==='belgeno'&&group.includes(v)))role='extra';
@@ -1762,7 +1768,7 @@ listing.onclick=()=>{if(!pending&&lastList?.isConnected&&!listing.disabled)lastL
     #ts-ops-switch:after{content:"";background:#98a6aa;border-radius:50%;width:11px;height:11px}
     #ts-ops-switch[aria-checked=true]:after{background:#80eab8}
     html.ts-ops-page:not(.tk-ops) :is(#tdk-topnav,#tk-ops){display:none!important}
-    html.tk-ops.ts-ops-page body{padding:54px 0 calc(80px + env(safe-area-inset-bottom))!important}
+    html.tk-ops.ts-ops-page body{padding:0 0 calc(80px + env(safe-area-inset-bottom))!important}
     html.tk-ops.ts-ops-page body :is(.navbar,.navbar-header,.navbar-toggle,.page-header.navbar,.page-logo,.page-sidebar,.page-sidebar-wrapper,.sidebar,.sidebar-toggler,.menu-toggler,.breadcrumb,.page-bar,.navbar-brand,.page-header-fixed-placeholder,.page-header-menu,.page-header-top,.top-menu,.navbar-collapse,.page-footer,.nav-list,.sidebar-menu,header:has(.logo),.navbar-brand,.header:has(.menu-toggler),.page-header:has(.page-logo),.topbar:has(.navbar-toggle),.logo:has(img),img[src*="teknodesk" i],img[alt*="teknodesk" i]){display:none!important}
 
 html.tk-ops.ts-ops-page body :is(.page-header.navbar,.page-logo,.navbar-brand,.page-sidebar,.breadcrumb,.navbar-toggle,.page-bar,.header:has(img[src*="logo" i]),.sidebar-toggler,.page-footer,.navbar-fixed-top){display:none!important}
@@ -1944,7 +1950,6 @@ html.tk-ops.ts-desk #ts-board #ts-states button[aria-pressed=false][data-state=a
     }
   }
 @media screen{
-html.tk-ops.ts-ops-page.tk-shelf body{padding-top:56px!important}
 html.tk-ops.ts-ops-page #tk-ops{position:relative!important;top:auto!important;max-width:920px;margin:0 auto!important;background:#171c21!important;padding:12px!important;border-bottom:1px solid #344950!important}
 html.tk-ops.ts-ops-page #tk-ops>div>strong{color:#a8eed2!important;font:780 19px system-ui!important}
 html.tk-ops.ts-ops-page form{max-width:920px!important;margin-inline:auto!important;box-sizing:border-box!important;padding-inline:10px!important}
@@ -2161,11 +2166,10 @@ ${light}${k.slice(4)}>td[data-ts-sil=var]::after{background-image:url("data:imag
     }`;
   }
   // Ortak son düzen: tek zemin rengi, iç içe kutu yok, sorgu düğmesi her sayfada aynı açık mavi.
-  const ops='html.tk-ops.ts-ops-page:not(#_a):not(#_b):not(#_c)';
+  const ops='html.tk-ops.ts-ops-page:not(#_a):not(#_b):not(#_c)',cam=ops+':not(#_d):not(#_e):not(#_f):not(#_g)';
   style.textContent+=`@media screen{
-html.tk-ops.ts-ops-page{--o-card:#212b30;--o-bd:#394e59;--o-hd:#a8eed2}
-html[data-ts-theme=light].tk-ops.ts-ops-page{--o-card:var(--ts-panel,#fff);--o-bd:var(--ts-border,#adc6bb);--o-hd:#25785a}
-${ops},${ops} body{background:var(--ts-page,#171d20)!important}
+html.tk-ops.ts-ops-page{--o-card:var(--c-k,#212b30);--o-bd:var(--c-c,#394e59);--o-hd:var(--c-t,#a8eed2)}
+${ops}{background:var(--c-bg,#171d20)!important}${ops} body{background:none!important}
 ${ops} :is(form,#tk-ops){background:transparent!important}
 ${ops} #tk-ops strong{color:var(--o-hd)!important}
 ${ops} form :is([data-ts-shell],fieldset,.controls-items-panel,.controls-panel,.RadInput,#wrapper,#page-wrapper,.content-main,.RadAjaxPanel,.nbPanel,#pnlSearch):not([data-tk-box],.RadGrid *,[data-tk-record] *,[data-dispatch-card],[data-dispatch-card] *,[data-ts-term-form],[data-ts-term-row] *){background:transparent!important;box-shadow:none!important}
@@ -2187,7 +2191,47 @@ ${ops} form .RadComboBox:not(.RadGrid *,[data-dispatch-card] *,[data-ts-term-for
 ${ops} form :is(input[type=checkbox],input[type=checkbox]+label):not(.RadGrid *,[data-tk-record] *,[data-dispatch-card] *){vertical-align:middle!important}
 ${ops} form :is([data-tk-action=commit],[data-ts-term-go]):not(.rtbWrap,.RadGrid *,[data-tk-grid] *,[data-dispatch-card] *){width:100%!important}
 ${ops}.ts-term form .RadComboBox{max-width:calc(100vw - 60px)!important}
-${ops} form :is([data-tk-action=query],[data-ts-term-go]),${ops} #ts-list{background:#a1cafa!important;color:#14253d!important;-webkit-text-fill-color:#14253d!important;border-color:#a1cafa!important}
+${ops} form :is([data-tk-action=query],[data-ts-term-go]),${ops} #ts-list{background:var(--c-ma)!important;color:var(--c-mat)!important;-webkit-text-fill-color:currentColor!important;border-color:transparent!important}
+/* Cam görünüm (01'deki ortak renkler): uygulamadaki kart, düğme ve başlık biçimi. */
+${cam} #tk-ops{padding:14px 14px 6px!important;border:0!important}
+${cam} #tk-ops>div>strong{font:800 24px/1.2 system-ui!important;letter-spacing:-.2px;color:var(--c-t)!important;padding-right:66px}
+${cam} #ts-board :is(button,input){background:var(--c-k)!important;color:var(--c-t)!important;-webkit-text-fill-color:currentColor!important;border:1px solid var(--c-c)!important;border-radius:14px!important}
+${cam} #ts-board strong{color:var(--c-s)!important;-webkit-text-fill-color:currentColor!important}
+${cam} #ts-board #ts-list{background:var(--c-ma)!important;color:var(--c-mat)!important;border-color:transparent!important}
+${cam} #ts-board :is(#ts-states button[aria-pressed=true],#ts-accept-all),${cam} :is(#ts-next,#ts-send):not([data-reject]){background:var(--c-m)!important;color:var(--c-md)!important;-webkit-text-fill-color:currentColor!important;border-color:transparent!important}
+${cam} #ts-board #ts-states button[aria-pressed=false][data-state=supheli]{color:var(--c-tut)!important}${cam} #ts-board #ts-states button[aria-pressed=false][data-state=arizali]{color:var(--c-kit)!important}
+${cam} #ts-board #ts-flags button{border-radius:11px!important;color:var(--c-s)!important}${cam} #ts-board #ts-flags button[aria-pressed=true]{background:var(--c-ye)!important;color:var(--c-yet)!important;border-color:transparent!important;box-shadow:none!important}
+${cam} #ts-board #ts-dun[aria-pressed=false]{background:var(--c-tu)!important;color:var(--c-tut)!important;border:1px solid #f59e0b99!important}${cam} #ts-board #ts-eski[aria-pressed=false]{background:var(--c-ki)!important;color:var(--c-kit)!important;border:1px solid #ef444499!important}
+${cam} #ts-board #ts-defter{color:var(--c-s)!important}${cam} #ts-message:not(:empty),${cam} #ts-dispatch-count{background:var(--c-k)!important;border:1px dashed var(--c-c)!important;border-radius:18px!important;color:var(--c-s)!important}
+${cam} form [data-tk-box]:not([data-tk-box] *,[data-dispatch-card] *,.controls-panel,.controls-items-panel){border-radius:18px!important;padding:12px!important}
+${cam}.ts-cards form [data-tk-grid] tr[data-ts-card]:not([data-tk-filtered]){background:var(--c-k)!important;border-top-color:var(--c-c)!important;border-right-color:var(--c-c)!important;border-bottom-color:var(--c-c)!important;border-radius:18px!important;box-shadow:none!important}
+${cam}.ts-cards form [data-tk-grid] tr[data-ts-card]:has(input:checked):not([data-tk-filtered]){background:color-mix(in srgb,var(--c-m) 17%,transparent)!important;border-color:var(--c-m)!important}
+${cam}.ts-cards form [data-tk-grid] tr[data-ts-card]>td[data-ts-role=name]{color:var(--c-t)!important;-webkit-text-fill-color:currentColor!important}
+${cam}.ts-cards form tr[data-ts-card] td[data-ts-role]:not([data-ts-yeni])::before{color:var(--c-s)!important;-webkit-text-fill-color:currentColor!important}
+${cam}.ts-cards form tr[data-ts-card] td:is([data-ts-role=saglam],[data-ts-role=supheli],[data-ts-role=arizali]){border-radius:9px!important;background:var(--c-ye)!important;color:var(--c-yet)!important;-webkit-text-fill-color:currentColor!important}
+${cam}.ts-cards form tr[data-ts-card] td[data-ts-role=supheli]{background:var(--c-tu)!important;color:var(--c-tut)!important}${cam}.ts-cards form tr[data-ts-card] td[data-ts-role=arizali]{background:var(--c-ki)!important;color:var(--c-kit)!important}
+${cam}.ts-cards form tr[data-ts-card] td:is([data-ts-role=saglam],[data-ts-role=supheli],[data-ts-role=arizali])::before{color:inherit!important}
+${cam}.ts-cards form tr[data-ts-card] td[data-ts-role=check]{background:var(--c-k2)!important;border:1px solid var(--c-c)!important;border-radius:12px!important}${cam}.ts-cards form tr[data-ts-card] td[data-ts-role=check]::after{color:var(--c-t)!important}
+${cam}.ts-cards form tr[data-ts-card] td[data-ts-role=check]:has(input:checked){background:var(--c-m)!important;border-color:transparent!important}${cam}.ts-cards form tr[data-ts-card] td[data-ts-role=check]:has(input:checked)::after{color:var(--c-md)!important}
+${cam}.ts-cards form [data-tk-grid]>tbody>tr.rgGroupHeader:not([data-ts-tur]){background:transparent!important}${cam}.ts-cards form [data-tk-grid]>tbody>tr.rgGroupHeader:not([data-ts-tur])>td{color:var(--c-s)!important;-webkit-text-fill-color:currentColor!important}
+${cam}.ts-cards form :is(.rgHeaderDiv,.rgCommandRow,.rtbUL,.RadToolBar,.rtbOuter,.rtbMiddle,.rtbInner,.rgMasterTable){background:transparent!important;border-color:transparent!important}
+${cam} form :is(input[type=text],input:not([type]),input[type=tel],textarea,select,.RadInput input.riTextBox):not([data-tk-record] *,.rgPager *){background-color:var(--c-in)!important;border-color:var(--c-c)!important;color:var(--c-t)!important;-webkit-text-fill-color:currentColor!important;border-radius:13px!important}
+${cam} form [data-tk-action=query]:not(.rtbWrap),${cam} form [data-ts-term-go]{background:var(--c-ma)!important;color:var(--c-mat)!important;-webkit-text-fill-color:currentColor!important;border-radius:14px!important}
+${cam} form [data-tk-action=commit]:not(.rtbWrap){background:var(--c-m)!important;color:var(--c-md)!important;-webkit-text-fill-color:currentColor!important;border-radius:14px!important}
+${cam} :is(.rcbSlide,.RadComboBoxDropDown,.rcbScroll,.rcbList,.rcbList li:not(.rcbSelected,.rcbHovered)){background:var(--c-ac)!important;color:var(--c-t)!important;border-color:var(--c-c)!important}
+${cam} form [data-tk-grid] td[data-tk-col]::before{color:var(--c-s)!important;-webkit-text-fill-color:currentColor!important}
+${cam}:not(.ts-cards) form [data-tk-grid] tr[data-tk-record]:not([data-tk-filtered]){background:var(--c-k)!important;border:1px solid var(--c-c)!important;border-radius:18px!important;margin:9px 0!important}
+${cam}:not(.ts-cards,.ts-term) form :is(.RadGrid,.rgMasterTable,[data-tk-grid]) td[data-tk-col]:not([data-tk-status]){background:none!important;color:var(--c-t)!important;-webkit-text-fill-color:currentColor!important;border:0!important}
+${cam}:not(.ts-cards) form [data-tk-grid]{background:none!important}
+${cam} #ts-next:disabled{visibility:hidden}
+${cam} #ts-pick strong{color:var(--c-t)!important;font-size:17px!important}
+${cam} #ts-pick button{border-radius:14px!important;background:var(--c-k)!important;color:var(--c-m)!important;border-color:var(--c-c)!important}${cam} #ts-pick>button:nth-child(2){background:var(--c-m)!important;color:var(--c-md)!important;border-color:transparent!important}
+${cam} #ts-pick div button{color:var(--c-kit)!important;background:none!important;border:1px solid var(--c-c)!important;border-radius:11px!important}
+${cam}.ts-cards form tr.rgGroupHeader p{margin:0!important}
+${cam} :is(#ts-next,#ts-send):not([hidden]){position:fixed!important;inset:auto 12px calc(80px + env(safe-area-inset-bottom,0px))!important;width:auto!important;max-width:466px!important;margin:0 auto!important;min-height:52px!important;border-radius:18px!important;font:780 16px/1.2 system-ui!important;box-shadow:0 8px 22px #0006!important}
+${cam} :is(#ts-next,#ts-send):disabled{background:var(--c-ac)!important;color:var(--c-s)!important;border:1px solid var(--c-c)!important;opacity:1!important}
+html[data-ts-yaz].tk-ops :is(#ts-next,#ts-send){visibility:hidden}
+${cam}:is(.ts-desk,.ts-assign).ts-ops-page form{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
 }`;
   document.head.append(style);if(scoped)tsStripInline();
   const form=document.querySelector('form');
@@ -2684,10 +2728,8 @@ html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-key]{order:-2!important;grid-column:1/-1!important;font-size:18px!important;font-weight:800!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-act]{order:5!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) tr[data-ts-term-row]>td[data-ts-act=take]{order:6!important;grid-column:1/-1!important}
-html.ts-term.tk-ops{--tt-card:#1d282e;--tt-line:#36484a;--tt-ink:#eaf5f1;--tt-muted:#9fc3b8;--tt-btn:#26333a;--tt-btn-ink:#e6f1ec}
+html.ts-term.tk-ops{--tt-card:var(--c-k,#1d282e);--tt-line:var(--c-c,#36484a);--tt-ink:var(--c-t,#eaf5f1);--tt-muted:var(--c-s,#9fc3b8);--tt-btn:var(--c-k2,#26333a);--tt-btn-ink:var(--c-t,#e6f1ec)}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-term-form]{background:#1d282e!important;border:1px solid #36484a!important}
-html[data-ts-theme=light].ts-term.tk-ops{--tt-card:#ffffff;--tt-line:#c6dbd2;--tt-ink:#17332b;--tt-muted:#4d6b60;--tt-btn:#eef5f2;--tt-btn-ink:#17332b}
-html[data-ts-theme=light].ts-term.tk-ops,html[data-ts-theme=light].ts-term.tk-ops body{background:#f4faf7!important;color:#17332b!important}
 html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u),html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) :is(div,table,tbody,tr,td,th):not([data-ts-term-row]):not([data-ts-term-row] *):not([data-ts-term-form]){background:transparent!important;background-image:none!important;border-color:#c6dbd2!important}
 html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) table:not([data-ts-term-grid]):has(input[data-ts-term-go]){background:#fff!important;border:1px solid #c6dbd2!important;border-radius:14px!important}
 html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) :is(span,label,div,td):not([data-ts-term-row] *){color:#17332b!important;-webkit-text-fill-color:#17332b!important}
