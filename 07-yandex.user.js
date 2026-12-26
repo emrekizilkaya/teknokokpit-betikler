@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612260936
+// @version      5.59.202612260942
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -927,8 +927,10 @@
     setInterval(()=>work(locate),10000);
     setTimeout(()=>work(sweep),20000);setInterval(()=>work(sweep),5*60000);
     setInterval(()=>work(fixNotes),30000);
-    setInterval(()=>work(repair),120000);
-    setInterval(()=>work(correct),45000);
+    // Seyrek işler, aynı saniyede başlayan sık işe (locate) denk gelirse atlanmasın: iş bitince üç saniye arayla yeniden dener.
+    const soon=(task,n=0)=>busy&&n<12?void setTimeout(()=>soon(task,n+1),3000):work(task);
+    setInterval(()=>soon(repair),120000);
+    setInterval(()=>soon(correct),45000);
     return show;
   }
   // Harita için aynı adres kuralları. Sıraya, Favoriler'e ve bildirimlere dokunmaz.
