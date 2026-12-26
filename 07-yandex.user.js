@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612260942
+// @version      5.59.202612261011
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -839,12 +839,29 @@
         return;
       }
     }
-    // Kapanan işleri izle: açıkken listesiyle kaydedilir; 30 dk boyunca açık listede görünmezse Yandex kaydı silinir.
-    const watchKey='tsY-watch';
+    // Kapanan işleri izle: açıkken listesiyle kaydedilir, açık listeden düşünce Yandex kaydı silinir. 02'de kapatılan iş hemen, 01'in kapandı
+    // yazdığı (ts-closed-mine) iş 4 dakika, hakkında kayıt olmayan iş 30 dakika sonra: liste o sırada eksik gelmiş olabilir.
+    const isGone=(w,c,now)=>{
+      if(c?.src==='kapat'&&c.t>w.last-3600000)return true;
+      return now-w.last>=(c?.t>w.last-600000&&now-c.t>=240000?240000:1800000);
+    };
+    // Aynı adla açık ya da saklanan başka iş varken ada bakılarak silinmez. Kapanan işin yerindeki tek kayıt, öteki işlerin hepsinden uzaksa yalnız o silinir.
+    function spot(no,w,open,watch){
+      const same=n=>key(n)===key(w.name),items=GM_getValue(placesKey,{})?.items||[],pts=GM_getValue(mapKey,{}),at=pts[no]?.point;
+      const far=(p,q)=>Math.hypot((p.a-q.a)*111000,(p.o-q.o)*84000);
+      const mine=items.filter(e=>e.p&&[key(w.name),key(w.name+' adres şüpheli')].includes(key(e.note))),hit=at?mine.filter(e=>far(e.p,at)<150):[];
+      const e=hit[0];
+      if(hit.length!==1||mine.some(x=>x!==e&&key(x.title)===key(e.title))||kept({isy:w.name,adr:e.title+' '+e.addr}))return;
+      const others=[...open.filter(o=>same(o.isy)).map(o=>String(o.no).trim()),...Object.keys(watch).filter(n=>watch[n].keep&&same(watch[n].name))];
+      // Yeri bilinmeyen açık iş varsa karar verilmez; yeri bilinmeyen saklanan iş yalnız sokak adıyla ayrılabilir.
+      for(const n of others){const p=pts[n]?.point;if(p?far(p,e.p)<300:!watch[n]?.keep||e.org)return}
+      return e;
+    }
+    const watchKey='tsY-watch',lateKey='tsY-late-v1';
     async function sweep(){
       if(!online()||!enabled()||!frame())return;
       const queued=new Set(loadQueue().items.map(item=>item.no));
-      let orders;try{orders=JSON.parse(localStorage.getItem('isemri_v1')||'{}')}catch{return}
+      let orders,closed;try{orders=JSON.parse(localStorage.getItem('isemri_v1')||'{}');closed=JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')||{}}catch{return}
       const open=Object.values(orders).filter(o=>o&&o.no&&o.st==='open');
       if(!open.length)return;
       const now=Date.now(),watch=GM_getValue(watchKey,{}),names=new Set(open.map(o=>key(o.isy))),busy=new Set();
@@ -853,22 +870,35 @@
       for(const w of Object.values(watch))if(kept({isy:w.name}))w.keep=1; // listeden çoktan düşmüş iş
       const safe=new Set(Object.values(watch).filter(w=>w.keep).map(w=>key(w.name)));
       for(const o of open){const c=candidate(o),no=String(o.no).trim();if(c?.org)busy.add(c.org);if(watch[no]?.keep)continue;if(c&&!queued.has(no))watch[no]={name:c.name,list:c.list,org:c.org,last:now,tries:watch[no]?.tries||0};else if(watch[no])watch[no].last=now;}
+      // İzlemeden düşmüş ama kaydı listelerde duran kapanmış iş bir kez daha izlemeye alınır.
+      const seen=GM_getValue(placesKey,{}),late=GM_getValue(lateKey,{});
+      for(const no in late)if(now-late[no]>14*86400000)delete late[no];
+      for(const no in closed){
+        const c=closed[no],e=c?.name&&!watch[no]&&!late[no]&&seen?.t>c.t+3600000&&seen.items?.find(e=>key(e.list)!=='favorites'&&key(e.note)===key(c.name));
+        if(!e||open.some(o=>String(o.no).trim()===no)||kept({isy:c.name,adr:e.title+' '+e.addr}))continue;
+        late[no]=now;watch[no]={name:c.name,list:e.list,last:c.t,tries:0};
+      }
+      GM_setValue(lateKey,late);
       const gone=[];
       for(const no in watch){
         const w=watch[no];
         if(w.keep||w.last===now||queued.has(no))continue;
         if(now-w.last>7*86400000||w.tries>=2){delete watch[no];continue}
-        if(now-w.last>=30*60000&&!names.has(key(w.name))&&!busy.has(w.org))gone.push([no,w]);
+        if(!isGone(w,closed[no],now)||busy.has(w.org))continue;
+        const twin=names.has(key(w.name)),e=twin||safe.has(key(w.name))?spot(no,w,open,watch):null;
+        if(!twin||e)gone.push([no,w,e]);
       }
       GM_setValue(watchKey,watch);
       if(!gone.length)return;
-      report=[];
+      report=[];const removed=new Set(),mark=e=>key(e.list+' '+e.title);
       try{
-        for(const [no,w] of gone){
+        for(const [no,w,e] of gone){
           if(!enabled())break;
-          if(safe.has(key(w.name))){const cur=GM_getValue(watchKey,{});delete cur[no];GM_setValue(watchKey,cur);report.push({ok:false,line:'⛔ '+w.name+' silinmedi · aynı adla saklanan kayıt var, elle sil'});continue}
+          if(e&&removed.has(mark(e))){const cur=GM_getValue(watchKey,{});delete cur[no];GM_setValue(watchKey,cur);continue} // aynı yerdeki iki iş tek kayıttı
+          if(!e&&safe.has(key(w.name))){const cur=GM_getValue(watchKey,{});delete cur[no];GM_setValue(watchKey,cur);report.push({ok:false,line:'⛔ '+w.name+' silinmedi · aynı adla saklanan kayıt var, elle sil'});continue}
           status='Kapanan iş siliniyor';show();
-          const r=await send({q:'',org:'/maps/107759/arnavutkoy/?bookmarks=true&mode=bookmarks',mode:'remove',name:w.name,list:RENAMED[w.list]||w.list,automatic:true});
+          const r=await send({q:'',org:'/maps/107759/arnavutkoy/?bookmarks=true&mode=bookmarks',mode:'remove',name:w.name,list:e?.list||RENAMED[w.list]||w.list,...(e?{title:e.title}:{}),automatic:true});
+          if(e&&r.message.startsWith('✓'))removed.add(mark(e));
           const cur=GM_getValue(watchKey,{});
           if(r.message.startsWith('✓'))delete cur[no]; // başarılı silme bildirilmez
           else if(r.message==='Kayıt bulunamadı')delete cur[no];
@@ -925,10 +955,11 @@
       }
     }
     setInterval(()=>work(locate),10000);
-    setTimeout(()=>work(sweep),20000);setInterval(()=>work(sweep),5*60000);
+    setTimeout(()=>work(sweep),20000);
     setInterval(()=>work(fixNotes),30000);
     // Seyrek işler, aynı saniyede başlayan sık işe (locate) denk gelirse atlanmasın: iş bitince üç saniye arayla yeniden dener.
     const soon=(task,n=0)=>busy&&n<12?void setTimeout(()=>soon(task,n+1),3000):work(task);
+    setInterval(()=>soon(sweep),90000);
     setInterval(()=>soon(repair),120000);
     setInterval(()=>soon(correct),45000);
     return show;
@@ -1384,7 +1415,8 @@
   // Kapanan iş: notu işyeri adı olan kaydı listeden siler. Önce işin listesi, bulunamazsa diğer listeler.
   async function removeRun(){
     const order=[job.list,...lists.filter(l=>l!==job.list)];
-    const rowsWith=()=>rows().filter(r=>noteIs(noteOf(r),job.name));
+    // title: aynı adlı başka iş varken yalnız o yerin kaydı.
+    const rowsWith=()=>rows().filter(r=>noteIs(noteOf(r),job.name)&&(!job.title||norm(rowTitle(r))===norm(job.title)));
     let short='';
     for(const list of order){
       msg.textContent='Kapanan iş siliniyor · '+job.name+' · '+list;
