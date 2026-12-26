@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612262157
+// @version      5.59.202612262218
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1199,104 +1199,71 @@ function showJobLoading(doc){
   root.append(host);
   return close;
 }
+// Açılış ekranı "Cihaz toplanıyor" (kullanıcı seçimi 6, 2026-12-27): yüzde ilerledikçe parçalar sırayla yerine oturur, sonuncuda ekran yanar.
+// Sürekli hareket yalnız çubuktadır: bekleyen parçayı havada sallamak işlemci yükünü iki katına çıkarıyordu (ölçüldü, %58 / %29).
+function tkCihaz(){
+  const dz='matrix(.866,.5,-.866,.5,0,0)',kutu=(x,y,w,h,c,r)=>`<i style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:${c};border-radius:${r}px"></i>`;
+  // Eğik duran levha: kalınlık, üst üste dizilen aynı biçimle çizilir.
+  const levha=(x,y,w,h,kalin,ust,yan,ic,r=16,cer='')=>{
+    const dx=.866*(x-y),dy=.5*(x+y),kat=(t,c,b)=>`<i style="width:${w}px;height:${h}px;border-radius:${r}px;transform:translate(${dx.toFixed(1)}px,${(dy+t).toFixed(1)}px) ${dz};${cer?'border:9px solid '+c:'background:'+c}">${b||''}</i>`;
+    let o='';for(let t=kalin;t>0;t-=1.5)o+=kat(t,yan);return o+kat(0,ust,ic);
+  };
+  const cizgi=(l,c)=>l.map(([x,y,w])=>kutu(x,y,w,7,c,4)).join('');
+  const tus=Array.from({length:12},(_,n)=>kutu(9+n%3*23,8+(n/3|0)*14,17,8,n>8?['#e2685f','#f4c654','#48c991'][n-9]:'#dfe9e6',4)).join('');
+  const pil=kutu(16,18,68,84,'#e8b845',7)+kutu(24,28,52,9,'#8a6a1e',3)+kutu(24,120,52,26,'#223036',6);
+  const kart=kutu(14,16,30,30,'#0c2a20',4)+kutu(56,18,28,18,'#0c2a20',3)+kutu(14,60,46,5,'#59d3a5',3)+kutu(14,71,44,5,'#59d3a5',3)+kutu(14,82,34,5,'#59d3a5',3)+kutu(64,48,22,32,'#cfdad7',3)+kutu(16,104,68,6,'#e6c15a',3)+kutu(16,118,16,16,'#0c2a20',3)+kutu(42,118,42,28,'#0c2a20',4);
+  const ekran=kutu(5,5,72,58,'#0b1417',5)+`<i class="tk-isik" style="left:5px;top:5px;width:72px;height:58px;background:#98e4c5;border-radius:5px">${cizgi([[9,10,40],[9,24,54],[9,38,30]],'#112b24')}</i>`;
+  return '<i class="tk-golge"></i><i class="tk-iz" style="left:1px;top:90px;height:176px"></i><i class="tk-iz" style="left:227px;top:60px;height:172px"></i>'+
+    `<div class="tk-p">${levha(0,0,100,164,15,'#3d5058','#263439',pil)}</div>`+
+    `<div class="tk-p tk-p1">${levha(5,5,90,154,4,'#1b7a5a','#0f4735',kart,12)}</div>`+
+    `<div class="tk-p tk-p2">${levha(9,9,82,68,5,'#33444b','#1b262b',ekran,8)+levha(9,91,82,64,5,'#33444b','#1b262b',tus,8)}</div>`+
+    `<div class="tk-p tk-p3">${levha(0,0,100,164,13,'#98e4c5','#5db394','',16,1)}</div>`;
+}
 function tkStart(doc,caption,percent){
   let layer=doc.getElementById('tk-progress');
   if(!layer){
-    layer=doc.createElement('div');layer.id='tk-progress';layer.className='tk-intro';layer.setAttribute('role','status');try{if((doc.defaultView.localStorage.getItem('teknoser-theme')||'light')!=='dark')layer.classList.add('tk-light');}catch(_){layer.classList.add('tk-light');}
-    layer.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#14191f;visibility:visible;display:block;color:#f3f6fb;font:14px system-ui;text-align:center';
-    // Ölçü bir kez seçilir ve oturum boyunca aynı kalır: giriş boyunca sayfa değişse de kart aynı boyda.
-    {let h=0;try{h=+sessionStorage.getItem('tk-intro-h')||0;if(!h){h=window.innerHeight||800;sessionStorage.setItem('tk-intro-h',String(h));}}catch(_){h=window.innerHeight||800;}if(h<=700)layer.classList.add('tk-h700');if(h<=490)layer.classList.add('tk-h490');}
+    let acik=true;try{acik=(doc.defaultView.localStorage.getItem('teknoser-theme')||'light')!=='dark';}catch(_){}
+    layer=doc.createElement('div');layer.id='tk-progress';layer.className='tk-intro'+(acik?' tk-light':'');layer.setAttribute('role','status');
+    layer.style.cssText='position:fixed;inset:0;z-index:2147483647;visibility:visible;display:block;background:'+(acik?'#e9f1ed':'#0f1619');
+    // Ölçü bir kez seçilir ve oturum boyunca aynı kalır: giriş boyunca sayfa değişse de (adres çubuğu açılıp kapansa da) çizim aynı boyda.
+    {let h=0;try{h=+sessionStorage.getItem('tk-intro-h')||0;if(!h){h=window.innerHeight||800;sessionStorage.setItem('tk-intro-h',String(h));}}catch(_){h=window.innerHeight||800;}if(h<=700)layer.classList.add('tk-h700');if(h<=420)layer.classList.add('tk-h420');}
     layer.innerHTML=`<style>
       html[data-tk-starting],html[data-tk-starting] body{overflow-x:hidden!important;overscroll-behavior-x:none!important}
-      html[data-tk-starting]{background:#14191f!important}
+      html[data-tk-starting]{background:#0f1619!important}html[data-tk-starting=acik]{background:#e9f1ed!important}
       html[data-tk-starting] body{isolation:isolate!important}
       html[data-tk-starting] #tdk-kart-btn{visibility:hidden!important}
       #tk-progress,#tk-progress *{box-sizing:border-box!important;min-width:0!important}
-      #tk-progress{position:fixed!important;overflow:hidden!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;transform:none!important;direction:ltr}
-      #tk-progress[hidden]{display:none!important}
-      /* Yatay merkez kaydırma çubuğundan bağımsız (50vw): sayfa değişince kutu sağa sola kaymaz. */
-      #tk-progress .tk-center{position:absolute;top:43%;left:50vw;transform:translate(-50%,-50%);width:min(88%,350px);max-height:84%;overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere}
-      #tk-progress .tk-name{font:800 clamp(20px,6vw,27px) system-ui;letter-spacing:4px;color:#f5f6f8}
-      #tk-progress .tk-name b{color:#98e6c5}#tk-progress .tk-center{background:#1b252e;border:1px solid #354752;border-radius:20px;padding:18px;box-sizing:border-box;top:50%}#tk-progress .tk-path{background:#30424a}@media(prefers-reduced-motion:reduce){#tk-progress *{animation:none!important;transition:none!important}}
-      #tk-progress .tk-sub{color:#9da7b4;font:600 10px system-ui;letter-spacing:3px;margin-top:7px}
-      #tk-progress svg{display:block;margin:16px auto 5px;width:min(55%,185px);height:160px}
-      #tk-progress .tk-waves{animation:tkPulse 1.45s ease-out infinite;transform-origin:center}
-      #tk-progress .tk-scan{animation:tkScan 1.6s ease-in-out infinite alternate}
-      #tk-progress .tk-path{height:5px;border-radius:8px;overflow:hidden;background:#313a44;margin:17px auto 12px}
-      #tk-progress .tk-path i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#56c9ae,#a2edcc);transition:width .28s ease}
-      #tk-progress .tk-path i.busy{animation:tkSweep 1.6s ease-in-out infinite alternate}
-      #tk-progress .tk-amount{font:750 36px system-ui;font-variant-numeric:tabular-nums}
-      #tk-progress .tk-a{display:block;color:#e1e5ed;font:600 15px system-ui;margin-top:5px}
-      #tk-progress .tk-log{font:12px/1.7 monospace;color:#83e2b4;text-align:left;background:#101419;border:1px solid #343c45;padding:8px 12px;border-radius:10px;white-space:pre-line}
-      #tk-progress button{margin-top:12px;color:#fff;background:#303a45;border:1px solid #56606c;border-radius:10px;padding:10px}
-      @keyframes tkPulse{0%{opacity:0;transform:scale(.82)}35%{opacity:1}100%{opacity:0;transform:scale(1.08)}}
-      @keyframes tkScan{to{transform:translateY(35px)}}@keyframes tkSweep{to{transform:translateX(160%)}}
-      #tk-progress [hidden]{display:none!important}
-      #tk-progress.tk-intro{background:#101c1c!important}
-      #tk-progress.tk-intro .tk-path i{background:linear-gradient(90deg,#32997c,#a8f3d5)!important}
-      #tk-progress.tk-intro .tk-name b{color:#a8f3d5!important}
-      #tk-progress.tk-intro .tk-device{animation:tkPosFloat 1.35s ease-in-out infinite}
-      #tk-progress.tk-intro .tk-center{width:min(94%,440px);max-height:97%;padding:28px min(5vw,22px);border-radius:22px;background:#15181d;color:#f4f5f7;text-align:center}
-      #tk-progress.tk-intro .tk-name{font:850 clamp(19px,7vw,27px)/1.2 system-ui;letter-spacing:3px;color:#f4f5f7}
-      #tk-progress.tk-intro .tk-name b{font:inherit;color:#ff963f}
-      #tk-progress.tk-intro .tk-sub{font:400 clamp(9px,3vw,11px)/1.3 system-ui;letter-spacing:clamp(1.5px,.75vw,3px);color:#9ca3af;margin-top:9px}
-      #tk-progress.tk-intro svg{width:240px;max-width:100%;height:auto;max-height:190px;margin:15px auto 0}
-      #tk-progress .tk-device{animation:tkPosFloat 2s ease-in-out infinite}
-      #tk-progress .tk-wave{animation:tkPosPulse 1.5s infinite}
-      #tk-progress .tk-beam{animation:tkPosScan 1.8s infinite}
-      @keyframes tkPosFloat{50%{transform:translateY(-7px)}}
-      @keyframes tkPosPulse{50%{opacity:.25}}
-      @keyframes tkPosScan{50%{transform:translateY(32px)}}
-      #tk-progress.tk-intro .tk-amount{font:750 54px/1.2 system-ui;font-variant-numeric:tabular-nums}
-      #tk-progress.tk-intro .tk-a{font:400 17px/1.3 system-ui;color:#dce0e7;margin:8px 0 24px}
-      #tk-progress.tk-intro .tk-path{background:#30343b;height:8px;border-radius:10px;margin:0}
-      #tk-progress.tk-intro .tk-path i{background:linear-gradient(90deg,#f77b25,#ffc473);border-radius:10px;transition:width .1s linear}
-      #tk-progress.tk-intro .tk-log{display:flex;flex-direction:column;justify-content:flex-end;gap:9px;height:130px;overflow:hidden;background:#10141a;border:1px solid #333b46;border-radius:13px;margin:25px 0 18px;padding:14px;text-align:left;font:12px/1.3 monospace;color:#adb6c3}
-      #tk-progress .tk-log div{animation:tkPosLine .25s ease-out}
-      @keyframes tkPosLine{from{opacity:.25;transform:translateY(7px)}}
-      #tk-progress .tk-log div:last-child{color:#62d9ad}
-      #tk-progress .tk-auto{text-align:left;font:400 10px system-ui;color:#9ca6b5}
-      #tk-progress .tk-auto span{color:#48c991}
-      /* Boyut, açılışta bir kez ekran yüksekliğine göre seçilir (adres çubuğu açılıp kapanınca kart oynamaz). */
-      @media all{
-        #tk-progress.tk-h700.tk-intro .tk-center{padding-block:16px}
-        #tk-progress.tk-h700.tk-intro svg{margin-top:6px;max-height:160px}
-        #tk-progress.tk-h700.tk-intro .tk-amount{font-size:44px}
-        #tk-progress.tk-h700.tk-intro .tk-a{margin:5px 0 14px}
-        #tk-progress.tk-h700.tk-intro .tk-log{height:98px;margin:14px 0 12px;padding:10px;gap:6px}
-      }
-      @media all{
-        #tk-progress.tk-h490.tk-intro .tk-center{padding-block:8px}
-        #tk-progress.tk-h490.tk-intro .tk-log{height:64px;margin:8px 0;padding:5px;gap:2px}
-        #tk-progress.tk-h490.tk-intro .tk-amount{font-size:28px}
-        #tk-progress.tk-h490.tk-intro .tk-a{font-size:14px;margin:2px 0 6px}
-        #tk-progress.tk-h490.tk-intro .tk-sub{margin-top:2px}
-        #tk-progress.tk-h490.tk-intro svg{max-height:105px}
-      }
-      #tk-progress.tk-light{background:#edf3f0!important;color:#17332b!important}
-      html[data-tk-starting]:has(#tk-progress.tk-light){background:#edf3f0!important}
-      #tk-progress.tk-light .tk-center{background:#fff!important;border-color:#d3e2dc!important;box-shadow:0 10px 30px #0f3a2a1a}
-      #tk-progress.tk-light .tk-name{color:#17332b!important}#tk-progress.tk-light .tk-name b{color:#0f8a5f!important}
-      #tk-progress.tk-light .tk-sub{color:#5d7a70!important}
-      #tk-progress.tk-light :is(.tk-path){background:#dfe9e5!important}
-      #tk-progress.tk-light :is(.tk-a,.tk-amount){color:#17332b!important}
-      #tk-progress.tk-light .tk-log{background:#f3f7f5!important;color:#0f6e4c!important;border-color:#dfe9e5!important}
-      #tk-progress.tk-light button{background:#e6f0ec!important;color:#17332b!important;border-color:#c9d8d2!important}
-      #tk-progress.tk-light ellipse{fill:#cfdcd6}      @media(prefers-reduced-motion:reduce){#tk-progress *{animation:none!important;transition:none!important}}
-    </style><div class="tk-center"><div class="tk-name">TEKNO<b>SER</b></div><div class="tk-sub">SAHA OPERASYON MERKEZİ</div>
-    <svg viewBox="0 0 260 230" aria-hidden="true">
-      <ellipse cx="130" cy="215" rx="76" ry="9" fill="#0d1014"/>
-      <g class="tk-wave" stroke="#b77942" fill="none" stroke-width="1.5"><path d="M52 62Q4 96 52 130M65 74Q35 96 65 118M208 62Q256 96 208 130M195 74Q225 96 195 118"/></g>
-      <g class="tk-device">
-      <rect x="69" y="22" width="122" height="181" rx="21" fill="#303a46" stroke="#687687" stroke-width="2.5"/>
-      <rect x="84" y="39" width="92" height="69" rx="7" fill="#111b25"/>
-      <path d="M121 56h18M113 64h34M103 72h54" stroke="#62d9ad" stroke-width="4" stroke-linecap="round"/>
-      <path class="tk-beam" d="M87 46h86" stroke="#62d9ad" opacity=".4" stroke-width="2"/>
-      <g fill="#7c8896"><rect x="89" y="122" width="22" height="11" rx="3"/><rect x="119" y="122" width="22" height="11" rx="3"/><rect x="149" y="122" width="22" height="11" rx="3"/>
-      <rect x="89" y="140" width="22" height="11" rx="3"/><rect x="119" y="140" width="22" height="11" rx="3"/><rect x="149" y="140" width="22" height="11" rx="3"/>
-      <rect x="89" y="158" width="22" height="11" rx="3"/><rect x="119" y="158" width="22" height="11" rx="3"/><rect x="149" y="158" width="22" height="11" rx="3"/></g>
-      <rect x="89" y="177" width="22" height="10" rx="3" fill="#f36a70"/><rect x="119" y="177" width="22" height="10" rx="3" fill="#f8c454"/><rect x="149" y="177" width="22" height="10" rx="3" fill="#48c991"/></g></svg>
-    <div class="tk-amount"></div><span class="tk-a"></span><div class="tk-path"><i></i></div><div class="tk-log" hidden></div><div class="tk-auto"><span>●</span> OTOMASYON SİSTEMİ</div><button type="button" hidden>Sayfayı göster</button></div>`;
+      #tk-progress{--o:.9;--t:#eaf5f1;--s:#b3c8c3;--m:#98e4c5;--y:#ffffff1f;--iz:#ffffff33;--g:#080d0f;position:fixed!important;overflow:hidden!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;transform:none!important;direction:ltr;color:var(--t);font:14px system-ui;text-align:center}
+      #tk-progress.tk-light{--t:#15332c;--s:#4a6a62;--m:#1f6b50;--y:#c9dcd3;--iz:#15332c40;--g:#cbdad3}
+      #tk-progress.tk-h700{--o:.78}#tk-progress.tk-h420{--o:.44}
+      #tk-progress[hidden],#tk-progress [hidden]{display:none!important}
+      /* Yatay merkez kaydırma çubuğundan bağımsız (50vw): sayfa değişince çizim sağa sola kaymaz. */
+      #tk-progress .tk-center{position:absolute;top:50%;left:50vw;transform:translate(-50%,-50%);width:min(86%,300px);max-height:98%;overflow:hidden;overflow-wrap:anywhere}
+      #tk-progress .tk-sahne{position:relative;width:calc(229px*var(--o));height:calc(328px*var(--o));margin:0 auto}
+      #tk-progress .tk-ic{position:absolute;left:0;top:0;width:229px;height:328px;transform:scale(var(--o));transform-origin:0 0}
+      #tk-progress .tk-ic i{position:absolute;display:block}
+      #tk-progress .tk-p{position:absolute;left:142px;top:176px;transition:transform .38s cubic-bezier(.34,1.35,.6,1)}
+      #tk-progress .tk-p>i{left:0;top:0;transform-origin:0 0}
+      #tk-progress .tk-p1{transform:translateY(-60px)}#tk-progress .tk-p2{transform:translateY(-114px)}#tk-progress .tk-p3{transform:translateY(-176px)}
+      #tk-progress .k1 .tk-p1{transform:translateY(-9px)}#tk-progress .k2 .tk-p2,#tk-progress .k3 .tk-p3{transform:translateY(-15px)}
+      #tk-progress .tk-isik{opacity:0;transition:opacity .25s .34s}#tk-progress .k3 .tk-isik{opacity:1}
+      #tk-progress .tk-iz{width:0;border-left:2px dashed var(--iz);transition:opacity .2s}#tk-progress .k3 .tk-iz{opacity:0}
+      #tk-progress .tk-golge{left:6px;top:226px;width:228px;height:96px;border-radius:50%;background:var(--g)}
+      #tk-progress .sabit *{transition:none!important}
+      #tk-progress .tk-name{font:850 27px/1.2 system-ui;letter-spacing:3px;margin:14px 0 0 3px;color:var(--t)}
+      #tk-progress .tk-name b{font:inherit;color:var(--m)}
+      #tk-progress .tk-amount{font:750 32px/1.2 system-ui;font-variant-numeric:tabular-nums;margin:10px 0 10px;color:var(--t)}
+      #tk-progress .tk-path{position:relative;height:6px;border-radius:6px;overflow:hidden;background:var(--y);margin:0 auto;width:min(100%,220px)}
+      #tk-progress .tk-path i{position:absolute;inset:0;border-radius:6px;overflow:hidden;background:var(--m);transform:translateX(-100%);transition:transform .2s linear}
+      #tk-progress .tk-path i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#fff0,#ffffff8c,#fff0);animation:tkIsil 1.3s ease-in-out infinite}
+      @keyframes tkIsil{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+      /* İki satırlık yer baştan ayrılır: yazı uzayınca çizim oynamaz. */
+      #tk-progress .tk-a{display:block;min-height:40px;margin-top:12px;font:600 15px/20px system-ui;text-wrap:balance;color:var(--s)}
+      #tk-progress button{margin-top:8px;min-height:44px;padding:0 18px;color:var(--t);background:transparent;border:1px solid var(--iz);border-radius:14px;font:600 15px system-ui}
+      #tk-progress.tk-h420 .tk-name{font-size:20px;margin-top:6px}#tk-progress.tk-h420 .tk-amount{font-size:22px;margin:4px 0 6px}#tk-progress.tk-h420 .tk-a{margin-top:6px}
+      @media(prefers-reduced-motion:reduce){#tk-progress *,#tk-progress *::after{animation:none!important;transition:none!important}}
+    </style><div class="tk-center"><div class="tk-sahne" aria-hidden="true"><div class="tk-ic">${tkCihaz()}</div></div>
+    <div class="tk-name">TEKNO<b>SER</b></div><div class="tk-amount" aria-hidden="true"></div><div class="tk-path" aria-hidden="true"><i></i></div><span class="tk-a"></span><button type="button" hidden>Sayfayı göster</button></div>`;
     {
     const view=doc.defaultView, vv=view.visualViewport;
     function fit(){
@@ -1313,7 +1280,7 @@ function tkStart(doc,caption,percent){
       view.removeEventListener('resize',fit);vv?.removeEventListener('resize',fit);vv?.removeEventListener('scroll',fit);
       doc.documentElement.removeAttribute('data-tk-starting');
     };
-    doc.documentElement.setAttribute('data-tk-starting','');
+    doc.documentElement.setAttribute('data-tk-starting',acik?'acik':'');
     view.addEventListener('resize',fit);vv?.addEventListener('resize',fit);vv?.addEventListener('scroll',fit);
     fit();
     doc.documentElement.append(layer);
@@ -1323,9 +1290,6 @@ function tkStart(doc,caption,percent){
   }
   layer.hidden=false;
   const get=s=>layer.querySelector(s);
-  get('.tk-center').style.top='50%';
-  get('.tk-name').hidden=false;get('.tk-sub').hidden=false;
-  get('.tk-log').hidden=false;
   clearTimeout(layer._timer);
   layer._timer=setTimeout(()=>{
     if(!layer.isConnected||layer.hidden)return;
@@ -1596,7 +1560,9 @@ if(listPage){
   try{returning=sessionStorage.getItem('tk-list-opened')==='1';}catch(_){}
 }
 // Açılış yüzdesi: her aşama, bu cihazdaki son sürelerine göre kendi payını doldurur; sayfalar arasında geri gitmez.
-const introCap={login:20,home:40,list:60,sap:92,veri:92,check:98},introName={login:'Giriş',home:'Ana sayfa',list:'Liste sayfası',sap:'SAP sorgusu',veri:'Veri Al',check:'Kontrol'};
+const introCap={login:20,home:40,list:60,sap:92,veri:92,check:98};
+// Hangi yüzdede hangi parça oturur: anakart, ekran ile tuşlar, kapak. Kapak SAP beklemesinin sonlarında oturur.
+const introParca=[20,40,84];
 let intro=null,introMs=null;
 function introState(){
   if(intro)return intro;
@@ -1615,7 +1581,6 @@ function introValue(st){
   const cap=introCap[st.phase]||0,tau=(introMs[st.phase]||(st.phase==='sap'?900:2000))/2;
   return Math.max(st.val,st.from+(cap-st.from)*(1-Math.exp(-(Date.now()-st.at)/tau)));
 }
-function introSec(ms){return (ms/1000).toFixed(1).replace('.',',')+' sn';}
 function introPhase(phase,text){
   if(!startup||startup.hidden||done)return;
   const st=introState(),now=Date.now();
@@ -1639,13 +1604,15 @@ function introPhase(phase,text){
 }
 function introPaint(){
   if(!startup||startup.hidden||!startup.isConnected||!intro)return;
-  const st=intro,sec=Math.floor((Date.now()-st.at)/1000),value=Math.floor(introValue(st))+'%';
-  const line=st.text+(sec?' · '+sec+' sn':''),set=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
-  set(startup.querySelector('.tk-amount'),value);startup.querySelector('.tk-path i').style.width=value;
-  set(startup.querySelector('.tk-a'),line);
-  const box=startup.querySelector('.tk-log'),rows=st.log.map(l=>'✓ '+introName[l[0]]+' · '+introSec(l[1])).concat('› '+line);
-  while(box.childElementCount>rows.length)box.lastChild.remove();
-  rows.forEach((text,i)=>set(box.children[i]||box.appendChild(document.createElement('div')),text));
+  const v=Math.floor(introValue(intro)),yaz=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
+  yaz(startup.querySelector('.tk-a'),intro.text);
+  if(startup._yuzde===v)return;
+  const ilk=startup._yuzde===undefined,sahne=startup.querySelector('.tk-ic');startup._yuzde=v;
+  yaz(startup.querySelector('.tk-amount'),'%'+v);startup.querySelector('.tk-path i').style.transform='translateX('+(v-100)+'%)';
+  // Sayfa değişince ekran yeniden kurulur: önceden oturan parçalar yerinde başlar, yeniden düşmez.
+  sahne.classList.toggle('sabit',ilk);
+  const k=introParca.filter(p=>v>=p).length;
+  sahne.classList.toggle('k0',!k);introParca.forEach((_,n)=>sahne.classList.toggle('k'+(n+1),k>n));
 }
 function introEnd(){
   if(intro?.phase)try{
