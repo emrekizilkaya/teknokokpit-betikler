@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Servis Formu
 // @namespace    teknodesk-aktar
-// @version      5.59.202612260705
+// @version      5.59.202612261119
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @description  Servis formu, dosya yükleme, fiş önizlemesi ve yazdırma.
@@ -387,8 +387,9 @@ html[data-ts-theme=light] #tdk-service-status:empty{background:transparent!impor
     clearReturnButton();nativeButton=buttons[0];
     returnButton=doc.createElement('button');returnButton.type='button';returnButton.textContent='İş Emrine Dön';
     nativeButton.after(returnButton);nativeButton.hidden=true;
-    // "İş Emrine Dön" = "Servis Formunu Kapat": yeni sekmede açıldıysa sekme kapanır.
-    returnButton.onclick=e=>{e.preventDefault();e.stopPropagation();if(/(başarısız|hata|error)/i.test(box.innerText))return;try{nativeButton&&nativeButton.click();}catch{}returnFromServiceForm();};
+    // "İş Emrine Dön" = "Servis Formunu Kapat": yeni sekmede açıldıysa sekme kapanır. Sitenin Tamam düğmesine basılmaz:
+    // o, formu yeniden gönderip bu sayfayı baştan yüklüyor, dönüş yarıda kalıyordu (test/don.test.cjs).
+    returnButton.onclick=e=>{e.preventDefault();e.stopPropagation();if(/(başarısız|hata|error)/i.test(box.innerText))return;returnFromServiceForm();};
     returnButton.focus();
   }
   function notice(){
