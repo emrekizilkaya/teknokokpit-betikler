@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Servis Formu
 // @namespace    teknodesk-aktar
-// @version      5.59.202612261119
+// @version      5.59.202612261736
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @description  Servis formu, dosya yükleme, fiş önizlemesi ve yazdırma.
@@ -309,6 +309,56 @@ html[data-ts-theme=light] #tdk-service-status:empty{background:transparent!impor
 }
 `;
   doc.head.appendChild(sheet);doc.documentElement.classList.add('tdk-service');
+  // Cam görünüm: iPhone'daki uygulamayla aynı zemin, kart ve renkler (kullanıcı isteği, 2026-12-26). Renkler 01 TS_RENK_CSS'ten gelir;
+  // alttaki :where satırı yalnız 01 yüklü değilse geçerlidir. Yazdırılan fişe dokunmaz, her şey @media screen içindedir.
+  var cam=doc.createElement('style');cam.id='ts-cam3';
+  cam.textContent=(function(){
+    const H='html.tdk-service:not(#_):not(#_)',F=H+' #divServisForm',U=F+' #fileUploader',K='html.tdk-service:not([data-ts-theme=light]):not(#_):not(#_)';
+    const D='body :is(.sweet-alert,.swal2-popup,.rwWindow,.rwDialog,.rwPopup,.modal.show)';
+    return `@media screen{
+:where(html){--c-bg:#0f1619;--c-t:#eaf5f1;--c-s:#b3c8c3;--c-m:#98e4c5;--c-md:#112b24;--c-k:#ffffff14;--c-k2:#ffffff1c;--c-c:#ffffff24;--c-in:#131d21;--c-ac:#1b292f;--c-g1:#98e4c566;--c-g2:#2f8fa055;--c-g3:#3b5fa84d;--c-tu:#4a3719;--c-tut:#ffd49a;--c-ki:#54272b;--c-kit:#ffc9c3;--c-ma:#1f3f55;--c-mat:#c5e4fc;--c-ye:#1d4637;--c-yet:#b8efd5;
+  --ts-cam:radial-gradient(110% 52% at 92% -6%,var(--c-g1),transparent 72%),radial-gradient(95% 46% at -12% 44%,var(--c-g2),transparent 74%),radial-gradient(90% 40% at 110% 92%,var(--c-g3),transparent 74%),var(--c-bg)}
+${H}{background:var(--c-bg)!important}
+${H}::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--ts-cam)}
+${H} body,${F}{background:none!important;color:var(--c-t)!important}
+${F}{padding:12px 12px 28px!important}
+${H} #tdk-service-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;margin:0 0 12px!important;padding:14px 14px 14px 16px!important;background:var(--c-k)!important;border:1px solid var(--c-c)!important;border-radius:20px!important}
+${H} #tdk-service-head small{grid-column:1;color:var(--c-m)!important;font:700 12px/1.2 system-ui!important}
+${H} #tdk-service-head h1{grid-column:1;margin:0!important;color:var(--c-t)!important;font:750 22px/1.2 system-ui!important}
+${H} #tdk-service-meta{grid-column:1/-1;margin-top:6px;color:var(--c-s)!important;font:600 15px/1.4 system-ui!important}
+${H} #tdk-service-menu{grid-column:2;grid-row:1/span 2;float:none!important;width:48px!important;height:48px!important;margin:0!important;background:var(--c-k2)!important;color:var(--c-t)!important;border:1px solid var(--c-c)!important;border-radius:15px!important}
+${H} #tdk-service-status:not(#_){border-radius:16px!important;margin:0 0 12px!important;background:var(--c-tu)!important;color:var(--c-tut)!important;border:1px solid transparent!important}
+${H} #tdk-service-status:not(#_):empty{background:none!important;border:1px dashed var(--c-c)!important;color:var(--c-s)!important}
+${H} #tdk-service-status:not(#_)[data-result=success]{background:var(--c-ye)!important;color:var(--c-yet)!important}
+${H} #tdk-service-status:not(#_)[data-result=error]{background:var(--c-ki)!important;color:var(--c-kit)!important}
+${H} #tdk-service-status:not(#_)::before{background:currentColor!important;box-shadow:none!important;width:12px!important;height:12px!important}
+${F} #ts-foto{display:flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;width:100%;min-height:60px;margin:0 0 10px;border:0;border-radius:20px;background:var(--c-m);color:var(--c-md);font:750 17px/1.2 system-ui;cursor:pointer}
+${F} #ts-foto[hidden]{display:none}
+${F} #ts-foto svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+${U}{margin:0 0 10px!important;padding:10px!important;background:var(--c-k)!important;border:1px solid var(--c-c)!important;border-radius:20px!important}
+${U} :is(.ruButton,.ruBrowse):not(.ruRemove):not([data-tdk-service-remove]){min-height:56px!important;border:1px solid var(--c-c)!important;border-radius:16px!important;background-color:var(--c-k2)!important;color:var(--c-t)!important;-webkit-text-fill-color:var(--c-t)!important;font:700 16px/1.2 system-ui!important}
+${U} input.ruButton.ruBrowse.ruBrowse{padding-left:46px!important;background-position:calc(50% - 40px) 50%!important}
+${U} :is(.ruFileName,.ruFileWrap input[type=text],.ruFakeInput){background:var(--c-in)!important;color:var(--c-t)!important;-webkit-text-fill-color:var(--c-t)!important;border:1px solid var(--c-c)!important;border-radius:14px!important}
+${U} :is(.ruUploadSuccess,.ruUploadFailure,.ruUploadProgress,.ruFileProgress){color:var(--c-t)!important}
+${U} :is(.ruRemove,.ruRemoveItem,[data-tdk-service-remove]):not(#_){background:var(--c-ki)!important;color:var(--c-kit)!important;-webkit-text-fill-color:var(--c-kit)!important;border:0!important;border-radius:14px!important}
+${F} .tdk-service-action.tdk-service-action{border-radius:20px!important;box-shadow:none!important;margin:0 0 12px!important}
+${F} .tdk-service-action.tdk-service-action:has(#btnfileupload){background:var(--c-ma)!important;color:var(--c-mat)!important;-webkit-text-fill-color:currentColor!important;min-height:58px!important;font:750 16px/1.2 system-ui!important}
+${F} .tdk-service-action.tdk-service-action:has(#btnformprint){background:var(--c-m)!important;color:var(--c-md)!important;-webkit-text-fill-color:currentColor!important;min-height:64px!important;font:800 18px/1.2 system-ui!important}
+${F} .tdk-service-action.tdk-service-action:is(:has(#btnfileupload),:has(#btnformprint))::before{background:currentColor!important;-webkit-mask:var(--ik) center/contain no-repeat;mask:var(--ik) center/contain no-repeat}
+${F} .tdk-service-action:has(#btnfileupload){--ik:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 17V4M6 10l6-6 6 6M4 20h16'/%3E%3C/svg%3E")}
+${F} .tdk-service-action:has(#btnformprint){--ik:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7z'/%3E%3C/svg%3E")}
+${F} #tdk-service-caption{color:var(--c-t)!important}
+${F} .tdk-preview-toggle{margin:-12px auto 16px!important;background:var(--c-k2)!important;color:var(--c-m)!important;border:1px solid var(--c-c)!important;border-top:0!important;border-radius:0 0 20px 20px!important}
+${H} #tdk-service-close{min-height:52px!important;margin:16px 0 6px!important;background:var(--c-k)!important;color:var(--c-kit)!important;border:1px solid var(--c-c)!important;border-radius:18px!important}
+${H} ${D}{background:var(--c-ac)!important;color:var(--c-t)!important;border:1px solid var(--c-c)!important;border-radius:22px!important}
+${H} ${D} :is(h1,h2,h3,p,.swal2-title,.modal-title,.rwTitle,.rwTitlebar,.swal2-html-container,.rwAlertMessage,.rwAlertText){color:var(--c-t)!important}
+${H} ${D} :is(button,.rwPopupButton,.swal2-confirm):not(.swal2-close):not(.swal2-cancel){background:var(--c-m)!important;color:var(--c-md)!important;border:0!important;border-radius:16px!important;min-height:50px!important}
+${H} ${D} .swal2-cancel{background:var(--c-k2)!important;color:var(--c-t)!important;border:1px solid var(--c-c)!important;border-radius:16px!important;min-height:50px!important}
+${F} #printerGenerator{background:var(--c-ac)!important;color:var(--c-t)!important;border:1px solid var(--c-c)!important;border-radius:20px!important;box-shadow:none!important}
+${F} #printerGenerator[data-tdk-preview-collapsed]::after{background:linear-gradient(transparent,var(--c-ac) 62%)!important;color:var(--c-m)!important;font-size:13px!important}
+${H} :focus-visible{outline-color:var(--c-m)!important}
+}`;})();
+  doc.head.appendChild(cam);
   var state='',result='',progress,locked=false,transferring=false,manager=null,control=null,hooks=[],lastNotice=null,lastText='';
   function ui(tag,id){var n=doc.createElement(tag);n.setAttribute('data-tdk-service-ui','');if(id)n.id=id;return n;}
   function paint(){
@@ -462,6 +512,19 @@ html[data-ts-theme=light] #tdk-service-status:empty{background:transparent!impor
     var line=[name,number?'Bildirim No '+number:''].filter(Boolean).join(' · '),meta=head.querySelector('#tdk-service-meta');
     if(meta.textContent!==line)meta.textContent=line;
     localizeUploader(form);
+    // Form fotoğrafı site içinde çekilir (01 tsKamera). Yalnız dosya kutusunu doldurur; aktarım bitince elle seçilen dosyadaki akış işler.
+    var kap=form.querySelector('#fileUploader'),foto=form.querySelector('#ts-foto'),uygun=kap&&window.tsKamera&&Array.from(kap.querySelectorAll('input[type=file]')).some(function(i){return !i.disabled;})&&!kap.querySelector('.ruUploadProgress,.ruUploadSuccess,.ruUploadFailure,[data-tdk-service-remove]');
+    if(uygun&&!foto){
+      foto=ui('button','ts-foto');foto.type='button';
+      foto.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg><span>Fotoğraf çek</span>';
+      foto.addEventListener('click',function(e){
+        e.preventDefault();e.stopPropagation();if(locked||transferring)return;
+        var t=new Date(),iki=function(n){return String(n).padStart(2,'0');};
+        window.tsKamera.yukle({ad:'Servis formu',dosya:'servis-formu-'+iki(t.getHours())+iki(t.getMinutes())+iki(t.getSeconds())+'.jpg',kap:doc.getElementById('fileUploader')}).then(function(r){if(r==='olmadi')report('Fotoğraf eklenemedi. "Dosya seç" ile yükle.','error');});
+      });
+      kap.before(foto);
+    }
+    if(foto&&foto.hidden!==!uygun)foto.hidden=!uygun;
     action(form,'btnfileupload','Dosyayı yükle');action(form,'btnformprint','Yazdır');
     var receipt=form.querySelector('#printerGenerator');
     if(receipt){

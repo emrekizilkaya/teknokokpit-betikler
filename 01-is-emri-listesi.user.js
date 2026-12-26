@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612261723
+// @version      5.59.202612261736
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -646,6 +646,137 @@ function tsPencere(ad,alt,ic,tik,css){
   return root;
 }
 window.tsPencere=tsPencere;
+// Bölüm · Site içi kamera (kullanıcı isteği, 2026-12-26). 02, 03 ve 05 buradan çağırır:
+//   tsKamera.yukle({ad,dosya,kap}): fotoğrafı sitenin yükleyicisine koyar → 'kondu', 'dosya', 'olmadi' ya da ''
+//   tsKamera.barkod({ad}) → okunan numara ya da null · tsKamera.foto({ad,dosya}) → File, 'dosya' (telefondan seç) ya da null
+// Kamera yalnız düğmeye basınca açılır, pencere kapanınca ve sayfa arkaya gidince durur. Görüntü hiçbir yere gönderilmez; hiçbir düğmeye basmaz.
+// Okuyucu (zxing-wasm 3.1.9, MIT) ilk barkodda bir kez iner, telefonda saklanır; parmak izi tutmazsa çalıştırılmaz.
+const TS_OKUYUCU={k:'https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/',
+  js:['iife/reader/index.js','456a27a109cfc6019695f19de634e8aac9e92b0b984757036de467a3c4f31057'],
+  wasm:['reader/zxing_reader.wasm','98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1']};
+let tsOkuyucuSoz=null;
+function tsOkuyucu(){
+  const al=async([yol,iz])=>{
+    const u=TS_OKUYUCU.k+yol;let kap=null,r=null;
+    try{kap=await caches.open('ts-okuyucu');r=await kap.match(u);}catch(e){}
+    const sakli=!!r;if(!r)r=await fetch(u,{credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!r.ok)throw Error('indirilemedi');
+    const b=await r.arrayBuffer(),h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    if(h!==iz){try{await kap?.delete(u);}catch(e){}throw Error('parmak izi tutmadı');}
+    if(kap&&!sakli)try{await kap.put(u,new Response(b));}catch(e){}
+    return b;
+  };
+  return tsOkuyucuSoz||(tsOkuyucuSoz=(async()=>{
+    const [js,wasm]=await Promise.all([al(TS_OKUYUCU.js),al(TS_OKUYUCU.wasm)]);
+    const Z=Function(new TextDecoder().decode(js)+';return ZXingWASM')();
+    await Z.prepareZXingModule({overrides:{wasmBinary:wasm},fireImmediately:true});
+    return Z;
+  })().catch(e=>{tsOkuyucuSoz=null;throw e;}));
+}
+const TS_KAMERA_CSS=`:host{all:initial}
+dialog{--m:#98e4c5;--md:#112b24;--t:#eaf5f1;--s:#c3d5d0;--k:#10181bcc;--c:#ffffff30;color-scheme:dark;box-sizing:border-box;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;outline:0;overflow:hidden;background:#000;color:var(--t);font:16px/1.35 system-ui,-apple-system,sans-serif;touch-action:none;overscroll-behavior:contain}
+*{box-sizing:border-box}[hidden]{display:none!important}
+video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.b video{object-fit:cover}
+button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}button:active{opacity:.7}button:focus-visible{outline:3px solid var(--m);outline-offset:2px}
+svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.u{position:absolute;z-index:2;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 12px}
+.u b{flex:1;min-width:0;padding:11px 16px;border-radius:18px;background:var(--k);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.y{flex:none;display:grid;place-items:center;width:50px;height:50px;border-radius:50%;background:var(--k);border:1px solid var(--c)}.y[aria-pressed=true]{background:var(--m);color:var(--md)}
+.h{position:absolute;left:6%;right:6%;top:42%;height:132px;transform:translateY(-50%);border:3px solid var(--m);border-radius:20px;box-shadow:0 0 0 200vmax #0009}
+.h::after{content:"";position:absolute;left:12px;right:12px;top:50%;height:2px;margin-top:-1px;background:var(--m)}
+.a{position:absolute;z-index:2;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 16px calc(22px + env(safe-area-inset-bottom,0px))}
+.n{max-width:100%;padding:11px 16px;border-radius:18px;background:var(--k);text-align:center;font-weight:600}.n[data-k=hata]{background:#54272b;color:#ffc9c3}
+.s{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;width:100%}.s>:first-child{justify-self:start}
+.c{width:80px;height:80px;border-radius:50%;background:#fff;border:6px solid #000;box-shadow:0 0 0 4px #fff}
+.d{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:0 20px;border-radius:20px;background:var(--k);border:1px solid var(--c);font-weight:700;text-align:center}.d.m{background:var(--m);color:var(--md);border-color:transparent}
+.o{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;width:100%}
+@media(orientation:landscape){.h{top:46%;height:34%}}
+@media print{:host{display:none!important}}`;
+function tsKameraAc(tur,o){
+  document.activeElement?.blur?.();
+  return new Promise(cevap=>{
+    const barkod=tur==='barkod',host=document.createElement('ts-kamera'),kok=host.attachShadow({mode:'open'});
+    kok.innerHTML='<style>'+TS_KAMERA_CSS+'</style><dialog'+(barkod?' class="b"':'')+'><video playsinline muted autoplay></video><canvas hidden></canvas>'+(barkod?'<div class="h" hidden></div>':'')+
+      '<div class="u"><b></b><button type="button" class="y" data-is="isik" aria-label="Işık" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"/></svg></button><button type="button" class="y" data-is="kapat" aria-label="Kapat"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>'+
+      '<div class="a"><div class="n" role="status">Kamera açılıyor…</div>'+(barkod?'':'<div class="s" hidden><button type="button" class="d" data-is="dosya">Dosya seç</button><button type="button" class="c" data-is="cek" aria-label="Fotoğraf çek"></button><span></span></div><div class="o" hidden><button type="button" class="d" data-is="tekrar">Tekrar çek</button><button type="button" class="d m" data-is="kullan">Kullan</button></div>')+'</div></dialog>';
+    const $=s=>kok.querySelector(s),d=$('dialog'),v=$('video'),tuval=$('canvas'),not=$('.n');$('.u b').textContent=o.ad||(barkod?'Barkod okut':'Fotoğraf çek');
+    let akis=null,iz=null,bitti=false,zaman=0;
+    const yaz=(t,k)=>{not.textContent=t;not.hidden=!t;not.dataset.k=k||'';};
+    const bitir=sonuc=>{
+      if(bitti)return;bitti=true;clearTimeout(zaman);akis?.getTracks().forEach(t=>t.stop());v.srcObject=null;
+      document.removeEventListener('visibilitychange',arka);removeEventListener('pagehide',cik);
+      if(d.open)d.close();host.remove();cevap(sonuc??null);
+    };
+    const cik=()=>bitir(null),arka=()=>{if(document.hidden)cik();};
+    const hata=t=>{yaz(t,'hata');if(!barkod){$('.s').hidden=false;$('.c').hidden=true;}else $('.h').hidden=true;};
+    kok.addEventListener('click',e=>{
+      const is=e.target.closest('[data-is]')?.dataset.is;if(!is)return;e.preventDefault();
+      if(is==='kapat')cik();
+      else if(is==='dosya')bitir('dosya');
+      else if(is==='isik'){const y=e.target.closest('button'),ac=y.getAttribute('aria-pressed')!=='true';iz.applyConstraints({advanced:[{torch:ac}]}).then(()=>y.setAttribute('aria-pressed',String(ac)),()=>{y.hidden=true;});}
+      else if(is==='cek'){
+        if(!v.videoWidth)return;tuval.width=v.videoWidth;tuval.height=v.videoHeight;tuval.getContext('2d').drawImage(v,0,0);
+        tuval.hidden=false;v.hidden=true;$('.s').hidden=true;$('.o').hidden=false;yaz('Yazılar okunuyor mu?');
+      }
+      else if(is==='tekrar'){tuval.hidden=true;v.hidden=false;$('.o').hidden=true;$('.s').hidden=false;yaz('');}
+      else if(is==='kullan')tuval.toBlob(b=>{if(!b){yaz('Fotoğraf kaydedilemedi, tekrar çek.','hata');return;}bitir(new File([b],o.dosya||'fotograf.jpg',{type:'image/jpeg',lastModified:Date.now()}));},'image/jpeg',.9);
+    });
+    d.addEventListener('cancel',e=>{e.preventDefault();cik();});
+    document.addEventListener('visibilitychange',arka);addEventListener('pagehide',cik);
+    document.documentElement.append(host);d.tabIndex=-1;d.showModal();d.focus();
+    const okuyucu=barkod?tsOkuyucu():null;okuyucu?.catch(()=>{});
+    navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:barkod?1920:2560},height:{ideal:barkod?1080:1440}}}).then(async s=>{
+      if(bitti){s.getTracks().forEach(t=>t.stop());return;}
+      akis=s;iz=s.getVideoTracks()[0];iz.addEventListener('ended',()=>{if(!bitti)hata('Kamera kapandı. Pencereyi kapatıp yeniden aç.');});
+      v.srcObject=s;try{await v.play();}catch(e){}
+      if(bitti)return;
+      try{$('[data-is=isik]').hidden=!iz.getCapabilities?.().torch;}catch(e){}
+      if(!barkod){yaz('');$('.s').hidden=false;return;}
+      $('.h').hidden=false;yaz('Barkod okuyucu hazırlanıyor…');
+      let Z;try{Z=await okuyucu;}catch(e){if(!bitti)hata('Barkod okuyucu indirilemedi. İnterneti kontrol et ya da klavyedeki okuyucuyla devam et.');return;}
+      if(!bitti){yaz('Barkodu çizginin üstüne getir');tara(Z);}
+    }).catch(e=>{
+      if(bitti)return;
+      hata(/NotAllowed|Security/.test(e?.name)?'Kamera izni verilmedi. Adres çubuğundaki kilit simgesinden bu site için Kamera iznini aç.':/NotFound|Overconstrained/.test(e?.name)?'Kamera bulunamadı.':'Kamera açılamadı. Başka bir uygulama kullanıyor olabilir.');
+    });
+    // Yalnız çerçevenin içi okunur. Kutuda birkaç barkod varsa çizginin üstündeki alınır; aynı numara iki kez üst üste okunmadan kabul edilmez
+    // (denetim basamağı olmayan türlerde üç kez). Ürün barkodu (EAN/UPC) seri numarası değildir, okunmaz.
+    function tara(Z){
+      const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true}),secenek={formats:['Code128','Code39','Code93','ITF','Codabar','DataMatrix','QRCode'],tryHarder:true,tryRotate:false,tryInvert:false,maxNumberOfSymbols:6};
+      let son='',kez=0,bas=performance.now();
+      const tur=async()=>{
+        if(bitti)return;const t0=performance.now();
+        try{
+          const vr=v.getBoundingClientRect(),hr=$('.h').getBoundingClientRect(),W=v.videoWidth,H=v.videoHeight;
+          if(W&&H&&vr.width){
+            const s=Math.max(vr.width/W,vr.height/H),ox=(vr.width-W*s)/2,oy=(vr.height-H*s)/2;
+            const sx=Math.max(0,(hr.left-vr.left-ox)/s),sy=Math.max(0,(hr.top-vr.top-oy)/s),sw=Math.min(W-sx,hr.width/s),sh=Math.min(H-sy,hr.height/s),k=Math.min(1,1400/sw);
+            c.width=Math.round(sw*k);c.height=Math.round(sh*k);x.drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);
+            const orta=c.height/2,uzak=p=>Math.abs((p.topLeft.y+p.topRight.y+p.bottomLeft.y+p.bottomRight.y)/4-orta);
+            const bul=(await Z.readBarcodes(x.getImageData(0,0,c.width,c.height),secenek)).filter(r=>r.isValid).map(r=>({f:r.format,p:r.position,t:r.text.replace(/[\u0000-\u001f\u007f]/g,'').trim()})).filter(r=>r.t.length>3&&r.t.length<41&&!/\s|:\/\//.test(r.t)).sort((a,b)=>uzak(a.p)-uzak(b.p))[0];
+            if(bitti)return;
+            if(bul){kez=bul.t===son?kez+1:1;son=bul.t;if(kez>=(/39|ITF|Codabar/i.test(bul.f)?3:2)){try{navigator.vibrate?.(60);}catch(e){}bitir(bul.t);return;}}
+            else if(performance.now()-bas>9000){yaz('Okunmuyorsa biraz uzaklaştır, parlamayı azalt');bas=Infinity;}
+          }
+        }catch(e){}
+        zaman=setTimeout(tur,Math.max(25,100-(performance.now()-t0)));
+      };
+      tur();
+    }
+  });
+}
+// Yalnız dosya kutusunu doldurur, "Dosyayı yükle"ye basmaz (03'te aktarım bitince formun kendi kuralı işler, elle seçilen dosyadaki gibi).
+async function tsFotoYukle(o){
+  const kutu=()=>[...o.kap.querySelectorAll('input[type=file]')].filter(i=>!i.disabled).pop();
+  const f=await tsKameraAc('foto',o);if(!f)return '';
+  const i=kutu();if(!i)return 'olmadi';
+  if(f==='dosya'){i.click();return 'dosya';}
+  const satir=()=>o.kap.querySelectorAll('.ruUploadProgress,.ruUploadSuccess,.ruUploadFailure,.ruFileName,.ruCancel,.ruRemove').length,once=satir();
+  try{const t=new DataTransfer();t.items.add(f);i.files=t.files;i.dispatchEvent(new Event('change',{bubbles:true}));}catch(e){return 'olmadi';}
+  for(let n=0;n<30;n++){await new Promise(r=>setTimeout(r,100));if(satir()>once||!i.isConnected)return 'kondu';}
+  return 'olmadi';
+}
+window.tsKamera=navigator.mediaDevices?.getUserMedia?{yukle:tsFotoYukle,barkod:o=>tsKameraAc('barkod',o||{}),foto:o=>tsKameraAc('foto',o||{})}:null;
 // Banka IP/port tablosu kullanıcının listesinden.
 // Mobil/sabit: model kataloğu (04 ile aynı) + model adı ipuçları; bulunamazsa ikisi de gösterilir.
 const TS_BANK_IP=[

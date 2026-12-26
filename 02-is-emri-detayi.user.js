@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612261723
+// @version      5.59.202612261736
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -7029,6 +7029,19 @@ if(detailPopup)(function tsCam(){
     ${K}#ts-yrd-sec button[aria-pressed=true]{background:var(--c-m)!important;color:var(--c-md)!important}
     ${K}#ts-yrd-sec [data-yok][aria-pressed=true]{background:var(--c-tut)!important;color:#3a2400!important}
     ${B}#ts-yrd-sec button:focus-visible{outline-color:currentColor!important}
+
+    /* Dosyalar: site içi kamera düğmesi */
+    ${B}#pwDosyalar #ts-foto{display:flex!important;align-items:center!important;justify-content:center!important;gap:10px!important;box-sizing:border-box!important;width:100%!important;min-height:60px!important;margin:0 0 10px!important;border:0!important;border-radius:22px!important;background:#1f6b50!important;color:#fff!important;-webkit-text-fill-color:currentColor!important;font:750 17px/1.2 system-ui!important;box-shadow:none!important;cursor:pointer}
+    ${B}#pwDosyalar #ts-foto[hidden]{display:none!important}
+    ${B}#pwDosyalar #ts-foto svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+    ${K}#pwDosyalar #ts-foto{background:var(--c-m)!important;color:var(--c-md)!important}
+    /* Sıradaki adım mint: önce fotoğraf, fotoğraf konunca Dosyayı yükle */
+    ${K}#pwDosyalar[data-ts-dosya=yok] .tk-send{background:var(--c-ma)!important;color:var(--c-mat)!important}
+    ${K}#pwDosyalar[data-ts-dosya=yok] .tk-send *{color:inherit!important;-webkit-text-fill-color:currentColor!important}
+    ${B}#pwDosyalar[data-ts-dosya=var] #ts-foto{min-height:52px!important;background:#e3f4ec!important;color:#17332b!important}
+    ${K}#pwDosyalar[data-ts-dosya=var] #ts-foto{background:var(--c-k2)!important;color:var(--c-t)!important}
+    ${B}#pwDosyalar #ts-foto-not{margin:0 0 10px!important;padding:10px 14px!important;border-radius:14px!important;background:#fadcd8!important;color:#8f1d15!important;-webkit-text-fill-color:currentColor!important;font:600 14px/1.35 system-ui!important}
+    ${K}#pwDosyalar #ts-foto-not{background:var(--c-ki)!important;color:var(--c-kit)!important}
   }`;
   (document.head||document.documentElement).append(st);
 })();
@@ -7061,6 +7074,32 @@ if(detailPopup)(function tsYardimciSec(){
   function boya(){
     const cb=document.getElementById('cb_yrdmalzeme_yok');if(!cb)return;
     document.querySelectorAll('#ts-yrd-sec button').forEach(b=>{const v=String(('yok' in b.dataset)===cb.checked);if(b.getAttribute('aria-pressed')!==v)b.setAttribute('aria-pressed',v);if(b.disabled!==cb.disabled)b.disabled=cb.disabled;});
+  }
+  onLayout(kur);
+})();
+
+/* Bölüm 35 · Slip fotoğrafı site içinde çekilir (kullanıcı isteği, 2026-12-26). Kamera 01 `tsKamera`dadır.
+   "Kullan" fotoğrafı yalnız dosya kutusuna koyar; "Dosyayı yükle"ye kullanıcı basar. */
+if(detailPopup)(function tsSlipFoto(){
+  const uygun=()=>{const p=document.getElementById('pwDosyalar'),kap=p&&p.querySelector('.RadAsyncUpload');return kap&&modeOn()&&window.tsKamera&&[...kap.querySelectorAll('input[type=file]')].some(i=>!i.disabled)?kap:null;};
+  const not=t=>{let n=document.getElementById('ts-foto-not');if(!t){n?.remove();return;}if(!n){n=document.createElement('div');n.id='ts-foto-not';n.setAttribute('role','alert');document.getElementById('ts-foto')?.after(n);}n.textContent=t;};
+  function kur(){
+    let b=document.getElementById('ts-foto');const kap=uygun();
+    const p=document.getElementById('pwDosyalar'),h=!kap?'':kap.querySelector('.ruUploadProgress,.ruUploadSuccess,.ruUploadFailure,.ruFileName,.tk-remove')?'var':'yok';
+    if(p&&(p.dataset.tsDosya||'')!==h){if(h)p.dataset.tsDosya=h;else delete p.dataset.tsDosya;}
+    if(!kap){if(b&&!b.hidden)b.hidden=true;return;}
+    if(!b){
+      b=document.createElement('button');b.type='button';b.id='ts-foto';
+      b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg><span>Fotoğraf çek</span>';
+      b.addEventListener('click',async e=>{
+        e.preventDefault();e.stopPropagation();const kap=uygun();if(!kap)return;not('');
+        const sec=document.querySelector('#tk-slips button[aria-pressed=true]'),ad=sec?.dataset.t||'Dosya fotoğrafı',t=new Date(),iki=n=>String(n).padStart(2,'0');
+        const r=await window.tsKamera.yukle({ad,dosya:({test:'test-slibi',ykb:'ykb-slibi',qnb:'qnb-slibi'}[sec?.dataset.slip]||'fotograf')+'-'+iki(t.getHours())+iki(t.getMinutes())+iki(t.getSeconds())+'.jpg',kap});
+        if(r==='olmadi')not('Fotoğraf sayfaya eklenemedi. "Seç" düğmesiyle yükle.');
+      });
+    }
+    if(b.hidden)b.hidden=false;
+    if(b.nextElementSibling!==kap&&b.nextElementSibling?.id!=='ts-foto-not')kap.before(b);
   }
   onLayout(kur);
 })();
