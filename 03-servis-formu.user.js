@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Servis Formu
 // @namespace    teknodesk-aktar
-// @version      5.59.202612261736
+// @version      5.59.202612262253
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @description  Servis formu, dosya yükleme, fiş önizlemesi ve yazdırma.
@@ -173,7 +173,7 @@ html.tdk-service #tdk-service-head h1{color:#a8eed2;font-size:21px}
 html.tdk-service #divServisForm #fileUploader{border:1px dashed #55716c!important;background:#202c34!important;border-radius:14px!important;padding:12px!important}
 html.tdk-service #divServisForm :focus-visible{outline:2px solid #98e4c5;outline-offset:2px}
 #tdk-service-head{padding:8px 0 18px;border-bottom:1px solid #48625d;margin-bottom:16px}
-#tdk-service-menu{float:right;display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;margin:0 0 0 10px;padding:0;background:#203d35;color:#e6f6ef;border:1px solid #39574e;border-radius:10px;cursor:pointer}
+#tdk-service-menu{float:left;display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;margin:0 12px 0 0;padding:0;background:#203d35;color:#e6f6ef;border:1px solid #39574e;border-radius:10px;cursor:pointer}
 #tdk-service-head small{display:block;color:#b4cbc4;font:650 12px system-ui}
 #tdk-service-head h1{font:700 clamp(24px,5vw,32px)/1.15 system-ui;margin:4px 0 8px;color:#fff}
 #tdk-service-meta{font:750 clamp(16px,4vw,19px)/1.4 system-ui;color:#dbebe5;overflow-wrap:anywhere}
@@ -322,11 +322,11 @@ ${H}{background:var(--c-bg)!important}
 ${H}::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--ts-cam)}
 ${H} body,${F}{background:none!important;color:var(--c-t)!important}
 ${F}{padding:12px 12px 28px!important}
-${H} #tdk-service-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;margin:0 0 12px!important;padding:14px 14px 14px 16px!important;background:var(--c-k)!important;border:1px solid var(--c-c)!important;border-radius:20px!important}
-${H} #tdk-service-head small{grid-column:1;color:var(--c-m)!important;font:700 12px/1.2 system-ui!important}
-${H} #tdk-service-head h1{grid-column:1;margin:0!important;color:var(--c-t)!important;font:750 22px/1.2 system-ui!important}
+${H} #tdk-service-head{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 12px;margin:0 0 12px!important;padding:14px!important;background:var(--c-k)!important;border:1px solid var(--c-c)!important;border-radius:20px!important}
+${H} #tdk-service-head small{grid-column:2;color:var(--c-m)!important;font:700 12px/1.2 system-ui!important}
+${H} #tdk-service-head h1{grid-column:2;margin:0!important;color:var(--c-t)!important;font:750 22px/1.2 system-ui!important}
 ${H} #tdk-service-meta{grid-column:1/-1;margin-top:6px;color:var(--c-s)!important;font:600 15px/1.4 system-ui!important}
-${H} #tdk-service-menu{grid-column:2;grid-row:1/span 2;float:none!important;width:48px!important;height:48px!important;margin:0!important;background:var(--c-k2)!important;color:var(--c-t)!important;border:1px solid var(--c-c)!important;border-radius:15px!important}
+${H} #tdk-service-menu{grid-column:1;grid-row:1/span 2;float:none!important;width:48px!important;height:48px!important;margin:0!important;background:var(--c-k2)!important;color:var(--c-t)!important;border:1px solid var(--c-c)!important;border-radius:15px!important}
 ${H} #tdk-service-status:not(#_){border-radius:16px!important;margin:0 0 12px!important;background:var(--c-tu)!important;color:var(--c-tut)!important;border:1px solid transparent!important}
 ${H} #tdk-service-status:not(#_):empty{background:none!important;border:1px dashed var(--c-c)!important;color:var(--c-s)!important}
 ${H} #tdk-service-status:not(#_)[data-result=success]{background:var(--c-ye)!important;color:var(--c-yet)!important}

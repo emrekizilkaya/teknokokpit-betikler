@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612262225
+// @version      5.59.202612262253
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -289,6 +289,18 @@ function installPortalTheme(){
   const root=document.documentElement, key='teknoser-theme';
   const job=/\/(?:popup)?isemridetaypos(?:bankalar)?\.aspx$/i.test(location.pathname);
   if(document.getElementById('ts-portal-theme'))return;
+  // Sitenin ana kabında (#page-wrapper) satır içi, !important gri zemin yazılı; hiçbir stil kuralı onu ezemez ve koyu temada gövde
+  // beyaz kalırdı (kullanıcının ekranı, 2026-12-27). Kap belirdiği anda yalnız !important kaldırılır, renk aynı kalır: OFF'ta görünüm değişmez.
+  (function tsZeminAc(){
+    const ac=()=>{
+      const e=document.getElementById('page-wrapper');if(!e)return false;
+      for(const p of ['background-color','background-image'])if(e.style.getPropertyPriority(p)==='important')e.style.setProperty(p,e.style.getPropertyValue(p),'');
+      return true;
+    };
+    if(ac())return;
+    const mo=new MutationObserver(()=>{if(ac())mo.disconnect();});mo.observe(document,{childList:true,subtree:true});
+    document.addEventListener('DOMContentLoaded',()=>{ac();mo.disconnect();},{once:true});
+  })();
   // Alt çubuk: iPhone'daki panelin çubuğuyla aynı görünüm (kullanıcı isteği, 2026-12-26). İş emri detayında (02) çubuk üstte kalır, altta o ekranın kendi düğmeleri durur.
   if(window.top===window&&!job){
     const st=document.createElement('style');st.id='ts-alt-cubuk';st.textContent=TS_CUBUK_CSS;(document.head||root).append(st);
@@ -716,7 +728,7 @@ async function tsFotoOku(Z,kaynak,W,H,stok){
 const TS_KAMERA_CSS=`:host{all:initial}
 dialog{--m:#98e4c5;--md:#112b24;--t:#eaf5f1;--s:#c3d5d0;--k:#10181bcc;--c:#ffffff30;color-scheme:dark;box-sizing:border-box;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;outline:0;overflow:hidden;background:#000;color:var(--t);font:16px/1.35 system-ui,-apple-system,sans-serif;touch-action:none;overscroll-behavior:contain}
 *{box-sizing:border-box}[hidden]{display:none!important}
-video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.b video{object-fit:cover}
+video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.b :is(video,canvas){object-fit:cover}
 button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}button:active{opacity:.7}button:focus-visible{outline:3px solid var(--m);outline-offset:2px}
 svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .u{position:absolute;z-index:2;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 12px}
@@ -727,7 +739,14 @@ svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-wi
 .h[data-h=degil],.h[data-h=cok]{--r:#ffc56b}.h[data-h=oku],.h[data-h=tamam]{--r:var(--m)}.h[data-h=tamam]{border-width:7px}.h[data-h=tamam]::after{display:none}
 .iz{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;stroke-width:3}.iz polygon{fill:#98e4c540;stroke:var(--m)}.iz [data-t="0"]{fill:#ffc56b2e;stroke:#ffc56b;stroke-dasharray:7 6}
 .n[data-k=degil]{background:#4a3719;color:#ffd49a}.n[data-k=oku]{background:#1d4637;color:#b8efd5}
-.w{width:100%;padding:16px 18px 18px;border-radius:24px;background:var(--m);color:var(--md);text-align:center}.w b{display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px}.w b svg{width:26px;height:26px;stroke-width:3}.w strong{display:block;margin-top:4px;font-size:26px;line-height:1.2;overflow-wrap:anywhere}.w em{font-style:normal;font-size:1.35em}.w small{display:block;margin-top:4px;font-size:15px;font-weight:600}
+/* Okundu ekranı (kullanıcı seçimi B, 2026-12-27): barkodun çevresinde kart; üstü okunan barkodun kendisi, altı ne olduğu. */
+.et{position:absolute;z-index:1;left:5%;right:5%;max-width:520px;margin:0 auto;border:4px solid var(--m);border-radius:30px;overflow:hidden;box-shadow:0 0 0 200vmax #0a0f11c4,0 0 44px #98e4c566}
+.et .g{padding:18px;background:radial-gradient(90% 120% at 100% 0,#98e4c538,transparent 70%),#10191c}
+.et .s1{display:flex;align-items:center;justify-content:space-between;gap:12px}.et strong{min-width:0;font:700 30px/1 system-ui;letter-spacing:.3px;font-variant-numeric:tabular-nums;white-space:nowrap}.et em{font-style:normal;font-weight:800;font-size:1.47em;color:#ffb454}
+.et strong[data-u="1"]{font-size:21px;letter-spacing:0}.et strong[data-u="2"]{font-size:15px;letter-spacing:-.2px}
+.et .t{flex:none;display:grid;place-items:center;width:50px;height:50px;border-radius:50%;background:var(--m);color:var(--md)}.et .t svg{width:31px;height:31px;stroke-width:3.2}
+.et .s2{display:flex;flex-wrap:wrap;align-items:center;gap:8px 9px;margin-top:16px;font-weight:700;font-size:18px;white-space:nowrap}.et .s2 i{padding:5px 12px;border-radius:15px;color:#fff;font:700 14px/20px system-ui;max-width:100%;overflow:hidden;text-overflow:ellipsis}.et .s2 small{margin-left:auto;color:#b8efd5;font-weight:600;font-size:15px}.et .s2 small[data-d=yok]{margin-left:0;color:var(--s)}.et .s2 small[data-d=supheli]{color:#ffe08a}.et .s2 small[data-d=arizali]{color:#ffb3a8}
+@media(prefers-reduced-motion:no-preference){.et{animation:et .2s ease-out}.et .t svg{animation:tk .28s .06s ease-out backwards}}@keyframes et{from{opacity:0;transform:scale(.96)}}@keyframes tk{from{transform:scale(.3)}}
 .q{display:grid;gap:8px;width:100%}.d svg{width:22px;height:22px;flex:none}.d.g{width:100%}.d[data-on]{border:2px solid #ffc56b}
 .a{position:absolute;z-index:2;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 16px calc(22px + env(safe-area-inset-bottom,0px))}
 .n{max-width:100%;padding:11px 16px;border-radius:18px;background:var(--k);text-align:center;font-weight:600}.n[data-k=hata]{background:#54272b;color:#ffc9c3}
@@ -754,15 +773,24 @@ function tsKameraAc(tur,o){
     const cik=()=>bitir(null),arka=()=>{if(document.hidden&&!disari)cik();};
     // Numara hemen verilir; sonuç bir an ekranda kalır, dokununca kapanır.
     const okundu=t=>{
-      if(bitti)return;bitti=true;try{v.pause();}catch(e){}sondur();
+      if(bitti)return;bitti=true;
+      // Kamera kapanınca görüntü kaybolmasın diye son kare tuvale alınır.
+      const kare=!!(v.srcObject&&v.videoWidth);if(kare)try{tuval.width=v.videoWidth;tuval.height=v.videoHeight;tuval.getContext('2d').drawImage(v,0,0);tuval.hidden=false;}catch(e){}
+      try{v.pause();}catch(e){}sondur();
       const no=tsSeriYaz(t);cevap(o.liste?tsSeriSade(no):no);
       try{navigator.vibrate?.([70,40,70]);}catch(e){}
       try{if(ses){const g=ses.createGain(),q=ses.createOscillator();q.frequency.value=1760;g.gain.value=.12;q.connect(g).connect(ses.destination);q.start();q.stop(ses.currentTime+.11);}}catch(e){}
-      $('.h').hidden=false;$('.h').dataset.h='tamam';$('.iz').replaceChildren();
-      const w=document.createElement('div');w.className='w';w.setAttribute('role','status');
-      w.innerHTML='<b><svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>Okundu</b><strong></strong><small hidden>Stokunda var</small>';
-      const em=document.createElement('em');em.textContent=no.slice(-3);w.querySelector('strong').append(no.slice(0,-3),em);w.querySelector('small').hidden=!stok.has(tsSeriSade(no));
-      $('.a').replaceChildren(w);d.addEventListener('click',kaldir);setTimeout(kaldir,1300);
+      $('.h').hidden=false;$('.iz').replaceChildren();
+      // Barkodun olduğu yer açık kalır; altında yalnız stok kaydından bilinen yazar, bilinmeyen uydurulmaz.
+      const hr=$('.h').getBoundingClientRect(),n=stok.size?window.tsStokNe?.(no):null,w=document.createElement('div');w.className='et';w.setAttribute('role','status');
+      w.innerHTML='<div class="p"></div><div class="g"><div class="s1"><strong></strong><span class="t"><svg viewBox="0 0 24 24" role="img" aria-label="Okundu"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg></span></div><div class="s2" hidden></div></div>';
+      const em=document.createElement('em'),st=w.querySelector('strong'),s2=w.querySelector('.s2'),ek=(e,t)=>{const x=document.createElement(e);x.textContent=t;s2.append(x);return x;};
+      em.textContent=no.slice(-3);st.append(no.slice(0,-3),em);st.dataset.u=no.length>18?2:no.length>12?1:0;
+      if(n){if(n.model)ek('span',n.model);if(n.banka)ek('i',n.banka).style.background=n.renk;ek('small','Stokunda, '+({saglam:'sağlam',supheli:'şüpheli',arizali:'arızalı'}[n.durum]||'türü belli değil')).dataset.d=n.durum;}
+      else if(stok.size)ek('small',stok.has(tsSeriSade(no))?'Stokunda var':'Stokunda yok').dataset.d=stok.has(tsSeriSade(no))?'':'yok';
+      s2.hidden=!s2.childElementCount;
+      if(kare){w.style.top=hr.top+'px';w.querySelector('.p').style.height=hr.height+'px';}else w.style.top='34%';
+      $('.h').hidden=true;$('.a').replaceChildren();d.append(w);d.addEventListener('click',kaldir);setTimeout(kaldir,1700);
     };
     const hata=t=>{yaz(t,'hata');if(!barkod){$('.s').hidden=false;$('.c').hidden=true;}else{$('.h').hidden=true;$('.iz').replaceChildren();}};
     kok.addEventListener('click',e=>{
@@ -6123,6 +6151,14 @@ body :is(div,form,table){min-height:0!important}`;
   const name=m=>DEVICES[m]?.[0]||m;
   // İş kartı ve IP listesi: ING_MOVE3500_GAR → Move/3500; bilinmeyen kodda boş.
   window.tsCihaz=c=>DEVICES[parse(c).model]?.[0]||'';
+  // Okutulan numara elindeki stokta neyse (01 tsKameraAc): modeli, bankası ve türü. Stokta yoksa null.
+  const RENK={GAR:'#00854a',YKB:'#2b3990',YK:'#0072aa',ZRT:'#c4161c',ZKTL:'#b3132a',HALK:'#0067b1',DNZ:'#00739c',FNS:'#7b2d8b',ISB:'#0b5cad',TEB:'#00784f',ALBT:'#b5121b',KVT:'#00704a',VAKTL:'#8a5f00',VAK:'#8a5f00',INGB:'#b84600',ENP:'#6b2fa0',SEK:'#00753f',TFKB:'#00706b',AKB:'#cf141a',OKC:'#4b565b'};
+  window.tsStokNe=no=>{
+    const sade=t=>String(t).toUpperCase().replace(/[^0-9A-Z]/g,'').slice(-16),a=sade(no),rec=read('ts-stok-kayit')||{},L=read('ts-stok-guncel'),s=(Array.isArray(L)?L:[]).find(x=>sade(x)===a),r=s&&rec[s];
+    if(!r||r.cikis||!r.ad)return null;
+    const k=parse(r.ad);
+    return {model:k.sim?'SIM':k.adp?'Adaptör':DEVICES[k.model]?.[0]||k.model||r.ad,banka:BANKS[k.bank]||'',renk:RENK[k.bank]||'#4b565b',durum:r.durum||''};
+  };
   function wants(o){
     const t=fold(o.tip);
     if(o.mz||/malzeme/.test(t))return {mz:1};
