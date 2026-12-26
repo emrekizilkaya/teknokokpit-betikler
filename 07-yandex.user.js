@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612261011
+// @version      5.59.202612261013
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -846,13 +846,13 @@
       return now-w.last>=(c?.t>w.last-600000&&now-c.t>=240000?240000:1800000);
     };
     // Aynı adla açık ya da saklanan başka iş varken ada bakılarak silinmez. Kapanan işin yerindeki tek kayıt, öteki işlerin hepsinden uzaksa yalnız o silinir.
-    function spot(no,w,open,watch){
+    function spot(no,w,open,watch,alive){
       const same=n=>key(n)===key(w.name),items=GM_getValue(placesKey,{})?.items||[],pts=GM_getValue(mapKey,{}),at=pts[no]?.point;
       const far=(p,q)=>Math.hypot((p.a-q.a)*111000,(p.o-q.o)*84000);
       const mine=items.filter(e=>e.p&&[key(w.name),key(w.name+' adres şüpheli')].includes(key(e.note))),hit=at?mine.filter(e=>far(e.p,at)<150):[];
       const e=hit[0];
       if(hit.length!==1||mine.some(x=>x!==e&&key(x.title)===key(e.title))||kept({isy:w.name,adr:e.title+' '+e.addr}))return;
-      const others=[...open.filter(o=>same(o.isy)).map(o=>String(o.no).trim()),...Object.keys(watch).filter(n=>watch[n].keep&&same(watch[n].name))];
+      const others=[...open.filter(o=>same(o.isy)).map(o=>String(o.no).trim()),...Object.keys(watch).filter(n=>n!==no&&(watch[n].keep||alive.includes(n))&&same(watch[n].name))];
       // Yeri bilinmeyen açık iş varsa karar verilmez; yeri bilinmeyen saklanan iş yalnız sokak adıyla ayrılabilir.
       for(const n of others){const p=pts[n]?.point;if(p?far(p,e.p)<300:!watch[n]?.keep||e.org)return}
       return e;
@@ -879,13 +879,16 @@
         late[no]=now;watch[no]={name:c.name,list:e.list,last:c.t,tries:0};
       }
       GM_setValue(lateKey,late);
+      // Listeden az önce düşen iş geri gelebilir: bekleme süresi dolana kadar aynı adlı eski iş onun kaydını sildirmez.
+      const alive=Object.keys(watch).filter(n=>!watch[n].keep&&!isGone(watch[n],closed[n],now));
+      for(const n of alive)names.add(key(watch[n].name));
       const gone=[];
       for(const no in watch){
         const w=watch[no];
         if(w.keep||w.last===now||queued.has(no))continue;
         if(now-w.last>7*86400000||w.tries>=2){delete watch[no];continue}
         if(!isGone(w,closed[no],now)||busy.has(w.org))continue;
-        const twin=names.has(key(w.name)),e=twin||safe.has(key(w.name))?spot(no,w,open,watch):null;
+        const twin=names.has(key(w.name)),e=twin||safe.has(key(w.name))?spot(no,w,open,watch,alive):null;
         if(!twin||e)gone.push([no,w,e]);
       }
       GM_setValue(watchKey,watch);
