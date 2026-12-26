@@ -7,12 +7,12 @@ const WEB=self.tpWeb||null;
 if(WEB)WEB.git=(no,sonHak)=>{
   const s=x=>String(x).replace(/^0+/,''),j=V.ozet&&isler().find(j=>s(j.no)===s(no)),son=G[G.length-1];
   if(!j)return sonHak&&V.ozet?bildir('Mozilla\'dan gelen iş listede yok'):false;
-  if(['gonder','tur','hedef'].includes(son[0])||/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName||''))return bildir('Mozilla\'dan Git: '+j.ad);
+  if(['gonder','tur','hedef','rnd'].includes(son[0])||/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName||''))return bildir('Mozilla\'dan Git: '+j.ad);
   if(son[0]==='nav'&&son[1]===j.no)return true;
   if(navVar()&&yer(j))git('nav',j.no,true);else{git('is',j.no,true);bildir('Yeri bilinmiyor, iş kartı açıldı')}
   return true;
 };
-if(WEB)WEB.bos=()=>$('#yp').hidden&&$('#mn').hidden&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')&&!['gonder','tur','harita','nav'].includes(G[G.length-1][0]);
+if(WEB)WEB.bos=()=>$('#yp').hidden&&$('#mn').hidden&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')&&!['gonder','tur','harita','nav','rnd'].includes(G[G.length-1][0]);
 // Ana ekrandan açılan iPhone uygulamasında bağlantı Safari'de açılsın; uygulama içi pencerede TeknoDesk oturumu ve betikler yoktur.
 const FORM=(self.navigator?.standalone===true?'x-safari-':'')+'https://teknodesk.teknosergroup.com/TEKNODESK/SAPCONTENT/Forms/',LISTE=FORM+'SapIsEmriDownloadAndList.aspx?operationtype=POS',KOPRU='https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/TEKNOSER-Kopru.user.js';
 
@@ -79,7 +79,7 @@ function simAd(k,kisa){
 const renk=k=>COLOR[parse(k).bank]||'#4d6470';
 
 /* ---- çizim parçaları ---- */
-const P={ag:'<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c3.200 2.400 3.200 14.600 0 17M12 3.500c-3.200 2.400-3.200 14.600 0 17"/>',rota:'<circle cx="6" cy="18.500" r="2.500"/><circle cx="18" cy="5.500" r="2.500"/><path d="M8.500 18.500h6.250a3.250 3.250 0 0 0 0-6.500h-5.500a3.250 3.250 0 0 1 0-6.500h6.250"/>',zil:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',ayar:'<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',map:'<path d="M9 4 3 6.500v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13"/>',bar:'<path d="M4 6v12M7.500 6v12M10 6v12M14 6v12M16.500 6v12M20 6v12"/>',home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',bag:'<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>',go:'<path d="m9 6 6 6-6 6"/>',geri:'<path d="m15 6-6 6 6 6"/>',nav:'<path d="M20 4 4 11l7 2 2 7z"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',dis:'<path d="M14 5h5v5M19 5l-8 8M11 6H6v12h12v-5"/>',arti:'<path d="M12 5v14M5 12h14"/>',eksi:'<path d="M5 12h14"/>',menu:'<path d="M4 9h16M4 15h10"/>',ara:'<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>',kopya:'<path d="M9 9h11v11H9zM15 9V4H4v11h5"/>',igne:'<path d="M12 21s-7-6.500-7-11.500a7 7 0 0 1 14 0C19 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',tik:'<path d="m5 12.500 4.500 4.500L19 7.500"/>',graf:'<path d="M5 20v-7M12 20V5M19 20v-10"/>',kutu:'<path d="M4 8 12 4l8 4v8.500L12 20l-8-3.500zM4 8l8 4 8-4M12 12v8"/>',eksik:'<path d="M12 4 3 19h18zM12 10v4M12 16.500h.01"/>',cevir:'<path d="M4 9h13l-3.500-3.500M20 15H7l3.500 3.500"/>',kamyon:'<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7.500" cy="17.500" r="1.800"/><circle cx="17" cy="17.500" r="1.800"/>',ben:'<circle cx="12" cy="12" r="3.500"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',sig:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'};
+const P={takvim:'<rect x="4" y="5.500" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/>',ag:'<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c3.200 2.400 3.200 14.600 0 17M12 3.500c-3.200 2.400-3.200 14.600 0 17"/>',rota:'<circle cx="6" cy="18.500" r="2.500"/><circle cx="18" cy="5.500" r="2.500"/><path d="M8.500 18.500h6.250a3.250 3.250 0 0 0 0-6.500h-5.500a3.250 3.250 0 0 1 0-6.500h6.250"/>',zil:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',ayar:'<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',map:'<path d="M9 4 3 6.500v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13"/>',bar:'<path d="M4 6v12M7.500 6v12M10 6v12M14 6v12M16.500 6v12M20 6v12"/>',home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',bag:'<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>',go:'<path d="m9 6 6 6-6 6"/>',geri:'<path d="m15 6-6 6 6 6"/>',nav:'<path d="M20 4 4 11l7 2 2 7z"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',dis:'<path d="M14 5h5v5M19 5l-8 8M11 6H6v12h12v-5"/>',arti:'<path d="M12 5v14M5 12h14"/>',eksi:'<path d="M5 12h14"/>',menu:'<path d="M4 9h16M4 15h10"/>',ara:'<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>',kopya:'<path d="M9 9h11v11H9zM15 9V4H4v11h5"/>',igne:'<path d="M12 21s-7-6.500-7-11.500a7 7 0 0 1 14 0C19 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',tik:'<path d="m5 12.500 4.500 4.500L19 7.500"/>',graf:'<path d="M5 20v-7M12 20V5M19 20v-10"/>',kutu:'<path d="M4 8 12 4l8 4v8.500L12 20l-8-3.500zM4 8l8 4 8-4M12 12v8"/>',eksik:'<path d="M12 4 3 19h18zM12 10v4M12 16.500h.01"/>',cevir:'<path d="M4 9h13l-3.500-3.500M20 15H7l3.500 3.500"/>',kamyon:'<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7.500" cy="17.500" r="1.800"/><circle cx="17" cy="17.500" r="1.800"/>',ben:'<circle cx="12" cy="12" r="3.500"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',sig:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'};
 const I=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
 // İğne: ucu (13,32.5). Yeri kesin olmayan işin kenarı kesik çizgili.
 function igne(j,kesin=true){
@@ -602,7 +602,7 @@ function stokIste(el){ // el: düğmeye basıldı
 }
 // Mac okudu, liste bir dakikaya kadar gelir: gelene kadar sık bakılır.
 let stokB='';function stokGeldi(){const n=stokNe();stokCiz();if(n?.d!=='tamam'||stokB===n.q.id||Date.now()-n.c.t>12e4)return;stokB=n.q.id;[25,50,80].forEach(s=>setTimeout(()=>{if((Number(V.stok?.simt)||0)<n.q.t-6e4)self.tpWeb?.tazele?.()},s*1000))}
-const islemEkran=()=>['gonder','tur','panel','macsiz','hedef'].includes(G[G.length-1][0]);
+const islemEkran=()=>['gonder','tur','panel','macsiz','hedef','rnd'].includes(G[G.length-1][0]);
 function islemBasla(k,ek){ // k: gonder, tur ya da dene (yalnız okur: formu ve stok listesini açar, cihazı arar, kapatır)
   const dene=k==='dene',c=tekCihaz()||(dene?env()[0]:null),y=TURK[+yeniTur];if(!c&&k!=='depolar'||islemDolu(k)||k==='tur'&&(yeniTur===''||c.d===+yeniTur))return;
   if(V.ozet?.ornek)return bildir('Örnek veride işlem yapılmaz');
@@ -613,6 +613,7 @@ function islemBasla(k,ek){ // k: gonder, tur ya da dene (yalnız okur: formu ve 
 function islemCevap(x){ // evet: SAP'a gönder, vazgec: bırak, s1/s0: sitenin sorusuna cevap, kapat: sonucu kaldır
   const n=islemNe();if(!n)return;const{q,c}=n;
   if(x==='sira'){kay.yaz('ts-islem-bitti',q.id);isBas=null;return islemBasla(q.is)}
+  if(x==='cik'){kay.yaz('ts-islem-bitti',q.id);isBas=null;kay.yaz('ts-rd-son',{...Object.fromEntries(Object.entries(kay.al('ts-rd-son',{})).filter(e=>rdT(e[1].g)>Date.now()-3*864e5)),[q.isno]:{g:q.gun,s:q.saat}});return geri()}
   if(x==='kapat'){kay.yaz('ts-islem-bitti',q.id);isBas=null;if(n.d==='yok')return istekYaz({...q,onay:'vazgec'});return ciz()}
   if(basildi(n))return;const bas=()=>{isBas={id:q.id,no:c?.no||'',x}};
   if(x==='evet'){if(n.d!=='hazir'||!c.no)return;bas();return istekYaz({...q,onay:'evet',no:c.no})}
@@ -627,7 +628,8 @@ function islemGeldi(){ // tamamlanan cihaz listeden düşer; stok yeniden okunan
 }
 const SONUC={tamam:['iyi','Tamamlandı'],hata:['kotu','Olmadı'],iptal:['','Vazgeçildi'],belirsiz:['uyar','Sonuç belli değil']};
 function islemKart(k){
-  const n=islemNe();if(!n)return'';const{q,c,d}=n,t=q.is==='tur',dl=q.is==='depolar',dn=q.is==='dene'||dl,ad=dl?'Depo listesi':dn?'Bağlantı denemesi':t?'Stok türü değiştir':'Cihaz gönder',cz=cihazBul(q.sn),kim=dl?'':`<p class="ik">${esc(cz?.ad||q.kod)} ${seriH(q.sn)}</p>`;
+  const n=islemNe();if(!n)return'';if(/^(randevu|nedenler)$/.test(n.q.is))return rdKart(k,n);
+  const{q,c,d}=n,t=q.is==='tur',dl=q.is==='depolar',dn=q.is==='dene'||dl,ad=dl?'Depo listesi':dn?'Bağlantı denemesi':t?'Stok türü değiştir':'Cihaz gönder',cz=cihazBul(q.sn),kim=dl?'':`<p class="ik">${esc(cz?.ad||q.kod)} ${seriH(q.sn)}</p>`;
   if(k==='panel'){if(dn||d==='bitti'||d==='vazgec'||d==='yok'||d==='kopuk')return'';return `<button class="c is0" data-g="${q.is}"><span class="bs0"><span class="f1"><span class="w el">${d==='hazir'?'Onayını bekliyor':d==='soru'?'Site soru soruyor':ad}</span><span class="l el">${esc(cz?.ad||q.kod)}, sonu ${esc(q.sn.slice(-3))}</span></span>${I('go')}</span></button>`}
   if(dl&&!['gonder','hedef'].includes(k))return'';if(k==='hedef'&&!dl)return'';
   if(k!==q.is&&!dn)return ['bitti','vazgec','yok','kopuk'].includes(d)?'':`<button class="c is0" data-g="${q.is}"><span class="bs0"><span class="f1 w">Önce açık işlemi bitir: ${ad}</span>${I('go')}</span></button>`;
@@ -647,6 +649,69 @@ function islemKart(k){
   const r=SONUC[c.k]||SONUC.belirsiz,son=c.k==='tamam'&&!dn&&tekCihaz();
   if(dn)return kutu(r[0],c.k==='tamam'?dl?'Liste okundu':'Bağlantı çalışıyor':r[1],`<p style="margin-top:6px">${esc(c.m)}${dl&&c.k==='tamam'&&!(V.stok?.depolar?.t>=c.t-9e4)?' Bir iki dakika içinde burada görünür.':''}</p>`,dg('kapat','Tamam','p'));
   return kutu(r[0],r[1],`<p style="margin-top:6px">${esc(c.m)}</p>${(c.yazi||[]).map(y=>`<p class="l">Sitenin yazdığı: ${esc(y)}</p>`).join('')}${c.k==='belirsiz'||c.k==='hata'&&c.b?`<p class="l">${c.k==='belirsiz'?'SAP\'a gidip gitmediği okunamadı. ':''}Yeniden denemeden önce TeknoDesk'te kontrol et.</p>`:c.k==='hata'?"<p class=\"l\">SAP'a gönderilmedi.</p>":''}`,dg('kapat','Tamam',son&&(!t||son.d!==+yeniTur)?'':'p')+(son&&(!t||yeniTur!==''&&son.d!==+yeniTur)?dg('sira',`Sıradaki, sonu ${esc(son.s.slice(-3))}`,'p'):''));
+}
+
+/* ---- randevu gir: neden, gün ve saat tek sayfada (kullanıcı seçimi A, 2026-12-26). Nedenler sitenin kendi kutusundan okunur, elle yazılmaz;
+   sırası TeknoDesk'teki pencereyle aynıdır (02 choicePicker). Mac formu doldurup durur, ikinci onayla bir kez girilir, sitenin yazdığı aynen gösterilir. ---- */
+const RDK=['yetkilidahasonramudahaleistiyor','uyeisyeriacikdegil','sureklikapali','yetkiliolmadigindanislemyapilamadi','firmayaulasilamaditekrararanacak','adrestelefonhatalieksik','mukellefeulasmamis'];
+const RDS=['10:00','11:00','12:00','13:00','14:00','16:00','18:00','20:00'];
+let RD={no:'',neden:'',gun:'',saat:'',dig:false};
+const isoGun=t=>new Date(t).toLocaleDateString('sv-SE'),rdT=(g,s='12:00')=>+new Date(g+'T'+s+':00');
+const rdGun=g=>new Date(rdT(g)).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'}),rdNeden=()=>kay.al('ts-rd-neden',null);
+// Sitedeki varsayılan: üç gün sonra 20:00. Kullanıcı Pazar çalışmaz, Pazar'a denk gelirse Pazartesi.
+function rdAc(no){if(RD.no===no)return;const g=new Date();g.setDate(g.getDate()+3);if(!g.getDay())g.setDate(g.getDate()+1);RD={no,neden:'',gun:isoGun(g),saat:'20:00',dig:false}}
+function rdSira(L){const b=[];for(const k of RDK){const x=L.find(a=>hedefK(a).includes(k)&&!b.includes(a));if(x)b.push(x)}return b.length?[b,L.filter(a=>!b.includes(a))]:[L,[]]}
+function rdGeldi(){ // Mac'in okuduğu nedenler bu telefonda saklanır
+  const c=IS.durum,L=c?.nedenler;if(!Array.isArray(L)||!L.length)return;
+  const y=L.filter(x=>typeof x==='string'&&hedefK(x)).map(x=>x.slice(0,120));if(y.length&&JSON.stringify(rdNeden()?.L)!==JSON.stringify(y))kay.yaz('ts-rd-neden',{t:c.t,L:y});
+  if(c.is==='nedenler'&&c.d==='bitti'&&c.k==='tamam')kay.yaz('ts-islem-bitti',c.id);
+}
+function rdBasla(no,oku){
+  if(D().ornek)return bildir('Örnek veride işlem yapılmaz');if(islemYolda()||!oku&&!(RD.neden&&rdT(RD.gun,RD.saat)>Date.now()))return;
+  const is=oku?'nedenler':'randevu',id=is+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);isBas=null;
+  istekYaz({v:1,id,t:Date.now(),is,isno:no,...(oku?{}:{neden:hedefK(RD.neden),gun:RD.gun,saat:RD.saat})});scrollTo(0,0);
+}
+function rdKart(k,n){
+  const{q,c,d}=n,oku=q.is==='nedenler',j=bul(q.isno),ad=j?.ad||'İş '+sade(q.isno),bu=k==='rnd'&&G[G.length-1][1]===q.isno,bitik=['bitti','vazgec','yok','kopuk'].includes(d),kotu=d==='bitti'&&['hata','belirsiz'].includes(c.k),zm=q.gun?`${rdGun(q.gun)} ${q.saat}`:'';
+  if(!bu){
+    if(k==='panel'?oku||bitik&&!kotu:bitik)return'';
+    const b=k!=='panel'?'Önce açık işlemi bitir: randevu':kotu?c.k==='hata'?'Randevu girilmedi':'Randevu belli değil':d==='hazir'?'Randevu onayını bekliyor':d==='soru'?'Site soru soruyor':'Randevu hazırlanıyor';
+    return `<button class="c is0${kotu?c.k==='hata'?' kotu':' uyar':''}" data-g="rnd" data-a="${esc(q.isno)}"><span class="bs0"><span class="f1"><span class="w el">${b}</span><span class="l el">${esc(ad)}${zm?', '+zm:''}</span></span>${I('go')}</span></button>`;
+  }
+  const bs=basildi(n),nk='<i class="don" aria-hidden="true"></i>',dg=(x,y,s='')=>`<button class="btn ${s}" data-isl="${x}" ${bs?'disabled':''}>${bs===x?'İletiliyor':y}</button>`;
+  const kutu=(s,b,i,a='')=>`<section class="c is0 ${s}" role="status"><b class="w">${b}</b>${i}${a?`<div class="i2" style="margin-top:12px">${a}</div>`:''}</section>`,p=(x,s='l')=>`<p class="${s}" style="margin-top:4px">${x}</p>`,site=(c?.yazi||[]).filter(y=>y!==c.m).map(y=>p('Sitenin yazdığı: '+esc(y))).join('');
+  if(d==='bekle')return kutu('',nk+"Mac'e soruluyor",p(oku?'Mac iş emrini açıp neden listesini okuyacak. Hiçbir şey gönderilmez.':'Mac formu doldurup özeti buraya getirecek. Beklemene gerek yok, hazır olunca bildirim gelir.'),dg('vazgec','Vazgeç'));
+  if(d==='yok')return kutu('uyar','Mac cevap vermedi',p(MACNE[macHal()]||`Mac açık görünüyor ama istek ona ulaşmadı. Mac'te TEKNOSER${WEB?'':' ve TEKNOSER Paneli'} uygulamasını kapatıp yeniden aç.`,'')+p('Bir şey gönderilmedi.'),dg('kapat','Kapat'));
+  if(d==='kopuk')return kutu('uyar',"Mac'ten haber kesildi",p(['gonderiliyor','soru','mac'].includes(c.d)?'Randevunun girilip girilmediği belli değil. Yeniden denemeden önce işe bak.':'Onay verilmediği için randevu girilmedi.'),dg('kapat','Kapat'));
+  if(d==='vazgec')return kutu('','Vazgeçildi',p('Randevu girilmedi.'),dg('kapat','Kapat'));
+  if(d==='calisiyor')return kutu('',nk+esc(c.a||'Hazırlanıyor'),p(oku?'Hiçbir şey gönderilmez.':'Sen onaylamadan randevu girilmez. Hazır olunca bildirim gelir.'),dg('vazgec','Vazgeç'));
+  if(d==='hazir'){
+    const o=c.ozet||{},st=(a,b)=>b?`<div><dt>${a}</dt><dd>${b}</dd></div>`:'',ayni=o.gun===q.gun&&o.saat===q.saat&&o.isno===q.isno&&hedefK(o.neden||'')===q.neden;
+    return `<section class="c is0 ${ayni?'iyi':'kotu'}" role="status"><b class="w">${ayni?'Form hazır, son onay senin':'Form hazır ama bilgi farklı'}</b><dl class="onz">${st('Tarih',/^\d{4}-\d\d-\d\d$/.test(o.gun)?rdGun(o.gun):esc(o.gun))}${st('Saat',esc(o.saat))}${st('Neden',esc(o.neden))}${st('Müdahale saati',esc(o.mudahale))}</dl>${ayni?'':p('Formdaki bilgi seçtiğinle aynı değil. Vazgeçip yeniden dene.','re')}<div class="i2" style="margin-top:12px">${dg('vazgec','Vazgeç')}${ayni?dg('evet','Randevuyu gir','p'):''}</div></section>`;
+  }
+  if(d==='gonderiliyor')return kutu('',nk+'Randevu giriliyor, sitenin cevabı bekleniyor',p('Beklemene gerek yok, sonuç bildirimle gelir. Yeniden gönderme.'));
+  if(d==='soru')return kutu('uyar','Site soruyor',p(esc(c.m),''),dg('s0','Hayır')+dg('s1','Evet','p'));
+  if(d==='mac')return kutu('uyar',"Mac'te cevap bekliyor",p(esc(c.m),'')+p("Bunu Mac'in ekranında yanıtla."));
+  if(c.k==='tamam')return kutu('iyi',oku?'Nedenler okundu':'Randevu girildi',p(oku?esc(c.m):`<b>${zm}</b>`,'')+(oku?'':p('Sitenin yazdığı: '+esc(c.m))),dg(oku?'kapat':'cik','Tamam','p'));
+  if(c.k==='iptal')return kutu('','Randevu girilmedi',p(esc(c.m)),dg('kapat','Kapat'));
+  if(c.k==='hata')return kutu('kotu',oku?'Nedenler okunamadı':'Randevu girilmedi',p(c.b?`Sitenin yazdığı: <b>${esc(c.m)}</b>`:esc(c.m),'')+site+p(oku?'':c.b?'Tarihi, saati ya da nedeni değiştirip yeniden deneyebilirsin.':'Siteye bir şey gönderilmedi.'),dg('kapat',oku||!c.b?'Tamam':'Değiştir, yeniden dene','p'));
+  return kutu('uyar','Sonuç belli değil',p(esc(c.m),'')+site+p('Randevu girilmiş de olabilir. Yeniden denenmez, önce işe bak.'),dg('kapat','Kapat')+`<a class="btn p" href="${LISTE}">TeknoDesk'te aç</a>`);
+}
+function rdSayfa(no){
+  const j=bul(no);if(!j)return bas('Randevu gir')+islemKart('rnd')+'<div class="c">Bu iş listeden çıkmış. Kapanmış ya da başka birine geçmiş olabilir.</div>';
+  rdAc(no);const x=islemNe(),dolu=islemYolda()||x&&x.q.is==='randevu'&&x.q.isno===no,hm=macHal(),engel=MACNE[hm],N0=rdNeden(),[A1,B1]=N0?rdSira(N0.L):[[],[]],simdi=Date.now();
+  const ust=bas('Randevu gir',esc(j.ad))+`<div class="rzs" style="margin:0 2px 2px;padding:0">${rozetler(j)}${slaHap(j)}</div>`+islemKart('rnd');if(dolu)return ust;
+  const ned=a=>`<button class="cr" data-rnn="${esc(a)}" aria-pressed="${RD.neden===a}"><span class="f1"><span class="w">${esc(a)}</span></span>${RD.neden===a?`<span class="mi">${I('tik')}</span>`:''}</button>`,dig=RD.dig||B1.includes(RD.neden);
+  const G7=Array.from({length:7},(_,i)=>{const t=new Date();t.setDate(t.getDate()+i);return[isoGun(t),t,i]}),bas7=G7.some(g=>g[0]===RD.gun),gec=rdT(RD.gun,RD.saat)<=simdi,ozel=!RDS.includes(RD.saat);
+  const gn=G7.map(([g,t,i])=>`<button data-rng="${g}" aria-pressed="${RD.gun===g}" ${t.getDay()?'':'disabled'}><small>${i?i===1?'Yarın':t.toLocaleDateString('tr-TR',{weekday:'short'}):'Bugün'}</small><b>${t.getDate()}</b><small>${t.toLocaleDateString('tr-TR',{month:'short'})}</small></button>`).join('')+`<label aria-pressed="${!bas7}"><small>${bas7?'Başka':new Date(rdT(RD.gun)).toLocaleDateString('tr-TR',{weekday:'short'})}</small><b>${bas7?'gün':new Date(rdT(RD.gun)).getDate()}</b>${bas7?'':`<small>${new Date(rdT(RD.gun)).toLocaleDateString('tr-TR',{month:'short'})}</small>`}<input type="date" id="rdg" min="${isoGun(simdi)}" value="${RD.gun}" aria-label="Başka gün seç"></label>`;
+  const okc=bankaKod(j)==='OKC'&&(s=>s<570||s>=1200)(new Date().getHours()*60+new Date().getMinutes());
+  return ust+`<h2>Neden</h2>${N0?`<section class="gr">${A1.map(ned).join('')}${dig?B1.map(ned).join(''):''}${B1.length&&!dig?`<button class="cr tl" data-rnd0>Diğer nedenler, ${B1.length}</button>`:''}</section>`:`<div class="c"><span class="w">Nedenler siteden okunacak</span><p class="l" style="margin-top:3px">Bir kez okunur, sonra burada sitedeki adlarıyla durur. Hiçbir şey gönderilmez.</p></div>`}
+${N0?'':`<button class="btn${engel?'':' p'}" data-rnoku="${esc(no)}">${I('cevir')}Nedenleri siteden oku</button>`}
+<h2>Gün</h2><div class="rg4 gn">${gn}</div><h2>Saat</h2><div class="rg4">${RDS.map(s=>`<button data-rnh="${s}" aria-pressed="${RD.saat===s}" ${rdT(RD.gun,s)<=simdi?'disabled':''}>${s}</button>`).join('')}</div>
+<label class="btn rgb"${ozel?' style="background:var(--m);color:var(--md)"':''}>${ozel?'Saat '+RD.saat:'Başka saat'}<input type="time" id="rds" value="${RD.saat}" aria-label="Başka saat seç"></label>
+${okc?'<p class="not"><b>ÖKC işinde randevu yalnız 09:30 ile 20:00 arasında girilir.</b></p>':''}
+<button class="btn${engel?'':' p'}" style="min-height:54px;margin-top:4px" data-rnbas="${esc(no)}" ${RD.neden&&!gec?'':'disabled'}>${gec?'Bu saat geçti':RD.neden?`${rdGun(RD.gun)} ${RD.saat} için hazırla`:'Önce nedeni seç'}</button>
+<p class="l">${engel?`<span class="or">${engel}</span> `:''}Mac formu doldurur, özeti sana getirir. Sen ikinci kez onaylamadan randevu girilmez.${N0?` <button class="lk" data-rnoku="${esc(no)}">Nedenleri yeniden oku</button>`:''}</p>`;
 }
 const tekCihaz=()=>{const L=sepetL();return L.find(c=>c.s===tekNo)||L[0]};
 
@@ -754,8 +819,8 @@ ${navVar()?`<h2>Navigasyonda</h2><div class="ag">${navi().ayarlar().map(([k,t,a]
 isler(){return bas('Açık işler',tazelik())+aramaKutu(secIs.q,'İşyeri, adres, terminal, açıklama')+rotaSatir()+`<div id="lst">${LST.isler()}</div><a class="btn" href="${LISTE}">${I('dis')}TeknoDesk'te aç</a>`},
 is(no){
   const j=bul(no);if(!j)return bas('İş listeden çıkmış')+'<div class="c">Kapanmış ya da başka birine geçmiş olabilir.</div>';
-  const p=yer(j);
-  return bas(j.ad)+`<div class="rzs" style="margin:0 2px 2px;padding:0">${rozetler(j)}</div><div class="is">${govde(j,1)}</div>${p?`<button class="c mp yh" data-g="harita" data-a="${esc(j.no)}" aria-label="Haritada göster">${kutuHarita(enP()-28,170,[50,20,20,20],.86,j.no,p)}</button>`:''}<a class="btn" href="${LISTE}">${I('dis')}TeknoDesk'te aç</a>`;
+  const p=yer(j),rs=kay.al('ts-rd-son',{})[j.no];
+  return bas(j.ad)+`<div class="rzs" style="margin:0 2px 2px;padding:0">${rozetler(j)}</div><div class="is">${govde(j,1)}</div>${p?`<button class="c mp yh" data-g="harita" data-a="${esc(j.no)}" aria-label="Haritada göster">${kutuHarita(enP()-28,170,[50,20,20,20],.86,j.no,p)}</button>`:''}${rs?`<p class="not"><b>Randevu girildi:</b> ${rdGun(rs.g)} ${esc(rs.s)}</p>`:''}<button class="btn${j.w?.includes('randevu')?' p':''}" data-g="rnd" data-a="${esc(j.no)}">${I('takvim')}Randevu gir</button><a class="btn" href="${LISTE}">${I('dis')}TeknoDesk'te aç</a>`;
 },
 sim(k){
   const S=simler(),x=S.find(s=>s.k===k)||S[0],g=Object.keys(gizli()).filter(n=>(V.stok?.sim||[]).some(s=>s.s?.includes(n))).length;
@@ -785,12 +850,13 @@ depo(){
   const L=depo(),n=L.filter(c=>hazir[c.s]).length,g=c=>yasGrup(yas(c)),B=[['Dün alınan',L.filter(c=>g(c)==='dun')],['Eski tarihli',L.filter(c=>g(c)==='eski')],['Bugün ya da günü belli olmayan',L.filter(c=>!g(c))]].filter(x=>x[1].length);
   return bas('Depoya verilecekler',stokZaman())+stokEski()+bekliyor()+(L.length?`<div class="c"><span class="row"><span class="f1 w">${n===L.length?'Hepsi hazır':`${n} / ${L.length} hazır`}</span><span class="l">Çantaya koyunca kutusuna dokun</span></span><span class="mt" style="height:8px;margin-top:9px"><i style="width:${n/L.length*100}%"></i></span></div>${B.map(([t,x])=>`<h2>${t}, ${x.length}</h2><section class="gr">${x.map(c=>`<div class="cr"><button role="checkbox" aria-checked="${!!hazir[c.s]}" data-hazir="${esc(c.s)}" aria-label="${esc(c.ad+' '+c.s)} hazır" style="min-width:44px;min-height:46px;display:grid;place-items:center;margin-left:-9px"><span class="kc">${I('tik')}</span></button><button class="f1" style="min-height:46px" data-bk="${esc(c.s)}"><b class="el">${esc(c.ad)}</b>${seriH(c.s)}</button><button class="sg0" style="min-height:46px;justify-content:center" data-bk="${esc(c.s)}" tabindex="-1">${rozetB(c.b,KISA[c.b]||BANKS[c.b])}<span class="d${c.d}">${DURUM[c.d][0]}, ${yasKisa(yas(c))||'gün belirsiz'}</span></button></div>`).join('')}</section>`).join('')}${barkodlar(L,'Barkodları sırayla göster')}<button class="btn" data-depoekle data-git="gonder">${I('kamyon')}Gönderme listesine al</button>`:V.stok?.env?'<div class="c"><span class="w">Şüpheli ya da arızalı cihaz yok</span><p class="l" style="margin-top:3px">Stokta seri numaralı şüpheli cihaz olunca burada görünür.</p></div>':'');
 },
+rnd(no){return rdSayfa(no)},
 gonder(){return islem('gonder')},tur(){return islem('tur')},
 macsiz(){
   const h=macHal(),ok=h==='hazir';
-  return bas('Mac ve bu telefon')+islemKart('macsiz')+`<div class="c"><span class="w">${ok?'Mac hazır':h==='eski'?'Mac açık':h==='uzak'?"Mac'ten haber yok":'Mac açık, işlem yapamıyor'}</span><p class="l" style="margin-top:3px">${MACNE[h]||(ok?'Telefondan cihaz gönderme ve tür değiştirme çalışır.':"Hazır olup olmadığını bildirmiyor. Mac'te TEKNOSER uygulamasını kapatıp yeniden aç.")}</p>${islemYolda()||D().ornek||!env().length?'':'<button class="btn" style="margin-top:10px" data-basla="dene">Bağlantıyı dene</button><p class="l" style="margin-top:6px">Mac formu ve stok listeni açıp kapatır. Hiçbir şey seçilmez ve gönderilmez.</p>'}</div>
+  return bas('Mac ve bu telefon')+islemKart('macsiz')+`<div class="c"><span class="w">${ok?'Mac hazır':h==='eski'?'Mac açık':h==='uzak'?"Mac'ten haber yok":'Mac açık, işlem yapamıyor'}</span><p class="l" style="margin-top:3px">${MACNE[h]||(ok?'Telefondan cihaz gönderme, tür değiştirme ve randevu girme çalışır.':"Hazır olup olmadığını bildirmiyor. Mac'te TEKNOSER uygulamasını kapatıp yeniden aç.")}</p>${islemYolda()||D().ornek||!env().length?'':'<button class="btn" style="margin-top:10px" data-basla="dene">Bağlantıyı dene</button><p class="l" style="margin-top:6px">Mac formu ve stok listeni açıp kapatır. Hiçbir şey seçilmez ve gönderilmez.</p>'}</div>
 <h2>Mac kapalıyken çalışanlar</h2><div class="c"><ul class="ml"><li>Cihaz gönder ve stok türü değiştir. "Bu telefonda hazırla" düğmesi TeknoDesk'i açar ve formu doldurur.</li><li>Barkodlar, harita, adresler ve son gelen bilgiler.</li>${WEB?'<li>İşler ve stok. Aşağıdaki bağlantıyı bir kez kurarsan, telefonda TeknoDesk açıkken panel de yenilenir.</li>':''}</ul></div>
-<h2>Mac kapalıyken duranlar</h2><div class="c"><ul class="ml"><li>iPhone bildirimleri ve ana ekran widget'ı</li><li>İstatistiklerdeki dört oran</li>${WEB?'':'<li>Buradaki bilgilerin yenilenmesi. Telefondan yenileme yalnız web panelinde var.</li>'}</ul></div>
+<h2>Mac kapalıyken duranlar</h2><div class="c"><ul class="ml"><li>Randevu girme</li><li>iPhone bildirimleri ve ana ekran widget'ı</li><li>İstatistiklerdeki dört oran</li>${WEB?'':'<li>Buradaki bilgilerin yenilenmesi. Telefondan yenileme yalnız web panelinde var.</li>'}</ul></div>
 <h2>Form boş açılıyorsa</h2><div class="c"><ul class="ml"><li><b>Android, Firefox:</b> TEKNOSER betikleri kuruluysa hazır gelir. Açılmadıysa Violentmonkey'de Günlük İşlemler'i güncelle.</li><li><b>iPhone, Safari:</b> Userscripts uygulamasına Köprü betiğini bir kez ekle.</li></ul><a class="btn" style="margin-top:10px" href="${KOPRU}" target="_blank" rel="noopener">${I('dis')}Köprü betiğini aç</a></div>${WEB?.telBagla?.(LISTE,ffde)||''}`;
 },
 eksik(){
@@ -900,6 +966,12 @@ document.addEventListener('click',async e=>{
   if(d.sec0){sepet.has(d.sec0)?sepet.delete(d.sec0):sepet.add(d.sec0);sepetYaz();b.setAttribute('aria-checked',sepet.has(d.sec0));$('#secn').textContent=sepetL().length;return}
   if(d.cikar){sepet.delete(d.cikar);sepetYaz();return ciz()}
   if(d.tek){tekNo=d.tek;if(yeniTur===String(tekCihaz()?.d))yeniTur='';return ciz()}
+  if(d.rnn){RD.neden=RD.neden===d.rnn?'':d.rnn;return ciz()}
+  if('rnd0'in d){RD.dig=true;return ciz()}
+  if(d.rng){RD.gun=d.rng;return ciz()}
+  if(d.rnh){RD.saat=d.rnh;return ciz()}
+  if(d.rnoku)return rdBasla(d.rnoku,true);
+  if(d.rnbas)return rdBasla(d.rnbas);
   if(d.basla)return islemBasla(d.basla,d.tur);
   if(d.isl)return islemCevap(d.isl);
   if(d.yer)return yerAra(d.yer,d.yers);
@@ -935,6 +1007,7 @@ function ayarBas(k){
 }
 addEventListener('keydown',e=>{if(e.key!=='Escape'||blKapat(true)||mnKapat(true)||ypKapat())return;if(G.length>1)geri()});
 function araYaz(q){const ad=G[G.length-1][0];if(ad==='isler')secIs.q=q;else if(ad==='hedef')hedefQ=q;else if(ad==='ip')ipQ=q;else if(ad==='stok'){secStok.q=q;secStok.ac.clear()}else araQ=q;$('[data-temiz]').hidden=!q;lstCiz()}
+document.addEventListener('change',e=>{const v=e.target.value;if(e.target.id==='rdg'&&/^\d{4}-\d\d-\d\d$/.test(v)){RD.gun=v;ciz()}else if(e.target.id==='rds'&&/^\d\d:\d\d/.test(v)){RD.saat=v.slice(0,5);ciz()}});
 document.addEventListener('input',e=>{if(e.target.id==='ara')araYaz(e.target.value);else if(e.target.id==='harq')harAra(e.target.value)});
 document.addEventListener('focusin',e=>{if(e.target.id==='harq'&&e.target.value)harAra(e.target.value)});
 document.addEventListener('keydown',e=>{if(e.target.id==='harq'&&e.key==='Enter')$('#har .cr')?.click()});
@@ -1347,7 +1420,7 @@ function telefon(){
   const birakI=dinle('islem',s=>{
     const n={};s.docs.forEach(d=>n[d.id]=d.data());
     if(n.durum?.d!==IS.durum?.d)isBas=null;
-    const yb=yerSon;IS=n;islemGeldi();yerIsle();isSon=islemNe()?.d;yerSon=yerIz();stokGeldi();if(V.ozet)yb!==yerSon?yerCiz():islemEkran()&&ciz();
+    const yb=yerSon;IS=n;islemGeldi();yerIsle();isSon=islemNe()?.d;yerSon=yerIz();stokGeldi();rdGeldi();if(V.ozet)yb!==yerSon?yerCiz():islemEkran()&&ciz();
   });
   // Kalan süre ve tazelik yazısı; ekran yeniden çizilmez, yalnız yazılar değişir.
   setInterval(()=>{
@@ -1392,8 +1465,8 @@ function kopru(m){
   // Telefondan gelen istek: yalnız bilinen alanlar, yalnız taze olan ve yalnız gönderim açıkken dosyaya yazılır.
   let ist=null,sonIst='',sonDur='',mesgulI=false,durma=0,sorgu=0,bagS=0;
   const temizIs=q=>{
-    if(!q||q.v!==1||!/^[a-z0-9-]{8,40}$/.test(q.id)||!['gonder','tur','dene','depolar','yer','stok'].includes(q.is)||!(Math.abs(Date.now()-q.t)<9e5))return null;
-    const r={v:1,id:q.id,t:+q.t,is:q.is};for(const k of['sn','kod','tur','yeni','depo','onay','no','sec'])if(typeof q[k]==='string'&&q[k])r[k]=q[k].slice(0,k==='depo'?80:60);if(typeof q.cevap==='boolean')r.cevap=q.cevap;return r;
+    if(!q||q.v!==1||!/^[a-z0-9-]{8,40}$/.test(q.id)||!['gonder','tur','dene','randevu','nedenler','depolar','yer','stok'].includes(q.is)||!(Math.abs(Date.now()-q.t)<9e5))return null;
+    const r={v:1,id:q.id,t:+q.t,is:q.is};for(const k of['sn','kod','tur','yeni','depo','isno','neden','gun','saat','onay','no','sec'])if(typeof q[k]==='string'&&q[k])r[k]=q[k].slice(0,k==='depo'||k==='neden'?80:60);if(typeof q.cevap==='boolean')r.cevap=q.cevap;return r;
   };
   async function islemTur(){
     if(!acik||mesgulI||!ist)return;mesgulI=true;const q=ist;
