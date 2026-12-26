@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612262125
+// @version      5.59.202612262212
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -7044,6 +7044,50 @@ if(detailPopup)(function tsCam(){
     ${K}#pwDosyalar #ts-foto-not{background:var(--c-ki)!important;color:var(--c-kit)!important}
   }`;
   (document.head||document.documentElement).append(st);
+})();
+
+/* Koyu temada zemin bekçisi (kullanıcı ekranı, 2026-12-27: yazılar koyu temada, sayfanın gövdesi açık kalmıştı).
+   Yukarıdaki kural bilinen katmanları saydam yapar. Site araya yeni bir katman koyarsa ya da rengi satır içinde yazarsa
+   kural yetmez; bu yüzden sayfanın arkasındaki katmanların gerçek rengi ölçülür, açık kalan saydam yapılır.
+   Önce hepsi okunur, sonra yazılır; açık katman yoksa hiçbir şey yazılmaz. Açık temada ve OFF'ta eski hâline döner. */
+if(detailPopup)(function tsZemin(){
+  const kok=document.documentElement,eski=new Map(),OZ=['background-color','background-image'];
+  const koyu=()=>modeOn()&&kok.dataset.tsTheme==='dark'&&!kok.hasAttribute('data-job-native');
+  const acik=el=>{
+    const m=getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
+    return !!m&&(m[3]===undefined||+m[3]>.3)&&.299*m[0]+.587*m[1]+.114*m[2]>150;
+  };
+  function geri(){
+    for(const [el,o] of eski)OZ.forEach((p,i)=>{if(o[i][0])el.style.setProperty(p,o[i][0],o[i][1]);else el.style.removeProperty(p);});
+    eski.clear();
+  }
+  // Arkadaki katmanlar: içeriğin bütün üst kapları, ilk bakışta ayrıca ekranın iki noktasında üst üste duran geniş kaplar.
+  function katman(tam){
+    const s=new Set(),ic=document.getElementById('sap_incident_screen')||document.getElementById('form1');
+    for(let e=ic;e&&e!==kok;e=e.parentElement)s.add(e);
+    if(tam)for(const [x,y] of [[3,.55],[innerWidth/2,.75]])for(const e of document.elementsFromPoint(x,innerHeight*y)){
+      if(e===kok||s.has(e)||e.closest('dialog,[role=dialog],[role=alertdialog],.sweet-alert,.swal2-container,.rwDialog,.RadWindow,.modal,#ts-job-opening,#ts-job-update'))continue;
+      const r=e.getBoundingClientRect();if(r.width>=innerWidth*.9&&r.height>=innerHeight*.4&&getComputedStyle(e).position!=='fixed')s.add(e);
+    }
+    return [...s];
+  }
+  function bak(tam){
+    if(!document.body)return;
+    if(!koyu()){if(eski.size)geri();return;}
+    const l=katman(tam).filter(el=>el.style.backgroundColor!=='transparent'&&acik(el));if(!l.length)return;
+    // Hangi katmanın açık kaldığı bu tarayıcıda saklanır (yalnız katmanın adı ve rengi; iş bilgisi yazılmaz).
+    try{localStorage.setItem('ts-zemin-iz',JSON.stringify({t:Date.now(),l:l.slice(0,6).map(e=>[e.tagName,e.id,String(e.className).slice(0,60),getComputedStyle(e).backgroundColor,e.style.backgroundColor])}));}catch(_){}
+    for(const el of l){
+      // 01'in açık tema boyası (data-ts-lp) kendi geri alınır, özgün değer sayılmaz.
+      if(!eski.has(el))eski.set(el,OZ.map(p=>el.dataset.tsLp?['','']:[el.style.getPropertyValue(p),el.style.getPropertyPriority(p)]));
+      el.style.setProperty('background-color','transparent','important');el.style.setProperty('background-image','none','important');
+    }
+  }
+  const birkac=()=>{bak(true);setTimeout(bak,250,true);setTimeout(bak,1200,true);};
+  new MutationObserver(birkac).observe(kok,{attributes:true,attributeFilter:['data-ts-theme','data-job-native']});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',birkac,{once:true});else birkac();
+  window.addEventListener('load',birkac,{once:true});
+  onLayout(()=>bak(false));
 })();
 
 /* Bölüm 34 · Yardımcı malzeme var / yok (kullanıcı isteği, 2026-12-26: "daha kullanışlı")
