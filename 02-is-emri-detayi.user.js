@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612260705
+// @version      5.59.202612261006
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -245,8 +245,22 @@ function tsRandevu(){
   const t=tsDurum();
   return t?/randevu/.test(t):!!document.getElementById('ddl_randevunedeni')?.getClientRects().length;
 }
-// Servis formu düğmesi, Bitir'e basılan veya kapandığı bilinen işte kapanıştan sonra da görünür kalsın.
-function tsMarkFinish(no){no=String(no||'').trim();if(/^\d{6,14}$/.test(no))try{sessionStorage.setItem('ts-formsuz:'+no.replace(/^0+/,''),tsFormless(no,true)?'1':'0');sessionStorage.setItem('ts-bitir:'+no,String(Date.now()));}catch(e){}}
+// "Servis formu yazdır" yalnız İşi Kapat düğmesinin olduğu adımda durur, iş kapandıktan sonra da yalnız o adımda kalır.
+// Başka sayfada çıkmaz: kullanıcı 20.12 ve 26.12'de istemedi, 23.12'deki kapanış düzeltmesi geri getirmişti (test/yazdir.test.cjs).
+function tsStep(){for(const p of document.querySelectorAll('[id^="pw"]'))if(p.id!=='pw_gonext'&&p.nodeName==='DIV'&&p.getClientRects().length&&getComputedStyle(p).visibility==='visible')return p.id;return '';}
+// Kapanıştan sonra site sayfayı yeniden yükler ve başka adımda açabilir: gerçekten kapanan işte yalnız ilk açılan o adım da sayılır (10 dakika).
+let tsLanding='';
+function tsPrintHere(no,atEnd,step,locked){
+  if(!tsLanding)tsLanding=step;
+  if(atEnd)return true;
+  if(!step||!tsWasFinished(no))return false;
+  try{
+    if(step===(sessionStorage.getItem('ts-bitir-adim:'+no)||'pwEksikAriza'))return true;
+    const m=(JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')||{})[no],t=+sessionStorage.getItem('ts-bitir:'+no);
+    return step===tsLanding&&!!t&&Date.now()-t<600000&&(locked||!!m&&m.src==='kapat');
+  }catch(e){return false;}
+}
+function tsMarkFinish(no){no=String(no||'').trim();if(/^\d{6,14}$/.test(no))try{sessionStorage.setItem('ts-bitir-adim:'+no,tsStep());sessionStorage.setItem('ts-formsuz:'+no.replace(/^0+/,''),tsFormless(no,true)?'1':'0');sessionStorage.setItem('ts-bitir:'+no,String(Date.now()));}catch(e){}}
 function tsWasFinished(no){try{if(sessionStorage.getItem('ts-bitir:'+no))return true;const m=JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')||{};return !!(m[no]||m[no.replace(/^0+/,'')]);}catch(e){return false;}}
 function tsRememberClosed(no){no=String(no||'').trim();if(!/^\d{6,14}$/.test(no))return;try{var nc=JSON.parse(localStorage.getItem('ts-not-closed')||'{}')||{};if(nc[no]){delete nc[no];localStorage.setItem('ts-not-closed',JSON.stringify(nc));}}catch(e){}try{const m=JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')||{};const name=(document.querySelector('[id$="inputIsyeriAdi"],[id$="input_isyeriadi"]')||{}).value||(m[no]&&m[no].name)||'';const v=s=>String((document.querySelector(s)||{}).value||'').trim();const dd=document.querySelector('select[id$="ddlDurumDetay_pwDurumDetay"]');const durum=dd&&dd.selectedIndex>=0?String(dd.options[dd.selectedIndex].text||'').trim():'';const old=m[no]||{};m[no]={t:Date.now(),src:'kapat',name:String(name).trim().slice(0,80),term:v('[id$="inputTerminalNo"]')||v('[id$="inputTerminalNumarasi"]')||v('[id$="input_terminalno"]')||old.term||'',durum:old.durum||'',printed:old.printed||0,nf:tsFormless(no)?Date.now():-Date.now()};localStorage.setItem('ts-closed-mine',JSON.stringify(m));}catch(e){}}
 // Servis formu YENİ SEKMEDE açılır (dokunuşun içinde, gecikmesiz). Engellenirse aynı sekmeye yedek yönlendirme.
@@ -1590,12 +1604,12 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
         else if(!slot.isConnected)document.getElementById('tk-complete').after(slot);
         if(kb.parentNode!==slot)slot.append(kb);
       }else if(slot){document.getElementById('tk-complete').append(kb);slot.remove();}
-      // Servis formu yazdır: kapanış adımında İşi Kapat düğmesinin altında, iş kapandıktan sonra da aynı yerde. Diğer adımlarda gizli.
+      // Servis formu yazdır: kapanış adımında İşi Kapat düğmesinin altında, iş kapandıktan sonra da aynı yerde. Diğer adımlarda gizli (tsPrintHere).
       // Gerçek <a target=_blank>: dokununca açılır pencere engeline takılmadan yeni sekmede açılır.
       (function(){
         var no=String((document.querySelector('[id$="inputBildirimNo"]')||{}).value||new URLSearchParams(location.search).get('bildirimno')||'').trim();
         var sf=document.getElementById('ts-sf-print');
-        if(!/^\d{6,14}$/.test(no)||!atEnd&&!tsWasFinished(no)||tsRandevu()||tsFormless(no,atEnd)){if(sf)sf.style.display='none';return;}
+        if(!/^\d{6,14}$/.test(no)||!tsPrintHere(no,atEnd,tsStep(),!!document.querySelector('select[id$="ddlDurumDetay_pwDurumDetay"]:disabled'))||tsRandevu()||tsFormless(no,atEnd)){if(sf)sf.style.display='none';return;}
         var href=location.origin+'/TEKNODESK/SAPCONTENT/popup/pages/popupPrintServiceForm.aspx?bildirimno='+encodeURIComponent(no);
         if(!sf){
           sf=document.createElement('a');sf.id='ts-sf-print';sf.target='_blank';sf.rel='opener';
