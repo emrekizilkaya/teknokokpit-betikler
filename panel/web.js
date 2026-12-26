@@ -63,7 +63,7 @@ function birlestir(v){
   if(!B?.isler||!(tt>mt))return A&&v.nabiz?{ozet:A,stok:v.stok,nabiz:v.nabiz}:null;
   // Telefonun bilmedikleri Mac'in son gönderdiğinden kalır: oranlar, haritadaki yer, önceki günlerin sayısı.
   const eski=new Map((A?.isler||[]).map(j=>[j.no,j])),H=new Map((A?.hafta||[]).map(h=>[h.g,h.n]));
-  const isler=B.isler.map(j=>{const e=eski.get(j.no);return e&&!('a'in j)&&'a'in e&&e.adr===j.adr?{...j,a:e.a,o:e.o,m:e.m}:j});
+  const isler=B.isler.map(j=>{const e=eski.get(j.no);return e&&(!('a'in j)||j.m&&!e.m)&&'a'in e&&e.adr===j.adr?{...j,a:e.a,o:e.o,m:e.m}:j});
   return{ozet:{...B,isler,hafta:(B.hafta||[]).map(h=>({...h,n:Math.max(h.n,H.get(h.g)||0)})),oran:A?.oran??null},stok:v.stok2?.env?.l?.length?{...v.stok2,depolar:v.stok2.depolar||v.stok?.depolar||null}:v.stok||v.stok2,nabiz:{t:tt,tel:1,mt,m:v.nabiz?.m}};
 }
 const koyPanel=(m,v,p)=>{sonM=m;Object.assign(HAMB,v);veri.panel=p;goster('panel')};

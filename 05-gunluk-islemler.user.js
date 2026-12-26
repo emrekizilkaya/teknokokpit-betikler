@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612260918
+// @version      5.59.202612261053
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -522,14 +522,14 @@ const esitBirlestir=(()=>{
     // Bir iş hem kapandı hem kapanmadı olamaz: son işlem geçerli. Sitenin kapananlar listesi kesindir; "listeden kayboldu" ise tek başına kanıt değildir.
     for(const no in acik)if(kap[no]&&sure(kap[no])){if(kap[no].src==='teknoser'||time(kap[no])>=time(acik[no]))delete acik[no];else delete kap[no];}
     kap=Object.fromEntries(Object.entries(kap).filter(([,r])=>now-time(r)<7*DAY).sort(([x,p],[y,q])=>time(q)-time(p)||(x<y?-1:1)).slice(0,300));
-    const bare=n=>String(n).replace(/^0+/,''),nos=new Set(Object.keys(kap).map(bare));
+    const bare=n=>String(n).replace(/^0+/,''),nos=new Set(Object.keys(kap).map(bare)),bitti=new Set(Object.keys(kap).filter(n=>sure(kap[n])).map(bare));
     const ca=a.canta,cb=b.canta;
     return{v:1,term:rows(a.term,b.term,TERM,now),bar:rows(a.bar,b.bar,BAR,now),
       ozet:top(a.ozet,b.ozet,time),kayit:each(a.kayit,b.kayit,device),okuma:each(a.okuma,b.okuma,(x,y)=>top(x,y,time)),
       kap,acik,form:only(each(a.form,b.form,()=>1),(v,k)=>nos.has(bare(k))),
       banka:only(each(a.banka,b.banka,(x,y)=>top(x,y,r=>(r.v?1e14:0)+time(r))),r=>now-time(r)<=14*DAY),
-      // İş yeri: listeyi en son okuyan cihazınki geçerli; kapanan işin yeri tutulmaz.
-      yer:only(each(a.yer,b.yer,(x,y)=>top(x,y,time)),(r,no)=>now-time(r)<=14*DAY&&!nos.has(bare(no))),
+      // İş yeri: listeyi en son okuyan cihazınki geçerli; kapanan işin yeri tutulmaz. "Listeden kayboldu" kapanma sayılmaz: iş geri gelmiş olabilir, yeri silinirse haritada bir doğru bir yaklaşık görünür.
+      yer:only(each(a.yer,b.yer,(x,y)=>top(x,y,time)),(r,no)=>now-time(r)<=14*DAY&&!bitti.has(bare(no))),
       canta:ca&&cb&&ca.d!==cb.d?(ca.d>cb.d?ca:cb):top(ca,cb,time)};
   }
   return{merge,str,TERM,BAR,list,map};
