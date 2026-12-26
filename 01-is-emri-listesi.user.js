@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612261701
+// @version      5.59.202612261723
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -202,12 +202,13 @@
     return [title,type,number].filter(Boolean).join(' ');
   }
 
-const TS_CUBUK_CSS=`@media screen{
-/* Ortak görünüm: iPhone panelindeki zemin ve cam kartlar. 04 ve 05 bu renkleri kullanır. */
+const TS_RENK_CSS=`/* Ortak görünüm: iPhone panelindeki zemin ve cam kartlar. 04 ve 05 bu renkleri kullanır. */
 html{--c-bg:#0f1619;--c-t:#eaf5f1;--c-s:#b3c8c3;--c-m:#98e4c5;--c-md:#112b24;--c-k:#ffffff14;--c-k2:#ffffff1c;--c-c:#ffffff24;--c-in:#131d21;--c-ac:#1b292f;--c-g1:#98e4c566;--c-g2:#2f8fa055;--c-g3:#3b5fa84d;--c-tu:#4a3719;--c-tut:#ffd49a;--c-ki:#54272b;--c-kit:#ffc9c3;--c-ma:#1f3f55;--c-mat:#c5e4fc;--c-ye:#1d4637;--c-yet:#b8efd5}
 html[data-ts-theme=light]{--c-bg:#e9f1ed;--c-t:#15332c;--c-s:#4a6a62;--c-m:#1f6b50;--c-md:#fff;--c-k:#ffffffd9;--c-k2:#fff;--c-c:#c3d8ce;--c-in:#fff;--c-ac:#fff;--c-g1:#98e4c599;--c-g2:#9fd3dc66;--c-g3:#b7c8ef66;--c-tu:#fbe6c4;--c-tut:#6b4300;--c-ki:#fadcd8;--c-kit:#8f1d15;--c-ma:#d6e9fa;--c-mat:#0f4a73;--c-ye:#d5efe3;--c-yet:#14503a}
 html{--ts-cam:radial-gradient(110% 52% at 92% -6%,var(--c-g1),transparent 72%),radial-gradient(95% 46% at -12% 44%,var(--c-g2),transparent 74%),radial-gradient(90% 40% at 110% 92%,var(--c-g3),transparent 74%),var(--c-bg)}
-html.tk-shelf:is(.tk-ops,.ts-plain)::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--ts-cam);pointer-events:none}
+`;
+const TS_CUBUK_CSS=`@media screen{
+${TS_RENK_CSS}html.tk-shelf:is(.tk-ops,.ts-plain)::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--ts-cam);pointer-events:none}
 html{--ts-cb:#223238;--ts-ci:#c3d6cf;--ts-cm:#98e4c5;--ts-cs:0 0 0 1px #ffffff1f,0 10px 28px #0009}html[data-ts-theme=light]{--ts-cb:#fff;--ts-ci:#40604f;--ts-cm:#1f6b50;--ts-cs:0 0 0 1px #bfd5ca,0 8px 22px #17332b33}
 html body #tdk-topnav#tdk-topnav#tdk-topnav{position:fixed!important;inset:auto 10px calc(8px + env(safe-area-inset-bottom,0px))!important;z-index:2147483000!important;width:auto!important;max-width:470px!important;height:62px!important;margin:0 auto!important;padding:5px 6px!important;box-sizing:border-box!important;display:flex!important;align-items:stretch!important;gap:0!important;border:0!important;border-radius:31px!important;background:var(--ts-cb)!important;box-shadow:var(--ts-cs)!important;filter:none!important;transition:transform .16s,visibility .16s}
 html[data-ts-yaz] body #tdk-topnav#tdk-topnav#tdk-topnav{transform:translateY(90px);visibility:hidden}
@@ -296,6 +297,8 @@ function installPortalTheme(){
     document.addEventListener('focusin',e=>root.toggleAttribute('data-ts-yaz',yaz(e.target)));
     document.addEventListener('focusout',()=>root.removeAttribute('data-ts-yaz'));
   }
+  // İş emri detayı (02) çubuğu almaz, aynı renkleri kullanır.
+  else if(window.top===window){const st=document.createElement('style');st.id='ts-renk';st.textContent='@media screen{'+TS_RENK_CSS+'}';(document.head||root).append(st);}
   const style=document.createElement('style');style.id='ts-portal-theme';
   style.textContent=`@media screen {
 html[data-ts-theme=light]{color-scheme:light;--ts-page:#edf3f0;--ts-panel:#fff;--ts-text:#18362c;--ts-border:#adc6bb}
@@ -314,7 +317,6 @@ html[data-ts-theme] body :is(.swal2-popup,.sweet-alert,.modal-content,[role=aler
     return {id:d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()+(dark?'-d':'-l'),theme:dark?'dark':'light'};
   }
   function read(){
-    if(job)return 'light';
     try{
       const s=slot();
       if(localStorage.getItem(slotKey)!==s.id){localStorage.setItem(slotKey,s.id);localStorage.setItem(key,s.theme);}
@@ -930,11 +932,13 @@ function showJobLoading(doc){
   }
   const root=doc.documentElement;
   const host=doc.createElement('div');
+  // Perde sayfanın temasında açılır (02'deki eşiyle aynı renk).
+  const koyu=document.documentElement.dataset.tsTheme==='dark';
   host.id='ts-job-opening';
-  host.style.cssText='position:fixed!important;inset:0!important;display:grid!important;place-items:center!important;visibility:visible!important;z-index:2147483647!important;overflow:auto!important;background:#edf3f0!important';
+  host.style.cssText='position:fixed!important;inset:0!important;display:grid!important;place-items:center!important;visibility:visible!important;z-index:2147483647!important;overflow:auto!important;background:'+(koyu?'#0f1619':'#edf3f0')+'!important';
   const panel=host.attachShadow({mode:'open'});
   panel.innerHTML=`<style>
-    section{box-sizing:border-box;width:94vw;max-width:420px;overflow-wrap:anywhere;font:650 17px/1.4 system-ui;text-align:center;padding:12px 0;color:#17382d}
+    section{box-sizing:border-box;width:94vw;max-width:420px;overflow-wrap:anywhere;font:650 17px/1.4 system-ui;text-align:center;padding:12px 0;color:${koyu?'#98e4c5':'#17382d'}}
     strong{display:block;font-size:26px;letter-spacing:1px;margin-bottom:8px}
     progress{display:block;width:260px;max-width:70vw;height:10px;accent-color:#2e956f;margin:14px auto 6px}
     b{display:block;font:700 14px system-ui;opacity:.8}

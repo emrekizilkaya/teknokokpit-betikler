@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612261701
+// @version      5.59.202612261723
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -160,12 +160,14 @@ function showJobLoading(doc,message,opts){
   const root=doc.documentElement;
   const host=doc.createElement('div');
   host.id='ts-job-opening';
+  // Perde sayfanın temasında açılır; koyuda beyaz parlama olmasın.
+  const koyu=jobTheme()==='dark';
   const top=opts&&opts.top>0?Math.round(opts.top):0,part=!!top,silent=!!(opts&&opts.silent);
-  host.style.cssText='position:fixed!important;inset:'+top+'px 0 0 0!important;display:grid!important;place-items:'+(part?'start center':'center')+'!important;padding-top:'+(part?'18vh':'0')+'!important;box-sizing:border-box!important;visibility:visible!important;z-index:'+(part?'2147483000':'2147483647')+'!important;overflow:auto!important;background:#edf3f0!important';
+  host.style.cssText='position:fixed!important;inset:'+top+'px 0 0 0!important;display:grid!important;place-items:'+(part?'start center':'center')+'!important;padding-top:'+(part?'18vh':'0')+'!important;box-sizing:border-box!important;visibility:visible!important;z-index:'+(part?'2147483000':'2147483647')+'!important;overflow:auto!important;background:'+(koyu?'#0f1619':'#edf3f0')+'!important';
   if(part)host.dataset.part='1';
   const panel=host.attachShadow({mode:'open'});
   panel.innerHTML=`<style>
-    section{box-sizing:border-box;width:94vw;max-width:420px;overflow-wrap:anywhere;font:650 17px/1.4 system-ui;text-align:center;padding:12px 0;color:#17382d}
+    section{box-sizing:border-box;width:94vw;max-width:420px;overflow-wrap:anywhere;font:650 17px/1.4 system-ui;text-align:center;padding:12px 0;color:${koyu?'#98e4c5':'#17382d'}}
     strong{display:block;font-size:26px;letter-spacing:1px;margin-bottom:8px}
     progress{display:block;width:260px;max-width:70vw;height:10px;accent-color:#2e956f;margin:14px auto 6px}
     b{display:block;font:700 14px system-ui;opacity:.8}
@@ -296,10 +298,12 @@ function editKey(kind){
   const order=document.querySelector('[id$="inputBildirimNo"]')?.value||location.search;
   return order+'|'+kind;
 }
+// İş emri de sitenin geri kalanıyla aynı temada açılır (seçimi 01 tutar); 21.12'den beri hep açık renkteydi.
+function jobTheme(){try{return localStorage.getItem('teknoser-theme')==='dark'?'dark':'light';}catch(e){return 'light';}}
 function startDetailSession(){
 if(detailPopup){
   document.documentElement.toggleAttribute('data-job-native',!modeOn());
-  if(modeOn())document.documentElement.dataset.tsTheme='light';
+  if(modeOn())document.documentElement.dataset.tsTheme=jobTheme();
 }
 const flowDialogs='.tdk-info-panel,.sweet-alert,.swal-modal,.swal2-popup,.modal-content,.tdk-uyari,.ui-dialog,.jconfirm-box,.rwDialog,.rwWindowContent,dialog[open],[role=dialog],[role=alertdialog],[data-ts-current-alert]';
 const visible=el=>!!el?.getClientRects().length&&getComputedStyle(el).visibility==='visible'&&!el.closest('[hidden],[aria-hidden=true]');
@@ -364,7 +368,7 @@ function switchJob(on){
   detailModeAtOpen=on;
   const root=document.documentElement;
   root.toggleAttribute('data-job-native',!on);
-  if(on)root.dataset.tsTheme='light';
+  if(on)root.dataset.tsTheme=jobTheme();
   else cancelShortcut();
   if(!on){
     document.querySelectorAll('[data-extra-open] .ts-extra-close').forEach(b=>b.click());
@@ -382,7 +386,7 @@ function switchJob(on){
 }
 function installNativeView(){
   const style=document.createElement('style');
-  style.textContent='html[data-job-native] body :is(#ts-files-next,#tdk-upload-status,#tk-slips,#tdk-ftype,#tk-reset-detail,.ts-bank-picks,#tk-complete,#tk-final-action,[data-tdk-qty-one],#tdk-quick,#tdk-hdr,#tdk-ids,#tdk-topnav,#tdk-sla,#tdk-cihaz,#tdk-top,#tdk-call,#tdk-job-summary-v535,#tdk-job-calls-v535,#tdk-job-pins-v535,#tdk-description,#tdk-client-more-v544,#tdk-status-label-v544,#tdk-phones-out,#tdk-saatgir,.tdk-status-trigger,.ts-rare,.ts-extra-btn,.tdk39-notice,.tdk-phone-v544,[data-job-mirror],#ts-detail-notice,#ts-job-update,.tdk35-summary,.tdk35-head,.tdk35-title,.tdk35-auth){display:none!important}';
+  style.textContent='html[data-job-native] body :is(#ts-files-next,#ts-yrd-sec,#tdk-upload-status,#tk-slips,#tdk-ftype,#tk-reset-detail,.ts-bank-picks,#tk-complete,#tk-final-action,[data-tdk-qty-one],#tdk-quick,#tdk-hdr,#tdk-ids,#tdk-topnav,#tdk-sla,#tdk-cihaz,#tdk-top,#tdk-call,#tdk-job-summary-v535,#tdk-job-calls-v535,#tdk-job-pins-v535,#tdk-description,#tdk-client-more-v544,#tdk-status-label-v544,#tdk-phones-out,#tdk-saatgir,.tdk-status-trigger,.ts-rare,.ts-extra-btn,.tdk39-notice,.tdk-phone-v544,[data-job-mirror],#ts-detail-notice,#ts-job-update,.tdk35-summary,.tdk35-head,.tdk35-title,.tdk35-auth){display:none!important}';
   document.head.append(style);
 }
 
@@ -789,7 +793,7 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
   const stepHide=()=>{
     const r=document.documentElement;
     const st=document.createElement('style');st.id='ts-step-hide';
-    st.textContent='html[data-ts-step-hide]{background:#edf3f0!important}html[data-ts-step-hide] body{opacity:0!important;pointer-events:none!important;transition:none!important}';
+    st.textContent='html[data-ts-step-hide]{background:'+(jobTheme()==='dark'?'#0f1619':'#edf3f0')+'!important}html[data-ts-step-hide] body{opacity:0!important;pointer-events:none!important;transition:none!important}';
     (document.head||r).append(st);r.setAttribute('data-ts-step-hide','');
     return ()=>{r.removeAttribute('data-ts-step-hide');st.remove();};
   };
@@ -2001,9 +2005,9 @@ function attachmentGrid(table){
     var ykb=find(/(ykb|yapikredi).*akt/)||find(/akt.*(ykb|yapikredi)/);
     var fns=find(/(finans|fns|qnb).*akt/)||find(/akt.*(finans|fns|qnb)/);
     var list=[];
-    if(test)list.push({o:test,t:'Test slibi',bg:'#0f766e',fg:'#fff',ac:'#99f6e4'});
-    if(ykb)list.push({o:ykb,t:'YKB Aktv.',bg:'#1c2f8c',fg:'#fff',ac:'#f5a800'});
-    if(fns)list.push({o:fns,t:'FNS Aktv.',bg:'#7b2d8b',fg:'#fff',ac:'#e3c6ef'});
+    if(test)list.push({o:test,t:'Test slibi',k:'test'});
+    if(ykb)list.push({o:ykb,t:'YKB slibi',k:'ykb'});
+    if(fns)list.push({o:fns,t:'QNB slibi',k:'qnb'});
     var box=document.getElementById('tk-slips');
     if(!list.length){box&&box.remove();return;}
     var sig=list.map(function(x){return x.o.value;}).join('|');
@@ -2012,8 +2016,7 @@ function attachmentGrid(table){
     if(box.dataset.sig!==sig){
       box.dataset.sig=sig;box.replaceChildren();
       list.forEach(function(x){
-        var b=document.createElement('button');b.type='button';b.dataset.v=x.o.value;b.dataset.t=x.t;
-        b.style.cssText='display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:50px;padding:4px 6px;border:0;border-radius:12px;background:'+x.bg+';color:'+x.fg+';border-bottom:4px solid '+x.ac+';font:800 14px/1.2 system-ui;text-align:center;box-shadow:0 2px 8px #0002;cursor:pointer';
+        var b=document.createElement('button');b.type='button';b.dataset.v=x.o.value;b.dataset.t=x.t;b.dataset.slip=x.k;
         b.addEventListener('click',function(e){
           e.preventDefault();e.stopPropagation();
           const field=document.getElementById('tdk-ftype'),control=combo();
@@ -2034,7 +2037,6 @@ function attachmentGrid(table){
       for(const b of box.children){
         const selected=b.dataset.v===value;
         b.setAttribute('aria-pressed',String(selected));
-        b.style.outline=selected?'3px solid #31b78b':'';
         const type=Array.from(sel.options).find(o=>o.value===b.dataset.v);
         const text=(type&&saved.has(clean(type.textContent))?'✓ ':'')+b.dataset.t;
         if(b.textContent!==text)b.textContent=text;
@@ -2806,7 +2808,7 @@ function attachClosePrint(manager) {
       var e = els[i]; if (e.getAttribute('data-tdk-c')) continue; e.setAttribute('data-tdk-c', '1');
       if (e.closest('#tdk-bcmodal,.controls-panel,[id^="tdk-"],.tdk-info-panel,.sweet-alert,.swal2-popup,.modal-content,.rwDialog,[role="alertdialog"],.RadComboBoxDropDown')) continue;
       var m = getComputedStyle(e).backgroundColor.match(/\d+/g);
-      if (m && m.length >= 3 && (m[3] === undefined || +m[3] > 0) && +m[0] > 225 && +m[1] > 225 && +m[2] > 225) e.style.setProperty('background-color', '#262624', 'important');
+      if (m && m.length >= 3 && (m[3] === undefined || +m[3] > 0) && +m[0] > 225 && +m[1] > 225 && +m[2] > 225) e.setAttribute('data-tdk-c', 'beyaz');
     }
   }
   function blank() {
@@ -6893,38 +6895,207 @@ function tsBankRecord(){
   }catch(_){}
 }
 if(/posbankalar\.aspx$/i.test(location.pathname)){var tsBkRec=function(){setTimeout(tsBankRecord,900)};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tsBkRec,{once:true});else tsBkRec();}
+/* Bölüm 33 · Cam görünüm
+   iPhone panelindeki zemin ve cam kartlar (renkler 01 TS_RENK_CSS). Yerleşimi sadeleştiren kurallar iki temada da,
+   renkler yalnız koyuda geçerlidir. Bulanıklaştırma (backdrop-filter) yok, zemin sabittir: kaydırırken yeniden çizilmez. */
+if(detailPopup)(function tsCam(){
+  const st=jobStyle();st.id='ts-cam';
+  const guc=':not(#_)'.repeat(9);
+  const H='html:not([data-job-native])'+guc,B=H+' body ',KH='html:not([data-job-native]):not([data-ts-theme=light])'+guc,K=KH+' body ';
+  const panes=':is(#pwGenel,#pwDurumDetay,#pwDosyalar,#pwBankalar,#pwMalzemeler,#pwYrdMalzemeler,#pwEksikAriza)';
+  const tabs='#ctl00_ContentPlaceHolder1_RadTabPos',kutu='#sapscreenpanel_container_RMPsapscreen';
+  const kagit="url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6'/%3E%3C/svg%3E\") center/22px no-repeat";
+  st.textContent=`@media screen{
+    ${KH}{
+      background:var(--c-bg,#0f1619)!important;color-scheme:dark;
+      --ts-dock-bg:#17252a;--ts-dock-line:#ffffff1f;
+      --job-surface:var(--c-k);--job-line:var(--c-c);--job-text:var(--c-t);--job-muted:var(--c-s);
+      --job-action:#98e4c51f;--job-accent:var(--c-m);--job-edge:#98e4c552;
+      --step-bg:var(--c-in);--step-panel:var(--c-k);--step-line:var(--c-c);--step-ink:var(--c-t);
+      --step-label:var(--c-s);--step-accent:var(--c-m);--step-tint:#98e4c51f;--step-edge:#98e4c566}
+    ${KH}::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--ts-cam)}
+    ${KH} body,${K}:is(#wrapper,#form1,#page-wrapper,.content-main,#sap_incident_screen,#ctl00_ContentPlaceHolder1_RMPsapscreen),${K}${panes}{
+      background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+    ${K}[data-tdk-c=beyaz]{background-color:var(--c-ac)!important}
+    ${K}#sap_incident_screen [data-tdk-c=beyaz]{background-color:transparent!important}
+    ${K}select option{background:var(--c-ac)!important;color:var(--c-t)!important}
+
+    /* Üst: çubuk, düğmeler ve sekmeler tek parça */
+    ${K}#tdk-topnav{background:var(--ts-dock-bg)!important}
+    ${K}#tdk-topnav>:is(a,button):not(:first-child){background:var(--c-k)!important;border-color:transparent!important;box-shadow:none!important}
+    ${K}#tdk-quick :is(#tdk-term,#tdk-geri){background:var(--c-k)!important;color:var(--c-t)!important;border:1px solid var(--c-c)!important;box-shadow:none!important}
+    ${K}#tdk-quick #tdk-ileri{background:var(--c-m)!important;color:var(--c-md)!important;border:0!important;box-shadow:none!important}
+    ${K}#tdk-quick #tdk-ileri *{color:inherit!important;-webkit-text-fill-color:currentColor!important}
+    ${B}#tdk-quick :is(#tdk-term,#tdk-geri,#tdk-ileri){border-radius:24px!important}
+    ${B}${tabs} .rtsLevel .rtsUL{border-radius:23px!important;padding:3px!important;gap:3px!important;box-sizing:border-box!important}
+    ${K}${tabs} .rtsLevel .rtsUL{background:var(--c-k)!important}
+    ${K}${tabs} .rtsLI{background:none!important}
+    ${B}${tabs} .rtsLink{border-radius:20px!important;text-decoration:none!important;height:40px!important;min-height:40px!important;border:0!important;box-shadow:none!important}
+    ${K}${tabs} .rtsLink{background:none!important;color:var(--c-s)!important;-webkit-text-fill-color:currentColor!important}
+    ${K}${tabs} .rtsLink.rtsSelected{background:var(--c-m)!important;color:var(--c-md)!important}
+    ${B}${tabs} .rtsLink *{text-decoration:none!important}
+
+    /* Durum Detay sayfası: dokuz ayrı kutu yerine üç kart. Sıra: durum ve cihaz, iş, açılır satırlar. */
+    ${B}#pwDurumDetay ${kutu}{padding:0!important;margin:0 4px!important;width:auto!important;border:0!important;background:transparent!important;gap:0!important;box-shadow:none!important}
+    ${B}#pwDurumDetay ${kutu}>.controls-panel:has(>#tdk-status-label-v544){width:100%!important;margin:0!important;padding:13px 14px 10px!important;box-sizing:border-box!important;
+      background:var(--job-surface)!important;border:1px solid var(--job-line)!important;border-bottom:0!important;border-radius:20px 20px 0 0!important}
+    ${B}#pwDurumDetay #tdk-cihaz{width:100%!important;flex-basis:100%!important;margin:0 0 10px!important;padding:2px 14px 13px!important;border:1px solid var(--job-line)!important;border-top:0!important;border-radius:0 0 20px 20px!important;background:var(--job-surface)!important}
+    ${B}#pwDurumDetay #tdk-cihaz>div>:is(div,span){border:0!important;background:none!important;padding:0!important;min-height:0!important;border-radius:0!important}
+    ${B}#pwDurumDetay #tdk-cihaz>div:only-child:not([data-ts-cz]){grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)!important;align-items:center!important;gap:10px!important}
+    ${B}#pwDurumDetay #tdk-cihaz>div:only-child:not([data-ts-cz])>span{grid-column:auto!important}
+    ${K}#pwDurumDetay #tdk-cihaz>div>:is(div,span) *{color:var(--c-t)!important}
+    ${K}#pwDurumDetay #tdk-cihaz>div>:is(div,span)>b{color:var(--c-s)!important}
+    ${B}#pwDurumDetay #tdk-cihaz>div>:is(div,span)>b{font:600 12px/1.3 system-ui!important;letter-spacing:0!important}
+    ${B}#pwDurumDetay #tdk-job-summary-v535{width:100%!important;margin:0!important;padding:14px 14px 6px!important;box-sizing:border-box!important;
+      background:var(--job-surface)!important;border:1px solid var(--job-line)!important;border-bottom:0!important;border-radius:20px 20px 0 0!important;box-shadow:none!important}
+    ${B}#pwDurumDetay #tdk-description{width:100%!important;margin:0 0 10px!important;box-sizing:border-box!important;
+      background:var(--job-surface)!important;border:1px solid var(--job-line)!important;border-top:0!important;border-radius:0 0 20px 20px!important;box-shadow:none!important}
+    ${B}#pwDurumDetay :is(#tdk-phones-out,#tdk-info-more-v560,#tdk-client-more-v544){width:100%!important;margin:0!important;padding:0!important;box-sizing:border-box!important;
+      background:var(--job-surface)!important;border:1px solid var(--job-line)!important;border-radius:0!important;box-shadow:none!important}
+    ${B}#pwDurumDetay #tdk-phones-out{border-bottom:0!important;border-radius:20px 20px 0 0!important}
+    ${B}#pwDurumDetay #tdk-info-more-v560:last-child{border-bottom:0!important}
+    ${B}#pwDurumDetay #tdk-client-more-v544{width:calc(100% - 8px)!important;margin:0 4px 10px!important;border-radius:0 0 20px 20px!important}
+    ${B}#pwDurumDetay :is(#tdk-phones-out,#tdk-info-more-v560,#tdk-client-more-v544) summary{display:flex!important;align-items:center!important;justify-content:space-between!important;box-sizing:border-box!important;min-height:50px!important;padding:0 14px!important;font:650 15px/1.3 system-ui!important}
+    ${B}#pwDurumDetay #tdk-client-more-v544>summary::after{position:static!important;margin:0 3px 3px 8px!important}
+    ${B}#pwDurumDetay #tdk-client-more-v544[open]{padding-bottom:8px!important}
+    ${K}#pwDurumDetay :is(#tdk-phones-out,#tdk-info-more-v560,#tdk-client-more-v544) summary{color:var(--c-t)!important;-webkit-text-fill-color:currentColor!important}
+    ${B}#sap_incident_screen>#tdk-job-summary-v535{margin:0 4px 10px!important;width:auto!important;border-radius:20px!important;border-style:solid!important;border-width:1px!important;padding:12px 14px!important}
+    ${K}#sap_incident_screen>#tdk-job-summary-v535{background:var(--c-k)!important;border-color:var(--c-c)!important}
+    ${K}#tdk-job-summary-v535 h2.tdk35-name{color:var(--c-t)!important;-webkit-text-fill-color:currentColor!important}
+    ${B}#tdk-job-summary-v535 h2.tdk35-name{font-size:18px!important}
+    ${K}#tdk-job-summary-v535 .tdk35-auth{color:var(--c-s)!important}
+    ${K}#tdk-job-summary-v535 .tdk35-chip{border:0!important;background:color-mix(in srgb,var(--tone,#7f938d) 62%,#17252a)!important}
+    ${K}#tdk-description>summary>:is(strong,b){color:var(--c-s)!important;-webkit-text-fill-color:currentColor!important}
+    ${K}#pwDurumDetay #tdk-status-button.tdk-status-trigger{background:#98e4c524!important;border:1.5px solid #98e4c59e!important;color:var(--c-t)!important}
+    ${B}#pwDurumDetay #tdk-status-button.tdk-status-trigger{border-radius:15px!important}
+    ${K}#tdk-job-pins-v535{background:none!important}
+    ${K}#tdk-job-pins-v535 button{background:var(--c-k)!important;border:1px solid var(--c-c)!important;box-shadow:none!important}
+    ${B}#tdk-job-pins-v535 button{border-radius:14px!important}
+    ${K}#tk-complete:not(:empty){background:var(--c-k)!important;border:1px solid var(--c-c)!important}
+    ${K}#tk-complete button[role=switch]{background:none!important;border-color:transparent!important;color:var(--c-t)!important}
+    ${B}#tk-complete:not(:empty){border-radius:18px!important}
+
+    /* İşlem adımları */
+    ${K}:is(#pwGenel,#pwDosyalar,#pwEksikAriza) ${kutu},${K}#tdk-hdr{background:var(--c-k)!important;border:1px solid var(--c-c)!important}
+    ${B}:is(#pwGenel,#pwDosyalar,#pwEksikAriza) ${kutu},${B}#tdk-hdr{border-radius:20px!important}
+    ${K}#tdk-hdr>span:not(:first-child){background:var(--c-k2)!important;color:var(--c-t)!important;border-color:transparent!important}
+    ${K}#pwBankalar .header-pos{border:0!important;box-shadow:none!important;color:var(--c-yet)!important;background:var(--c-ye)!important}
+    ${B}#pwBankalar .header-pos{border-radius:16px!important}
+    ${K}#pwBankalar .header-pos:not(.header-pos ~ .header-pos){color:var(--c-kit)!important;background:var(--c-ki)!important}
+    ${K}#pwMalzemeler #div_verilen_malzeme{background:var(--c-ye)!important;color:var(--c-yet)!important}
+    ${K}#pwMalzemeler #div_alinan_malzeme{background:var(--c-tu)!important;color:var(--c-tut)!important}
+
+    ${K}#pwYrdMalzemeler :is([data-tdk-yrd-group],.rgMasterTable,.RadGrid){background:none!important;border-color:transparent!important;box-shadow:none!important}
+    ${K}#pwYrdMalzemeler #div_verilen_yardimci_malzeme{background:var(--c-ye)!important;color:var(--c-yet)!important}
+    ${K}#pwYrdMalzemeler #div_alinan_yardimci_malzeme{background:var(--c-tu)!important;color:var(--c-tut)!important}
+    ${K}#pwYrdMalzemeler button.ts-rare{background:var(--c-k2)!important;color:var(--c-m)!important;border-color:var(--c-c)!important}
+    ${K}#pwYrdMalzemeler [id^=tk-material-]{background:var(--c-in)!important;color:var(--c-t)!important;border-color:var(--c-c)!important}
+    ${K}#pwYrdMalzemeler [data-tdk-qty-one]{background:var(--c-m)!important;color:var(--c-md)!important;border:0!important}
+    ${K}#pwYrdMalzemeler :is(#chck_yrd_mlzm,[id*=chck_yrd i]) label,${K}#pwYrdMalzemeler label:has(input[type=checkbox]){background:var(--c-k)!important;border-color:var(--c-c)!important;color:var(--c-t)!important}
+    ${K}:is(.rcCalPopup,.rcTimePopup,[id$=popupButton],[id$=timePopupLink]){background-color:var(--c-k2)!important;border-color:var(--c-c)!important}
+
+    /* Dosyalar: slip düğmeleri bankanın yumuşak tonunda (kullanıcı seçimi S2, 2026-12-26) */
+    ${B}#pwDosyalar #tk-slips{width:100%!important;flex:0 0 100%!important;box-sizing:border-box!important;gap:8px!important;margin:0 0 12px!important}
+    ${B}#pwDosyalar #tk-slips button{--sl:#1f6b50;--sy:#17543e;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:6px!important;
+      min-width:0!important;min-height:76px!important;padding:8px 4px!important;border:1px solid color-mix(in srgb,var(--sl) 34%,transparent)!important;border-radius:20px!important;box-sizing:border-box!important;
+      background:color-mix(in srgb,var(--sl) 12%,transparent)!important;color:var(--sy)!important;-webkit-text-fill-color:currentColor!important;font:700 14px/1.2 system-ui!important;text-align:center!important;box-shadow:none!important;outline:0;cursor:pointer}
+    ${B}#pwDosyalar #tk-slips button[data-slip=ykb]{--sl:#2a5bb0;--sy:#1d437f}${B}#pwDosyalar #tk-slips button[data-slip=qnb]{--sl:#a23c6c;--sy:#7b2b51}
+    ${K}#pwDosyalar #tk-slips button{--sl:#98e4c5;--sy:#b5edd6}${K}#pwDosyalar #tk-slips button[data-slip=ykb]{--sl:#8fb2f5;--sy:#b3cbfa}${K}#pwDosyalar #tk-slips button[data-slip=qnb]{--sl:#e3a0bd;--sy:#efc0d4}
+    ${B}#pwDosyalar #tk-slips button::before{content:"";width:22px;height:22px;flex:none;background:currentColor;-webkit-mask:${kagit};mask:${kagit}}
+    ${B}#pwDosyalar #tk-slips button[aria-pressed=true]{background:color-mix(in srgb,var(--sl) 30%,transparent)!important;border-color:var(--sl)!important;box-shadow:inset 0 0 0 1px var(--sl)!important}
+    ${B}#pwDosyalar #tk-slips button:focus-visible{outline:2px solid var(--sl)!important;outline-offset:2px}
+    ${K}#pwDosyalar :is(.RadAsyncUpload,.ruInputs,.ruInputs li,.ruFileWrap){background:none!important}
+    ${K}#pwDosyalar :is(#tdk-ftype,#tdk-file-button){background:var(--c-k2)!important;color:var(--c-t)!important;border:1px solid var(--c-c)!important}
+    ${K}#pwDosyalar .ruFileWrap :is(.ruButton,input[type=button]){background:var(--c-k2)!important;color:var(--c-t)!important;-webkit-text-fill-color:currentColor!important}
+    ${B}#pwDosyalar :is(#tdk-ftype,#tdk-file-button,.ruFileWrap .ruButton){border-radius:15px!important}
+    ${K}#pwDosyalar .tk-send{background:var(--c-m)!important;color:var(--c-md)!important}
+    ${B}#pwDosyalar .tk-send{border-radius:25px!important;min-height:50px!important}
+    ${K}#ts-files-next{background:var(--c-k2)!important;color:var(--c-m)!important;border:1px solid var(--c-c)!important}
+    ${B}#ts-files-next{border-radius:25px!important}
+    ${K}:is(#tdk-kart-btn,#tk-mode-fallback){background:var(--c-k)!important;border:1px solid var(--c-c)!important}
+
+    /* Yardımcı malzeme var / yok: sitenin küçük işaret kutusu yerine iki büyük düğme */
+    ${B}#pwYrdMalzemeler .chck_yrd_mlzm[data-ts-sec]>:is(input,label){position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;clip-path:inset(50%)!important;pointer-events:none!important}
+    ${B}#pwYrdMalzemeler .chck_yrd_mlzm[data-ts-sec]{position:relative!important}
+    ${B}#ts-yrd-sec{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:20px;box-sizing:border-box;width:100%;background:#dcebe4;border:1px solid #b9d3c7}
+    ${B}#ts-yrd-sec button{display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;min-width:0!important;min-height:52px!important;padding:0 8px!important;border:0!important;border-radius:16px!important;
+      background:none!important;color:#2c4a40!important;-webkit-text-fill-color:currentColor!important;font:700 16px/1.2 system-ui!important;box-shadow:none!important;cursor:pointer;-webkit-tap-highlight-color:transparent}
+    ${B}#ts-yrd-sec button[aria-pressed=true]{background:#1f6b50!important;color:#fff!important}
+    ${B}#ts-yrd-sec button[aria-pressed=true]::before{content:"✓";font-weight:900}
+    ${B}#ts-yrd-sec[aria-busy=true]{opacity:.6}
+    ${B}#ts-yrd-sec button:focus-visible{outline:2px solid #1f6b50!important;outline-offset:2px}
+    ${K}#ts-yrd-sec{background:var(--c-k);border-color:var(--c-c)}
+    ${K}#ts-yrd-sec button{color:var(--c-s)!important}
+    ${K}#ts-yrd-sec button[aria-pressed=true]{background:var(--c-m)!important;color:var(--c-md)!important}
+    ${K}#ts-yrd-sec [data-yok][aria-pressed=true]{background:var(--c-tut)!important;color:#3a2400!important}
+    ${B}#ts-yrd-sec button:focus-visible{outline-color:currentColor!important}
+  }`;
+  (document.head||document.documentElement).append(st);
+})();
+
+/* Bölüm 34 · Yardımcı malzeme var / yok (kullanıcı isteği, 2026-12-26: "daha kullanışlı")
+   Düğme sitenin kendi kutusuna bir kez basar; işlemi site yapar, sayfa yenilenince durum kutudan okunur. */
+if(detailPopup)(function tsYardimciSec(){
+  function kur(){
+    const cb=document.getElementById('cb_yrdmalzeme_yok'),kap=cb&&cb.closest('.chck_yrd_mlzm');if(!kap)return;
+    let sec=document.getElementById('ts-yrd-sec');
+    if(!modeOn()){sec?.remove();kap.removeAttribute('data-ts-sec');return;}
+    if(!sec||!kap.contains(sec)){
+      sec?.remove();sec=document.createElement('div');sec.id='ts-yrd-sec';sec.setAttribute('role','group');sec.setAttribute('aria-label','Yardımcı malzeme alışverişi');
+      for(const [yok,ad] of [[false,'Malzeme var'],[true,'Malzeme yok']]){
+        const b=document.createElement('button');b.type='button';b.textContent=ad;if(yok)b.dataset.yok='';
+        b.onclick=e=>{
+          e.preventDefault();e.stopPropagation();
+          const k=document.getElementById('cb_yrdmalzeme_yok');
+          if(!k||k.disabled||k.checked===yok||sec.getAttribute('aria-busy')==='true'||window.Sys?.WebForms?.PageRequestManager?.getInstance?.()?.get_isInAsyncPostBack?.())return;
+          sec.setAttribute('aria-busy','true');setTimeout(()=>sec.removeAttribute('aria-busy'),8000);
+          k.click();boya();
+        };
+        sec.append(b);
+      }
+      kap.setAttribute('data-ts-sec','');kap.append(sec);
+      cb.addEventListener('change',boya);
+    }
+    boya();
+  }
+  function boya(){
+    const cb=document.getElementById('cb_yrdmalzeme_yok');if(!cb)return;
+    document.querySelectorAll('#ts-yrd-sec button').forEach(b=>{const v=String(('yok' in b.dataset)===cb.checked);if(b.getAttribute('aria-pressed')!==v)b.setAttribute('aria-pressed',v);if(b.disabled!==cb.disabled)b.disabled=cb.disabled;});
+  }
+  onLayout(kur);
+})();
 function bankEditor(){
   var style=jobStyle();
   style.textContent=`@media screen{
-  html body{background:#202724!important;padding-bottom:72px!important}
-  html body #tdk-bank-title{margin:10px 6px 6px;padding:14px 16px;background:#173d32;color:#aff2ce;border:1px solid #366950;border-radius:14px;font:800 18px system-ui}
-  html body #tdk-bank-title small{display:block;font:600 11px system-ui;color:#b1cebf;margin-top:5px}
+  html body{background:var(--c-bg,#0f1619)!important;padding-bottom:72px!important}
+  html body #tdk-bank-title{margin:10px 6px 6px;padding:14px 16px;background:var(--c-k);color:var(--c-m);border:1px solid var(--c-c);border-radius:14px;font:800 18px system-ui}
+  html body #tdk-bank-title small{display:block;font:600 11px system-ui;color:var(--c-s);margin-top:5px}
   html body #tdk-bank-title.tdk-dev{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:10px;padding:10px 14px}
   html body #tdk-bank-title.tdk-dev[hidden]{display:none!important}
   html body #tdk-bank-title.tdk-dev small{margin:0 0 3px}
   html body #tdk-bank-title.tdk-dev b.tdk-ser{font:800 19px/1.2 ui-monospace,Consolas,monospace!important;letter-spacing:.3px}
   html body #tdk-bank-title.tdk-dev .tdk-ser-end{color:#ff7a45;background:#ff7a4524;border-radius:5px;padding:0 2px}
   html body #tdk-bank-title.tdk-dev b{display:block;font:700 15px/1.25 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
-  html body form :is(.controls-panel,.controls-items-panel,fieldset,[data-tdk-btbl],.rgMasterTable){max-width:100%!important;min-width:0!important;box-sizing:border-box!important;float:none!important;width:100%!important;height:auto!important;background:#29332f!important;border:1px solid #41574d!important;border-radius:12px!important;box-shadow:none!important}
+  html body form :is(.controls-panel,.controls-items-panel,fieldset,[data-tdk-btbl],.rgMasterTable){max-width:100%!important;min-width:0!important;box-sizing:border-box!important;float:none!important;width:100%!important;height:auto!important;background:var(--c-k)!important;border:1px solid var(--c-c)!important;border-radius:12px!important;box-shadow:none!important}
   html body form :is(.controls-panel,fieldset){padding:9px!important;margin:5px 0!important}
-  html body form :is(label,legend,.riLabel){color:#b2e1cb!important;font:700 12px system-ui!important}
+  html body form :is(label,legend,.riLabel){color:var(--c-s)!important;font:700 12px system-ui!important}
   html body form :is(.RadComboBox,.RadInput,.rcbTable){width:100%!important;max-width:100%!important;min-width:0!important}
-  html body form :is(select,textarea,input[type=text],input[type=number],input[type=tel],.rcbInput){display:block;box-sizing:border-box!important;background:#192520!important;color:#f2faf4!important;border:1px solid #547064!important;border-radius:9px!important;width:100%!important;max-width:100%!important;min-width:0!important;min-height:44px!important;padding:8px!important;font:650 14px system-ui!important}
-  html body form :is(button,input[type=button],input[type=submit],a.rgAdd){white-space:normal!important;max-width:100%!important;min-height:44px!important;background:#98dfba!important;color:#143027!important;border-radius:10px!important;border:0!important;box-shadow:none!important;font:750 14px system-ui!important}
-  html body form :is([id*=iptal i],[id*=cancel i],[id*=sil_ i]):is(input,button){background:#523834!important;color:#ffd9cd!important}
+  html body form :is(select,textarea,input[type=text],input[type=number],input[type=tel],.rcbInput){display:block;box-sizing:border-box!important;background:var(--c-in)!important;color:var(--c-t)!important;border:1px solid var(--c-c)!important;border-radius:9px!important;width:100%!important;max-width:100%!important;min-width:0!important;min-height:44px!important;padding:8px!important;font:650 14px system-ui!important}
+  html body form :is(button,input[type=button],input[type=submit],a.rgAdd){white-space:normal!important;max-width:100%!important;min-height:44px!important;background:var(--c-m)!important;color:var(--c-md)!important;border-radius:10px!important;border:0!important;box-shadow:none!important;font:750 14px system-ui!important}
+  html body form :is([id*=iptal i],[id*=cancel i],[id*=sil_ i]):is(input,button){background:var(--c-ki)!important;color:var(--c-kit)!important}
   html body form table[data-tdk-btbl] :is(button,input[type=submit],input[type=button]){width:100%!important;box-sizing:border-box!important}
-  html body form table[data-tdk-btbl] [data-tk-secondary]{background:#39483f!important;color:#dfede4!important;border:1px solid #53665c!important}
+  html body form table[data-tdk-btbl] [data-tk-secondary]{background:var(--c-k2)!important;color:var(--c-t)!important;border:1px solid var(--c-c)!important}
   html body form table[data-tdk-btbl] :is(th,td){white-space:normal!important;overflow-wrap:anywhere!important;padding:7px!important}
-  html body form table[data-tdk-btbl] th{background:#24473a!important;color:#c1f5da!important}
-  html body form table[data-tdk-btbl] td{background:#29332f!important;color:#e5f4eb!important}
+  html body form table[data-tdk-btbl] th{background:var(--c-k2)!important;color:var(--c-t)!important}
+  html body form table[data-tdk-btbl] td{background:var(--c-k)!important;color:var(--c-t)!important}
   @media(max-width:600px){
   html body form table[data-tdk-btbl]:not(.rgMasterTable)>tbody>tr:has(>td:nth-child(2)):not(:has(>td:nth-child(3))){display:grid!important;grid-template-columns:minmax(0,1fr);height:auto!important}
   html body form table[data-tdk-btbl]:not(.rgMasterTable)>tbody>tr>td{width:auto!important;max-width:100%!important}
   html body form .rgMasterTable:has([data-bank-cell]) :is(thead,colgroup){display:none!important}
   html body form .rgMasterTable:has([data-bank-cell]),html body form .rgMasterTable:has([data-bank-cell])>tbody{display:block!important}
-  html body form .rgMasterTable tr:has(>[data-bank-cell]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:3px solid #16251f}
+  html body form .rgMasterTable tr:has(>[data-bank-cell]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--c-c)}
   html body form .rgMasterTable tr>td[data-bank-cell]{width:auto!important;min-width:0!important}
-  html body form .rgMasterTable tr>td[data-bank-cell]:before{content:attr(data-bank-cell);display:block;color:#9cdabd;font:700 11px system-ui;margin-bottom:4px}
+  html body form .rgMasterTable tr>td[data-bank-cell]:before{content:attr(data-bank-cell);display:block;color:var(--c-s);font:700 11px system-ui;margin-bottom:4px}
   }
   /* Banka kartları: her banka ayrı blok, kendi renginde; banka+tip | işyeri no | terminal tek satırda */
   html body form .rgMasterTable:has(tr[data-bank-card]) :is(thead,colgroup){display:none!important}
@@ -6936,12 +7107,15 @@ function bankEditor(){
   html body form .rgMasterTable tr[data-bank-card]>td[data-bank-cell]:before{content:attr(data-bank-cell);display:block;color:#a9c9bc;font:700 10.5px/1.2 system-ui;margin-bottom:3px;letter-spacing:.02em}
   html body form .rgMasterTable tr[data-bank-card]>td[data-bank-role=bank]{font:900 16px/1.2 system-ui!important;color:#fff!important}
   html body form .rgMasterTable tr[data-bank-card]>td[data-bank-role=bank]:before{color:color-mix(in srgb,var(--bk) 55%,#ffffff)}
-  html body form .rgMasterTable tr[data-bank-card]>td[data-bank-role=bank][data-bank-type]:after{content:attr(data-bank-type);display:inline-block;margin-left:6px;padding:1px 7px;border-radius:7px;background:var(--bk);color:#fff;font:800 11px/1.5 system-ui;vertical-align:2px}
+  html body form .rgMasterTable tr[data-bank-card]>td[data-bank-role=bank][data-bank-type]:after{content:attr(data-bank-type);display:inline-block;margin-left:6px;padding:1px 7px;border-radius:7px;background:var(--bk);color:#fff!important;-webkit-text-fill-color:#fff!important;font:800 11px/1.5 system-ui;vertical-align:2px}
   html body form .rgMasterTable tr[data-bank-card]>td[data-bank-role=type]{display:none!important}
   html body form .rgMasterTable tr[data-bank-card]>td:not([data-bank-role]){grid-column:1/-1!important}
   html body form .rgMasterTable tr[data-bank-card]>td:not([data-bank-role]):has(a,button,input,select):before{display:none!important}
   html body form .rgMasterTable tr[data-bank-card]>td:not([data-bank-role]):not(:has(a,button,input,select))[data-bank-cell]{font:600 13px system-ui!important}
   }
+  /* Koyu temada form kutuları da ortak cam renginde. */
+  html:not([data-ts-theme=light]):not([data-job-native]) body:not(#_):not(#_):not(#_) form .controls-panel{background:var(--c-k)!important;border:1px solid var(--c-c)!important;border-radius:16px!important;box-shadow:none!important}
+  html:not([data-ts-theme=light]):not([data-job-native]) body:not(#_):not(#_):not(#_) form :is(input[type=text],select,textarea){background:var(--c-in)!important;color:var(--c-t)!important;border-color:var(--c-c)!important}
   /* Banka kartı hücreleri üzerine gelince veya genel tablo kurallarıyla renk değiştirmesin. */
   html body form .rgMasterTable:not(#tdk-a):not(#tdk-b):not(#tdk-c) tr[data-bank-card]>td,html body form .rgMasterTable:not(#tdk-a):not(#tdk-b):not(#tdk-c) tr[data-bank-card]:hover>td{background:transparent!important}
   /* Açık tema: kart açık zeminde, bankanın renginde ince vurguyla. */
