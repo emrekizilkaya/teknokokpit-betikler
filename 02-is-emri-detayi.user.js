@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270215
+// @version      5.59.202612270217
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -2457,9 +2457,7 @@ function attachClosePrint(manager) {
   function css(){
     if(document.getElementById('tdk-ip-css'))return;
     var st=document.createElement('style');st.id='tdk-ip-css';
-    st.textContent='#tdk-cihaz button.tdk-ip{min-width:48px;min-height:44px;padding:0 10px;border:1px solid #4c8f78;border-radius:12px;background:#1f5d4c;color:#c9f5e4;font:800 15px system-ui;cursor:pointer;-webkit-user-select:none;user-select:none}'+
-      'html[data-ts-theme=light] #tdk-cihaz button.tdk-ip{background:#e3f4ec;color:#0b6249;border-color:#5fae8e}'+
-      '#tdk-ip-dlg{margin:7vh auto auto;width:min(360px,92vw);border:1px solid #3c5a52;border-radius:16px;padding:14px;background:#1c2826;color:#eef6f2;font:14px/1.4 system-ui;box-shadow:0 10px 32px #0006}'+
+    st.textContent='#tdk-ip-dlg{margin:7vh auto auto;width:min(360px,92vw);border:1px solid #3c5a52;border-radius:16px;padding:14px;background:#1c2826;color:#eef6f2;font:14px/1.4 system-ui;box-shadow:0 10px 32px #0006}'+
       '#tdk-ip-dlg::backdrop{background:rgba(6,13,16,.6)}#tdk-ip-dlg h3{margin:0 0 8px;font:800 15px system-ui;color:#9ff0d2}'+
       '#tdk-ip-dlg .r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #2e413b}#tdk-ip-dlg .r small{opacity:.75;font-weight:700}'+
       '#tdk-ip-dlg .r b{font:800 15px ui-monospace,monospace;cursor:copy;overflow-wrap:anywhere;text-align:right}#tdk-ip-dlg .ip b{color:#ffb4ab}'+
@@ -2571,11 +2569,6 @@ function attachClosePrint(manager) {
   }
   function esc(x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   var SCAN = TDK_SCAN_ICON;
-  var BRD = '1px solid #46453f';
-  var CHIP = 'display:flex;align-items:center;gap:6px;min-width:0;height:40px;padding:0 10px;background:#262624;border:' + BRD + ';border-radius:12px;box-sizing:border-box;font:700 13px system-ui,sans-serif;color:#f0eee6';
-  var LBL = 'flex:none;font:800 10px system-ui,sans-serif;color:#d97757;letter-spacing:.06em';
-  var WR = 'min-width:0;white-space:normal;word-break:break-word;line-height:1.25';
-  var TXT = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0';
   function bcOf(ser) {
     var bc = ser.replace(/-/g, '*'), st = ser.replace(/^\s*V\d{3}[A-Za-z]*[\s\-*_]*/i, ''), dg = st.replace(/\D/g, '');
     if (dg.length === 9 && /^[\d\s\-*]+$/.test(st)) bc = dg.slice(0, 3) + '*' + dg.slice(3, 6) + '*' + dg.slice(6);
@@ -2698,76 +2691,50 @@ function attachClosePrint(manager) {
     si.addEventListener('change',remember);
     m.addEventListener('click',e=>{if(e.target===m||e.target.closest('#tdk-bcp,#tdk-bcx'))remember();},true);
     si.addEventListener('input', draw); draw();
+    var no = m.querySelector('#tdk-bct'); no.setAttribute('role', 'button'); no.tabIndex = 0; no.style.cursor = 'copy';
+    var kopya = async function (e) {
+      if (!cur || e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault();
+      var ok = true; try { await navigator.clipboard.writeText(si.value.trim() || cur); } catch (x) { ok = false; }
+      no.textContent = ok ? 'Kopyalandı ✓' : 'Kopyalanamadı'; clearTimeout(no._t); no._t = setTimeout(function () { no.textContent = cur; }, 1200);
+    };
+    no.addEventListener('click', kopya); no.addEventListener('keydown', kopya);
     m.addEventListener('click', function (e) {
       if (e.target === m || e.target.id === 'tdk-bcx') { m.remove(); return; }
       if (e.target.closest && e.target.closest('#tdk-bcp')) { e.preventDefault(); if (cur) doPrint(mi.value.trim(), si.value.trim(), cur); }
     });
   }
-  function build(raw) {
+  // Cihaz kartı, telefon panelindeki düzen (kullanıcı isteği, 2026-12-27): üstte cihazın adı ve kodu, altta barkod simgeli seri no ile IP. Görünümü Bölüm 33'te (.tcz).
+  var TCZ = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; };
+  function build(raw, ad) {
     var p = raw.split('/').map(function (x) { return x.trim(); }), model = p[0] || '', ser = p[1] || '', con = p[2] || '';
-    var h = '';
-    h += '<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px"><span style="' + CHIP + ';height:auto;min-height:40px;padding:6px 10px;flex:none"><b style="' + LBL + '">MODEL</b><span style="' + WR + '">' + esc(model) + '</span></span>' +
-      (con ? '<span style="' + CHIP + ';height:auto;min-height:40px;padding:6px 10px;flex:none"><b style="' + LBL + '">BAĞLANTI</b><span style="' + WR + '">' + esc(con) + '</span></span>' : '') + '</div>';
-    if (ser) {
-      h += '<div data-ts-cz style="display:flex;gap:8px"><div style="' + CHIP + ';flex:1 1 0;height:52px;border-radius:14px;padding:0 12px;gap:8px"><b style="' + LBL + '">SERİ NO</b><span style="font:800 16px ui-monospace,Consolas,monospace;' + TXT + '">' + esc(ser) + '</span></div>' +
-        '<button type="button" id="tdk-cz-copy" aria-label="Seri numarasını kopyala">Kopyala</button></div>';
-    }
-    return { html: h, ser: ser, model: model, con: con };
+    var ust = '<div class="tcz-a"><b>' + esc(ad || model || 'Cihaz') + '</b>' + (ad && model ? '<small>' + esc(model) + '</small>' : '') + (con ? '<i>' + esc(con) + '</i>' : '') + '</div>';
+    return { html: '<section class="tcz' + (ser ? '' : ' tek') + '">' + ust + (ser ? '<button type="button" class="tcz-s" aria-label="Cihazın barkodunu aç, seri ' + esc(ser) + '">' + TCZ('<path d="M4 6v12M7.500 6v12M10 6v12M14 6v12M16.500 6v12M20 6v12"/>') +
+      '<span>' + esc(ser.slice(0, -3)) + '<b>' + esc(ser.slice(-3)) + '</b></span></button>' : '') + '</section>', ser: ser, model: model, con: con };
   }
   function tick() {
     var inp = document.getElementById('inputCihaz'), dd = document.getElementById('ddlDurumDetay_pwDurumDetay');
     var row = dd && dd.closest('.controls-panel');
     if (!inp || !row || !inp.value.trim()) return;
     var raw = inp.value.trim(), card = document.getElementById('tdk-cihaz');
-    if (card && card.getAttribute('data-raw') === raw && card.previousElementSibling === row) return;
+    // Cihazın adı 01'deki tablodan gelir; 01 sonradan yüklenirse kart bir kez adıyla yenilenir.
+    var ad = window.tsCihaz && window.tsCihaz(raw.split('/')[0].trim()) || '';
+    if (card && card.getAttribute('data-raw') === raw && card.getAttribute('data-ad') === ad && card.previousElementSibling === row) return;
     if (card) card.remove();
-    var b = build(raw);
+    var b = build(raw, ad);
     card = document.createElement('div');
-    card.id = 'tdk-cihaz'; card.setAttribute('data-raw', raw);
-    card.style.cssText = 'clear:both;position:relative;display:block;box-sizing:border-box;margin:10px 4px;padding:12px;border-radius:16px;background:#30302e;border:' + BRD + ';color:#f0eee6';
+    card.id = 'tdk-cihaz'; card.setAttribute('data-raw', raw); card.setAttribute('data-ad', ad);
     card.innerHTML = b.html;
-    if(b.ser){
-      card.setAttribute('data-ts-cz','');
-      card.style.setProperty('padding','6px','important');
-      card.style.setProperty('margin','4px','important');
-      const serial=card.lastElementChild;
-      serial.style.cssText='display:flex;gap:5px;align-items:center;margin-bottom:5px';
-      serial.querySelector('span').style.cssText='font:700 14px monospace;white-space:normal;overflow-wrap:anywhere;min-width:0';
-      card.prepend(serial);
-      card.lastElementChild.style.cssText='display:grid;grid-template-columns:1.4fr 1fr;gap:5px';
-    }
     row.after(card);
     ipButton(card, b);
-    // Kopyala düğmesi yok: seri no kutusuna dokununca kopyalanır, kutuda kısa süre "Kopyalandı ✓" yazar.
-    var cp = card.querySelector('#tdk-cz-copy');
-    if (cp) {
-      var serRow = cp.parentNode, serBox = serRow.querySelector('div'), serTxt = serBox && serBox.querySelector('span:last-child');
-      cp.remove();
-      serRow.style.setProperty('display','block','important'); serRow.style.setProperty('margin','0 0 6px','important');
-      if (serBox) { serBox.style.setProperty('width','100%','important'); serBox.style.setProperty('box-sizing','border-box','important'); }
-      if (serBox && serTxt) {
-        serBox.setAttribute('role','button'); serBox.tabIndex = 0; serBox.title = 'Dokun: seri numarasını kopyala';
-        serBox.style.setProperty('cursor','pointer'); serBox.style.setProperty('user-select','none'); serBox.style.setProperty('-webkit-user-select','none');
-        var doCopy = async function (e) {
-          e.preventDefault();
-          var ok = true; try { await navigator.clipboard.writeText(b.ser); } catch (error) { ok = false; }
-          serTxt.textContent = ok ? 'Kopyalandı ✓' : 'Kopyalanamadı';
-          clearTimeout(serBox._t); serBox._t = setTimeout(function(){ serTxt.textContent = b.ser; }, 1200);
-        };
-        serBox.addEventListener('click', doCopy);
-        serBox.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') doCopy(e); });
-      }
-    }
+    var sb = card.querySelector('.tcz-s');
+    if (sb) sb.addEventListener('click', function (e) { e.preventDefault(); window.__tdkOpenBc({ model: b.model, ser: b.ser, con: b.con }); });
     console.log('[TDK] cihaz kartı:', raw);
   }
   function ipButton(card,dev){
     if(!window.__tdkIp)return;window.__tdkIp.css();
-    var grid=card.lastElementChild;if(!grid)return;
-    var btn=document.createElement('button');btn.type='button';btn.className='tdk-ip';btn.textContent='IP';btn.setAttribute('aria-label','Banka IP bilgileri');
+    var btn=document.createElement('button');btn.type='button';btn.className='tcz-ip';btn.innerHTML=TCZ('<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c3.200 2.400 3.200 14.600 0 17M12 3.500c-3.200 2.400-3.200 14.600 0 17"/>')+'IP';btn.setAttribute('aria-label','Banka IP bilgileri');
     btn.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();window.__tdkIp&&window.__tdkIp.job(dev);});
-    if(dev.ser&&grid.style.display==='grid'){grid.style.gridTemplateColumns='1.4fr 1fr auto';btn.style.alignSelf='stretch';}
-    else{grid.style.flexDirection='row';grid.style.alignItems='stretch';Array.from(grid.children).forEach(function(c){c.style.flex='1 1 0';c.style.minWidth='0';});}
-    grid.append(btn);
+    card.firstElementChild.append(btn);
   }
   window.__tdkOpenBc = function (o) { if (session && !session.active) return; openBc(o || {}); };
   window.__tdkScanSvg = SCAN;
@@ -4777,8 +4744,6 @@ setInterval(jobMaterialDefaults,850);
       '.tdk39-notice p{margin:3px 0 0;color:#f0eee6;font:700 16px/1.25 system-ui,sans-serif;overflow-wrap:anywhere}'+
       '.tdk39-notice button{flex:none;min-width:88px;min-height:44px;padding:0 12px;border:1px solid #d97757;border-radius:12px;background:#262624;color:#d97757;font:800 13px system-ui,sans-serif;cursor:pointer}'+
       '.tdk39-notice button:focus-visible,#tdk-client-more-v544 summary:focus-visible{outline:2px solid #b8dfff;outline-offset:2px}'+
-      'html['+ATTR+'] #pwDurumDetay #tdk-cihaz>div:where(:not([data-ts-cz])):not(#_){display:grid!important;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:6px}'+
-      'html['+ATTR+'] #pwDurumDetay #tdk-cihaz>div>span{min-width:0;overflow-wrap:anywhere;flex-wrap:wrap;align-content:center}'+
       'html['+ATTR+'] #pwDurumDetay #tdk-client-more-v544{box-sizing:border-box;width:100%;padding:9px;border:1px solid #46453f;background:#363631;border-radius:10px}'+
       'html['+ATTR+'] #pwDurumDetay [data-tdk-sticker-v544]{display:none!important}'+
       'html['+ATTR+'] #pwDurumDetay .controls-panel:has(>'+ '#tdk-status-label-v544)>#tdk-status-label-v544{display:block!important;margin:0 0 4px!important;color:#f0eee6!important;letter-spacing:0!important;font:650 14px system-ui!important;text-transform:none!important}'+
@@ -6504,17 +6469,10 @@ function installDetailLayout(){
     html body #tdk-sla .sla{grid-template-columns:1fr!important}
     html body #tdk-sla .sla .slar{display:flex!important;align-items:center;justify-content:space-between}
   }
-  html body :is(#tdk-cz-copy,.tdk39-notice button){
+  html body .tdk39-notice button{
     flex:none!important;min-width:82px!important;min-height:44px!important;max-width:44%!important;
     padding:4px 9px!important;border-radius:10px!important;border:1px solid #59846d!important;
     background:#283d32!important;color:#baf0d2!important;font:700 13px system-ui!important
-  }
-  html body #tdk-cihaz>div:where([data-ts-cz]):not(#_){align-items:center!important}
-  html body #tdk-cihaz>div:where([data-ts-cz]):not(#_)>div{
-    display:grid!important;gap:3px!important;height:auto!important;min-width:0!important;padding:8px!important
-  }
-  html body #tdk-cihaz>div:where([data-ts-cz]):not(#_)>div span{
-    font-size:14px!important;overflow-wrap:anywhere!important;white-space:normal!important
   }
   html body #pwGenel #sapscreenpanel_container_RMPsapscreen .controls-panel :is(.RadPicker,.RadInput,.riSingle,.controls-items-panel,.rcTable,input[type=text],select){
     min-width:0!important;max-width:100%!important;width:100%!important;margin-inline:0!important;box-sizing:border-box!important
@@ -7042,12 +7000,29 @@ if(detailPopup)(function tsCam(){
     ${B}#pwDurumDetay ${kutu}>.controls-panel:has(>#tdk-status-label-v544){width:100%!important;margin:0!important;padding:13px 14px 10px!important;box-sizing:border-box!important;
       background:var(--job-surface)!important;border:1px solid var(--job-line)!important;border-bottom:0!important;border-radius:20px 20px 0 0!important}
     ${B}#pwDurumDetay #tdk-cihaz{width:100%!important;flex-basis:100%!important;margin:0 0 10px!important;padding:2px 14px 13px!important;border:1px solid var(--job-line)!important;border-top:0!important;border-radius:0 0 20px 20px!important;background:var(--job-surface)!important}
-    ${B}#pwDurumDetay #tdk-cihaz>div>:is(div,span){border:0!important;background:none!important;padding:0!important;min-height:0!important;border-radius:0!important}
-    ${B}#pwDurumDetay #tdk-cihaz>div:only-child:not([data-ts-cz]){grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)!important;align-items:center!important;gap:10px!important}
-    ${B}#pwDurumDetay #tdk-cihaz>div:only-child:not([data-ts-cz])>span{grid-column:auto!important}
-    ${K}#pwDurumDetay #tdk-cihaz>div>:is(div,span) *{color:var(--c-t)!important}
-    ${K}#pwDurumDetay #tdk-cihaz>div>:is(div,span)>b{color:var(--c-s)!important}
-    ${B}#pwDurumDetay #tdk-cihaz>div>:is(div,span)>b{font:600 12px/1.3 system-ui!important;letter-spacing:0!important}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:9px 8px!important;margin:4px 0 0!important;padding:11px 12px 12px!important;border-radius:15px!important;background:#8fa8a11f!important}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz-a{grid-column:1/-1!important;display:flex!important;align-items:baseline!important;gap:8px!important;min-width:0!important;margin:0!important;padding:0!important;background:none!important;color:var(--job-text)!important}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz-a>*{background:none!important;color:inherit!important;-webkit-text-fill-color:currentColor!important;letter-spacing:0!important;text-transform:none!important}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz-a>b{flex:none!important;max-width:60%!important;overflow-wrap:anywhere!important;font:750 16px/1.3 system-ui!important}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz-a>:is(small,i){font:500 12.5px/1.3 system-ui!important;color:var(--job-muted)!important}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz-a>small{flex:0 1 auto!important;min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz-a>i{flex:none!important;margin-left:auto!important;font-weight:650!important}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz>button{display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;width:auto!important;min-width:0!important;height:auto!important;min-height:48px!important;margin:0!important;padding:0 12px!important;
+      border:0!important;border-radius:12px!important;box-shadow:none!important;text-shadow:none!important;cursor:pointer!important;font:700 15px/1.2 system-ui!important;font-variant-numeric:tabular-nums!important;letter-spacing:.2px!important;touch-action:manipulation}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz>button *{color:inherit;-webkit-text-fill-color:currentColor!important}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz>button svg{flex:none!important;width:20px!important;height:20px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.8!important;stroke-linecap:round!important}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz>.tcz-s{background:var(--c-in)!important;color:var(--c-t)!important;-webkit-text-fill-color:currentColor!important}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz-s>svg{color:var(--c-m)!important}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz-s>span{min-width:0!important;overflow-wrap:anywhere!important}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz-s b{font-weight:800!important;color:#c2410c!important}
+    ${K}#pwDurumDetay #tdk-cihaz .tcz-s b{color:#ffac5c!important}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz>.tcz-ip{padding:0 17px!important;background:var(--c-ma)!important;color:var(--c-mat)!important;-webkit-text-fill-color:currentColor!important}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz>button:active{opacity:.75!important}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz>button:focus-visible{outline:3px solid var(--c-m)!important;outline-offset:2px!important}
+    /* Seri no yoksa ad ile IP aynı satırda durur. */
+    ${B}#pwDurumDetay #tdk-cihaz .tcz.tek{align-items:center!important}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz.tek .tcz-a{grid-column:1!important;flex-wrap:wrap!important;gap:1px 8px!important}
+    ${B}#pwDurumDetay #tdk-cihaz .tcz.tek .tcz-a>i{margin-left:0!important}
     ${B}#pwDurumDetay #tdk-job-summary-v535{width:100%!important;margin:0!important;padding:14px 14px 6px!important;box-sizing:border-box!important;
       background:var(--job-surface)!important;border:1px solid var(--job-line)!important;border-bottom:0!important;border-radius:20px 20px 0 0!important;box-shadow:none!important}
     ${B}#pwDurumDetay #tdk-description{width:100%!important;margin:0 0 10px!important;box-sizing:border-box!important;
@@ -7551,22 +7526,7 @@ startDetailSession();
         box-shadow:none!important;color:var(--job-text)!important}
       @media(max-width:768px){
         ${info} #tdk-cihaz{width:calc(100% - 8px)!important;flex-basis:calc(100% - 8px)!important}
-        ${info} #tdk-cihaz>div:only-child{grid-template-columns:minmax(0,1fr)!important;margin:0!important}
         /* Seri no yokken IP düğmesi alta değil, modelin yanındaki boşluğa. */
-        ${info} #tdk-cihaz>div:only-child:has(>.tdk-ip){grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)!important}
-        ${info} #tdk-cihaz>div:only-child>.tdk-ip{grid-column:2!important;grid-row:1!important;width:100%!important;min-height:52px!important;align-self:stretch!important}
-        ${info} #tdk-cihaz:where([data-ts-cz]):not(#_){
-          display:grid!important;grid-template-columns:minmax(0,1fr) 84px;grid-template-rows:1fr 1fr;gap:6px}
-        ${info} #tdk-cihaz:where([data-ts-cz]):not(#_)>div{display:contents!important}
-        ${info} #tdk-cihaz>div>:is(div,span){
-          display:grid!important;grid-template-columns:minmax(0,1fr);gap:3px!important;align-content:center;
-          min-width:0!important;min-height:52px!important;height:auto!important;padding:8px!important;border-radius:12px!important}
-        ${info} #tdk-cihaz>div>:is(div,span)>span{
-          font:700 14px/1.3 monospace!important;white-space:normal!important;overflow-wrap:anywhere!important;min-width:0!important}
-        ${info} #tdk-cihaz>div>span+span{grid-column:1/-1}
-        ${info} #tdk-cihaz #tdk-cz-copy{
-          grid-column:2;grid-row:1/3;align-self:center;width:100%!important;max-width:none!important;
-          padding:4px!important;white-space:normal!important;overflow-wrap:anywhere}
         ${info} #tdk-job-summary-v535{
           border-bottom-width:1px!important;border-bottom-style:solid!important;border-radius:14px!important;
           min-width:0;max-width:100%;overflow-wrap:anywhere}
@@ -7579,7 +7539,7 @@ startDetailSession();
       ${info} .tdk39-notice p{
         font:700 16px/1.4 system-ui!important;font-variant-numeric:tabular-nums!important;margin:2px 0 0!important;
         color:var(--job-text)!important;-webkit-text-fill-color:currentColor!important}
-      ${info} .tdk39-notice button,${info} #tdk-top .ts-copy-address,${info} #tdk-cihaz #tdk-cz-copy,
+      ${info} .tdk39-notice button,${info} #tdk-top .ts-copy-address,
       ${info} #tdk-top .tdk-mb a,${info} #tdk-top .tdk-phone-v544 a{
         display:inline-flex!important;justify-content:center!important;align-items:center!important;
         box-sizing:border-box!important;min-height:44px!important;min-width:0!important;padding:0 10px!important;
