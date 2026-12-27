@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271418
+// @version      5.59.202612271422
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -2267,6 +2267,10 @@ function openCardJob(no) {
       if(o.pr)r.push(esc(o.pr));
       return r.filter(Boolean).join(', ');
     }
+    // İş haritasının altındaki liste de aynı parçalardan çizilir (kullanıcı isteği, 2026-12-27).
+    try{parent.tsKartParca={simge:kSimge,bilgi:function(o){return kKod(o.mus)+kTip(etip(o),o.mus)},
+      sla:function(o){var x=kSla(o,Date.now()),s=x.b.split(':');return '<span class="k-sl k-'+x.c+'">'+(x.say?'Kalan <b>'+(s.length>2?s[0]+':'+s[1]+' sa':+s[0]+' dk'):(x.a&&!x.s&&/:/.test(x.b)?'Bugün ':'')+(x.s?x.b+' <b>'+x.s:'<b>'+x.b))+'</b></span>'},
+      renk:function(){var s=getComputedStyle(document.documentElement);return ['k-k','k-c','k-t','k-s','k-m','k-md','k-iy','k-iyt','k-tu','k-tut','k-ki','k-kit','k-du','k-hr'].map(function(n){return ['--'+n,s.getPropertyValue('--'+n)]})}}}catch(e){}
     function kGeldi(o){var t=kGel(o);if(!t)return '<span class="k-ge"></span>';var a=openedAge(t);return '<span class="k-ge'+(a>1?' k-g2':a?' k-g1':'')+'">'+tsDf('long').format(new Date(t))+(a>1?', '+a+' gün önce':'')+'</span>'}
     function kEv(o){return !S.cmp||!!EXP[o.no||ky(o)]}
     function card(o){
@@ -4713,10 +4717,10 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   // Harita, TEKNOSER Paneli'ndekinin aynısıdır (kullanıcı isteği, 2026-12-27): kendi çizimimiz, sokak adları, iki parmakla döndürme.
   // Yandex çerçevesi yalnız trafikli rotada, adres aramasında ve haritanın dışında kalan uzak işte açılır.
   const WIDGET='https://yandex.com.tr/map-widget/v1/?', MAPS='https://yandex.com.tr/maps/?';
-  const ROUTE_MAX=5, STAY=15*60000, BASE={lat:41.1844,lon:28.7405};
+  const BASE={lat:41.1844,lon:28.7405};
   const at=p=>p.lat.toFixed(6)+','+p.lon.toFixed(6);
   // Boş başlangıç, Yandex'te "bulunduğum yer" demektir.
-  const goLink=stops=>MAPS+new URLSearchParams({rtext:['',...stops.map(s=>at(s.pos))].join('~'),rtt:'auto'});
+  const goLink=p=>MAPS+new URLSearchParams({rtext:'~'+at(p),rtt:'auto'});
   function setFrame(src) {
     const pane=root.querySelector('.ya-frame');
     // İşaret, 07'ye haritayı hafif çizdirmesini söyler (07 mapFrame).
@@ -5016,12 +5020,12 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   const cross=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
   // cls: ic liste simgesi, map karttaki küçük harita, boş iş haritası.
   // Yeri kesin olmayan iş de liste simgesini taşır; kesik çizgi yaklaşık olduğunu gösterir (kullanıcı isteği, 2026-12-24).
-  function pinSVG(o,cls,on,tagged) {
+  function pinSVG(o,cls,tagged) {
     const [icon,color]=iconOf(o);
     // Etiketinde sayacı olan iğneye ayrıca nokta konmaz.
     const level=tagged&&countdown(o,Date.now())?'':urgency(o,Date.now());
     return '<svg xmlns="http://www.w3.org/2000/svg" class="'+(cls||'')+'" viewBox="'+(cls==='map'?'-3 -3 32 38':'0 0 26 33')+'" aria-hidden="true">'+
-      '<path class="body-p" d="M13 32.5 7 23.4a12 12 0 1 1 12 0z" fill="'+color+'" stroke-linejoin="round" '+(on?'stroke="#17332b" stroke-width="3"':prior(o)?'stroke="#ffc21f" stroke-width="2.6"':'stroke="#fff" stroke-width="1.6"')+
+      '<path class="body-p" d="M13 32.5 7 23.4a12 12 0 1 1 12 0z" fill="'+color+'" stroke-linejoin="round" '+(prior(o)?'stroke="#ffc21f" stroke-width="2.6"':'stroke="#fff" stroke-width="1.6"')+
       (cls==='ic'||o.pos?.route?'':' stroke-dasharray="3.2 2.2" fill-opacity=".82"')+'/><g fill="#fff">'+glyph(icon)+'</g>'+
       (level?'<circle cx="22.5" cy="4" r="4.2" fill="'+(level==='over'?'#d32020':'#f08a00')+'" stroke="#fff" stroke-width="1.6"/>':'')+'</svg>';
   }
@@ -5076,9 +5080,8 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   function pinHTML(pins) {
     const w=paneSize()[0], now=Date.now();
     return '<svg class="lines" aria-hidden="true"><path/></svg>'+pins.map(p=>{
-      const {o,sel}=p, y=sel?p.ty-19.5:p.y, b=p.b&&badgeBox(p), on=view.picking&&view.picked.has(o.stop), over=o.no===view.over;
-      const pick=view.picking&&o.stop?' data-pick="'+esc(o.stop)+'" aria-pressed="'+on+'"':'';
-      return '<button type="button" class="pin'+(sel?' sel':'')+(over?' over':'')+'" data-job="'+esc(o.no)+'"'+pick+' aria-label="'+esc(nameOf(o)+', '+(o.tip||'iş')+(b?', '+(prior(o)?'öncelikli, ':'')+slaText(o,now):'')+(o.pos?.route?'':', yaklaşık yer'))+'">'+pinSVG(o,'',on,!!b)+
+      const {o,sel}=p, y=sel?p.ty-19.5:p.y, b=p.b&&badgeBox(p), over=o.no===view.over;
+      return '<button type="button" class="pin'+(sel?' sel':'')+(over?' over':'')+'" data-job="'+esc(o.no)+'" aria-label="'+esc(nameOf(o)+', '+(o.tip||'iş')+(b?', '+(prior(o)?'öncelikli, ':'')+slaText(o,now):'')+(o.pos?.route?'':', yaklaşık yer'))+'">'+pinSVG(o,'',!!b)+
         (b?'<span class="bdg" style="left:'+(b.x-p.x+13).toFixed(1)+'px;top:'+(b.y-y+13).toFixed(1)+'px">'+badgeSVG(p)+'</span>':'')+(sel||over?tagHTML(p,pins,w):'')+'</button>';
     }).join('');
   }
@@ -5101,25 +5104,21 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     return params;
   }
   function show() {
-    const o=view.list.find(j=>j.no===view.sel), pos=o&&spot(o), marks=view.list.filter(spot), route=view.route;
-    const search=!route && !!o?.mapSearch && (view.searchAddress || !pos), far=!route && !search && pos && !inMap(pos);
-    let src='', caption='', link='', linkText='Yandex’te aç ↗';
-    if (route) {
-      src=WIDGET+new URLSearchParams({lang:'tr_TR',mode:'routes',rtext:route.points.map(at).join('~'),rtt:'auto'});
-      caption='Rota · '+route.stops.length+' durak'+(route.mine?' · konumundan':'')+' · trafiğe göre';
-      link=goLink(route.stops); linkText='Yandex’te başlat ↗';
-    } else if (search) {
+    const o=view.list.find(j=>j.no===view.sel), pos=o&&spot(o), marks=view.list.filter(spot);
+    const search=!!o?.mapSearch && (view.searchAddress || !pos), far=!search && pos && !inMap(pos);
+    let src='', caption='', link='';
+    if (search) {
       const params=searchFor(o); link=MAPS+params; src=WIDGET+'lang=tr_TR&'+params;
       caption='Adres araması · Sonucu kontrol edin';
     } else if (far) {
       const params=new URLSearchParams({lang:'tr_TR',ll:pos.lon+','+pos.lat,z:pos.near||17,pt:pos.lon+','+pos.lat}); link=MAPS+params; src=WIDGET+params;
       caption='Kendi haritamızın dışında';
     }
-    root.classList.toggle('cerceve',!!src); root.classList.toggle('rota',!!route);
+    root.classList.toggle('cerceve',!!src);
     setFrame(src);
     root.querySelector('.ya-info').hidden=!src;
     root.querySelector('.ya-caption').textContent=caption;
-    const a=root.querySelector('.ya-link'); a.href=link; a.textContent=linkText;
+    const a=root.querySelector('.ya-link'); a.href=link; a.textContent='Yandex’te aç ↗';
     if (!loading && Date.now()-failed>8000) loadMap();
     // Harita yalnız seçim, süzgeç veya düğmeyle yer değiştirir; tazelenen bilgi onu oynatmaz. Hiç dokunulmadıysa yeni bulunan işler de sığdırılır.
     const aim=view.aim, [w,t]=paneSize(); view.aim=''; view.laid=null;
@@ -5133,10 +5132,10 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   // Haritada seçilen işin kartı (dar ekran). Geniş ekranda iş, yandaki listede açılır.
   function kartHTML(o,now) {
     const p=spot(o), text=where(o), openJob=typeof window.__tdkOpen==='function' && /^\d+$/.test(o.no);
-    return '<div class="ks">'+pinSVG(o,'ic')+'<div><b class="n">'+title(o)+'</b><span class="d">'+join([esc(o.tip),sla(o,now)])+'</span>'+(text?'<span class="d soon-t">'+text+'</span>':'')+'</div><button type="button" class="kx" data-kapa aria-label="Seçimi kaldır">×</button></div><div class="kd">'+
-      (openJob?'<button type="button" data-open>İş emrini aç</button>':'')+(p && typeof window.tsGit==='function'?'<button type="button" class="ok" data-git="'+esc(o.no)+'" aria-label="Navigasyonu iPhone\'da aç"><span>Git</span></button>':'')+
+    return '<div class="ks">'+pinSVG(o,'ic')+'<div><b class="n">'+title(o)+'</b><span class="bi">'+bilgi(o)+'</span>'+(text?'<span class="d soon-t">'+text+'</span>':'')+'</div>'+slaKutu(o,now)+'<button type="button" class="kx" data-kapa aria-label="Seçimi kaldır">×</button></div><div class="kd">'+
+      (openJob?'<button type="button" data-open="'+esc(o.no)+'">İş emrini aç</button>':'')+(p && typeof window.tsGit==='function'?'<button type="button" class="ok" data-git="'+esc(o.no)+'" aria-label="Navigasyonu iPhone\'da aç"><span>Git</span></button>':'')+
       (p && typeof window.tsBurada==='function'?'<button type="button" data-burada="'+esc(o.no)+'" aria-label="Navigasyonu bu telefonda aç">Burada</button>':'')+
-      (p?'<a href="'+esc(goLink([{pos:p}]))+'" target="_blank" rel="noopener noreferrer">'+(p.near?'Yaklaşık yere':'Yandex')+' ➤</a>':o.mapSearch?'<a href="'+esc(MAPS+searchFor(o))+'" target="_blank" rel="noopener noreferrer">Adresi ara ↗</a>':'')+'</div>';
+      (p?'<a href="'+esc(goLink(p))+'" target="_blank" rel="noopener noreferrer">'+(p.near?'Yaklaşık yere':'Yandex')+' ➤</a>':o.mapSearch?'<a href="'+esc(MAPS+searchFor(o))+'" target="_blank" rel="noopener noreferrer">Adresi ara ↗</a>':'')+'</div>';
   }
   function sheet(open) { root.classList.toggle('acik',open); root.querySelector('.tut').setAttribute('aria-expanded',String(open)); }
   // Haritada arama: işler, mahalleler ve sokaklar. Sokak adları haritanın kendi dosyasındandır, dışarıya soru gitmez.
@@ -5200,7 +5199,6 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       #ts-map .ya-frame{position:absolute;inset:112px 0 62px;pointer-events:none}
       #ts-map .ya-frame iframe{display:block;border:0;width:100%;height:100%;background:#e9efe9}
       #ts-map.cerceve .ya-frame{pointer-events:auto}#ts-map.cerceve :is(.yan,.kaynak,.pins,.me,.yer){display:none}
-      #ts-map.rota .ya-frame{overflow:hidden}#ts-map.rota .ya-frame iframe{width:145%;height:145%;transform:scale(.69);transform-origin:0 0}
       #ts-map .ust{position:absolute;z-index:2;top:var(--ust);left:12px;right:12px;pointer-events:none}#ts-map .ust>*{pointer-events:auto}
       #ts-map .tools{display:flex;gap:8px}
       #ts-map .find{flex:1;width:0;min-width:0;height:46px;margin:0;padding:0 17px;border:0;border-radius:23px;background:var(--p);box-shadow:var(--gol);font-size:16px;font-weight:500;-webkit-appearance:none;appearance:none}
@@ -5235,30 +5233,31 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       #ts-map .notice:empty{display:none}
       #ts-map .ya-resolve{width:100%;margin-bottom:7px;background:#ffe29a;color:#342708}
       #ts-map .ya-resolve[data-busy]{background:var(--p);color:var(--a)}
-      #ts-map .acts{display:flex;gap:6px;margin:0 0 8px}
-      #ts-map .acts .draw{flex:1;background:var(--a);color:var(--ad)}
-      #ts-map .acts .choose[aria-pressed=true]{color:var(--a)}
       #ts-map .sort{display:flex;gap:4px;margin-bottom:8px;padding:3px;border-radius:14px;background:var(--p)}
       #ts-map .sort button{flex:1;min-height:38px;padding:0 4px;border-radius:11px;background:none;font-size:12.5px;color:var(--m)}
       #ts-map .sort button[aria-pressed=true]{background:var(--p2);color:var(--a)}
       /* Sitenin .row kuralı kartları yana taşırıyor. */
       #ts-map .row{margin-left:0;margin-right:0}#ts-map .row::before,#ts-map .row::after{content:none}
-      #ts-map .stop{border-radius:16px;background:var(--p);margin-bottom:8px;padding:9px 9px 9px 11px}
-      #ts-map .stop.sel{box-shadow:inset 0 0 0 2px var(--a)}
-      #ts-map .stop.on{background:color-mix(in srgb,var(--a) 16%,var(--p))}
-      #ts-map .head{display:flex;align-items:flex-start;gap:10px}
-      #ts-map .num{flex:none;width:32px;height:32px;margin-top:2px;border-radius:50%;background:#0b6b50;color:#fff;text-align:center;font:800 14px/32px system-ui}
-      #ts-map .num.over{background:#c62828}#ts-map .num.soon{background:#a85b00}#ts-map .num.bank{border-radius:9px}
-      #ts-map .num.none{background:var(--p2);color:var(--t)}
-      #ts-map .head>[data-job],#ts-map .sub{flex:1;min-width:0;border-radius:8px;background:none;padding:0;text-align:left;min-height:44px}
-      #ts-map .sub{display:block;width:100%;border-top:1px solid var(--l);border-radius:0;padding:6px 0;margin-top:6px}
+      /* Kartlar iş listesindeki kapalı kartla aynıdır; renkler oradan gelir (tsKartParca.renk). */
+      #ts-map .stop{border:1px solid var(--k-c,var(--l));border-radius:16px;background:var(--k-hr,none) 100% 0/192px 176px no-repeat var(--k-k,var(--p));margin-bottom:7px;color:var(--k-t,var(--t))}
+      #ts-map .stop.sel{border-color:var(--a)}
+      #ts-map .bas{display:flex;gap:10px;min-height:70px;padding:9px}
+      #ts-map .bas>:is(.k-im,.ic){flex:none;width:36px;height:36px;margin:5px 0 0}
+      #ts-map .bas>[data-job]{flex:1;min-width:0;min-height:44px;padding:0;border-radius:8px;background:none;text-align:left;font-weight:500}
+      #ts-map .bas>[data-job]>*{display:block}#ts-map .ad{font-size:13px;font-weight:690;line-height:16px;overflow-wrap:anywhere}
+      #ts-map .bi{display:block;margin-top:2px;font-size:11.5px;line-height:15px;color:var(--k-s,var(--m))}#ts-map .bi b{font-weight:650;color:var(--k-m,var(--a))}
+      #ts-map .yr{margin-top:2px;font-size:11.5px;line-height:15px;color:var(--k-s,var(--m));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      #ts-map .uz{margin-top:3px;font-size:11.5px;line-height:15px;font-weight:650}
+      #ts-map .k-kod{display:inline-block;max-width:100%;padding:0 5px;border-radius:5px;color:#fff;font-size:10.5px;font-weight:760;line-height:14px;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+      #ts-map :is(.k-ta,.k-tk,.k-tg){font-size:12.5px;font-weight:720}#ts-map .k-ta{color:#ffa566}#ts-map .k-tk{color:#86dd74}#ts-map .k-tg{color:#7fd8c2}
+      html[data-ts-theme=light] #ts-map .k-ta{color:#a8440a}html[data-ts-theme=light] #ts-map .k-tk{color:#2a7518}html[data-ts-theme=light] #ts-map .k-tg{color:#17705d}
+      #ts-map .k-sl{display:block;flex:none;width:92px;padding:2px 0;border-radius:8px;font-size:11.5px;line-height:16px;font-weight:550;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}#ts-map .k-sl b{font-weight:760}
+      #ts-map .k-iyi{background:var(--k-iy);color:var(--k-iyt)}#ts-map .k-tur{background:var(--k-tu);color:var(--k-tut)}#ts-map .k-kir{background:var(--k-ki);color:var(--k-kit)}#ts-map .k-yok{background:var(--k-du,var(--p2));color:var(--k-s,var(--m))}
+      #ts-map .sag{flex:none;width:92px}#ts-map .dg{display:flex;justify-content:flex-end;gap:4px;margin-top:5px}
+      #ts-map .dg>*{position:relative;flex:none;display:grid;place-items:center;width:44px;height:40px;min-height:0;padding:0;border-radius:12px;background:var(--k-m,var(--a));color:var(--k-md,var(--ad));font-size:12.5px;font-weight:750}#ts-map .dg>.gi{background:var(--k-du,var(--p2));color:var(--k-m,var(--a))}
+      #ts-map .dg>*::before{content:"";position:absolute;inset:-4px -2px -9px}#ts-map .dg svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#ts-map .dg .ar svg{stroke-width:2.5}
       #ts-map .n{display:block;font-weight:750;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      #ts-map .street{display:block;color:var(--a);font-weight:650;overflow-wrap:anywhere;margin:2px 0}
-      #ts-map .next{color:var(--a);font-weight:800;font-size:11px}
-      #ts-map .go{flex:none;display:grid;place-items:center;min-width:54px;min-height:44px;border-radius:13px;background:var(--a);color:var(--ad);font-weight:800;font-size:13px}
-      #ts-map .tick{flex:none;width:44px;height:44px;display:grid;place-items:center;border:2px solid var(--l);border-radius:12px;font-weight:900;font-size:18px;color:var(--a)}
-      #ts-map .stop.on .tick{border-color:var(--a)}
-      #ts-map .more{border-top:1px solid var(--l);margin-top:8px;padding-top:8px;overflow-wrap:anywhere}
+      #ts-map .more{border-top:1px solid var(--l);margin:0 10px;padding:8px 0 10px;overflow-wrap:anywhere}
       #ts-map .more div{display:flex;gap:6px;margin-top:8px}
       #ts-map .more button{flex:1;background:var(--p2)}
       #ts-map .part{font-weight:750;font-size:13px;color:var(--m);margin:14px 2px 8px}
@@ -5273,83 +5272,39 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   }
   function urgency(o, now) { var e = slaEnd(o); if (!e) return ''; var left = e - now; return left < 0 ? 'over' : left < 7200000 || countdown(o, now) ? 'soon' : ''; }
   function slaText(o, now) { var e = slaEnd(o); if (!e) return 'SLA yok'; var left = e - now; return left < 0 ? 'SLA aşıldı ' + fmtLeft(left) : 'SLA ' + fmtLeft(left) + (deadline(o) < e && countdown(o, now) ? ' · randevu en geç 20:00' : ''); }
-  // Aynı binadaki işler tek duraktır. Sokak tahminleri yalnız adres de aynıysa birleşir.
-  function makeStops(list) {
-    const stops=[];
-    for (const o of list) {
-      if (!o.pos) continue;
-      const exact=s=>s.pos.route&&o.pos.route;
-      const s=stops.find(s=>km(s.pos,o.pos)<(exact(s)?.03:.002) && (exact(s) || street(s.jobs[0])===street(o)));
-      if (s) s.jobs.push(o); else stops.push({key:at(o.pos)+(o.pos.route?'':o.no),pos:o.pos,jobs:[o]});
-    }
-    return stops;
+  // Yeri bilinen işler: en yakın ya da SLA'sı önce biten üstte.
+  function sortJobs(list) {
+    const from=me||BASE, end=o=>slaEnd(o)||Infinity, far=o=>km(from,o.pos), sla=(a,b)=>end(a)===end(b)?0:end(a)-end(b);
+    return list.filter(o=>o.pos).sort((a,b)=>view.sort==='sla'?sla(a,b)||far(a)-far(b):far(a)-far(b)||sla(a,b));
   }
-  // Rota: sıradaki en yakın durak. Varışta SLA'ya 2 saatten az kalacak iş varsa önce o.
-  function sortStops(stops, now) {
-    for (const s of stops) {
-      s.jobs.sort((a,b)=>(slaEnd(a)||Infinity)-(slaEnd(b)||Infinity));
-      s.due=slaEnd(s.jobs[0])||Infinity;
-      s.dist=me?km(me,s.pos):null; s.leg=s.dist;
-    }
-    if (view.sort==='sla') stops.sort((a,b)=>(a.due-b.due||0)||(a.dist??0)-(b.dist??0));
-    else if (view.sort==='near') stops.sort((a,b)=>km(me||BASE,a.pos)-km(me||BASE,b.pos));
-    else {
-      const left=stops.splice(0); let from=me||BASE, t=now;
-      while (left.length) {
-        let best=null, tight=null;
-        for (const s of left) {
-          s.gap=km(from,s.pos);
-          const slack=Math.min(...s.jobs.map(o=>slaEnd(o)).filter(e=>e>now))-t-s.gap/KMH*3600000;
-          if (!best || s.gap<best.gap) best=s;
-          if (slack>=0 && slack<7200000 && (!tight || slack<tight.slack)) { s.slack=slack; tight=s; }
-        }
-        const s=tight||best;
-        left.splice(left.indexOf(s),1);
-        s.leg=stops.length||me?s.gap:null; s.after=stops.length>0;
-        t+=s.gap/KMH*3600000+STAY*s.jobs.length; from=s.pos;
-        stops.push(s);
-      }
-    }
-    stops.forEach((s,i)=>{ s.ix=i+1; s.jobs.forEach(o=>o.stop=s.key); });
-    return stops;
-  }
-  const way=d=>'≈ '+fmtKm(d)+' · '+Math.max(1,Math.round(d*60/KMH))+' dk';
+  const way=d=>'≈ '+fmtKm(d)+', '+Math.max(1,Math.round(d*60/KMH))+' dk';
   function where(o) {
     if (o.bank && !o.pos) return join(['Şube teyidi gerekli',o.rough?.label]);
     if (o.pos) return o.pos.route&&!/yaklaşık|belirsiz/.test(o.pos.label||'')?'':o.pos.label?esc(o.pos.label):'Sokak tahmini';
     return join([!o.adr?'Adres yok':!o.street?'Sokak bilgisi yok':o.pos===null && view.lookup?'Sokak aranıyor':'Sokak bulunamadı',o.rough?.label]);
   }
-  const sla=(o,now)=>'<span class="'+urgency(o,now)+'-t">'+slaText(o,now)+'</span>';
   const title=o=>esc(o.bank?'Bankadan geri alım · '+(o.branch||o.isy||o.no):o.isy||o.no);
   const street=o=>o.street||o.bank&&o.adr||o.adr||'';
   const join=bits=>bits.filter(Boolean).join(' · ');
   function more(o, now) {
-    const openJob=typeof window.__tdkOpen==='function' && /^\d+$/.test(o.no)?'<button type="button" data-open>İş emrini aç ↗</button>':'';
     const check=o.mapSearch && spot(o)?'<button type="button" data-search>Adresi ara</button>':'';
     return '<div class="more">'+esc([o.adr,o.ilce].filter(Boolean).join(' · ')||'Adres yok')+
-      '<span class="d">'+join([esc(o.no),esc(o.tip),o.bank?esc(o.branch||'Şube doğrulanmadı'):''])+'</span>'+(openJob||check?'<div>'+openJob+check+'</div>':'')+'</div>';
+      '<span class="d">'+join([esc(o.no),esc(o.tip),o.bank?esc(o.branch||'Şube doğrulanmadı'):''])+'</span>'+(check?'<div>'+check+'</div>':'')+'</div>';
   }
-  function stopHTML(s, now) {
-    const o=s.jobs[0], many=s.jobs.length>1, sel=s.jobs.find(j=>j.no===view.sel), on=view.picked.has(s.key);
-    const level=s.jobs.map(j=>urgency(j,now)).find(Boolean)||'';
-    const leg=s.leg!=null?(s.after&&s.leg<.15?'önceki durağın yanında':s.after?'önceki duraktan '+way(s.leg).slice(2):way(s.leg)):'';
-    const line='<span class="d">'+join([s.ix===1&&view.sort==='route'?'<span class="next">SIRADAKİ</span>':'',o.ilce&&fold(o.ilce)!=='arnavutkoy'?esc(o.ilce):'',leg,where(o)])+'</span>';
-    const side=view.picking?'<span class="tick" aria-hidden="true">'+(on?'✓':'')+'</span>'
-      :'<a class="go" href="'+esc(goLink([s]))+'" target="_blank" rel="noopener noreferrer" aria-label="'+s.ix+'. durağa yol tarifi">Git ➤</a>';
-    const act=view.picking?'data-pick="'+esc(s.key)+'" aria-pressed="'+on+'"':'aria-expanded="'+!!sel+'"';
-    const head='<div class="head"><span class="num '+level+(s.jobs.every(j=>j.bank)?' bank':'')+'">'+s.ix+'</span><button type="button" data-job="'+esc(o.no)+'" '+act+'>'+
-      '<span class="n">'+(many?s.jobs.length+' iş · aynı yerde':pinSVG(o,'ic')+title(o))+'</span>'+(street(o)?'<span class="street">'+esc(street(o))+'</span>':'')+line+
-      (many?'':'<span class="d">'+join([esc(o.tip),sla(o,now)])+'</span>')+'</button>'+side+'</div>';
-    const subs=many?s.jobs.map(j=>'<button type="button" class="sub" data-job="'+esc(j.no)+'"'+(view.picking?' data-pick="'+esc(s.key)+'"':' aria-expanded="'+(j===sel)+'"')+'><span class="n">'+pinSVG(j,'ic')+title(j)+'</span><span class="d">'+join([esc(j.tip),sla(j,now)])+'</span></button>'+(j===sel?more(j,now):'')).join('')
-      :sel?more(o,now):'';
-    return '<div class="stop'+(sel?' sel':'')+(view.picking&&on?' on':'')+'" data-no="'+esc(o.no)+'">'+head+subs+'</div>';
-  }
+  // Banka kısaltması, renkli tür, simge ve SLA kutusu iş listesindeki kartın kendi kodundan gelir; o hazır değilse düz yazı.
+  const parca=()=>window.tsKartParca, bilgi=o=>(parca()?.bilgi(o)||esc(o.tip))+(prior(o)?', <b>Öncelikli</b>':'');
+  const slaKutu=(o,now)=>parca()?.sla(o)||'<span class="k-sl k-yok">'+slaText(o,now)+'</span>';
+  const IK={git:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 3.5 10.7l7.2 2.6 2.6 7.2z"/></svg>',arti:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'};
   // 07, konumu aranacak işleri .row[data-resolve] ve data-no ile bulur.
-  function lostHTML(o, now) {
-    const sel=o.no===view.sel;
-    return '<div class="stop row'+(sel?' sel':'')+'" data-no="'+esc(o.no)+'"'+(o.canResolve?' data-resolve':'')+'><div class="head"><span class="num none">?</span><button type="button" data-job="'+esc(o.no)+'" aria-expanded="'+sel+'"><span class="n">'+pinSVG(o,'ic')+title(o)+'</span>'+
-      (street(o)?'<span class="street">'+esc(street(o))+'</span>':'')+'<span class="d">'+join([esc(o.ilce),where(o)])+'</span><span class="d">'+join([esc(o.tip),sla(o,now)])+'</span></button>'+
-      (o.mapSearch?'<a class="go" href="'+esc(MAPS+searchFor(o))+'" target="_blank" rel="noopener noreferrer" aria-label="Adresi Yandex’te ara">Ara ↗</a>':'')+'</div>'+(sel?more(o,now):'')+'</div>';
+  function jobHTML(o, now) {
+    const sel=o.no===view.sel, ad=title(o), no=esc(o.no), text=where(o), yol=o.pos&&me?way(km(me,o.pos)):'';
+    return '<div class="stop'+(o.pos?'':' row')+(sel?' sel':'')+'" data-no="'+no+'"'+(!o.pos&&o.canResolve?' data-resolve':'')+'><div class="bas">'+(parca()?.simge(o)||pinSVG(o,'ic'))+
+      '<button type="button" data-job="'+no+'" aria-expanded="'+sel+'"><span class="ad">'+ad+'</span><span class="bi">'+bilgi(o)+'</span>'+(street(o)?'<span class="yr">'+esc(street(o))+'</span>':'')+
+      (yol||text?'<span class="uz">'+yol+(text?(yol?', ':'')+'<span class="soon-t">'+text+'</span>':'')+'</span>':'')+'</button>'+
+      '<div class="sag">'+slaKutu(o,now)+'<div class="dg">'+(o.pos?(typeof window.tsGit==='function'?'<button type="button" class="gi" data-git="'+no+'" aria-label="'+ad+', iPhone\'da navigasyonu aç">'+IK.git+'</button>'
+        :'<a class="gi" href="'+esc(goLink(o.pos))+'" target="_blank" rel="noopener noreferrer" aria-label="'+ad+', yol tarifi">'+IK.git+'</a>')
+        :o.mapSearch?'<a class="gi" href="'+esc(MAPS+searchFor(o))+'" target="_blank" rel="noopener noreferrer" aria-label="'+ad+', adresi Yandex’te ara">Ara</a>':'')+
+      (typeof window.__tdkOpen==='function' && /^\d+$/.test(o.no)?'<button type="button" class="ar" data-open="'+no+'" aria-label="'+ad+', iş emrine gir">'+IK.arti+'</button>':'')+'</div></div></div>'+(sel?more(o,now):'')+'</div>';
   }
   function update(part, html) {
     const el = root.querySelector(part);
@@ -5368,45 +5323,36 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   function render() {
     if (!root) return;
     const now = Date.now(), all = view.jobs;
-    all.forEach(o=>{ o.pos = cached(o); o.rough = o.pos ? null : rough(o); o.stop = ''; });
+    all.forEach(o=>{ o.pos = cached(o); o.rough = o.pos ? null : rough(o); });
     const sets = {all, bank:all.filter(o=>o.bank), urgent:all.filter(o=>urgency(o,now)), missing:all.filter(o=>!o.pos)};
     root.querySelectorAll('[data-filter]').forEach(b=>{
       b.setAttribute('aria-pressed', String(view.filter===b.dataset.filter));
       b.querySelector('span').textContent = sets[b.dataset.filter].length;
     });
     const list=view.list=sets[view.filter];
-    const stops=view.stops=sortStops(makeStops(list),now);
+    const yerli=sortJobs(list);
     const lost=list.filter(o=>!o.pos).sort((a,b)=>(slaEnd(a)||Infinity)-(slaEnd(b)||Infinity));
-    for (const k of [...view.picked]) if (!stops.some(s=>s.key===k)) view.picked.delete(k);
     if (!list.some(o=>o.no===view.sel)) view.sel=null;
     const resolve=root.querySelector('.ya-resolve');
     if (!resolve.dataset.busy) resolve.hidden=view.filter!=='missing'||!list.some(o=>o.canResolve);
-    update('.rows', stops.map(s=>stopHTML(s,now)).join('')+
-      (lost.length?(stops.length?'<div class="part">Yeri kesinleşmeyen '+lost.length+' iş</div>':'')+lost.map(o=>lostHTML(o,now)).join(''):'') ||
+    update('.rows', yerli.map(o=>jobHTML(o,now)).join('')+
+      (lost.length?(yerli.length?'<div class="part">Yeri kesinleşmeyen '+lost.length+' iş</div>':'')+lost.map(o=>jobHTML(o,now)).join(''):'') ||
       '<div class="empty">'+(all.length?'Bu seçimde iş yok.':'Açık iş yok. İş listesini yenileyin.')+'</div>');
     root.querySelectorAll('[data-sort]').forEach(b=>b.setAttribute('aria-pressed',String(view.sort===b.dataset.sort)));
-    root.querySelector('.sort').hidden=stops.length<2;
-    root.querySelector('.acts').hidden=!stops.length || stops.length<2 && !me;
-    const n=view.picked.size||Math.min(ROUTE_MAX,stops.length);
-    root.querySelector('.draw').textContent=view.picking&&!view.picked.size?'Durakları işaretle':view.picked.size?'Seçili '+n+' durağı çiz':n<stops.length?'İlk '+n+' durağın rotası':'Rotayı çiz · '+n+' durak';
-    root.querySelector('.draw').disabled=view.picking&&!view.picked.size;
-    const pick=root.querySelector('.choose');
-    pick.setAttribute('aria-pressed',String(view.picking)); pick.textContent=view.picking?'Bitti':'Durak seç';
-    root.querySelector('.estimate').hidden=!stops.some(s=>s.leg!=null);
+    root.querySelector('.sort').hidden=yerli.length<2;
+    root.querySelector('.estimate').hidden=!me||!yerli.length;
     const gps=me ? (me.accuracy?'Konum ±'+Math.ceil(me.accuracy)+' m':'Konum alındı') : meErr || 'Konum bekleniyor';
     root.querySelector('.status').textContent=gps+' · '+all.filter(spot).length+'/'+all.length+' iş haritada';
-    root.querySelector('.sayi').textContent=stops.length?({route:'Gidiş sırası',near:'En yakın',sla:'SLA sırası'})[view.sort]+' · '+list.length+' iş':list.length+' iş';
-    const chosen=list.find(o=>o.no===view.sel); update('.kart',chosen&&!view.route?kartHTML(chosen,now):''); root.classList.toggle('secili',!!chosen);
+    root.querySelector('.sayi').textContent=list.length+' iş';
+    const chosen=list.find(o=>o.no===view.sel); update('.kart',chosen?kartHTML(chosen,now):''); root.classList.toggle('secili',!!chosen);
     const todo = all.filter(o=>o.pos===null).length;
     root.querySelector('.ya-wait').textContent=view.issue || (failed?'Harita çizimi indirilemedi, yeniden denenecek. İğneler ve liste çalışır.':todo ? todo+(view.lookup?' sokak aranıyor…':' adres arama sınırı nedeniyle bekliyor.') :
-      !stops.length && !view.sel && list.some(o=>o.mapSearch)?'Yandex’te adres aramak için bir iş seçin.':'');
+      !yerli.length && !view.sel && list.some(o=>o.mapSearch)?'Yandex’te adres aramak için bir iş seçin.':'');
     show();
   }
-  function reset() { view.route=null; view.waitForMe=false; view.searchAddress=false; }
+  function reset() { view.waitForMe=false; view.searchAddress=false; }
   function tapJob(o) {
-    if (!o) return;
-    if (view.picking && o.stop) { if (!view.picked.delete(o.stop)) view.picked.add(o.stop); render(); }
-    else if (o.no!==view.sel) select(o.no);
+    if (o && o.no!==view.sel) select(o.no);
   }
   function select(no) {
     reset();
@@ -5414,15 +5360,6 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     if (view.sel) { view.aim='sel'; if (!wide()) sheet(false); }
     render();
     root.querySelector('.stop.sel')?.scrollIntoView({block:'nearest'});
-  }
-  // Başlangıç noktası çizim anında sabitlenir; konum değiştikçe rota yeniden yüklenmez.
-  function drawRoute() {
-    const stops=view.picked.size?view.stops.filter(s=>view.picked.has(s.key)):view.stops.slice(0,ROUTE_MAX);
-    const points=[...(me?[me]:[]),...stops.map(s=>s.pos)];
-    if (points.length<2) { view.issue='Rota için konum izni gerekli.'; render(); return; }
-    reset(); view.sel=null; view.picking=false;
-    view.route={stops,points,mine:!!me};
-    sheet(false); render();
   }
   function locate() {
     if (!navigator.geolocation) { meErr='Konum desteklenmiyor'; render(); return; }
@@ -5550,8 +5487,8 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   function open() {
     if (root || !preferredModeOn()) return;
     css();
-    view={list:[],stops:[],picked:new Set(),sel:null,jobs:jobs(),filter:'all',lookup:true,aim:'all',trigger:document.activeElement,
-      sort:['route','near','sla'].find(s=>s===localStorage.getItem('ts_map_sort'))||'route'};
+    view={list:[],sel:null,jobs:jobs(),filter:'all',lookup:true,aim:'all',trigger:document.activeElement,
+      sort:localStorage.getItem('ts_map_sort')==='sla'?'sla':'near'};
     const hints=mapHints();
     view.jobs.forEach(o=>{
       prepare(o,hints);
@@ -5573,11 +5510,11 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
           <button type="button" class="ya-resolve" hidden>Yandex ile eşleştir</button>
           <div class="notice ya-status" role="status"></div>
           <div class="notice ya-wait" role="status"></div>
-          <div class="acts" hidden><button type="button" class="draw"></button><button type="button" class="choose" aria-pressed="false">Durak seç</button></div>
-          <div class="sort" role="group" aria-label="Sıralama"><button type="button" data-sort="route">Gidiş sırası</button><button type="button" data-sort="near">En yakın</button><button type="button" data-sort="sla">SLA</button></div>
+          <div class="sort" role="group" aria-label="Sıralama"><button type="button" data-sort="near">En yakın</button><button type="button" data-sort="sla">SLA</button></div>
           <div class="rows"></div>
-          <div class="notice estimate">Listedeki yol ve süre tahminidir (30 km/sa). Rotayı çizince Yandex trafiğe göre hesaplar.</div>
+          <div class="notice estimate">Yol ve süre tahminidir, trafik hariç.</div>
         </div></div>`;
+    parca()?.renk().forEach(([k,v])=>{ if (v) root.style.setProperty(k,v); });
     document.body.appendChild(root);
     root.querySelector('.x').onclick=close;
     root.querySelector('.x').focus({preventScroll:true});
@@ -5586,8 +5523,6 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     root.querySelector('.loc').onclick=()=>{ reset(); view.sel=null; view.touched=true; if (me) view.aim='me'; else view.waitForMe=true; locate(); render(); };
     root.querySelector('.kuzey').onclick=north;
     root.querySelector('.find').oninput=root.querySelector('.find').onfocus=()=>showHits(true);
-    root.querySelector('.draw').onclick=drawRoute;
-    root.querySelector('.choose').onclick=()=>{ view.picking=!view.picking; view.route=null; if (view.picking) view.sel=null; render(); };
     root.querySelector('.ya-back').onclick=()=>{ const o=view.sel&&view.jobs.find(j=>j.no===view.sel), keep=view.searchAddress&&o&&spot(o)?view.sel:null; reset(); view.sel=keep; render(); };
     // Alttaki liste dokununca ya da yukarı çekince açılır.
     const grip=root.querySelector('.tut'); let y0=null, pulled=false;
@@ -5604,12 +5539,11 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       else if (d.burada) window.tsBurada(d.burada);
       else if (d.kapa!=null) select(view.sel);
       else if (d.filter) { view.filter=d.filter; reset(); view.sel=null; view.touched=false; view.aim='all'; render(); }
-      else if (d.sort) { view.sort=d.sort; try { localStorage.setItem('ts_map_sort',d.sort); } catch(e) {} view.route=null; render(); }
-      else if (d.pick) { if (!view.picked.delete(d.pick)) view.picked.add(d.pick); render(); }
+      else if (d.sort) { view.sort=d.sort; try { localStorage.setItem('ts_map_sort',d.sort); } catch(e) {} render(); }
       else if (d.job) select(d.job);
       else if (d.search!=null) { const on=!view.searchAddress; reset(); view.searchAddress=on; if (on) sheet(false); render(); }
-      else if (d.open!=null && /^\d+$/.test(view.sel) && typeof window.__tdkOpen==='function') {
-        const no=view.sel;
+      else if (d.open && typeof window.__tdkOpen==='function') {
+        const no=d.open;
         close();
         window.__tdkOpen(no);
       }
