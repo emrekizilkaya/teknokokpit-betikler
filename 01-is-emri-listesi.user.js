@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271005
+// @version      5.59.202612271008
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -6444,45 +6444,63 @@ body :is(div,form,table){min-height:0!important}`;
     return {t:st?.t||0,jobs:jobs.length,devices,sims:cards,adapters,depot,parts,unknown,needDev:sum(devices,'need'),needSim:sum(cards,'need'),needAdp:sum(adapters,'need'),missDev:sum(devices,'miss'),missSim:sum(cards,'miss'),missAdp:sum(adapters,'miss'),miss:sum([...devices,...cards,...adapters],'miss')};
   }
   window.tsTake={parse,wants,stock,plan,kind,now:()=>plan(read('isemri_v1'),stock())};
-  // İş emrindeki SIM kutusu (02): elindeki sağlam SIM'ler bankasına göre. Seçilen yalnız geri verilir, kutuya 01 `tsBarkodKutu` yazar (kullanıcı isteği, 2026-12-27).
-  const SEC='ts-sim-secildi';
+  // İş emrindeki SIM kutusu (02): elindeki sağlam SIM'ler. Seçilen yalnız geri verilir, kutuya 01 `tsBarkodKutu` yazar.
+  // Sayfa (kullanıcı isteği, 2026-12-27): en üstte işin bankasından hazır bir SIM ve büyük Seç, altında ötekiler; banka listesi kapalı gelir.
+  // KISA, MARKA ve ad kuralı 11'deki simAd ile aynıdır (sim-sec.test yakalar).
+  const SEC='ts-sim-secildi',ANDROIDLI=/^(DX|A80|A910|N86|N910|P3|V660|T650)/,
+    KISA={GAR:'Garanti',YKB:'YKB',ZRT:'Ziraat',DNZ:'Deniz',ISB:'İş Bank',ALBT:'Albaraka',KVT:'Kuveyt',VAKTL:'Vakıf Kat.',ZKTL:'Ziraat Kat.',TFKB:'T. Finans',SEK:'Şeker'},MARKA={ING:'Ingenico',HUG:'Hugin',PAX:'PAX',VER:'Verifone'};
   function simler(){
-    const live=read('ts-stok-guncel'),rec=read('ts-stok-kayit')||{},son=read(SEC)||{},g=new Map();let t=0,kusurlu=0;
+    const live=read('ts-stok-guncel'),rec=read('ts-stok-kayit')||{},son=read(SEC)||{},g=new Map(),B=Object.keys(BANKS),n=x=>{const i=B.indexOf(x.bank);return i<0?99:i};let t=0,kusurlu=0;
     for(const s of Array.isArray(live)?live:[]){
       const r=rec[s];if(!r||r.cikis||!r.ad||!parse(r.ad).sim)continue;
       t=Math.max(t,r.son||0);if(r.durum!=='saglam'){kusurlu++;continue;}
-      const kod=r.ad.replace(/^(GSM|SIM|_)+/,''),bank=parse(r.ad).bank||kod;
-      const x=g.get(bank)||{bank,ad:BANKS[bank]||kod,l:[]};x.l.push({s,kod:r.ad,al:r.al||r.ilk||0,sec:son[s]||null});g.set(bank,x);
+      const p=parse(r.ad).bank,k=r.ad.toUpperCase().split('_'),u=k[k.length-1],and=k.includes('AND'),ad=p==='OKC'?'ÖKC '+(MARKA[u]||u):(KISA[p]||BANKS[p]||u)+(and?' Android':'');
+      const x=g.get(ad)||{ad,bank:p||u,and,u,l:[]};x.l.push({s,al:r.al||r.ilk||0,sec:son[s]||null});g.set(ad,x);
     }
     // Eskiden beri duran önde; başka işte az önce seçilen en sonda.
-    for(const x of g.values())x.l.sort((a,b)=>!!a.sec-!!b.sec||a.kod.localeCompare(b.kod)||a.al-b.al||a.s.localeCompare(b.s));
-    return {t,kusurlu,g:[...g.values()].sort((a,b)=>b.l.length-a.l.length||a.ad.localeCompare(b.ad,'tr'))};
+    for(const x of g.values())x.l.sort((a,b)=>!!a.sec-!!b.sec||a.al-b.al||a.s.localeCompare(b.s));
+    return {t,kusurlu,g:[...g.values()].sort((a,b)=>n(a)-n(b)||a.and-b.and||a.ad.localeCompare(b.ad,'tr'))};
+  }
+  // İşin SIM grubu: Garanti'de Android cihaza Android SIM'i, ÖKC'de cihazın markası. ÖKC'de marka tutmazsa tahmin edilmez.
+  function simGrup(g,is,banka){
+    const l=g.filter(x=>x.bank===banka),mc=String(is?.mc||'').toUpperCase(),okc=banka==='OKC',and=mc.split('_').includes('AND')||ANDROIDLI.test(parse(mc).model);
+    return l.find(x=>okc?mc.startsWith(x.u):x.and===and)||(okc&&l.length>1?null:l[0])||null;
   }
   window.tsSimSec=()=>new Promise(cevap=>{
     let no='';new URLSearchParams(location.search).forEach((v,k)=>{if(k.toLowerCase()==='bildirimno')no=v.replace(/^0+/,'');});
     const is=Object.values(read('isemri_v1')||{}).find(o=>o&&String(o.no||'').trim().replace(/^0+/,'')===no),{t,g,kusurlu}=simler();
-    const esc=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),banka=is&&no?bankOf(is):'';
-    let sec=g.some(x=>x.bank===banka)?banka:'',ara='',sonuc=null;
+    const esc=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),banka=is&&no?bankOf(is):'',renk=x=>window.tsTake.renk?.[x.bank]||'#4d6470';
+    let sec=simGrup(g,is,banka),ac=!sec,ara='',sonuc=null;
     const saat=t?new Date(t).toLocaleString('tr-TR',{...(Date.now()-t>432e5?{day:'numeric',month:'long'}:{}),hour:'2-digit',minute:'2-digit'}):'';
-    const liste=()=>{
-      const q=ara.replace(/\D/g,''),gr=g.map(x=>({...x,l:x.l.filter(y=>!q||y.s.includes(q))})).filter(x=>x.l.length&&(q||!sec||x.bank===sec));
-      if(!g.length)return '<p class="bos">'+(t?'Elinde sağlam SIM görünmüyor.':'Stok listesi bu telefonda yok. Menüden Stok listele\'yi bir kez aç.')+'</p>';
-      if(!gr.length)return '<p class="bos">Bu numarayla SIM yok.</p>';
-      return gr.map(x=>{const kodlar=new Set(x.l.map(y=>y.kod)).size>1;return (sec&&!q?'':'<h3>'+esc(x.ad)+'<i>'+x.l.length+'</i></h3>')+'<div class="n">'+x.l.map(y=>'<button type="button" data-s="'+esc(y.s)+'"><b>'+esc(y.s)+'</b>'+(y.sec?'<small class="u">'+(y.sec.no===no?'Bu işte seçtin':'Başka işte seçtin')+'</small>':kodlar?'<small>'+esc(y.kod)+'</small>':'')+'</button>').join('')+'</div>';}).join('');
+    const num=(s,b)=>(b?s.slice(0,-3).match(/.{1,4}/g)||[]:[s.slice(0,-3)]).map(x=>'<span>'+esc(x)+'</span>').join('')+'<u>'+esc(s.slice(-3))+'</u>',
+      not=y=>y.sec?'<small class="u">'+(y.sec.no===no?'Bu işte seçtin':'Başka işte seçtin')+'</small>':'',ok='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg>';
+    const ciz=()=>{
+      const q=ara.replace(/\D/g,''),l=(q?g:sec?[sec]:[]).flatMap(x=>x.l.filter(y=>!q||y.s.includes(q)).map(y=>({...y,x}))),[ilk,...kalan]=l,koy=(k,h)=>{root.querySelector(k).innerHTML=h};
+      const dolgu=x=>(x.bank==='VAK'?' ko" ':'" ')+'style="--b:'+renk(x)+'"';
+      koy('.b',!g.length?'':(q?'<button type="button" class="bk tum" data-ac="1" aria-expanded="'+ac+'"><b>Bütün bankalar</b>'+ok+'</button>':sec?'<button type="button" class="bk'+dolgu(sec)+' data-ac="1" aria-expanded="'+ac+'"><b>'+esc(sec.ad)+'</b><i>'+sec.l.length+' SIM</i>'+(g.length>1?ok:'')+'</button>':'<h3>Hangi bankanın SIM\'i?</h3>')
+        +(ac||(!sec&&!q)?'<div class="iz">'+g.map(x=>'<button type="button" class="bi'+dolgu(x)+' data-b="'+esc(x.ad)+'" aria-pressed="'+(x===sec&&!q)+'"><b>'+esc(x.ad)+'</b><i>'+x.l.length+'</i></button>').join('')+'</div>':''));
+      koy('.o',ilk?'<div class="on">'+(q?'<small>'+esc(ilk.x.ad)+'</small>':'')+'<b class="no">'+num(ilk.s,1)+'</b>'+not(ilk)+'<button type="button" class="sc" data-s="'+esc(ilk.s)+'" aria-label="'+esc(ilk.s)+', seç">Seç</button></div>'
+        :!g.length?'<p class="bos">'+(t?'Elinde sağlam SIM görünmüyor.':'Stok listesi bu telefonda yok. Menüden Stok listele\'yi bir kez aç.')+'</p>':q?'<p class="bos">Bu numarayla SIM yok.</p>':'');
+      koy('.g',kalan.length?'<h3>'+(q?'Öteki sonuçlar':'Diğer SIM\'ler')+'<i>'+kalan.length+'</i></h3><div class="n">'+kalan.map(y=>'<button type="button" data-s="'+esc(y.s)+'"><span class="nk"><b>'+num(y.s)+'</b>'+(q?'<small>'+esc(y.x.ad)+'</small>':'')+not(y)+'</span><span class="sk">Seç</span></button>').join('')+'</div>':'');
     };
-    const cip=()=>g.length>1?[{bank:'',ad:'Hepsi'},...g.filter(x=>x.bank===banka),...g.filter(x=>x.bank!==banka)].map(x=>'<button type="button" data-b="'+esc(x.bank)+'" aria-pressed="'+(x.bank===sec)+'">'+esc(x.ad)+(x.l?'<i>'+x.l.length+'</i>':'')+'</button>').join(''):'';
     const root=window.tsPencere('Stoktan SIM seç','Seçtiğin SIM okutulmuş gibi girilir',
-      '<label class="a"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/></svg><input type="text" inputmode="numeric" autocomplete="off" placeholder="Numaradan ara" aria-label="Numaradan ara"></label>'
-      +(banka&&!sec&&g.length?'<div class="c yok">Elinde '+esc(BANKS[banka]||banka)+' SIM\'i görünmüyor.</div>':'')+'<div class="b"></div><div class="g"></div>'
+      (banka&&!sec&&g.length?'<div class="c yok">'+(g.some(x=>x.bank===banka)?'Cihazın markası belli değil, SIM\'ini seç.':'Elinde '+esc(BANKS[banka]||banka)+' SIM\'i görünmüyor.')+'</div>':'')+'<div class="b"></div><div class="o"></div>'
+      +(g.length?'<label class="a"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/></svg><input type="text" inputmode="numeric" autocomplete="off" placeholder="Numaradan ara" aria-label="Numaradan ara"></label>':'')+'<div class="g"></div>'
       +(saat?'<p class="bos">Stok okunma: '+saat+(Date.now()-t>864e5?' · liste eski olabilir':'')+(kusurlu?'<br>Şüpheli ya da arızalı '+kusurlu+' SIM burada yok.':'')+'</p>':''),
       (e,d)=>{
         const s=e.target.closest('[data-s]'),b=e.target.closest('[data-b]');
-        if(s){sonuc=s.dataset.s;d.close();}else if(b){sec=b.dataset.b;ciz();}
+        if(s){sonuc=s.dataset.s;d.close();}
+        else if(b){sec=g.find(x=>x.ad===b.dataset.b)||sec;ac=false;ara='';const k=root.querySelector('input');if(k)k.value='';ciz();}
+        else if(e.target.closest('[data-ac]')&&g.length>1){ac=!ac;ciz();}
       },
-      '.b{display:flex;gap:7px;overflow-x:auto;margin:0 -14px;padding:2px 14px;scrollbar-width:none}.b:empty{display:none}.b button{flex:none;display:flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border-radius:22px;background:var(--k);box-shadow:inset 0 0 0 1px var(--c);font:650 14.5px system-ui;white-space:nowrap}i{font:650 13px system-ui;color:var(--s)}.b [aria-pressed=true]{background:var(--m);color:var(--md);box-shadow:none}.b [aria-pressed=true] i{color:inherit}'
-      +'h3{display:flex;align-items:baseline;gap:7px;margin:8px 2px 7px}.n{border-radius:18px;background:var(--k);border:1px solid var(--c);overflow:hidden}.n button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;padding:7px 15px}.n button+button{border-top:1px solid var(--c)}.n button:active{background:var(--m);color:var(--md);opacity:1}.n b{font:650 18px/1.2 system-ui;font-variant-numeric:tabular-nums;letter-spacing:.6px;white-space:nowrap}.n small{color:var(--s);font-size:12px;text-align:right;overflow-wrap:anywhere}.n .u{color:var(--o)}.yok{color:var(--o)}');
-    const ciz=()=>{root.querySelector('.b').innerHTML=ara?'':cip();root.querySelector('.g').innerHTML=liste();};ciz();
-    root.querySelector('input').addEventListener('input',e=>{ara=e.target.value;ciz();});window.tsKamera?.kutu(root.querySelector('input'),{liste:true,ad:'SIM barkodunu okut'});
+      '.b:empty,.o:empty,.g:empty{display:none}i{font:650 14px system-ui;font-variant-numeric:tabular-nums}.b h3{margin:4px 2px 9px}'
+      +'.bk,.bi{display:flex;align-items:center;gap:10px;background:var(--b);color:#fff}.bk{width:100%;min-height:54px;padding:0 13px 0 17px;border-radius:17px}.bk b{flex:1;min-width:0;font:750 18px/1.2 system-ui}.bk svg{transition:transform .16s}.bk[aria-expanded=true] svg{transform:rotate(180deg)}.tum{background:var(--k);box-shadow:inset 0 0 0 1px var(--c);color:var(--t)}.ko{color:#2b2100}'
+      +'.iz{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}.bi{justify-content:space-between;min-height:50px;padding:0 13px;border-radius:14px;font:700 15.5px/1.15 system-ui}.bi[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--m)}.light .bi[aria-pressed=true]{box-shadow:inset 0 0 0 3px #fff,0 0 0 2px var(--m)}'
+      +'.on{display:flex;flex-direction:column;align-items:center;gap:6px;padding:20px 14px 14px;border-radius:22px;background:var(--k);border:1px solid var(--c);text-align:center}.on small{color:var(--s);font-size:13.5px}.no{font:750 min(23px,5.9vw)/1.25 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}.no span{margin-right:.32em}.no u,.nk u{color:var(--o);text-decoration:none}'
+      +'.sc{width:100%;min-height:62px;margin-top:10px;border-radius:18px;background:var(--m);color:var(--md);font:760 20px/62px system-ui;text-align:center}'
+      +'.g h3{display:flex;align-items:baseline;gap:7px;margin:8px 2px 7px}.g h3 i{color:var(--s)}.n{border-radius:18px;background:var(--k);border:1px solid var(--c);overflow:hidden}.n button{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:6px 7px 6px 14px}.n button+button{border-top:1px solid var(--c)}.nk{flex:1;min-width:0}.nk b{display:block;font:600 min(16px,4.3vw)/1.25 system-ui;font-variant-numeric:tabular-nums;letter-spacing:.2px;white-space:nowrap}.nk small{display:block;color:var(--s);font-size:12px}.sk{flex:none;min-width:62px;padding:0 13px;border-radius:12px;background:var(--k2);box-shadow:inset 0 0 0 1px var(--c);color:var(--m);font:720 14.5px/40px system-ui;text-align:center}.n button:active .sk{background:var(--m);color:var(--md)}.o .u,.g .u,.yok{color:var(--o)}@media(prefers-reduced-motion:reduce){.bk svg{transition:none}}');
+    ciz();const kutu=root.querySelector('input');
+    if(kutu){kutu.addEventListener('input',e=>{ara=e.target.value;ac=false;ciz();});window.tsKamera?.kutu(kutu,{liste:true,ad:'SIM barkodunu okut'});}
     root.querySelector('dialog').addEventListener('close',()=>{
       if(sonuc)try{const m=read(SEC)||{},n=Date.now();for(const k in m)if(n-m[k].t>2*864e5)delete m[k];m[sonuc]={no,t:n};localStorage.setItem(SEC,JSON.stringify(m));}catch(e){}
       cevap(sonuc);
@@ -6504,6 +6522,7 @@ body :is(div,form,table){min-height:0!important}`;
   if(window.top!==window||!window.tsTake||window.__tsTakeScreen)return;window.__tsTakeScreen=1;
   const VIEWS=[['canta','Çanta listesi'],['sira','İş sırası'],['banka','Banka kutuları']],VKEY='ts-yanina-gorunum',BAG='ts-canta',HIDE='ts-yanina-gizle';
   const COLOR={GAR:'#08724b',YKB:'#074593',YK:'#0072aa',DNZ:'#0063a3',ZRT:'#b71933',ZKTL:'#8e1b2e',HALK:'#00658c',ISB:'#124886',FNS:'#703578',TEB:'#007354',ALBT:'#00736c',KVT:'#006558',VAKTL:'#806000',VAK:'#ffcb29',INGB:'#af4600',ENP:'#6a2aa8',SEK:'#2b752f',TFKB:'#1f6f43',AKB:'#bd1226',OKC:'#3d5560',DEPO:'#7a4b00'};
+  window.tsTake.renk=COLOR; // tsSimSec: banka düğmeleri aynı renkte
   const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch{return null;}},write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   const today=()=>new Date().toLocaleDateString('sv-SE'),sameDay=t=>new Date(t).toDateString()===new Date().toDateString();
