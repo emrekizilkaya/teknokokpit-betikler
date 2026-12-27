@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271150
+// @version      5.59.202612271154
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -2377,18 +2377,19 @@ function openCardJob(no) {
     .replaceAll("new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'short'})","tsDf('short')")
     .replace('function openedLabel(t){',"var DFM={};function tsDf(m){return DFM[m]||(DFM[m]=new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:m}))}\nfunction openedLabel(t){");
 
-  const KART_CSS=`:root{--r1:#4a3a34;--r1t:#ffd4bd;--r2:#3d3263;--r2t:#ded3ff;--r3:#1f3f55;--r3t:#c5e4fc;--r4:#4a3719;--r4t:#ffd49a;--r5:#1d4637;--r5t:#b8efd5;--r6:#54272b;--r6t:#ffc9c3;--k-k:#ffffff14;--k-k2:#ffffff17;--k-c:#ffffff21;--k-t:#eaf5f1;--k-s:#b3c8c3;--k-m:#98e4c5;--k-md:#112b24;--k-o:#ffb454;--k-q:#ff8a7a;--k-sn:#11181b;--k-iy:#1b4436;--k-iyt:#b8efd5;--k-tu:#4a3719;--k-tut:#ffd08a;--k-ki:#5a2620;--k-kit:#ffb9ae;--k-wa:#17402b;--k-wat:#7ff0ae;--f0:11px;--f1:11.5px;--f2:12.5px;--f3:13px;--f4:14.5px;--f5:23px}
-:root:is([data-theme=light],[data-ts-theme=light]){--k-k:#ffffffd9;--k-k2:#eaf2ee;--k-c:#c3d8ce;--k-t:#15332c;--k-s:#4a6a62;--k-m:#1f6b50;--k-md:#fff;--k-o:#8a5200;--k-q:#b3261e;--k-sn:#fff;--k-iy:#d5efe3;--k-iyt:#14503a;--k-tu:#fbe6c4;--k-tut:#6b4300;--k-ki:#fadcd8;--k-kit:#8f1d15;--k-wa:#d3f3e0;--k-wat:#0c6b39}
+  const KART_CSS=`:root{--r1:#4a3a34;--r1t:#ffd4bd;--r2:#3d3263;--r2t:#ded3ff;--r3:#1f3f55;--r3t:#c5e4fc;--r4:#4a3719;--r4t:#ffd49a;--r5:#1d4637;--r5t:#b8efd5;--r6:#54272b;--r6t:#ffc9c3;--k-k:#ffffff14;--k-k2:#ffffff17;--k-c:#ffffff21;--k-t:#eaf5f1;--k-s:#b3c8c3;--k-m:#98e4c5;--k-md:#112b24;--k-o:#ffb454;--k-q:#ff8a7a;--k-sn:#11181b;--k-iy:#1b4436;--k-iyt:#b8efd5;--k-tu:#4a3719;--k-tut:#ffd08a;--k-ki:#5a2620;--k-kit:#ffb9ae;--k-wa:#17402b;--k-wat:#7ff0ae;--k-du:#34434a;--k-hr:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 137 126'%3E%3ClinearGradient id='a'%3E%3Cstop offset='.04' stop-color='%23fff' stop-opacity='0'/%3E%3Cstop offset='.62' stop-color='%23fff'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x2='0' y2='1'%3E%3Cstop offset='.5' stop-opacity='0'/%3E%3Cstop offset='.82'/%3E%3C/linearGradient%3E%3Cmask id='m'%3E%3Cpath fill='url(%23a)' d='M0 0h137v126H0z'/%3E%3Cpath fill='url(%23b)' d='M0 0h137v126H0z'/%3E%3C/mask%3E%3Cg mask='url(%23m)' fill='none'%3E%3Cpath fill='%2398e4c50a' d='M0 0h137v126H0z'/%3E%3Cpath fill='%233f7a4a59' d='M58 5 62-1H77L85 31 71 36ZM86 2 97 20 90 26ZM14 53 34 47 45 60 14 71ZM127 85 141 77V101L126 107Z'/%3E%3Cpath stroke='%23a9c8cc2e' stroke-width='1.1' d='M8 9 38 1M37-2 60 55M12 12 38 65M12 35 79 13M23 53 85 32M33 28 41 50M60 1 73 36M78 12 84 25M102-2 111 14M118 18 141 9M122 28 141 22M112 48 141 82M128 45 141 66M110 64 141 58M14 95 56 78M43 90 51 126M43 90 68 78M77 90 92 126M76 108 100 92M103 95 112 126M20 126 40 116M60 118 141 104'/%3E%3Cpath stroke='%231a272c' stroke-width='7.4' d='M-4 84C22 73 60 59 93 47L141 32M79-4C83 8 89 20 89 34Q89 44 95 53L141 105'/%3E%3Cpath stroke='%234a6068' stroke-width='5' d='M-4 84C22 73 60 59 93 47L141 32M79-4C83 8 89 20 89 34Q89 44 95 53L141 105'/%3E%3Cpath stroke='%237fdcb8a6' stroke-width='2.8' d='M44 126L36 96Q33 85 43 78Q56 68 74 61L128 43Q134 41 141 45'/%3E%3C/g%3E%3C/svg%3E");--f0:11px;--f1:11.5px;--f2:12.5px;--f3:13px;--f4:14.5px;--f5:23px}
+:root:is([data-theme=light],[data-ts-theme=light]){--k-k:#ffffffd9;--k-k2:#eaf2ee;--k-c:#c3d8ce;--k-t:#15332c;--k-s:#4a6a62;--k-m:#1f6b50;--k-md:#fff;--k-o:#8a5200;--k-q:#b3261e;--k-sn:#fff;--k-iy:#d5efe3;--k-iyt:#14503a;--k-tu:#fbe6c4;--k-tut:#6b4300;--k-ki:#fadcd8;--k-kit:#8f1d15;--k-wa:#d3f3e0;--k-wat:#0c6b39;--k-du:#eaf2ee;--k-hr:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 137 126'%3E%3ClinearGradient id='a'%3E%3Cstop offset='.04' stop-color='%23fff' stop-opacity='0'/%3E%3Cstop offset='.62' stop-color='%23fff'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x2='0' y2='1'%3E%3Cstop offset='.5' stop-opacity='0'/%3E%3Cstop offset='.82'/%3E%3C/linearGradient%3E%3Cmask id='m'%3E%3Cpath fill='url(%23a)' d='M0 0h137v126H0z'/%3E%3Cpath fill='url(%23b)' d='M0 0h137v126H0z'/%3E%3C/mask%3E%3Cg mask='url(%23m)' fill='none'%3E%3Cpath fill='%231f6b5008' d='M0 0h137v126H0z'/%3E%3Cpath fill='%238ccf9a4d' d='M58 5 62-1H77L85 31 71 36ZM86 2 97 20 90 26ZM14 53 34 47 45 60 14 71ZM127 85 141 77V101L126 107Z'/%3E%3Cpath stroke='%232f6b5a2b' stroke-width='1.1' d='M8 9 38 1M37-2 60 55M12 12 38 65M12 35 79 13M23 53 85 32M33 28 41 50M60 1 73 36M78 12 84 25M102-2 111 14M118 18 141 9M122 28 141 22M112 48 141 82M128 45 141 66M110 64 141 58M14 95 56 78M43 90 51 126M43 90 68 78M77 90 92 126M76 108 100 92M103 95 112 126M20 126 40 116M60 118 141 104'/%3E%3Cpath stroke='%23fff' stroke-width='7.4' d='M-4 84C22 73 60 59 93 47L141 32M79-4C83 8 89 20 89 34Q89 44 95 53L141 105'/%3E%3Cpath stroke='%23c9d9d2' stroke-width='5' d='M-4 84C22 73 60 59 93 47L141 32M79-4C83 8 89 20 89 34Q89 44 95 53L141 105'/%3E%3Cpath stroke='%233fa07f99' stroke-width='2.8' d='M44 126L36 96Q33 85 43 78Q56 68 74 61L128 43Q134 41 141 45'/%3E%3C/g%3E%3C/svg%3E")}
 :root{color-scheme:dark}:root:is([data-theme=light],[data-ts-theme=light]){color-scheme:light}
 html,html body.k-g.k-g{background:none!important}html:root body.k-g{background:none!important;color:var(--k-t)!important}
 :root:is([data-theme=light],[data-ts-theme=light]){--r1:#f1e0d6;--r1t:#5c2f1c;--r2:#e6dffc;--r2t:#3b2a7a;--r3:#d6e9fa;--r3t:#0f4a73;--r4:#fbe6c4;--r4t:#6b4300;--r5:#d5efe3;--r5t:#14503a;--r6:#fadcd8;--r6t:#8f1d15}
 .k-i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #list button,#k-serit button{appearance:none;border:0;margin:0;padding:0;background:none;box-shadow:none;color:inherit;font:inherit;text-align:left;transition:opacity .12s;transform:none;-webkit-tap-highlight-color:transparent}
 #list :is(button,a):active,#k-serit button:active{opacity:.75}
-#list .k-kart{position:relative;margin:0 0 7px;border-radius:16px;background:var(--k-k);border:1px solid var(--k-c);color:var(--k-t);font-size:var(--f3);line-height:1.3;content-visibility:auto;contain-intrinsic-size:auto 88px}
+/* Sağda sola ve aşağıya doğru sönen harita silueti: tek hazır resim, gerçek yeri göstermez (kullanıcı isteği, 2026-12-27). */
+#list .k-kart{position:relative;margin:0 0 7px;border-radius:16px;background:var(--k-hr) 100% 0/192px 176px no-repeat var(--k-k);border:1px solid var(--k-c);color:var(--k-t);font-size:var(--f3);line-height:1.3;content-visibility:auto;contain-intrinsic-size:auto 88px}
 html.ts-jump #list .k-kart{content-visibility:visible}
-#list .k-ac{background:var(--k-c);contain-intrinsic-size:auto 640px}
-html[data-ts-theme=light] #list .k-ac{background:#fff}
+#list .k-ac{background-color:var(--k-c);contain-intrinsic-size:auto 640px}
+html[data-ts-theme=light] #list .k-ac{background-color:#fff}
 #list .k-sonis{border-color:#a78bfa;box-shadow:0 0 0 1px #a78bfa}
 .k-bas{display:flex;gap:10px;min-height:70px;box-sizing:border-box;padding:9px;cursor:pointer}
 .k-im{flex:none;width:36px;height:36px;margin-top:5px}
@@ -2404,12 +2405,13 @@ html[data-ts-theme=light] #list .k-ac{background:#fff}
 .k-sl{border-radius:8px;padding:2px 8px;font-size:var(--f1);line-height:16px;font-weight:550;white-space:nowrap;font-variant-numeric:tabular-nums}.k-sl b{font-weight:760}
 .k-iyi{background:var(--k-iy);color:var(--k-iyt)}.k-tur{background:var(--k-tu);color:var(--k-tut)}.k-kir{background:var(--k-ki);color:var(--k-kit)}.k-yok{background:var(--k-k2);color:var(--k-s)}
 /* Bitiş kutusu iki düğmenin üstünde, onlarla aynı genişlikte (kullanıcı isteği, 2026-12-27). */
-.k-sag{flex:none;width:92px}.k-sag .k-sl{display:block;padding:2px 0;text-align:center}.k-dg{display:flex;gap:4px;margin-top:5px}
+.k-sag{flex:none;width:92px}.k-sag .k-yok{background:var(--k-du)}.k-sag .k-sl{display:block;padding:2px 0;text-align:center}.k-dg{display:flex;gap:4px;margin-top:5px}
 #list .k-git,#list .k-gi{position:relative;width:44px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--k-m);color:var(--k-md)}
 /* Dokunma alanı görünen düğmeden büyüktür; iki düğmenin alanı birbirine binmez. */
 #list .k-dg button::before{content:"";position:absolute;inset:-4px -2px -9px}#list .k-dg .k-git::before{right:-9px}
 #list .k-git .k-i{width:20px;height:20px;stroke-width:2.5}
-#list .k-gi{background:var(--k-k2);color:var(--k-m)}.k-gi .k-i{width:19px;height:19px}.k-gi:not(:disabled) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* Haritanın üstünde duran düğme ve kutu saydam olmaz, simge okunur kalır. */
+#list .k-gi{background:var(--k-du);color:var(--k-m)}.k-gi .k-i{width:19px;height:19px}.k-gi:not(:disabled) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #list .k-gi:disabled{display:flex;align-items:center;justify-content:center;gap:7px;width:112px;margin-left:-68px;background:var(--k-m);color:var(--k-md);opacity:1;font-size:var(--f1);font-weight:720;white-space:nowrap}
 #list .k-sonis .k-bas .k-git{background:#7c4fe0;color:#fff}
 .k-ic{display:flex;flex-direction:column;gap:8px;padding:0 12px 13px}
