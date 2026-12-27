@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271401
+// @version      5.59.202612271552
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -348,7 +348,7 @@ function tsRememberClosed(no){no=String(no||'').trim();if(!/^\d{6,14}$/.test(no)
     return native.apply(this,arguments);
   };
 })();
-const detailEdits=new Map();
+const detailEdits=new Map();let tsGenelDolar=false;
 function editKey(kind){
   const order=document.querySelector('[id$="inputBildirimNo"]')?.value||location.search;
   return order+'|'+kind;
@@ -362,6 +362,7 @@ if(detailPopup){
 }
 const flowDialogs='.tdk-info-panel,.sweet-alert,.swal-modal,.swal2-popup,.modal-content,.tdk-uyari,.ui-dialog,.jconfirm-box,.rwDialog,.rwWindowContent,dialog[open],[role=dialog],[role=alertdialog],[data-ts-current-alert]';
 const visible=el=>!!el?.getClientRects().length&&getComputedStyle(el).visibility==='visible'&&!el.closest('[hidden],[aria-hidden=true]');
+let tsOrtuTut=()=>{};
 const flowBusy=()=>!!window.Sys?.WebForms?.PageRequestManager?.getInstance?.()?.get_isInAsyncPostBack?.();
 const successStatus=field=>field?.value==='BŞRL'||authFold(field?.selectedOptions?.[0]?.textContent)==='basarili kapama';
 let shortcut=null,shortcutTimer=0;
@@ -1111,6 +1112,13 @@ function startLayout(){
       if(completed===requestId)clearUpdate();
     });
   }
+  // Betiğin kendi seçimi siteyi yenileyecekse adım geçişinin örtüsü inmeden sürer: sayfa bir kez açılır.
+  tsOrtuTut=function(){
+    root.setAttribute('data-tdk-nav','');setTimeout(()=>root.removeAttribute('data-tdk-nav'),400);
+    if(!root.hasAttribute('data-tdk-loading'))return;
+    const id=++requestId;clearTimeout(timeout);timeout=setTimeout(clearUpdate,18000);
+    setTimeout(()=>{if(id===requestId&&!flowBusy())clearUpdate();},700);
+  };
   function connect(){
     if(manager || !window.Sys?.WebForms?.PageRequestManager)return;
     manager=window.Sys.WebForms.PageRequestManager.getInstance();
@@ -1417,15 +1425,21 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
     }
     return null;
   }
-  function fire(el) {
+  // sessiz: sitenin yenileme bağı bu değişimde çalışmaz; değer, hemen arkasından gelen tek yenilemeyle gider.
+  function fire(el, sessiz) {
+    var bag = sessiz && el.getAttribute('onchange');
+    if (bag) el.removeAttribute('onchange');
+    try { fireAll(el); } finally { if (bag) el.setAttribute('onchange', bag); }
+  }
+  function fireAll(el) {
     ['input', 'change', 'blur'].forEach(function (n) { el.dispatchEvent(new Event(n, { bubbles: true })); });
   }
   function setText(el, v) { el.focus(); el.value = v; fire(el); }
-  function setSel(el, test) {
+  function setSel(el, test, sessiz) {
     for (var i = 0; i < el.options.length; i++) {
       if (test(fold(el.options[i].text))) {
         if (el.selectedIndex === i) return true;
-        el.selectedIndex = i; fire(el); return true;
+        el.selectedIndex = i; if (!sessiz && /__doPostBack/.test(el.getAttribute('onchange') || '')) tsOrtuTut(); fire(el, sessiz); return true;
       }
     }
     return false;
@@ -1433,7 +1447,7 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
   function p2(n) { return (n < 10 ? '0' : '') + n; }
 
   var t0 = Date.now(), tries = 0, timer;
-  function selBy(label, test, miss) {
+  function selBy(label, test, miss, sessiz) {
     var el = field(label);
     if (!el || el.tagName !== 'SELECT') { miss.push(label + '(alan yok)'); return; }
     if (!el.__tdkBound) {
@@ -1450,16 +1464,17 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
     if (el.__tdkManual) return;
     var ok;
     el.__tdkAuto = true;
-    try { ok = setSel(el, test); } finally { el.__tdkAuto = false; }
+    try { ok = setSel(el, test, sessiz); } finally { el.__tdkAuto = false; }
     if (!ok) { miss.push(label + '(secenek yok: ' + [].map.call(el.options, function (o) { return o.text; }).join('/') + ')'); return; }
   }
   function step() {
-    if (Date.now() - t0 > 1200000) return clearInterval(timer); // 20 dk boyunca adım adım doldur
+    if (Date.now() - t0 > 1200000) { tsGenelDolar = false; return clearInterval(timer); } // 20 dk boyunca adım adım doldur
     try {
       if (document.hidden||!visible(document.getElementById('pwGenel'))||flowBusy()) return;
       prepareStart();
-      var el, miss = [];
-      selBy('Faaliyet Alani', function (t) { return t.indexOf('avm') === 0; }, miss);
+      var el, miss = [], banka = tsBankaPlan();
+      // Banka ile Faaliyet Alanı'nın ikisi de siteyi yeniler. İkisi de seçilecekse tek yenilemede birlikte gider.
+      if (!tsSektorElle()) selBy('Faaliyet Alani', function (t) { return t.indexOf('avm') === 0; }, miss, !!banka);
       selBy('Isyeri Sahibine Ulasildi', function (t) { return t.indexOf('evet') === 0; }, miss);
       el = field('Ariza Tipi');
       if (el && el.tagName === 'SELECT' && !el.matches(':disabled,[aria-disabled=true]') &&
@@ -1480,9 +1495,11 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
         if (!el.value && !window.__tdkYetkiliManual && el.getAttribute('data-tdk-manual') !== '1') setText(el, 'KAŞE');
       } else miss.push('Yetkili');
       if ((el = document.getElementById('input_teknisyennotu') || field('Teknisyen Notu'))) { if (el.value !== ' ' && !el.value.trim()) setText(el, ' '); try { tsSahadaOk(); } catch (e) {} } else miss.push('Not');
+      if (banka) { tsOrtuTut(); tsBankaSec(banka); }
       if (++tries % 6 === 0) console.log('[TDK] detay: sorunlar =', miss.join(' ; ') || 'yok');
     } catch (e) { console.log('[TDK] detay doldurma hatası', e); }
   }
+  tsGenelDolar = true;
   onLayout(step);
   timer = setInterval(step, 1800);
 })();
@@ -6412,31 +6429,37 @@ const tsBankTokens=[['ziraatkatilim','ziraatkatilim'],['vakifkatilim','vakifkati
 const tsBankCodes={gar:'garanti',den:'deniz',zrt:'ziraat',zkb:'ziraatkatilim',isb:'isbank',ykb:'yapikredi',yk:'yapikredi',akb:'akbank',vak:'vakif',vkf:'vakif',hlk:'halk',halk:'halk',fns:'finans',qnb:'qnb',teb:'teb',kvt:'kuveyt',kuv:'kuveyt',alb:'albaraka',sek:'seker',fib:'fiba',ode:'odea',vkt:'vakifkatilim',emk:'emlakkatilim',tfk:'turkiyefinans'};
 // Liste kodlarla (GAR, VAK…) gelir. Banka ana listede yoksa önce "Diğer" seçilir (sayfa yenilenir), sonra Diğer bankalar'dan seçilir.
 // Her adım iş emri başına bir kez yapılır; kullanıcı bankayla ilgili bir seçim yaparsa otomatik seçim durur.
-const tsJobNo=()=>String(document.getElementById('tdk-hdr')?.getAttribute('data-raw')||'').split(/\s\/\s/)[1]?.trim()||'';
+// Başlık şeridi yenileme sırasında kısa süre yok olabilir; sayfadaki iş değişmediği için son görülen değer kullanılır.
+let tsHdrSon={raw:'',ad:''};
+const tsHdr=()=>{const h=document.getElementById('tdk-hdr'),raw=h?.getAttribute('data-raw');if(raw)tsHdrSon={raw,ad:h.querySelector('span')?.textContent||''};return tsHdrSon;};
+const tsJobNo=()=>String(tsHdr().raw).split(/\s\/\s/)[1]?.trim()||'';
 const tsOtherBank=(pane,main)=>[...pane.querySelectorAll('select')].find(s=>s!==main&&(/diger.*bank|bank.*diger/.test(authFold(s.id))||/diger bankalar/.test(authFold(s.closest('.controls-panel')?.firstElementChild?.textContent))));
+// Kullanıcının seçtiği Faaliyet Alanı, sayfa yenilenince yeniden AVM yapılmaz.
+const tsSektorElle=()=>{try{return sessionStorage.getItem('ts-sektor-user:'+tsJobNo())==='1';}catch(_){return false;}};
 document.addEventListener('change',e=>{
   if(!e.isTrusted||e.target?.tagName!=='SELECT'||!e.target.closest?.('#pwGenel'))return;
+  if(e.target.id==='ddlPosSector'&&tsJobNo())try{sessionStorage.setItem('ts-sektor-user:'+tsJobNo(),'1');}catch(_){}
   const p=e.target.closest('#pwGenel'),main=p.querySelector('select[id$="ddl_mudahale_edilen_banka"]');
   if(e.target===main||e.target===tsOtherBank(p,main))try{sessionStorage.setItem('ts-bank-user:'+tsJobNo(),'1');}catch(_){}
 },true);
-onLayout(()=>{
+// Seçilecek banka varsa {x,o,key} döner; seçimi tsBankaSec yapar.
+function tsBankaPlan(){
   const pane=document.getElementById('pwGenel');
   const sel=pane?.querySelector('select[id$="ddl_mudahale_edilen_banka"]');
   const job=tsJobNo();
   if(!sel||!job||!modeOn()||!sel.getClientRects().length||sel.matches(':disabled,[readonly],[aria-disabled=true]'))return;
   // Otomatik deneme sayacı: sayfa yenilenip alan yine boş gelirse tekrar dener (iş emri başına en çok 3 kez, denemeler arası 6 sn).
   const ss=k=>{if(k.startsWith('ts-bank-user:')){try{return sessionStorage.getItem(k);}catch(_){return '1';}}
-    let v=[0,0];try{v=JSON.parse(sessionStorage.getItem(k)||'[0,0]');}catch(_){}return v[0]>=3||Date.now()-v[1]<6000;},
-    mark=k=>{let v=[0,0];try{v=JSON.parse(sessionStorage.getItem(k)||'[0,0]');}catch(_){}if(!Array.isArray(v))v=[0,0];try{sessionStorage.setItem(k,JSON.stringify([v[0]+1,Date.now()]));}catch(_){}};
+    let v=[0,0];try{v=JSON.parse(sessionStorage.getItem(k)||'[0,0]');}catch(_){}return v[0]>=3||Date.now()-v[1]<6000;};
   // Dolu alana hiç dokunulmaz; elle seçim zaten alanı doldurduğu için ayrıca engel gerekmez.
   const empty=x=>{const t=faultKey(x?.selectedOptions[0]?.text);return !x?.value||!t||/^(seciniz|seciminiz|secim)/.test(t);};
-  const hdr=document.getElementById('tdk-hdr');
-  let k=faultKey(String(hdr?.getAttribute('data-raw')||'').split(/\s\/\s/)[0]);
-  k=tsBankCodes[k]||faultKey(hdr?.querySelector('span')?.textContent)||k;if(tsBankCodes[k])k=tsBankCodes[k];
+  const hdr=tsHdr();
+  let k=faultKey(hdr.raw.split(/\s\/\s/)[0]);
+  k=tsBankCodes[k]||faultKey(hdr.ad)||k;if(tsBankCodes[k])k=tsBankCodes[k];
   const tok=tsBankTokens.find(t=>k.includes(t[0]));if(!tok)return;
   const re=new RegExp(tok[1]),kat=/katilim/.test(tok[0]);
   const match=x=>[...x.options].filter(o=>{let t=faultKey(o.text);t=tsBankCodes[t]||t;return o.value&&!o.disabled&&re.test(t)&&(kat||!/katilim/.test(t));});
-  const pick=(x,o,key)=>{mark(key);x.selectedIndex=o.index;x.dispatchEvent(new Event('input',{bubbles:true}));x.dispatchEvent(new Event('change',{bubbles:true}));};
+  const pick=(x,o,key)=>({x,o,key});
   if(empty(sel)&&!ss('ts-bank-try1:'+job)){
     const hits=match(sel);
     if(hits.length===1)return pick(sel,hits[0],'ts-bank-try1:'+job);
@@ -6447,9 +6470,16 @@ onLayout(()=>{
   if(faultKey(sel.selectedOptions[0]?.text)==='diger'&&!ss('ts-bank-try2:'+job)){
     const o2=tsOtherBank(pane,sel);
     if(!o2||o2.disabled||!o2.options.length||!empty(o2))return;
-    const hits=match(o2);if(hits.length===1)pick(o2,hits[0],'ts-bank-try2:'+job);
+    const hits=match(o2);if(hits.length===1)return pick(o2,hits[0],'ts-bank-try2:'+job);
   }
-});
+}
+function tsBankaSec({x,o,key}){
+  let v=[0,0];try{v=JSON.parse(sessionStorage.getItem(key)||'[0,0]');}catch(_){}if(!Array.isArray(v))v=[0,0];
+  try{sessionStorage.setItem(key,JSON.stringify([v[0]+1,Date.now()]));}catch(_){}
+  x.selectedIndex=o.index;x.dispatchEvent(new Event('input',{bubbles:true}));x.dispatchEvent(new Event('change',{bubbles:true}));
+}
+// Seçimi Bölüm 4 Faaliyet Alanı ile birlikte yapar; o çalışmıyorsa banka tek başına seçilir.
+onLayout(()=>{if(tsGenelDolar||flowBusy())return;const b=tsBankaPlan();if(b)tsBankaSec(b);});
 // Başlık şeridi geç oluşursa banka seçimi yine denensin.
 for(const ms of [1200,3000,6000])setTimeout(()=>{try{scheduleLayout();}catch(_){}},ms);
 function statusPicker(){
