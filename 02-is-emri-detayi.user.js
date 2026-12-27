@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270914
+// @version      5.59.202612270918
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -5497,6 +5497,8 @@ setInterval(jobMaterialDefaults,850);
         });
       });
     });
+    // Site satırları sonradan getirir ya da sekmeyi sonradan açar: barkod ve "Stoktan SIM seç" kutuya dokunmayı beklemez.
+    window.tsOkut?.dugme();
   }
   function queue() { if(!scheduled){scheduled=true;window.requestAnimationFrame(enhance);} }
   function boot() {
@@ -7953,8 +7955,8 @@ startDetailSession();
   }
   // Seri girilen her kutuda barkod düğmesi (kullanıcı isteği, 2026-12-27: "cihaz okutulan her yerde olmalı").
   const KUTU='input[onkeydown*="DisplayKeyCode"],input[onkeypress*="DisplayKeyCode"],#pwMalzemeler tr[data-tdk551-material-row] td:is([data-tdk-serial-slot=field],[data-tdk551-material-label*="Seri" i]) input[type=text]';
-  // Satırın adı işaretlenmeden önce de tanınır: ad hücresi yoksa satırın ilk yazısına bakılır.
-  const simMi=k=>{const tr=k.closest('tr'),t=tr?.querySelector('[data-tdk551-material-cell=title]')?.textContent||[...tr?.cells||[]].map(c=>c.textContent.trim()).find(Boolean)||'';return /^\s*s[iıİ]m/i.test(t)};
+  // Satırın adı işaretlenmeden önce de tanınır. Adın önünde sitenin gizli bir hücresi olabilir; seçim kutulu hücreler sayılmaz, seçeneklerinde SIM adı geçer.
+  const simMi=k=>[...k.closest('tr')?.cells||[]].some(c=>/^\s*s[iıİ]m/i.test(c.textContent)&&!c.querySelector('input,select'));
   function dugme(){
     if(!on()||!window.tsKamera?.kutu)return;
     for(const k of document.querySelectorAll(KUTU)){
