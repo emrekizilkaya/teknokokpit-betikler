@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Stok Merkezi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270919
+// @version      5.59.202612271401
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @description  Stok Merkezi için mobil görünüm.
@@ -88,7 +88,7 @@ function installBarcode(session,TDK_SCAN_ICON,owned) {
   function rollSvg(value){
     // Same Code 128 bars and quiet zones. Match the viewBox to the intended roll aspect ratio.
     const original=svg(value), modules=c128(value).length+20;
-    const h=Math.round(modules*18/72);
+    const h=Math.round(modules*26/72);
     return original.replace(' 60" preserveAspectRatio="none"',' '+h+'" preserveAspectRatio="xMidYMid meet"')
       .replace(/height="60"/g,'height="'+h+'"').replace('height:64px','height:auto');
   }
@@ -98,20 +98,22 @@ function installBarcode(session,TDK_SCAN_ICON,owned) {
     ps.textContent=`
     #tdk-bcprint{display:none}
     @media print{
-      @page{size:80mm 62mm;margin:0}
+      /* Kâğıt uzun, altı boş: fiş yazıcıdan koparken yazıya gelmez (kullanıcı isteği, 2026-12-27). En alttaki kesik çizgi, boşluğu kırpan yazıcıda da kâğıdı ilerletir. */
+      @page{size:80mm 100mm;margin:0}
       html,body{display:block!important;position:static!important;transform:none!important;background:white!important;margin:0!important;padding:0!important;width:100%!important;min-width:0!important;height:auto!important;overflow:visible!important}
       html body>*:not(#tdk-bcprint){display:none!important}
       html body #tdk-bcprint{display:block!important;position:static!important;box-sizing:border-box;width:100%!important;max-width:72mm!important;margin:0 auto!important;padding:2mm 0 3mm!important;text-align:center;color:#000!important;background:white!important;font:700 8pt/1.2 Arial,sans-serif;overflow-wrap:anywhere;break-inside:avoid}
       #tdk-bcprint *{box-sizing:border-box;color:black!important;background:white!important;margin:0;padding:0}
-      #tdk-bcprint .no{font:900 12pt Arial}
-      #tdk-bcprint .dt{font:700 7pt Arial}
+      #tdk-bcprint .no{font:900 14pt Arial}
+      #tdk-bcprint .dt{font:700 8pt Arial}
       #tdk-bcprint hr{border:none;border-top:.3mm solid black;margin:1mm 0}
       #tdk-bcprint .r{display:flex;align-items:center;text-align:left;gap:1mm}
-      #tdk-bcprint .r span{flex:0 0 18mm;font-size:7pt}
-      #tdk-bcprint .r b{font:700 9pt Arial}
+      #tdk-bcprint .r span{flex:0 0 18mm;font-size:8pt}
+      #tdk-bcprint .r b{font:700 10pt Arial}
       #tdk-bcprint .bcw{margin:2mm 0 1mm}
       #tdk-bcprint .bcw svg{display:block!important;width:100%!important;height:auto!important;max-width:none!important;fill:black!important}
-      #tdk-bcprint .sn{font:900 12pt/1.2 monospace;letter-spacing:.2mm}
+      #tdk-bcprint .sn{font:900 13pt/1.2 monospace;letter-spacing:.1mm}
+      #tdk-bcprint .sp2{height:26mm;border-bottom:.3mm dashed black}
     }`;
     document.head.appendChild(owned(ps));
     window.addEventListener('afterprint', function () { var o = document.getElementById('tdk-bcprint'); if (o) o.remove(); ps.remove(); }, {once:true,...(session?{signal:session.abort.signal}:{})});
