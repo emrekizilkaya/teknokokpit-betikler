@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270931
+// @version      5.59.202612270941
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1020,8 +1020,8 @@ function tsBarkodKutu(inp,o={}){
   };
   const b=ekle('Barkodu kamerayla oku','<path d="M3 8V5a1 1 0 0 1 1-1h3M17 4h3a1 1 0 0 1 1 1v3M21 16v3a1 1 0 0 1-1 1h-3M7 20H4a1 1 0 0 1-1-1v-3M7 8.500v7M10.500 8.500v7M13.500 8.500v7M17 8.500v7"/>',async()=>{const no=await tsKameraAc('barkod',{ad:o.ad||'Seri numarasını okut',liste:o.liste}),k=no&&yaz(no);if(k)o.verildi?.(k,no);});
   if(hep){const x=ekle('Yazılanı sil','<circle cx="12" cy="12" r="10" fill="currentColor" stroke="none" opacity=".26"/><path d="m8.500 8.500 7 7M15.500 8.500l-7 7"/>',()=>{yaz('')?.focus();});x.__sil=true;x.__st('color','var(--c-s,#4a6a62)');}
-  // Stoktan seçilen numara elle yazılmış gibi yalnız kutuya yazılır; kaleme kullanıcı basar.
-  if(o.stok)ekle(o.stok.ad,'<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM9.500 11h5v6h-5ZM9.500 14h5"/>',async()=>{const no=await o.stok.sec();if(no)yaz(no);});
+  // Stoktan seçilen numara kutuya yazılır, okutulmuş gibi girilmesi çağıranın işidir (02 `gir`).
+  if(o.stok)ekle(o.stok.ad,'<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM9.500 11h5v6h-5ZM9.500 14h5"/>',async()=>{const no=await o.stok.sec(),k=no&&yaz(no);if(k)o.stok.verildi?.(k,no);});
   inp.addEventListener('input',yer);inp.after(...hepsi);inp.__tsBk=b;b.__yer=yer;try{new ResizeObserver(yer).observe(inp);}catch(e){}yer();return b;
 }
 // Yalnız dosya kutusunu doldurur, "Dosyayı yükle"ye basmaz (03'te aktarım bitince formun kendi kuralı işler, elle seçilen dosyadaki gibi).
@@ -6471,7 +6471,7 @@ body :is(div,form,table){min-height:0!important}`;
       return gr.map(x=>{const kodlar=new Set(x.l.map(y=>y.kod)).size>1;return (sec&&!q?'':'<h3>'+esc(x.ad)+'<i>'+x.l.length+'</i></h3>')+'<div class="n">'+x.l.map(y=>'<button type="button" data-s="'+esc(y.s)+'"><b>'+esc(y.s)+'</b>'+(y.sec?'<small class="u">'+(y.sec.no===no?'Bu işte seçtin':'Başka işte seçtin')+'</small>':kodlar?'<small>'+esc(y.kod)+'</small>':'')+'</button>').join('')+'</div>';}).join('');
     };
     const cip=()=>g.length>1?[{bank:'',ad:'Hepsi'},...g.filter(x=>x.bank===banka),...g.filter(x=>x.bank!==banka)].map(x=>'<button type="button" data-b="'+esc(x.bank)+'" aria-pressed="'+(x.bank===sec)+'">'+esc(x.ad)+(x.l?'<i>'+x.l.length+'</i>':'')+'</button>').join(''):'';
-    const root=window.tsPencere('Stoktan SIM seç','Numara kutuya yazılır, kaydetmek için kaleme bas',
+    const root=window.tsPencere('Stoktan SIM seç','Seçtiğin SIM okutulmuş gibi girilir',
       '<label class="a"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/></svg><input type="text" inputmode="numeric" autocomplete="off" placeholder="Numaradan ara" aria-label="Numaradan ara"></label>'
       +(banka&&!sec&&g.length?'<div class="c yok">Elinde '+esc(BANKS[banka]||banka)+' SIM\'i görünmüyor.</div>':'')+'<div class="b"></div><div class="g"></div>'
       +(saat?'<p class="bos">Stok okunma: '+saat+(Date.now()-t>864e5?' · liste eski olabilir':'')+(kusurlu?'<br>Şüpheli ya da arızalı '+kusurlu+' SIM burada yok.':'')+'</p>':''),

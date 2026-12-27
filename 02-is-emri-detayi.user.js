@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270940
+// @version      5.59.202612270941
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -552,7 +552,7 @@ function stylePortalNotices(){
   html .tdk-info-panel.tdk-info-panel.tdk-info-panel [data-ts-answer="evet"]{background:#f59881!important;color:#371d16!important}
   html .tdk-info-panel.tdk-info-panel.tdk-info-panel [data-ts-answer="kapat"]{background:#98dfbb!important;color:#112e22!important;min-width:min(180px,60vw)!important}
   html body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler tr[data-ts-row="unused"],
-  html body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler table:not([data-ts-open])>tbody>tr[data-ts-row="rare"],
+  html body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler table:not([data-ts-open])>tbody>tr[data-ts-row="rare"]:not([data-ts-dolu]),
   html body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler table[data-ts-open]>tbody>tr:not([data-ts-row="rare"]){display:none!important}
   html body #pwYrdMalzemeler#pwYrdMalzemeler table[data-ts-open][data-tk-material]{position:fixed!important;inset:12vh 0 auto!important;margin:auto!important;width:min(94vw,540px)!important;max-height:76vh!important;overflow:auto!important;overscroll-behavior:contain;z-index:2147483001!important;background:#1d2524!important;border:1px solid #53685d!important;border-radius:16px!important;padding:7px!important;box-sizing:border-box!important}
   html body #pwYrdMalzemeler button.ts-rare{display:block!important;width:100%!important;min-height:44px!important;border:1px solid #557265!important;color:#b5f3d5!important;background:#253d35!important;border-radius:11px!important;font:700 14px system-ui!important;margin:5px 0!important}
@@ -4169,7 +4169,6 @@ function jobMaterialDefaults(){
       const pos=/^pos/.test(title);
       const rare=!!title&&!pos&&!/^sim/.test(title);
       row.toggleAttribute('data-ts-extra',rare);
-      if(rare)extra++;
       const fields=[...row.querySelectorAll('select,.RadComboBox')].filter(el=>!el.parentElement.closest('.RadComboBox'));
       const label=f=>norm([f.closest('td')?.getAttribute('data-tdk551-material-label'),f.id,f.name].join(' '));
       const fault=fields.find(f=>/kullanici|khata/.test(label(f))||f.matches('select')&&[...f.options].some(o=>norm(o.text)==='hayir'));
@@ -4179,6 +4178,10 @@ function jobMaterialDefaults(){
       // Yalnız SAP'nin satırda metin olarak döndürdüğü seriyle çalış. Düzenlenen taslak seriyi kullanma.
       const returnedSerial=serialCell && !serialCell.querySelector('input,select,textarea') && serialCell.textContent.trim();
       const serial=row.querySelector(jobSerialSelector);
+      // "Diğer"de okutulan ya da girilen malzeme ana sayfada durur (kullanıcı isteği, 2026-12-27: "okutup okutmadığımı görebileyim"). Kutusu düzenlenirken yerinden oynamaz.
+      const dolu=rare&&(!!returnedSerial||!!serial?.value?.trim()||row.hasAttribute('data-ts-ok')||!!current(model)||row.hasAttribute('data-ts-dolu')&&row.contains(document.activeElement));
+      row.toggleAttribute('data-ts-dolu',dolu);
+      if(rare&&!dolu)extra++;
       // Seri satırda varsa (SAP metni, iş emrindeki seri veya yazılmış kutu) iş emrindeki modeli seç; teknisyen değiştirirse dokunma.
       const orderSerial=norm(deviceSerial);
       const hasSerial=returnedSerial&&/^[\w-]+$/.test(returnedSerial)||orderSerial.length>3&&norm(serialCell?.textContent).includes(orderSerial)||!!serial?.value?.trim();
@@ -4194,7 +4197,7 @@ function jobMaterialDefaults(){
     }
     let b=grid.nextElementSibling;
     if(!b?.matches('.ts-extra-btn'))b=null;
-    if(!extra){b?.remove();return}
+    if(!extra&&!grid.hasAttribute('data-extra-open')){b?.remove();return}
     if(!b){
       b=document.createElement('button');b.type='button';b.className='ts-extra-btn';grid.after(b);
       b.onclick=()=>{
@@ -4209,7 +4212,7 @@ function jobMaterialDefaults(){
         function done(){
           watch.disconnect();document.removeEventListener('keydown',escape);
           grid.removeAttribute('data-extra-open');shade.remove();close.remove();
-          b.setAttribute('aria-expanded','false');if(b.isConnected)b.focus({preventScroll:true});
+          b.setAttribute('aria-expanded','false');jobMaterialDefaults();if(b.isConnected)b.focus({preventScroll:true});
         }
         watch.observe(document.body,{childList:true,subtree:true});
         document.addEventListener('keydown',escape);close.onclick=shade.onclick=done;
@@ -5558,6 +5561,9 @@ setInterval(jobMaterialDefaults,850);
             var slot=td===serial?'field':td===deleteCell?'delete':td===isaret?'ok':actions.includes(td)?'edit':null;
             set(td,'data-tdk-serial-slot',inline?slot:null);
           });
+          // SIM'de site kabul edilen numaranın yanında kalemi bırakır. Basılabiliyorsa kendi sütununda durur, kapalıysa görünmez; yoksa malzeme adının üstüne düşüyordu.
+          var kalem=!!isaret&&cells.some(function(td){return td.getAttribute('data-tdk-serial-slot')==='edit'&&!!td.querySelector(controls)&&!td.querySelector(':disabled,.aspNetDisabled');});
+          set(row,'data-ts-kalem',kalem?'':null);
           // Tek satır düzeni: kurulan (k) seri + malzeme; alınan POS (a) seri / malzeme + K.hatası; alınan SIM (as) üçü tek satırda.
           var wides=cells.filter(function(td){return td.hasAttribute('data-tdk-material-wide')&&!hidden(td);});
           var tcell=cells.find(function(td){return td.getAttribute('data-tdk551-material-cell')==='title';});
@@ -5825,14 +5831,15 @@ setInterval(jobMaterialDefaults,850);
         /^(?:kablolar|kablo|diger)[0-9]*$|^mrcmalzemesi0?[23]$/.test(name)||(/^yardimcimalz(?:eme)?$/.test(name)&&grid.getAttribute('data-tdk-yrd-grid')==='kurulan')?'rare':'';
       if(grid.getAttribute('data-tdk-yrd-grid')==='alinan'&&!row.hasAttribute('data-tdk-adapter'))type='rare';
       if(type)mark(row,'data-ts-row',type);else row.removeAttribute('data-ts-row');
+      // Adedi girilen kalem "Diğer"de gizlenmez, ana sayfada durur; kutusu düzenlenirken yerinden oynamaz.
+      row.toggleAttribute('data-ts-dolu',type==='rare'&&(parseFloat(String(row.querySelector('[data-tdk-yrd-cell=quantity] input:not([type=hidden])')?.value||'').replace(',','.'))>0||row.hasAttribute('data-ts-dolu')&&row.contains(document.activeElement)));
       return type==='rare';
     });
     var button=grid.nextElementSibling;
     if(!button?.matches('button.ts-rare'))button=null;
     if(!rare.length){button?.remove();return;}
     if(!button){button=document.createElement('button');button.type='button';button.className='ts-rare';grid.after(button);}
-    var count=rare.filter(r=>Number(r.querySelector('[data-tdk-yrd-cell=quantity] input:not([type=hidden])')?.value)>0).length;
-    var label=(rare.some(r=>/^yardimci/.test(folded(r.cells[0].textContent)))?'Yardımcı malzeme, kablolar ve diğerleri':'Kablolar ve diğer malzemeler')+(count?' · '+count+' seçili':'')+'  ›';
+    var label=(rare.some(r=>/^yardimci/.test(folded(r.cells[0].textContent)))?'Yardımcı malzeme, kablolar ve diğerleri':'Kablolar ve diğer malzemeler')+'  ›';
     if(button.textContent!==label)button.textContent=label;
     button.setAttribute('aria-expanded',String(table.hasAttribute('data-ts-open')));
     button.onclick=function(){
@@ -5842,7 +5849,7 @@ setInterval(jobMaterialDefaults,850);
       shade.className='ts-shade';cap.append(close);table.prepend(cap);table.before(shade);
       table.setAttribute('data-ts-open','');button.setAttribute('aria-expanded','true');table.scrollTop=0;
       function done(){
-        table.removeAttribute('data-ts-open');cap.remove();shade.remove();button.setAttribute('aria-expanded','false');
+        table.removeAttribute('data-ts-open');cap.remove();shade.remove();button.setAttribute('aria-expanded','false');paint();
         document.removeEventListener('keydown',escape);watch.disconnect();if(button.isConnected)button.focus({preventScroll:true});
       }
       function escape(e){if(e.key==='Escape'&&!document.querySelector('dialog[open]'))done();}
@@ -6425,6 +6432,8 @@ onLayout(appointmentLayoutStyle);
     ${row}[data-ts-ml=a]>td[data-tdk-serial-slot=ok]{grid-column:1/3!important}
     ${row}[data-ts-ok][data-ts-ml=k]{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) auto!important}
     ${row}[data-ts-ok][data-ts-ml=k][data-ts-uzun]{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr) auto!important}
+    ${row}[data-ts-ok][data-ts-ml=k][data-ts-kalem]{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto auto!important}
+    ${row}[data-ts-ok]:not([data-ts-kalem])>td[data-tdk-serial-slot=edit]{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;pointer-events:none!important}
     ${row}[data-ts-uzun]>td[data-tdk-serial-slot=field] input[type=text]{font-size:12.5px!important;letter-spacing:-.25px!important}
     ${row}>td>:is(input[type=text],select),${row}>td .RadComboBox .rcbInput{height:44px!important;min-height:44px!important}
     ${row}[data-ts-ok=evet] .RadComboBox .rcbInput,${row}[data-ts-ok=evet] select:disabled{padding-inline:8px 4px!important;font-size:12.5px!important;letter-spacing:-.2px!important}
@@ -6860,7 +6869,7 @@ html body #pwDosyalar#pwDosyalar .ruInputs{display:grid!important;gap:10px!impor
 html[data-ts-job-shell]:not([data-job-native]) body :is(.breadcrumb,.page-bar,.page-breadcrumb):not(:has(input,button,select,[role=alert])){display:none!important}
 html body #pwGenel#pwGenel [data-job-pair] :is(input,select){width:100%!important;min-width:0!important;box-sizing:border-box!important}
 html body #pwGenel#pwGenel .controls-panel[data-job-pair]>:first-child{height:28px!important;display:flex!important;align-items:end!important;font:650 11px/1.2 system-ui!important;white-space:normal!important}
-html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid]:not([data-extra-open]) tr[data-ts-extra]{display:none!important}
+html body #pwMalzemeler#pwMalzemeler#pwMalzemeler [data-tdk551-material-grid]:not([data-extra-open]) tr[data-ts-extra]:not([data-ts-dolu]){display:none!important}
 html body #pwMalzemeler .ts-extra-btn,html body #pwYrdMalzemeler#pwYrdMalzemeler button.ts-rare{width:100%!important;min-height:44px!important;background:#21333c!important;color:#c2e7ed!important;border:1px solid #435e66!important;border-radius:10px!important;font:700 14px system-ui!important;margin:4px 0!important}
 html body #pwYrdMalzemeler#pwYrdMalzemeler [data-tdk-yrd-heading=alinan]{margin-top:16px!important;border-top:2px solid #936e57!important}
 html body #pwYrdMalzemeler#pwYrdMalzemeler#pwYrdMalzemeler tr[data-tdk-yrd-row]{padding:5px!important;gap:3px!important;margin:2px!important}
@@ -8042,6 +8051,30 @@ startDetailSession();
     wrap();typed.set(el,Date.now());fields.add(el);
     el.onkeydown?.call(el,{type:'keydown',which:119,keyCode:119,key:'F8',code:'F8',target:el,preventDefault(){},stopPropagation(){}});return true;
   }
+  // Stoktan seçilen SIM okutulmuş gibi girilir (kullanıcı isteği, 2026-12-27: "barkod okutur gibi girmen lazım listeden seçince").
+  // Önce kutunun F8 yolu; siteye hiç istek gitmediyse kullanıcının elle bastığı kaleme bir kez basılır. İstek gittiyse sonucu ne olursa olsun yinelenmez.
+  function gir(el){
+    if(!on()||!el?.value)return;
+    const sade=t=>String(t||'').replace(/\W/g,''),no=sade(el.value),f8=ver(el),t0=Date.now();
+    let gitti=false,t1=0;const iz=()=>{gitti=true};window.addEventListener('beforeunload',iz);
+    const kalem=()=>{
+      const k=live(el),tr=k?.closest?.('tr'),b=tr?.querySelector('[data-tdk-serial-slot=edit] :is(input[type=image],input[type=button],input[type=submit],button,a)');
+      if(!k||sade(k.value)!==no||tr?.hasAttribute('data-ts-ok'))return;
+      if(!b||b.disabled)return say('SIM girilemedi, satırın kalemine bas.');
+      b.click();
+    };
+    const step=()=>{
+      const simdi=Date.now(),yolda=sending()||window.jQuery?.active>0;
+      if(!gitti){
+        if(job||!f8&&yolda&&simdi-t0<15000)return void setTimeout(step,40);
+        t1||=simdi;
+        if(f8&&!yolda&&simdi-t1<1500)return void setTimeout(step,40);
+        if(!yolda)kalem();
+      }
+      window.removeEventListener('beforeunload',iz);
+    };
+    step();
+  }
   // Seri girilen her kutuda barkod düğmesi (kullanıcı isteği, 2026-12-27: "cihaz okutulan her yerde olmalı").
   const KUTU='input[onkeydown*="DisplayKeyCode"],input[onkeypress*="DisplayKeyCode"],#pwMalzemeler tr[data-tdk551-material-row] td:is([data-tdk-serial-slot=field],[data-tdk551-material-label*="Seri" i]) input[type=text]';
   // Satırın adı işaretlenmeden önce de tanınır. Adın önünde sitenin gizli bir hücresi olabilir; seçim kutulu hücreler sayılmaz, seçeneklerinde SIM adı geçer.
@@ -8073,8 +8106,8 @@ startDetailSession();
       }
       if(k.disabled||k.readOnly||k.parentElement?.querySelector('.ts-bk'))continue;
       k.__tsSim=sim;
-      // Kurulan SIM kutusunda elindeki SIM'lerden de seçilir (01 tsSimSec). Numara yalnız yazılır, F8 gitmez; kaleme kullanıcı basar.
-      const stok=sim&&window.tsSimSec&&!/_Alinan/i.test(k.id+k.name)&&!k.closest('[id$="_Alinan" i]')?{ad:'Stoktan SIM seç',sec:window.tsSimSec}:null;
+      // Kurulan SIM kutusunda elindeki SIM'lerden de seçilir (01 tsSimSec), seçilen okutulmuş gibi girilir.
+      const stok=sim&&window.tsSimSec&&!/_Alinan/i.test(k.id+k.name)&&!k.closest('[id$="_Alinan" i]')?{ad:'Stoktan SIM seç',sec:window.tsSimSec,verildi:gir}:null;
       window.tsKamera.kutu(k,{ad:sim?'SIM kartı okut':'Seri numarasını okut',verildi:ver,stok});
     }
   }
@@ -8085,5 +8118,5 @@ startDetailSession();
   };
   wrap();document.addEventListener('DOMContentLoaded',kur);window.addEventListener('load',kur);document.addEventListener('focusin',dugme);
   if(document.readyState&&document.readyState!=='loading')kur();
-  window.tsOkut={busy:()=>!!job,ver,dugme};
+  window.tsOkut={busy:()=>!!job,ver,gir,dugme};
 })();
