@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270902
+// @version      5.59.202612270914
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1094,7 +1094,7 @@ let assignmentHint=0;const acknowledgedNotices=new WeakSet(),emptyCandidates=new
      background:#99e4c5!important;color:#102f26!important;-webkit-text-fill-color:currentColor!important;border:1px solid #85caae!important;box-shadow:none!important;
      min-height:44px!important;min-width:88px!important;border-radius:11px!important;font:750 15px system-ui!important;max-width:100%!important
    }
-   ${panel} :is(button,input):is(.cancel,.swal2-cancel,.swal-button--cancel,.btn-secondary,[value=Hayır],[value=İptal]){background:#35434c!important;color:white!important;border-color:#53636a!important}
+   ${panel} :is(button,input):is(.cancel,.swal2-cancel,.swal-button--cancel,.btn-secondary,[value=Hayır],[value=İptal],[data-ts-answer=hayir]){background:#35434c!important;color:white!important;border-color:#53636a!important}
    ${panel} :is(button,input):is(.swal2-deny,.btn-danger,.swal-button--danger){background:#9b4139!important;color:white!important}
    ${panel} :is(.tdk-ux,.swal2-close,.close,.btn-close){position:absolute!important;inset:7px 7px auto auto!important;min-width:0!important;width:34px!important;min-height:34px!important;height:34px!important;background:#314144!important;border:0!important;border-radius:9px!important;color:white!important;font:600 18px system-ui!important;padding:0!important;margin:0!important}
    ${panel} .tdk-ux:has(+.close),${panel}:has(.swal2-close:not([hidden],[style*="display: none"]),.modal-header .close) .tdk-ux{display:none!important}
@@ -1122,11 +1122,24 @@ ${lp} :is(.swal2-icon){border-color:#9fcdb6!important}
 html[data-ts-notices][data-ts-theme=light] body :is(.swal2-container.swal2-backdrop-show,.swal2-container.swal2-center,.sweet-overlay,.modal-backdrop,.swal-overlay){background:rgba(20,40,30,.14)!important}
 html[data-ts-notices][data-ts-theme=light][data-ts-dialog-cover] body{background:#edf3f0!important}
 html[data-ts-notices][data-ts-theme=light] body :is(.alert-danger,.alert-warning,.alert-success,.alert-info,.validation-summary-errors,.toast.show):not(:empty){background:#fff!important;color:#17332b!important;border-color:#c9dcd3!important}
-${panel} :is(button,input)[data-ts-answer=evet][data-ts-answer],${lp} :is(button,input)[data-ts-answer=evet][data-ts-answer]{background:#16a34a!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border:0!important;border-radius:999px!important;min-width:120px!important;padding:0 22px!important;box-shadow:0 4px 12px #16a34a40!important;font:800 16px system-ui!important}
-${panel} :is(button,input)[data-ts-answer=hayir][data-ts-answer],${lp} :is(button,input)[data-ts-answer=hayir][data-ts-answer]{background:#dc2626!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border:0!important;border-radius:999px!important;min-width:120px!important;padding:0 22px!important;box-shadow:0 4px 12px #dc262640!important;font:800 16px system-ui!important}
-${panel} button[data-ts-answer=evet]::before{content:"✓";margin-right:8px;font-weight:900}
-${panel} button[data-ts-answer=hayir]::before{content:"✕";margin-right:8px;font-weight:900}
 ${panel} :is(.swal2-actions,.sa-button-container,.modal-footer,.swal-footer){display:flex!important;flex-wrap:wrap!important;justify-content:center!important;gap:12px!important}
+/* Evet / Hayır sorusu: "Malzeme var / yok" görünümünde iki eş düğme, Evet sağda (kullanıcı isteği, 2026-12-27). İşaretleri soru() koyar. */
+${panel}[data-ts-soru]{padding:22px 16px 16px!important;border-radius:24px!important;background:var(--c-ac,#1b292f)!important;border-color:var(--c-c,#ffffff24)!important;color:var(--c-t,#eaf5f1)!important}
+${panel}[data-ts-soru] :is(p,.sweet-content,.modal-body,.swal2-html-container,.swal2-content,.swal-text,.rwAlertMessage){font:500 16px/1.5 system-ui!important;text-align:left!important;color:var(--c-t,#eaf5f1)!important}
+${panel}[data-ts-soru] .sweet-content{margin:0 6px 20px!important;padding:0!important}
+${panel}[data-ts-soru] .sweet-content p{margin:0!important}
+${panel}[data-ts-soru] :is([data-ts-marka],.sweet-spacer),${panel} [data-ts-soru-kap=sira]::before,${panel} [data-ts-soru-kap=sira]::after{display:none!important}
+${panel} [data-ts-yan]{box-sizing:border-box!important;width:calc(50% - 5px)!important;max-width:none!important;margin:0!important}
+${panel} [data-ts-yan=sag]{float:right!important;order:2!important}
+${panel} [data-ts-yan=sol]{float:left!important;order:1!important}
+${panel} [data-ts-soru-kap=sira]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;width:auto!important;margin:0!important;padding:20px 0 0!important;border:0!important}
+${panel} [data-ts-soru-kap=sira]>[data-ts-yan]{width:100%!important}
+${panel} [data-ts-cvp][data-ts-cvp][data-ts-cvp][data-ts-cvp]{width:100%!important;min-width:0!important;min-height:52px!important;margin:0!important;padding:0 10px!important;border:0!important;border-radius:16px!important;box-shadow:none!important;font:740 16px/1.2 system-ui!important;background:var(--c-k2,#ffffff1c)!important;color:var(--c-t,#eaf5f1)!important}
+${panel} [data-ts-cvp][data-ts-cvp][data-ts-cvp][data-ts-yan]{width:calc(50% - 5px)!important}
+${panel} [data-ts-soru-kap=sira]>[data-ts-cvp][data-ts-cvp][data-ts-cvp][data-ts-yan]{width:100%!important}
+${panel} [data-ts-cvp=evet][data-ts-cvp][data-ts-cvp][data-ts-cvp]{background:var(--c-m,#98e4c5)!important;color:var(--c-md,#112b24)!important}
+${lp} [data-ts-cvp=hayir][data-ts-cvp][data-ts-cvp][data-ts-cvp]{background:#e4efe9!important}
+${panel} [data-ts-cvp][data-ts-cvp][data-ts-cvp][data-ts-cvp]:focus-visible{outline:2px solid currentColor!important;outline-offset:2px!important}
 ${panel} [data-ts-service-go]{border-radius:999px!important;padding:0 22px!important;font:800 16px system-ui!important}
 
     html[data-ts-notices][data-ts-dialog-cover] body{background:#151c22!important}
@@ -1137,11 +1150,24 @@ ${panel} [data-ts-service-go]{border-radius:999px!important;padding:0 22px!impor
     html[data-ts-notices][data-ts-dialog-cover] body :is(#tdk-box,#tdk-topnav,#tk-progress),html[data-ts-dialog-cover] #ts-entry{display:none!important}
   }`;
   
+  // Sorudaki iki düğmenin yerini işaretler; düğmeler sitenindir, sıraları ve işleri değişmez. Aynı pencere başka mesajda da kullanıldığı için her seferinde yeniden bakılır.
+  function soru(el){
+    const L=[...el.querySelectorAll('button,input[type=button],input[type=submit],a[role=button],.rwPopupButton')].filter(b=>b.getClientRects().length),bul=t=>{const x=L.filter(b=>authFold(b.tagName==='INPUT'?b.value:b.textContent).replace(/[^a-z]/g,'')===t);return x.length===1?x[0]:null;};
+    let e=bul('evet'),h=bul('hayir'),kap=null,dal=()=>null;
+    if(e&&h&&!e.contains(h)&&!h.contains(e)){kap=e.parentElement;while(!kap.contains(h))kap=kap.parentElement;dal=x=>[...kap.children].find(c=>c.contains(x));}else e=h=null;
+    const sag=e&&dal(e),sol=h&&dal(h),bas=e&&el.querySelector('h1,h2,h3,h4,.modal-title,.swal-title,.swal2-title,.rwTitle');
+    const yeni=new Map([[el,{'data-ts-soru':e?'':null}]]),koy=(x,ad,v)=>{if(x)yeni.set(x,{...yeni.get(x),[ad]:v});};
+    koy(kap,'data-ts-soru-kap',kap&&(kap===el||[...kap.children].some(c=>c!==sag&&c!==sol&&c.getClientRects().length&&c.textContent.trim())?'kat':'sira'));
+    koy(sag,'data-ts-yan','sag');koy(sol,'data-ts-yan','sol');koy(e,'data-ts-cvp','evet');koy(h,'data-ts-cvp','hayir');
+    if(bas&&/^teknoser (?:bilgilendirme|uyari)[!.: ]*$/.test(authFold(bas.textContent).trim()))koy(bas,'data-ts-marka','');
+    for(const x of [el,...el.querySelectorAll('[data-ts-soru-kap],[data-ts-yan],[data-ts-cvp],[data-ts-marka]'),...yeni.keys()])for(const ad of ['data-ts-soru','data-ts-soru-kap','data-ts-yan','data-ts-cvp','data-ts-marka'])flag(x,ad,yeni.get(x)?.[ad]??null);
+  }
   let last=null,holdUntil=0;
   function check(){
     const dialog=root.hasAttribute('data-ts-notices')&&Array.from(document.querySelectorAll('.tdk-uyari,.sweet-alert,.swal-modal,.swal2-popup,.modal.show .modal-content,.modal.in .modal-content,.ui-dialog,.jconfirm-box,.rwWindowContent,[role=alertdialog],dialog[open]')).find(n=>n.getClientRects().length&&n.getAttribute('aria-hidden')!=='true'&&n.textContent.trim()&&!n.closest('#tdk-box,#tk-progress,#ts-entry'));
     if(dialog && (listPage || homePage) && modeOn() && !signedOut() && acceptAssignment(dialog)){root.removeAttribute('data-ts-dialog-cover');return;}
     if(dialog&&/isemridetaypos/i.test(location.pathname)&&acceptAssignment(dialog)&&!dialog.isConnected)return;
+    if(dialog)soru(dialog);
     if(dialog&&!last){
       const actions=Array.from(dialog.querySelectorAll('button:not(.tdk-ux,.swal2-close,.close,.btn-close),[type=button]:not(button),[type=submit]:not(button)')).filter(el=>el.getClientRects().length);
       if(/teknoser\s+uyar/i.test(dialog.textContent)&&actions.length===1&&actions[0].tagName==='BUTTON'&&!actions[0].children.length&&/^ok$/i.test(actions[0].textContent.trim())){

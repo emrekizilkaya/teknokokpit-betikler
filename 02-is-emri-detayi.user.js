@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270906
+// @version      5.59.202612270914
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -1498,10 +1498,13 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
     var box=document.getElementById('tk-complete');
     if(!box){
       box=document.createElement('div');box.id='tk-complete';
-      var sw=document.createElement('button');
-      sw.type='button';sw.setAttribute('role','switch');
-      sw.textContent='Hiçbir Malzeme ve Cihaz Hareketi Yok';
-      sw.onclick=function(){var cb=movement();if(cb&&!cb.matches(':disabled')){cb.click();refresh();}};
+      // Sitenin "Hiçbir Malzeme ve Cihaz Hareketi Yok" kutusu, "Malzeme var / yok" gibi iki düğme (kullanıcı isteği, 2026-12-27).
+      var sw=document.createElement('div');sw.id='ts-hrk-sec';sw.setAttribute('role','group');sw.setAttribute('aria-label','Malzeme ve cihaz hareketi');
+      [['Hareket var'],['Hareket yok',1]].forEach(function(x){
+        var b=document.createElement('button');b.type='button';b.textContent=x[0];if(x[1])b.dataset.yok='';
+        b.onclick=function(){var cb=movement();if(cb&&!cb.matches(':disabled')&&cb.checked!==!!x[1]){cb.click();refresh();}};
+        sw.append(b);
+      });
       box.append(sw);
     }
     if(anchor.nextElementSibling!==box)anchor.after(box);
@@ -1516,8 +1519,7 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
     toggle.hidden=!input;
     if(input){
       input.setAttribute('data-tk-original','');
-      toggle.disabled=input.matches(':disabled');
-      toggle.setAttribute('aria-checked',String(input.checked));
+      tsSecBoya(toggle,input);
     }
   }
   function termOpen() {
@@ -6627,13 +6629,11 @@ html body #pwYrdMalzemeler#pwYrdMalzemeler tr[data-tk-required]>td[data-tdk-yrd-
 html body #pwYrdMalzemeler#pwYrdMalzemeler tr[data-tdk-adapter] [data-tdk-qty-one]{background:#98e2ba!important;border-color:#98e2ba!important;color:#132d22!important}
 html body #pwGenel .controls-panel:has(>input[data-tk-original]):not(:has(input:not([data-tk-original]),select,textarea,button)){position:absolute!important;clip-path:inset(50%)!important;margin:0!important;padding:0!important}
 html body #tk-complete{margin:0 5px;display:block;clear:both}
-html body #tk-complete button:not([hidden]){align-items:center;width:100%!important;box-sizing:border-box!important;padding:8px 12px!important;min-height:50px!important;border:1px solid #4a6556!important;border-radius:11px!important;margin:4px 0!important;box-shadow:none!important;font:700 13px system-ui!important}
-html body #tk-complete button[role=switch]:not([hidden]){display:flex;justify-content:space-between;text-align:left;background:#2c3732!important;color:#d9f5e4!important;gap:10px}
-#tk-complete button[role=switch]:after{content:"";flex:none;width:48px;height:26px;border-radius:20px;background:radial-gradient(circle at 13px 50%,white 10px,transparent 11px) #606864}
-#tk-complete button[aria-checked=true]:after{background:radial-gradient(circle at 35px 50%,white 10px,transparent 11px) #329464}
+html body #tk-complete>button:not([hidden]){align-items:center;width:100%!important;box-sizing:border-box!important;padding:8px 12px!important;min-height:50px!important;border:1px solid #4a6556!important;border-radius:11px!important;margin:4px 0!important;box-shadow:none!important;font:700 13px system-ui!important}
+html body #ts-hrk-sec[hidden]{display:none!important}
 html body #tk-complete #tdk-kapat:not([hidden]){background:#96e3ba!important;color:#112f24!important;min-height:55px!important;font-size:16px!important}
 html body #tk-complete button:disabled{opacity:.65}
-html body #tk-complete:not(:has(button[role=switch]:not([hidden]),#tdk-kapat[style*="inline-flex"],#ts-sf-print[style*="display: flex"])){display:none!important}
+html body #tk-complete:not(:has(#ts-hrk-sec:not([hidden]),#tdk-kapat[style*="inline-flex"],#ts-sf-print[style*="display: flex"])){display:none!important}
 html body #tk-final-action{box-sizing:border-box;padding:12px;margin:10px 5px 16px;border:1px solid #46655e;border-radius:13px;background:#19302d;clear:both}
 html body #tk-final-action #tdk-kapat{width:100%!important;min-height:50px!important;font:800 16px system-ui!important;color:#112f24!important;background:#98e4c4!important;box-shadow:none!important}
 html body #tk-final-action #tdk-kapat:focus-visible{outline:3px solid #c8f6eb;outline-offset:3px}
@@ -7093,9 +7093,6 @@ if(detailPopup)(function tsCam(){
     ${K}#tdk-job-pins-v535{background:none!important}
     ${K}#tdk-job-pins-v535 button{background:var(--c-k)!important;border:1px solid var(--c-c)!important;box-shadow:none!important}
     ${B}#tdk-job-pins-v535 button{border-radius:14px!important}
-    ${K}#tk-complete:not(:empty){background:var(--c-k)!important;border:1px solid var(--c-c)!important}
-    ${K}#tk-complete button[role=switch]{background:none!important;border-color:transparent!important;color:var(--c-t)!important}
-    ${B}#tk-complete:not(:empty){border-radius:18px!important}
 
     /* İşlem adımları */
     ${K}:is(#pwGenel,#pwDosyalar,#pwEksikAriza) ${kutu},${K}#tdk-hdr{background:var(--c-k)!important;border:1px solid var(--c-c)!important}
@@ -7184,21 +7181,21 @@ if(detailPopup)(function tsCam(){
     ${B}#ts-durum[aria-busy=true]{opacity:.6}
     ${B}#ts-durum button:focus-visible{outline:2px solid var(--y)!important;outline-offset:2px}
 
-    /* Yardımcı malzeme var / yok: sitenin küçük işaret kutusu yerine iki büyük düğme */
+    /* Yardımcı malzeme var / yok: sitenin küçük işaret kutusu yerine iki büyük düğme. Hareket var / yok da aynıdır. */
     ${B}#pwYrdMalzemeler .chck_yrd_mlzm[data-ts-sec]>:is(input,label){position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;clip-path:inset(50%)!important;pointer-events:none!important}
     ${B}#pwYrdMalzemeler .chck_yrd_mlzm[data-ts-sec]{position:relative!important}
-    ${B}#ts-yrd-sec{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:20px;box-sizing:border-box;width:100%;background:#dcebe4;border:1px solid #b9d3c7}
-    ${B}#ts-yrd-sec button{display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;min-width:0!important;min-height:52px!important;padding:0 8px!important;border:0!important;border-radius:16px!important;
+    ${B}:is(#ts-yrd-sec,#ts-hrk-sec){display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:20px;box-sizing:border-box;width:100%;background:#dcebe4;border:1px solid #b9d3c7}
+    ${B}:is(#ts-yrd-sec,#ts-hrk-sec) button{display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;min-width:0!important;min-height:52px!important;padding:0 8px!important;border:0!important;border-radius:16px!important;
       background:none!important;color:#2c4a40!important;-webkit-text-fill-color:currentColor!important;font:700 16px/1.2 system-ui!important;box-shadow:none!important;cursor:pointer;-webkit-tap-highlight-color:transparent}
-    ${B}#ts-yrd-sec button[aria-pressed=true]{background:#1f6b50!important;color:#fff!important}
-    ${B}#ts-yrd-sec button[aria-pressed=true]::before{content:"✓";font-weight:900}
-    ${B}#ts-yrd-sec[aria-busy=true]{opacity:.6}
-    ${B}#ts-yrd-sec button:focus-visible{outline:2px solid #1f6b50!important;outline-offset:2px}
-    ${K}#ts-yrd-sec{background:var(--c-k);border-color:var(--c-c)}
-    ${K}#ts-yrd-sec button{color:var(--c-s)!important}
-    ${K}#ts-yrd-sec button[aria-pressed=true]{background:var(--c-m)!important;color:var(--c-md)!important}
-    ${K}#ts-yrd-sec [data-yok][aria-pressed=true]{background:var(--c-tut)!important;color:#3a2400!important}
-    ${B}#ts-yrd-sec button:focus-visible{outline-color:currentColor!important}
+    ${B}:is(#ts-yrd-sec,#ts-hrk-sec) button[aria-pressed=true]{background:#1f6b50!important;color:#fff!important}
+    ${B}:is(#ts-yrd-sec,#ts-hrk-sec) button[aria-pressed=true]::before{content:"✓";font-weight:900}
+    ${B}:is(#ts-yrd-sec,#ts-hrk-sec)[aria-busy=true]{opacity:.6}
+    ${B}:is(#ts-yrd-sec,#ts-hrk-sec) button:focus-visible{outline:2px solid #1f6b50!important;outline-offset:2px}
+    ${K}:is(#ts-yrd-sec,#ts-hrk-sec){background:var(--c-k);border-color:var(--c-c)}
+    ${K}:is(#ts-yrd-sec,#ts-hrk-sec) button{color:var(--c-s)!important}
+    ${K}:is(#ts-yrd-sec,#ts-hrk-sec) button[aria-pressed=true]{background:var(--c-m)!important;color:var(--c-md)!important}
+    ${K}:is(#ts-yrd-sec,#ts-hrk-sec) [data-yok][aria-pressed=true]{background:var(--c-tut)!important;color:#3a2400!important}
+    ${B}:is(#ts-yrd-sec,#ts-hrk-sec) button:focus-visible{outline-color:currentColor!important}
 
     /* Dosyalar: site içi kamera düğmesi */
     ${B}#pwDosyalar #ts-foto{display:flex!important;align-items:center!important;justify-content:center!important;gap:10px!important;box-sizing:border-box!important;width:100%!important;min-height:60px!important;margin:0 0 10px!important;border:0!important;border-radius:22px!important;background:#1f6b50!important;color:#fff!important;-webkit-text-fill-color:currentColor!important;font:750 17px/1.2 system-ui!important;box-shadow:none!important;cursor:pointer}
@@ -7263,6 +7260,10 @@ if(detailPopup)(function tsZemin(){
 
 /* Bölüm 34 · Yardımcı malzeme var / yok (kullanıcı isteği, 2026-12-26: "daha kullanışlı")
    Düğme sitenin kendi kutusuna bir kez basar; işlemi site yapar, sayfa yenilenince durum kutudan okunur. */
+function tsSecBoya(sec,cb){
+  const kapali=cb.matches(':disabled');
+  sec.querySelectorAll('button').forEach(b=>{const v=String(('yok' in b.dataset)===cb.checked);if(b.getAttribute('aria-pressed')!==v)b.setAttribute('aria-pressed',v);if(b.disabled!==kapali)b.disabled=kapali;});
+}
 if(detailPopup)(function tsYardimciSec(){
   function kur(){
     const cb=document.getElementById('cb_yrdmalzeme_yok'),kap=cb&&cb.closest('.chck_yrd_mlzm');if(!kap)return;
@@ -7288,7 +7289,7 @@ if(detailPopup)(function tsYardimciSec(){
   }
   function boya(){
     const cb=document.getElementById('cb_yrdmalzeme_yok');if(!cb)return;
-    document.querySelectorAll('#ts-yrd-sec button').forEach(b=>{const v=String(('yok' in b.dataset)===cb.checked);if(b.getAttribute('aria-pressed')!==v)b.setAttribute('aria-pressed',v);if(b.disabled!==cb.disabled)b.disabled=cb.disabled;});
+    const sec=document.getElementById('ts-yrd-sec');if(sec)tsSecBoya(sec,cb);
   }
   onLayout(kur);
 })();
@@ -7658,7 +7659,7 @@ startDetailSession();
       ${step} :is(#pwGenel,#pwBankalar,#pwMalzemeler,#pwYrdMalzemeler,#pwEksikAriza,#pwDosyalar){
         color:var(--step-ink)!important;background-color:var(--step-bg)!important;box-sizing:border-box!important}
       ${step} :is([data-job-question],#sapscreenpanel_container_RMPsapscreen,[data-tdk-bank-row],
-        [data-tdk551-material-row],[data-tdk-yrd-row],#tk-complete:not(:empty)){
+        [data-tdk551-material-row],[data-tdk-yrd-row]){
         background:var(--step-panel)!important;border:1px solid var(--step-line)!important;border-radius:14px!important;
         color:var(--step-ink)!important;box-shadow:none!important;box-sizing:border-box!important}
       ${step} [data-job-question]{padding:13px!important;margin:8px 0!important;min-width:0!important;width:100%!important}
@@ -7747,11 +7748,9 @@ startDetailSession();
         background:var(--ts-dock-bg,#e3f1ec)!important}
       ${light}:is(#sap_incident_screen,#pwGenel,#pwMalzemeler,#pwDosyalar,#pwBankalar,#pwYrdMalzemeler){
         background:#f1f6f5!important;color:#17332e!important}
-      ${general} :is(.controls-panel,.RadPicker,.RadInput,.rcTable,.rcInputCell,.riTextBox,input[id*=dateInput]),
-      ${light}#tk-complete#tk-complete :is(button[role=switch]){
+      ${general} :is(.controls-panel,.RadPicker,.RadInput,.rcTable,.rcInputCell,.riTextBox,input[id*=dateInput]){
         background:#fff!important;color:#143628!important;-webkit-text-fill-color:currentColor!important;
         border-color:#9fcdb6!important}
-      ${light}#tk-complete#tk-complete button[role=switch][aria-checked=true]{background:#e1f4ec!important}
       html:not([data-job-native]) body #pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen>#tdk-saatgir{
         flex:0 0 100%!important;width:100%!important;max-width:none!important;box-sizing:border-box!important}
       html:not([data-job-native]) body #pwGenel#pwGenel#pwGenel #sapscreenpanel_container_RMPsapscreen>
