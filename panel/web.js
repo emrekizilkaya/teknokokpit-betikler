@@ -16,6 +16,7 @@ function ayikla(m){
   const b=(String(m||'').match(/(?:^|[#&]b=)([\w-]{86})(?:$|[&\s])/)||[])[1];if(!b)return null;
   try{const d=coz64(b);return d.length===64?b:null}catch{return null}
 }
+const SW=/^https:|^http:\/\/localhost/.test(location.href)?navigator.serviceWorker:null;
 let bag=null,anahtar=null,hazirla;const hazir=new Promise(r=>hazirla=r);
 async function bagla(b){
   const d=coz64(b);anahtar=await crypto.subtle.importKey('raw',d.slice(32),'AES-GCM',false,['encrypt','decrypt']);
@@ -106,29 +107,80 @@ async function tur(zorla){
   finally{mesgul=false;zam=setTimeout(tur,10000)}
 }
 /* ---- Mozilla'dan Git: Android'deki iş kartında Git'e basınca iş burada açılır. Yalnız karekod bir kez gösterildiyse dinlenir. ---- */
-let gitE=[];
+let gitE=[],gitN=0,sonDok2={};
+const ozet64=async s=>onalti(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))),gitKonu=async()=>'tg'+(await ozet64('teknoser-git:'+onalti(coz64(bag.tel).slice(16)))).slice(0,40);
+const gitYaz=async(son,ad,o)=>{const m=await kilitle(ad,o),k=await gitKonu();return Promise.any(AKTARMA.map(async s=>{const r=await fetch(s+'/'+k+son,{method:'POST',body:m,signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('aktarma '+r.status)}))};
 async function gitDinle(){
   if(!bag||al('tp-git')!==1||document.hidden){for(const e of gitE)e.close();gitE=[];return}
   if(gitE.length)return;gitE=[{close(){}}];
-  const k=coz64(bag.tel).slice(16),konu='tg'+onalti(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('teknoser-git:'+onalti(k))))).slice(0,40);
+  const konu=await gitKonu();
   if(document.hidden){gitE=[];return}
   gitE=AKTARMA.map(s=>{const e=new EventSource(s+'/'+konu+'/sse?since=10m');e.onmessage=o=>{try{gitGeldi(JSON.parse(o.data).message)}catch{}};return e});
 }
 async function gitGeldi(m){
   const d=await ac('git',String(m||'')).catch(()=>null);
   // İki sunucu aynı isteği ayrı ayrı getirir; sayfa yeniden açılınca eskisi de gelir. Her istek bir kez uygulanır.
-  if(!d||!/^\d{4,14}$/.test(d.no)||!(d.t>(al('tp-git-son')||0)))return;yaz('tp-git-son',d.t);
-  const dene=n=>{
-    if(n<6&&d.t!==al('tp-git-son'))return; // Beklerken yeni bir hedef geldiyse eskisini açma.
-    if(self.tpWeb.git?.(d.no,!n)===false&&n){if(n===6)tur(true);setTimeout(dene,900,n-1)}
-  };dene(6);
+  if(!d||!/^\d{4,14}$/.test(d.no)||!(d.t>(al('tp-git-son')||0)))return;
+  // Telefon "aldım"ı görünce bildirim göndermez.
+  if(!document.hidden&&Date.now()-d.t<6e4)gitYaz('o','git-onay',{t:d.t}).catch(()=>{});
+  gitAc(d);
 }
-document.addEventListener('visibilitychange',()=>{aktarmaDinle();gitDinle();if(!document.hidden)tur(Date.now()-sonP>8000)});
+function gitAc(d){
+  $('#tpb')?.remove();yaz('tp-git-son',Math.max(d.t,al('tp-git-son')||0));sonDok2={t:d.t,z:Date.now()};const s=++gitN;
+  SW?.getRegistration?.().then(r=>r?.getNotifications?.()).then(l=>l?.forEach(n=>n.close())).catch(()=>{});
+  // Bildirimden açılınca sayfanın betiği (tpWeb.git) ve bilgiler biraz sonra hazır olur; o zamana kadar sık denenir.
+  const ARA=[60,120,240,900,900,900,900,900],dene=n=>{
+    if(s!==gitN)return; // Beklerken yeni bir hedef geldiyse eskisini açma.
+    const son=n===ARA.length;if((self.tpWeb.git?self.tpWeb.git(d.no,son):false)===false&&!son){if(n===3)tur(true);setTimeout(dene,ARA[n],n+1)}
+  };dene(0);
+}
+// Bildirime dokunuldu (sw.js). Aynı iş aktarmadan da geldiyse ikinci kez açılmaz.
+async function dokunulan(){
+  if(!bag||!self.caches)return;
+  try{
+    const c=await caches.open('git'),r=await c.match('git');if(!r)return;const d=await r.json();if(!await c.delete('git'))return;
+    if(/^\d{4,14}$/.test(d.no)&&!(sonDok2.t===d.t&&Date.now()-sonDok2.z<2e4))gitAc(d);
+  }catch{}
+}
+/* ---- Git bildirimi: panel kapalıyken Android doğrudan bu iPhone'a bildirim gönderir (Web Push). Adresi yalnız Android'e, şifreli verilir; sunucular on iki saat saklar, panel açıldıkça yenilenir. ---- */
+const bilVar=()=>tamEkran&&!!SW&&'PushManager'in self&&'Notification'in self,bilAcik=()=>bilVar()&&al('tp-bil')?.d===1&&Notification.permission==='granted';
+let bilHata='';
+async function bilAnahtar(){
+  let k=al('tp-bil-anahtar');if(k?.d)return k;
+  const c=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']),j=await crypto.subtle.exportKey('jwk',c.privateKey);k={x:j.x,y:j.y,d:j.d};yaz('tp-bil-anahtar',k);return k;
+}
+async function bilGonder(zorla){
+  if(!bag||!bilAcik())return;const k=await bilAnahtar(),r=await SW.ready;let a=await r.pushManager.getSubscription();
+  if(!a)a=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:new Uint8Array([4,...coz64(k.x),...coz64(k.y)])});
+  const s=al('tp-bil');if(!zorla&&s.e===a.endpoint&&Date.now()-(s.t||0)<108e5)return;
+  const t=Date.now(),j=a.toJSON().keys;await gitYaz('b','git-cihaz',{t,e:a.endpoint,p:j.p256dh,a:j.auth,...k});yaz('tp-bil',{d:1,t,e:a.endpoint});
+}
+async function bilAc(){
+  bilHata='';
+  try{
+    if(await Notification.requestPermission()!=='granted'){bilHata='Bildirim izni kapalı. iPhone Ayarlar, Bildirimler, TEKNOSER\'den aç.';return false}
+    yaz('tp-bil',{d:1});if(al('tp-git')!==1){yaz('tp-git',1);gitDinle()}
+    await bilGonder(true);return true;
+  }catch{yaz('tp-bil',{d:0});bilHata='Bildirim açılamadı. Bağlantını kontrol edip yeniden dene.';return false}
+}
+async function bilKapat(){
+  yaz('tp-bil',{d:0});bilHata='';
+  await gitYaz('b','git-cihaz',{t:Date.now()}).catch(()=>{});await SW.getRegistration().then(r=>r?.pushManager.getSubscription()).then(a=>a?.unsubscribe()).catch(()=>{});
+}
+// Bir kez sorulur: Git bağlıysa ve panel boştayken. "Gerek yok" denirse yalnız Ayarlar'da kalır.
+function bilSor(){
+  const e=$('#tpb');if(e||!bag||!bilVar()||al('tp-git')!==1||al('tp-bil')||Notification.permission==='denied'||!self.tpWeb.bos?.())return;
+  const k=document.createElement('div');k.id='tpb';k.setAttribute('role','region');k.setAttribute('aria-label','Git bildirimi');
+  k.innerHTML='<b>Panel kapalıyken de haber vereyim mi?</b><p>Mozilla\'da Git\'e basınca bildirim gelir. Dokununca o işin navigasyonu açılır.</p><div><button class="btn" data-tp="bilyok">Gerek yok</button><button class="btn p" data-tp="bil">Bildirimi aç</button></div>';document.body.append(k);
+}
+const bilCiz=()=>{const e=$('#tpg');if(e)e.innerHTML=gitKart()};
+SW?.addEventListener?.('message',e=>{if(e.data?.git)dokunulan()});
+document.addEventListener('visibilitychange',()=>{aktarmaDinle();gitDinle();if(!document.hidden){dokunulan();bilGonder().catch(()=>{});setTimeout(bilSor,1500)}if(!document.hidden)tur(Date.now()-sonP>8000)});
 addEventListener('online',()=>tur(true));
 
 /* ---- ekranlar ---- */
 // iPhone ana ekrandan açınca sayfayı durum çubuğu kadar kısa sayar, alttaki menü havada kalır; html o kadar uzatılır.
-const stil=document.createElement('style');stil.textContent=`${tamEkran?'html{min-height:calc(100% + env(safe-area-inset-top,0px))}':''}#tp{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;padding:calc(22px + var(--ut)) 20px calc(24px + env(safe-area-inset-bottom,0px))}#tp>div{max-width:430px;margin:auto;display:flex;flex-direction:column;gap:14px}#tp h1{font-size:25px}#tp ol{padding-left:22px;line-height:1.5}#tp li{margin:8px 0}#tp textarea,#tp input{font:16px/1.4 system-ui;width:100%;background:var(--k);color:var(--t);border:1px solid var(--ln);border-radius:13px;padding:12px}#tp .ht{color:var(--r);min-height:20px}#tpk{display:contents}#tp img{width:64px;height:64px;border-radius:15px}#tp a{color:var(--b);text-decoration:underline}#tp a.btn{color:var(--t);text-decoration:none}#tp a.btn.p{color:var(--md)}`;document.head.append(stil);
+const stil=document.createElement('style');stil.textContent=`${tamEkran?'html{min-height:calc(100% + env(safe-area-inset-top,0px))}':''}#tp{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;padding:calc(22px + var(--ut)) 20px calc(24px + env(safe-area-inset-bottom,0px))}#tp>div{max-width:430px;margin:auto;display:flex;flex-direction:column;gap:14px}#tp h1{font-size:25px}#tp ol{padding-left:22px;line-height:1.5}#tp li{margin:8px 0}#tp textarea,#tp input{font:16px/1.4 system-ui;width:100%;background:var(--k);color:var(--t);border:1px solid var(--ln);border-radius:13px;padding:12px}#tp .ht{color:var(--r);min-height:20px}#tpk{display:contents}#tp img{width:64px;height:64px;border-radius:15px}#tp a{color:var(--b);text-decoration:underline}#tp a.btn{color:var(--t);text-decoration:none}#tp a.btn.p{color:var(--md)}#tpb{position:fixed;z-index:6;left:12px;right:12px;bottom:calc(88px + env(safe-area-inset-bottom,0px));max-width:446px;margin:auto;padding:14px;border-radius:20px;background:#223238;color:#fff;box-shadow:inset 0 0 0 1px #ffffff24,0 12px 34px #000a}#tpb b{font-size:16px}#tpb p{margin:4px 0 12px;font-size:14px;line-height:1.4;color:#c3cfd4}#tpb div{display:grid;grid-template-columns:1fr 1.3fr;gap:8px}#tpb .btn{min-height:46px;font-size:15px}`;document.head.append(stil);
 function ekran(h){let e=$('#tp');if(!h){e?.remove();document.body.style.overflow='';return}if(!e){e=document.createElement('div');e.id='tp';e.setAttribute('role','dialog');e.setAttribute('aria-modal','true');document.body.append(e)}document.body.style.overflow='hidden';e.innerHTML=`<div>${h}</div>`;e.scrollTop=0;return e}
 const hata=m=>{const e=$('#tp .ht');if(e)e.textContent=m};
 // Safari'de: anahtar adreste kalır, böylece ana ekrana eklenen simge onu da taşır.
@@ -167,24 +219,28 @@ function kare(yazi){
 const kareSvg=m=>`<svg viewBox="-3 -3 ${m.length+6} ${m.length+6}" role="img" aria-label="Bağlantı karekodu" shape-rendering="crispEdges" style="display:block;width:100%;max-width:320px;margin:12px auto 0;background:#fff;border-radius:14px"><path fill="#000" d="${m.map((r,y)=>r.map((x,i)=>x?`M${i} ${y}h1v1h-1z`:'').join('')).join('')}"/></svg>`;
 const TD='https://teknodesk.teknosergroup.com/TEKNODESK/SAPCONTENT/Forms/SapIsEmriDownloadAndList.aspx?operationtype=POS#ts-panel=';
 let kareAcik=false;
-const gitKart=()=>!bag?'':`<h2>Mozilla'dan Git</h2><div class="c"><p class="l">Android'deki iş kartında Git'e basınca navigasyon burada açılır. Panel o sırada kapalıysa, on dakika içinde açınca gelir.</p>${al('tp-git')==null?'':`<button class="an" role="switch" aria-checked="${al('tp-git')===1}" data-tp="git" style="margin-top:6px"><span class="f1">Mozilla'dan gelen Git</span><i></i></button>`}${kareAcik?`<p style="margin-top:10px">Android telefonunun kamerasıyla okut ve Firefox'ta aç. Kimseye gösterme.</p>${kareSvg(kare(TD+bag.tel))}<button class="btn" style="margin-top:12px" data-tp="telkopya">Bağlantıyı kopyala</button>`:''}<button class="btn${kareAcik?'':' p'}" style="margin-top:10px" data-tp="kare">${kareAcik?'Karekodu gizle':'Android\'i bağla: Karekodu göster'}</button></div>`;
+const bilKart=()=>al('tp-git')!==1?'':!bilVar()?(iphone?`<p class="l" style="margin-top:6px">Bildirim için panel ana ekrandan açılmalı ve iPhone en az iOS 16.4 olmalı.</p>`:''):`<button class="an" role="switch" aria-checked="${bilAcik()}" data-tp="bil" style="margin-top:6px"><span class="f1">Panel kapalıyken bildirim gelsin</span><i></i></button>${bilHata?`<p class="l" role="alert" style="margin:2px 0 6px;color:var(--r)">${bilHata}</p>`:''}`;
+const gitKart=()=>!bag?'':`<h2>Mozilla'dan Git</h2><div class="c"><p class="l">Android'deki iş kartında Git'e basınca navigasyon burada açılır. ${bilAcik()?'Panel kapalıysa bildirim gelir, dokununca açılır.':'Panel o sırada kapalıysa, on dakika içinde açınca gelir.'}</p>${bilKart()}${al('tp-git')==null?'':`<button class="an" role="switch" aria-checked="${al('tp-git')===1}" data-tp="git" style="margin-top:6px"><span class="f1">Mozilla'dan gelen Git</span><i></i></button>`}${kareAcik?`<p style="margin-top:10px">Android telefonunun kamerasıyla okut ve Firefox'ta aç. Kimseye gösterme.</p>${kareSvg(kare(TD+bag.tel))}<button class="btn" style="margin-top:12px" data-tp="telkopya">Bağlantıyı kopyala</button>`:''}<button class="btn${kareAcik?'':' p'}" style="margin-top:10px" data-tp="kare">${kareAcik?'Karekodu gizle':'Android\'i bağla: Karekodu göster'}</button></div>`;
 self.tpWeb={ayar:()=>`<div id="tpg">${gitKart()}</div><div id="tpk">${kart()}</div>`,kare,telBagla,tazele:()=>tur(true)};
 document.addEventListener('click',async e=>{
+  if($('#tpb'))setTimeout(()=>{if(self.tpWeb.bos?.()===false)$('#tpb')?.remove()},300);
   const d=e.target.closest('[data-tp]');if(!d)return;const k=d.dataset.tp;
   if(k==='kopya'){try{await navigator.clipboard.writeText(location.origin+location.pathname+'#b='+$('#tp').dataset.b);d.textContent='Kopyalandı'}catch{hata('Kopyalanamadı')}}
   else if(k==='telkopya'){try{await navigator.clipboard.writeText(TD+bag.tel);if(al('tp-git')==null)yaz('tp-git',1);gitDinle();d.textContent='Kopyalandı'}catch{d.textContent='Kopyalanamadı'}}
   else if(k==='kare'||k==='git'){if(k==='kare'){kareAcik=!kareAcik;if(kareAcik&&al('tp-git')==null)yaz('tp-git',1)}else yaz('tp-git',al('tp-git')===1?0:1);const e=$('#tpg');if(e)e.innerHTML=gitKart();gitDinle()}
+  else if(k==='bil'){const b=$('#tpb');if(b)d.disabled=true;if(!b&&bilAcik())await bilKapat();else await bilAc();b?.remove();if(b&&bilHata)alert(bilHata);bilCiz()}
+  else if(k==='bilyok'){yaz('tp-bil',{d:0});$('#tpb')?.remove();bilCiz()}
   else if(k==='guncel'){d.textContent='Bakılıyor';const s=await denetle(true);if(d.isConnected)d.textContent=s==='yeni'?'Yeni sürüm iniyor':s==='ayni'?'En yeni sürüm bu':'Bakılamadı, bağlantını kontrol et'}
   else if(k==='burada')basla($('#tp').dataset.b);
   else if(k==='bagla'){const b=ayikla($('#tpb').value.trim());b?basla(b):hata('Bu bağlantı eksik ya da yanlış. Mac\'teki pencereden yeniden kopyala.')}
-  else if(k==='sil'){if(d.dataset.emin){for(const x of['tp-bag','tp-son','tp-islem','tp-ayar','tp-git','tp-git-son'])yaz(x,null);location.replace(location.pathname)}else{d.dataset.emin=1;d.textContent='Emin misin? Bir daha bas'}}
+  else if(k==='sil'){if(d.dataset.emin){if(bilAcik())await Promise.race([bilKapat(),bekle(3000)]);for(const x of['tp-bag','tp-son','tp-islem','tp-ayar','tp-git','tp-git-son','tp-bil','tp-bil-anahtar'])yaz(x,null);location.replace(location.pathname)}else{d.dataset.emin=1;d.textContent='Emin misin? Bir daha bas'}}
 });
 async function basla(b){
   try{await bagla(b)}catch{return baglantiEkrani()}
   yaz('tp-bag',b);yaz('tp-gh',null);history.replaceState(null,'',location.pathname);ekran('');
   // Önce son bilgiler görünür, sonra yenisi gelir.
   const m=al('tp-son');if(m)try{const v=await coz(m),p=birlestir(v);if(p&&!veri.panel)koyPanel(m,v,p)}catch{yaz('tp-son',null)}
-  tur(true);
+  tur(true);dokunulan();bilGonder().catch(()=>{});setTimeout(bilSor,1500);
 }
 self.claude={use:k=>k==='db'?hazir:Promise.resolve(null)};
 const gelen=ayikla(location.hash),kayitli=ayikla(al('tp-bag'));
@@ -194,7 +250,7 @@ else addEventListener('DOMContentLoaded',()=>gelen?eklemeEkrani(gelen):baglantiE
 // Sayfa açıkken karekod okutulursa Safari yalnız adresin sonunu değiştirir, sayfa yeniden yüklenmez.
 addEventListener('hashchange',()=>{const b=ayikla(location.hash);if(b)tamEkran?basla(b):eklemeEkrani(b)});
 /* ---- yeni sürüm: iPhone uygulamayı arkada açık tutar, geri dönünce sayfayı yeniden yüklemez. Her dönüşte bakılır, inince panel boştayken yenilenir. ---- */
-const SW=/^https:|^http:\/\/localhost/.test(location.href)?navigator.serviceWorker:null;let sonDenet=0,sonDok=0;
+let sonDenet=0,sonDok=0;
 async function denetle(zorla){
   if(!SW||!zorla&&(document.hidden||Date.now()-sonDenet<6e4))return'';sonDenet=Date.now();
   try{const r=await SW.getRegistration();if(!r)return'';await r.update();return r.installing||r.waiting||r.active?.state==='activating'?'yeni':'ayni'}catch{return''}

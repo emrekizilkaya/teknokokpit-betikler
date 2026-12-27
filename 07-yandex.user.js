@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612261242
+// @version      5.59.202612270313
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -13,6 +13,8 @@
 // @grant        GM_setValue
 // @grant        GM_deleteValue
 // @grant        GM_openInTab
+// @grant        GM_xmlhttpRequest
+// @connect      web.push.apple.com
 // @inject-into  content
 // @run-at       document-start
 // ==/UserScript==
@@ -1267,8 +1269,19 @@
       }
     });
   }
+  // iPhone bildirimi (01 `tsGit`): Apple sayfadan gelen isteği kabul etmez. Yalnız Apple'ın bildirim adresine ve yalnız bu biçimde gönderilir.
+  function installPush(){
+    if(typeof GM_xmlhttpRequest!=='function')return;
+    document.addEventListener('ts-itme',e=>{
+      let q,govde;try{q=JSON.parse(e.detail);govde=Uint8Array.from(atob(q.g),c=>c.charCodeAt(0))}catch{return}
+      if(!/^https:\/\/web\.push\.apple\.com\/[\w-]+$/.test(q.u)||!/^vapid t=[\w.-]+, k=[\w-]+$/.test(q.y)||govde.length>4096)return;
+      const son=k=>document.dispatchEvent(new CustomEvent('ts-itme-son',{detail:JSON.stringify({n:String(q.n),k})}));son('aldim');
+      GM_xmlhttpRequest({method:'POST',url:q.u,anonymous:true,timeout:12000,headers:{TTL:'600',Urgency:'high',Topic:'git','Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',Authorization:q.y},data:new Blob([govde]),onload:r=>son(r.status),onerror:()=>son(0),ontimeout:()=>son(0),onabort:()=>son(0)});
+    });
+  }
+
   function install(){
-    installMap();
+    installMap();installPush();
     const show=setupAuto();
     let current,observer;
     const scan=()=>{

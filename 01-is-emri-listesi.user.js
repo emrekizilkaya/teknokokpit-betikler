@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270259
+// @version      5.59.202612270313
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -95,20 +95,77 @@
 
   // Git (kullanıcı isteği, 2026-12-26): iş kartındaki Git, iPhone'daki web panelinde navigasyonu açar. Yalnız iş numarası gider, o da panelin anahtarıyla şifreli;
   // konu adı da anahtardan türer. Bağlantı bir kez panelin karekoduyla kurulur ('ts-panel-bag', 11/kopru.js).
+  // Panel açıksa hemen "aldım" der. Demezse iPhone'a bildirim gider (kullanıcı isteği, 2026-12-27); dokununca panel o işte açılır.
   window.tsGit=async function(no,b){
     const yazi=b&&b.querySelector('span'),de=(t,ms)=>{if(!yazi)return;yazi.textContent=t;clearTimeout(b._t);if(ms)b._t=setTimeout(()=>{yazi.textContent='Git';b.disabled=false;},ms);};
     let bag='';try{bag=JSON.parse(localStorage.getItem('ts-panel-bag'))||'';}catch(e){}
     if(!/^[\w-]{64}$/.test(bag))return gitBagla(no,b);
     if(b)b.disabled=true;de('Gidiyor');
+    const t=Date.now(),kapat=[];
     try{
-      const ham=Uint8Array.from(atob(bag.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)).slice(16),S=new TextEncoder(),hex=x=>[...new Uint8Array(x)].map(v=>v.toString(16).padStart(2,'0')).join('');
-      const konu='tg'+hex(await crypto.subtle.digest('SHA-256',S.encode('teknoser-git:'+hex(ham)))).slice(0,40),k=await crypto.subtle.importKey('raw',ham,'AES-GCM',false,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12));
-      const z=await new Response(new Blob([JSON.stringify({no:String(no),t:Date.now()})]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:S.encode('teknoser-panel:git')},k,z));
-      const m=btoa(String.fromCharCode(...iv,...c));
-      await Promise.any(['https://ntfy.envs.net','https://ntfy.adminforge.de'].map(async s=>{const r=await fetch(s+'/'+konu,{method:'POST',body:m,signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error(r.status);}));
-      de('iPhone\'da',4000);
-    }catch(e){de('Gitmedi',3000);}
+      const{k,konu}=await itme.anahtar(bag),S=new TextEncoder(),iv=crypto.getRandomValues(new Uint8Array(12));
+      const z=await new Response(new Blob([JSON.stringify({no:String(no),t})]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:S.encode('teknoser-panel:git')},k,z));
+      const m=btoa(String.fromCharCode(...iv,...c)),haber={ad:isyeri(no),no:String(no),t},cihaz=itme.hazir(k,konu,haber).catch(()=>null);
+      const aldi=new Promise(r=>{for(const s of itme.S){const e=new EventSource(s+'/'+konu+'o/sse?since=30s');kapat.push(()=>e.close());e.onmessage=o=>{try{itme.ac(k,'git-onay',JSON.parse(o.data).message).then(d=>d.t===t&&r(true),()=>{});}catch(x){}};}});
+      const gitti=await Promise.any(itme.S.map(async s=>{const r=await fetch(s+'/'+konu,{method:'POST',body:m,signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error(r.status);return true;})).catch(()=>false);
+      if(gitti&&await Promise.race([aldi,new Promise(r=>setTimeout(r,1300,false))]))return de('iPhone\'da',4000);
+      if(await itme.yolla(await cihaz,k,konu,haber))return de('Bildirildi',4000);
+      if(await Promise.race([aldi,false]))return de('iPhone\'da',4000);
+      de(gitti?'Paneli aç':'Gitmedi',4000);
+    }catch(e){de('Gitmedi',3000);}finally{for(const f of kapat)f();}
   };
+  // iPhone bildirimi (Web Push): panelin verdiği adres 'tg…b' konusunda şifreli durur, burada saklanır. İçeriği yalnız o iPhone açabilir (RFC 8291).
+  // Apple tarayıcıdan gelen isteği kabul etmediği için gönderen 07'dir ('ts-itme'); 07 yoksa bildirim gitmez, iş panel açılınca yine gelir.
+  const isyeri=no=>{try{const s=x=>String(x).replace(/^0+/,'');return String(Object.values(JSON.parse(localStorage.getItem('isemri_v1')||'{}')).find(o=>o&&s(o.no)===s(no))?.isy||'').slice(0,80);}catch(e){return'';}};
+  const itme=(()=>{
+    const S=['https://ntfy.envs.net','https://ntfy.adminforge.de'],KAY='ts-git-cihaz',U=s=>new TextEncoder().encode(s),C=typeof crypto==='object'?crypto.subtle:null;
+    const coz=s=>Uint8Array.from(atob(String(s).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),yaz=b=>btoa(String.fromCharCode(...new Uint8Array(b))),url=b=>yaz(b).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),ekle=(...l)=>Uint8Array.from(l.flatMap(x=>[...x]));
+    const oku=()=>{try{const o=JSON.parse(localStorage.getItem(KAY));return o&&typeof o==='object'?o:{};}catch(e){return{};}};
+    async function anahtar(bag){
+      const ham=coz(bag).slice(16),hex=x=>[...new Uint8Array(x)].map(v=>v.toString(16).padStart(2,'0')).join('');
+      return{konu:'tg'+hex(await C.digest('SHA-256',U('teknoser-git:'+hex(ham)))).slice(0,40),k:await C.importKey('raw',ham,'AES-GCM',false,['encrypt','decrypt'])};
+    }
+    async function ac(k,ad,m){const d=coz(m),b=await C.decrypt({name:'AES-GCM',iv:d.slice(0,12),additionalData:U('teknoser-panel:'+ad)},k,d.slice(12));return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).json();}
+    // Panelin son verdiği adres. Sunucular on iki saat saklar; panel açıldıkça yeniler.
+    async function tazele(k,konu){
+      let o=oku(),okundu=false;
+      await Promise.all(S.map(async s=>{try{
+        const r=await fetch(s+'/'+konu+'b/json?poll=1&since=all',{cache:'no-store',signal:AbortSignal.timeout(6000)});if(!r.ok)return;okundu=true;
+        for(const l of (await r.text()).split('\n')){let d;try{const j=JSON.parse(l);if(j.event!=='message')continue;d=await ac(k,'git-cihaz',j.message);}catch(e){continue;}if(d.t>(o.t||0))o={...d};}
+      }catch(e){}}));
+      if(okundu){o.z=Date.now();try{localStorage.setItem(KAY,JSON.stringify(o));}catch(e){}}
+      return o;
+    }
+    async function sifrele(o,veri){
+      const ua=coz(o.p),tuz=crypto.getRandomValues(new Uint8Array(16)),e=await C.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']),as=new Uint8Array(await C.exportKey('raw',e.publicKey));
+      const hk=async(g,salt,info,n)=>new Uint8Array(await C.deriveBits({name:'HKDF',hash:'SHA-256',salt,info},await C.importKey('raw',g,'HKDF',false,['deriveBits']),n*8));
+      const ortak=await C.deriveBits({name:'ECDH',public:await C.importKey('raw',ua,{name:'ECDH',namedCurve:'P-256'},false,[])},e.privateKey,256),g=await hk(ortak,coz(o.a),ekle(U('WebPush: info\0'),ua,as),32);
+      const a=await C.importKey('raw',await hk(g,tuz,U('Content-Encoding: aes128gcm\0'),16),'AES-GCM',false,['encrypt']),iv=await hk(g,tuz,U('Content-Encoding: nonce\0'),12);
+      return ekle(tuz,[0,0,16,0,65],as,new Uint8Array(await C.encrypt({name:'AES-GCM',iv},a,ekle(U(JSON.stringify(veri)),[2]))));
+    }
+    async function imzala(o){
+      const g=url(U('{"typ":"JWT","alg":"ES256"}'))+'.'+url(U(JSON.stringify({aud:new URL(o.e).origin,exp:Math.floor(Date.now()/1000)+36e3,sub:'mailto:git@example.com'})));
+      const k=await C.importKey('jwk',{kty:'EC',crv:'P-256',x:o.x,y:o.y,d:o.d},{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+      return 'vapid t='+g+'.'+url(await C.sign({name:'ECDSA',hash:'SHA-256'},k,U(g)))+', k='+url(ekle([4],coz(o.x),coz(o.y)));
+    }
+    const paket=async(o,veri)=>o.e?{e:o.e,q:{u:o.e,y:await imzala(o),g:yaz(await sifrele(o,veri))}}:null;
+    const hazir=async(k,konu,veri)=>{let o=oku();if(!o.e)o=await tazele(k,konu);return paket(o,veri);};
+    const gonder=q=>new Promise(r=>{
+      const n=Math.random().toString(36).slice(2);let aldi=false;const bit=v=>{clearTimeout(z);document.removeEventListener('ts-itme-son',f);r(v);};
+      const f=e=>{let d;try{d=JSON.parse(e.detail);}catch(x){return;}if(d.n!==n)return;if(d.k==='aldim')aldi=true;else bit(+d.k||0);},z=setTimeout(bit,13000,0);
+      document.addEventListener('ts-itme-son',f);document.dispatchEvent(new CustomEvent('ts-itme',{detail:JSON.stringify({n,...q})}));if(!aldi)bit(0);
+    });
+    async function yolla(p,k,konu,veri){
+      let s=p?await gonder(p.q):0;if(s>=200&&s<300)return true;
+      if(!p&&Date.now()-(oku().z||0)<2e4)return false;
+      // Adres eskimiş olabilir: panelin son verdiği okunur, değişmişse bir kez daha denenir.
+      const o=await tazele(k,konu).catch(()=>({}));if(!o.e||o.e===p?.e)return false;
+      s=await gonder((await paket(o,veri)).q);return s>=200&&s<300;
+    }
+    // İlk Git beklemesin diye iş listesi açılınca altı saatte bir okunur.
+    try{const bag=JSON.parse(localStorage.getItem('ts-panel-bag'))||'';if(/^[\w-]{64}$/.test(bag)&&/SapIsEmriDownloadAndList\.aspx/i.test(location.pathname)&&Date.now()-(oku().z||0)>216e5)addEventListener('load',()=>anahtar(bag).then(a=>tazele(a.k,a.konu)).catch(()=>{}),{once:true});}catch(e){}
+    return{S,anahtar,ac,hazir,yolla};
+  })();
   function gitBagla(no,b){
     const r=window.tsPencere('iPhone\'u bağla','Bir kez yapılır. Sonra Git\'e basınca navigasyon iPhone\'da açılır.','<div class="c"><b>Karekodla</b><p>iPhone\'daki TEKNOSER panelinde Ayarlar\'ı aç, "Mozilla\'dan Git" bölümünde karekodu göster. Bu telefonun kamerasıyla okut ve Firefox\'ta aç.</p></div><div class="c"><b>Ya da bağlantıyı yapıştır</b><div class="a" style="margin-top:9px"><input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paneldeki bağlantı" aria-label="Paneldeki bağlantı"></div><p class="h" role="alert"></p><button type="button" class="d" style="width:100%;margin-top:9px">Bağla ve git</button></div>',(e,d)=>{
       if(!e.target.closest('.d'))return;const m=/(?:^|ts-panel=)([\w-]{64})(?:$|[&\s])/.exec(r.querySelector('input').value.trim());
