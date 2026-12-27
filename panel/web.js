@@ -110,6 +110,12 @@ async function tur(zorla){
 let gitE=[],gitN=0,sonDok2={};
 const ozet64=async s=>onalti(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))),gitKonu=async()=>'tg'+(await ozet64('teknoser-git:'+onalti(coz64(bag.tel).slice(16)))).slice(0,40);
 const gitYaz=async(son,ad,o)=>{const m=await kilitle(ad,o),k=await gitKonu();return Promise.any(AKTARMA.map(async s=>{const r=await fetch(s+'/'+k+son,{method:'POST',body:m,signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('aktarma '+r.status)}))};
+// Tersi: panelde + işi Android'deki Mozilla'da açar (01). Cevap: acildi, soruldu, bekliyor (Firefox arkada; on dakika içinde öne gelirse açılır), gitmedi, bag (hiç bağlanmamış).
+async function mozAc(no){
+  if(!bag||al('tp-git')==null)return'bag';
+  const t=Date.now(),konu=await gitKonu();let coz;const cevap=new Promise(r=>coz=r),E=AKTARMA.map(s=>{const e=new EventSource(s+'/'+konu+'k/sse?since=30s');e.onmessage=o=>{try{ac('is-onay',JSON.parse(o.data).message).then(d=>{if(d.t===t)coz(d.k==='acildi'?'acildi':'soruldu')}).catch(()=>{})}catch{}};return e});
+  try{await gitYaz('a','is-ac',{no:String(no),t});return await Promise.race([cevap,new Promise(r=>setTimeout(r,5000,'bekliyor'))])}catch{return'gitmedi'}finally{for(const e of E)e.close()}
+}
 async function gitDinle(){
   if(!bag||al('tp-git')!==1||document.hidden){for(const e of gitE)e.close();gitE=[];return}
   if(gitE.length)return;gitE=[{close(){}}];
@@ -220,8 +226,8 @@ const kareSvg=m=>`<svg viewBox="-3 -3 ${m.length+6} ${m.length+6}" role="img" ar
 const TD='https://teknodesk.teknosergroup.com/TEKNODESK/SAPCONTENT/Forms/SapIsEmriDownloadAndList.aspx?operationtype=POS#ts-panel=';
 let kareAcik=false;
 const bilKart=()=>al('tp-git')!==1?'':!bilVar()?(iphone?`<p class="l" style="margin-top:6px">Bildirim için panel ana ekrandan açılmalı ve iPhone en az iOS 16.4 olmalı.</p>`:''):`<button class="an" role="switch" aria-checked="${bilAcik()}" data-tp="bil" style="margin-top:6px"><span class="f1">Panel kapalıyken bildirim gelsin</span><i></i></button>${bilHata?`<p class="l" role="alert" style="margin:2px 0 6px;color:var(--r)">${bilHata}</p>`:''}`;
-const gitKart=()=>!bag?'':`<h2>Mozilla'dan Git</h2><div class="c"><p class="l">Android'deki iş kartında Git'e basınca navigasyon burada açılır. ${bilAcik()?'Panel kapalıysa bildirim gelir, dokununca açılır.':'Panel o sırada kapalıysa, on dakika içinde açınca gelir.'}</p>${bilKart()}${al('tp-git')==null?'':`<button class="an" role="switch" aria-checked="${al('tp-git')===1}" data-tp="git" style="margin-top:6px"><span class="f1">Mozilla'dan gelen Git</span><i></i></button>`}${kareAcik?`<p style="margin-top:10px">Android telefonunun kamerasıyla okut ve Firefox'ta aç. Kimseye gösterme.</p>${kareSvg(kare(TD+bag.tel))}<button class="btn" style="margin-top:12px" data-tp="telkopya">Bağlantıyı kopyala</button>`:''}<button class="btn${kareAcik?'':' p'}" style="margin-top:10px" data-tp="kare">${kareAcik?'Karekodu gizle':'Android\'i bağla: Karekodu göster'}</button></div>`;
-self.tpWeb={ayar:()=>`<div id="tpg">${gitKart()}</div><div id="tpk">${kart()}</div>`,kare,telBagla,tazele:()=>tur(true)};
+const gitKart=()=>!bag?'':`<h2>Mozilla'dan Git</h2><div class="c"><p class="l">Android'deki iş kartında Git'e basınca navigasyon burada açılır. Burada işin içindeki + ise işi oradaki Mozilla'da açar. ${bilAcik()?'Panel kapalıysa bildirim gelir, dokununca açılır.':'Panel o sırada kapalıysa, on dakika içinde açınca gelir.'}</p>${bilKart()}${al('tp-git')==null?'':`<button class="an" role="switch" aria-checked="${al('tp-git')===1}" data-tp="git" style="margin-top:6px"><span class="f1">Mozilla'dan gelen Git</span><i></i></button>`}${kareAcik?`<p style="margin-top:10px">Android telefonunun kamerasıyla okut ve Firefox'ta aç. Kimseye gösterme.</p>${kareSvg(kare(TD+bag.tel))}<button class="btn" style="margin-top:12px" data-tp="telkopya">Bağlantıyı kopyala</button>`:''}<button class="btn${kareAcik?'':' p'}" style="margin-top:10px" data-tp="kare">${kareAcik?'Karekodu gizle':'Android\'i bağla: Karekodu göster'}</button></div>`;
+self.tpWeb={ayar:()=>`<div id="tpg">${gitKart()}</div><div id="tpk">${kart()}</div>`,kare,telBagla,mozAc,tazele:()=>tur(true)};
 document.addEventListener('click',async e=>{
   if($('#tpb'))setTimeout(()=>{if(self.tpWeb.bos?.()===false)$('#tpb')?.remove()},300);
   const d=e.target.closest('[data-tp]');if(!d)return;const k=d.dataset.tp;

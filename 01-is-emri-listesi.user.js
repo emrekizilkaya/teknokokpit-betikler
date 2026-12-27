@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271422
+// @version      5.59.202612271441
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -126,6 +126,7 @@
       return{konu:'tg'+hex(await C.digest('SHA-256',U('teknoser-git:'+hex(ham)))).slice(0,40),k:await C.importKey('raw',ham,'AES-GCM',false,['encrypt','decrypt'])};
     }
     async function ac(k,ad,m){const d=coz(m),b=await C.decrypt({name:'AES-GCM',iv:d.slice(0,12),additionalData:U('teknoser-panel:'+ad)},k,d.slice(12));return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).json();}
+    async function kilit(k,ad,o){const iv=crypto.getRandomValues(new Uint8Array(12)),z=await new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();return yaz(ekle(iv,new Uint8Array(await C.encrypt({name:'AES-GCM',iv,additionalData:U('teknoser-panel:'+ad)},k,z))));}
     // Panelin son verdiği adres. Sunucular on iki saat saklar; panel açıldıkça yeniler.
     async function tazele(k,konu){
       let o=oku(),okundu=false;
@@ -164,7 +165,36 @@
     }
     // İlk Git beklemesin diye iş listesi açılınca altı saatte bir okunur.
     try{const bag=JSON.parse(localStorage.getItem('ts-panel-bag'))||'';if(/^[\w-]{64}$/.test(bag)&&/SapIsEmriDownloadAndList\.aspx/i.test(location.pathname)&&Date.now()-(oku().z||0)>216e5)addEventListener('load',()=>anahtar(bag).then(a=>tazele(a.k,a.konu)).catch(()=>{}),{once:true});}catch(e){}
-    return{S,anahtar,ac,hazir,yolla};
+    return{S,anahtar,ac,kilit,hazir,yolla};
+  })();
+  // Panelde + (kullanıcı isteği, 2026-12-27: "iPhone'da artıya basınca Mozilla'da işi açacak"). Git'in tersi: yalnız iş numarası gelir, o da şifreli.
+  // İş listesindeyken iş kendisi açılır. Firefox yeni sekmeye izin vermezse ya da başka bir ekran açıksa sorulur; yarım kalan iş kapanmaz.
+  (function(){
+    const SON='ts-is-ac-son';let E=[],kur=false;
+    const kapali=()=>{try{return sessionStorage.getItem('tdk_tab_mode_557')==='off'}catch(e){return false}},kapat=()=>{for(const e of E)e.close();E=[];};
+    const asil=no=>{try{const s=x=>String(x).trim().replace(/^0+/,'');return String(Object.values(JSON.parse(localStorage.getItem('isemri_v1')||'{}')).find(o=>o&&s(o.no)===s(no))?.no||no).trim();}catch(e){return no;}};
+    function sor(no){
+      const ad=isyeri(no).replace(/[<>&"]/g,' ');
+      window.tsPencere('iPhone\'dan iş geldi','',`<div class="c"><b>${ad||'İş emri '+no.replace(/^0+/,'')}</b></div><button type="button" class="d" data-isac style="width:100%;margin-top:10px">İşi aç</button>`,(e,d)=>{if(!e.target.closest('[data-isac]'))return;d.close();window.__tdkOpenJob?.(no);});
+    }
+    async function geldi(a,d){
+      if(!d||!/^\d{4,14}$/.test(d.no)||document.hidden||kapali()||!(d.t>(+localStorage.getItem(SON)||0))||Math.abs(Date.now()-d.t)>66e4)return;
+      try{localStorage.setItem(SON,String(d.t));}catch(e){}
+      const no=asil(d.no),acik=/popupisemridetaypos\.aspx/i.test(location.pathname)&&String(new URLSearchParams(location.search).get('BildirimNo')||'').replace(/^0+/,'')===no.replace(/^0+/,'');
+      let k='acildi';if(!acik&&!(/SapIsEmriDownloadAndList\.aspx/i.test(location.pathname)&&window.__tdkOpenJob?.(no))){k='soruldu';sor(no);}
+      const m=await itme.kilit(a.k,'is-onay',{t:d.t,k});for(const s of itme.S)fetch(s+'/'+a.konu+'k',{method:'POST',body:m}).catch(()=>{});
+    }
+    async function dinle(){
+      if(document.hidden||kapali())return kapat();
+      if(E.length||kur)return;let bag='';try{bag=JSON.parse(localStorage.getItem('ts-panel-bag'))||'';}catch(e){}
+      if(!/^[\w-]{64}$/.test(bag))return;kur=true;
+      try{const a=await itme.anahtar(bag);if(document.hidden)return;
+        E=itme.S.map(s=>{const e=new EventSource(s+'/'+a.konu+'a/sse?since=10m');e.onmessage=o=>{try{itme.ac(a.k,'is-ac',JSON.parse(o.data).message).then(d=>geldi(a,d)).catch(()=>{});}catch(x){}};return e;});
+      }catch(e){}finally{kur=false;}
+    }
+    if(window.top!==window||!/\/SAPCONTENT\//i.test(location.pathname)||/print/i.test(location.pathname))return;
+    document.addEventListener('visibilitychange',dinle);addEventListener('pagehide',kapat);addEventListener('pageshow',e=>{if(e.persisted)dinle();});
+    if(document.readyState==='complete')setTimeout(dinle,800);else addEventListener('load',()=>setTimeout(dinle,800),{once:true});
   })();
   // Burada aç (kullanıcı seçimi, 2026-12-27: "Burada aç küçük düğmeli"): aynı navigasyonu bu telefonda, yeni sekmede açar (11 web.js `buradaBasla`).
   // Açık işler adrese yazılmaz; yeni sekme hazır olunca yalnız ona, doğrudan verilir. Açıklama, seri, terminal ve telefon gitmez.

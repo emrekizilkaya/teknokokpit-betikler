@@ -214,7 +214,7 @@ function navSube(L,x,y,t,G){
 
 // ---- Ekran ---- index.html kendi yardımcılarını Y ile verir (betiği kapalı bir bloktadır).
 const navEkran=Y=>{
-const{$,esc,I,kay,bas,bul,yer,yol,duz,igne,isler,yerler,isaretKoy,isaretSil,saat,sonAn,git,cik,rotaBul,rotaHesap,H,KN,RT,aciliyet,gun,kalan,slaYazi,say,uyAc,uyarilar,esik,degis}=Y;
+const{$,esc,I,kay,bas,bul,yer,yol,duz,igne,isler,yerler,isaretKoy,isaretKaydet,isaretSil,taslakBirak,taslak,saat,sonAn,git,cik,rotaBul,rotaHesap,H,KN,RT,aciliyet,gun,kalan,slaYazi,say,uyAc,uyarilar,esik,degis}=Y;
 const NV={g:null,ag:0,no:null,mod:'',R:null,T:null,k:null,bek:0,uq:[]},navTer=()=>NV.ter??={ses:1,sz:0,ad:1,uyari:1,hiz:1,ucret:1,banka:1,gun:1,...kay.al('ts-nav',{})},navYaz=o=>{const t={...navTer(),...o};kay.yaz('ts-nav',t);NV.ter=t};
 const NAY={ses:'Sesli anlatım (bilgisayar sesi)',...(navigator.audioSession?{sz:'Telefon sessizdeyken de konuş'}:{}),ad:'İşlerin adı ve SLA saati',uyari:'Yoldayken uyarılar',hiz:'Hız sınırı ve kamera uyarısı',ucret:'Ücretli yolları öne al',banka:'Bankanın yanından geçerken gerialım uyarısı',gun:'Günün sayıları'},NAC='<path d="M13 32.500 7 23.400a12 12 0 1 1 12 0z" fill="#d32020" stroke="#fff" stroke-width="1.600"/><circle cx="13" cy="12" r="4.500" fill="#fff"/>';
 const navSes=typeof speechSynthesis!=='undefined'&&typeof SpeechSynthesisUtterance!=='undefined';
@@ -424,7 +424,7 @@ function navUyariCiz(){
 // Haritada, kenarda ya da listede dokunulan iş
 function navSecKart(j){
   const e=navIsler().find(e=>e.no===j.no),m=e&&navUzak(e),s=navSla(j);
-  return`<div class="c nsk"><div class="row">${navPin(j)}<span class="f1"><span class="w el">${esc(j.ad)}</span><span class="l el">${esc([j.tip,j.mus,m&&navKm(m)].filter(Boolean).join(', '))}</span></span><span class="nsl ${s.r}">${esc(s.t)}</span><button class="nux" data-nav="kapat" aria-label="Kapat">${I('x')}</button></div>${e?.k===true?'':'<p class="l or" style="margin-top:6px">Haritadaki yeri kesin değil.</p>'}<div class="i2" style="margin-top:10px">${j.no===NV.no?'':`<button class="btn p" data-nav="hedef">${I('nav')}Buraya git</button>`}${j.yt==='im'&&j.no!==NV.no?`<button class="btn" data-nav="isil">İşareti sil</button>`:j.ev?'':`<button class="btn" data-g="is" data-a="${esc(j.no)}">İşi aç</button>`}</div></div>`;
+  return`<div class="c nsk"><div class="row">${navPin(j)}<span class="f1"><span class="w el">${esc(j.ad)}</span><span class="l el">${esc([j.tip,j.mus,m&&navKm(m)].filter(Boolean).join(', '))}</span></span><span class="nsl ${s.r}">${esc(s.t)}</span><button class="nux" data-nav="kapat" aria-label="Kapat">${I('x')}</button></div>${e?.k===true?'':'<p class="l or" style="margin-top:6px">Haritadaki yeri kesin değil.</p>'}<div class="i2" style="margin-top:10px">${j.no===NV.no?'':`<button class="btn p" data-nav="hedef">${I('nav')}Buraya git</button>`}${j.no===taslak()?`<button class="btn" data-nav="iskay">Kaydet</button>`:j.yt==='im'&&j.no!==NV.no?`<button class="btn" data-nav="isil">İşareti sil</button>`:j.ev?'':`<button class="btn" data-g="is" data-a="${esc(j.no)}">İşi aç</button>`}</div></div>`;
 }
 const navGun=()=>{if(!navTer().gun)return'';const t=Date.now(),ac=isler().filter(j=>j.sa&&j.se&&j.se-t<=esik()).length,y=say('yeni'),n=(v,a,c='')=>`<span class="${c}"><b>${v}</b> ${a}</span>`;
   return`<button class="ngn" data-nav="ozet" aria-expanded="${!!NV.ac}">${n(say('kapama'),'kapandı','mi')}${n(say('toplam')||isler().length,'açık')}${ac?n(ac,'acele','or'):''}${y?n(y,'yeni','bl'):''}${I('go')}</button>`};
@@ -481,7 +481,7 @@ function navAlt(){
 function navAlt0(){
   const a=$('#na');if(!a||!NV.mod)return;const j=bul(NV.no),y=j?yol(j,'yandex'):'',yb=(p='')=>y?`<a class="btn ${p}" href="${esc(y)}">${I('dis')}Yandex'te aç</a>`:'',kutu=(b,s,d)=>navKoy(a,`<div class="c"><div class="nxs"><span class="f1"><span class="w el">${b}</span><p class="l" style="margin:3px 0 11px">${s}</p></span>${navX()}</div>${d}</div>`),h=$('#nh');
   $('#no').hidden=NV.izle||NV.mod!=='git';const ct=$('#ncat');ct.hidden=NV.mod!=='git';ct.setAttribute('aria-pressed',!!NV.gen);document.body.classList.toggle('sur',NV.mod!=='bak'||!!NV.oto);if(h){h.hidden=NV.mod!=='git'||!(NV.k?.v>1.4||NV.zayif);if(!h.hidden){const l=navSinir(),v=Math.round(NV.k.v*3.6);h.className=l&&v>l?'as':'';navKoy(h,NV.zayif?'<span>GPS zayıf</span>':`<span><b>${v}</b>km/sa</span>${l?`<i class="nhl" aria-label="Hız sınırı ${l}">${l}</i>`:''}`)}}
-  const sec=NV.sec&&bul(NV.sec);if(sec&&(NV.mod!=='git'||Date.now()-NV.secT<15e3))return navKoy(a,navSecKart(sec));NV.sec=null;if(NV.ac&&NV.mod==='git'&&Date.now()-NV.acT>2e4)NV.ac=0;
+  const sec=NV.sec&&bul(NV.sec);if(sec&&(NV.mod!=='git'||Date.now()-NV.secT<15e3))return navKoy(a,navSecKart(sec));NV.sec=null;if(taslak()&&taslak()!==NV.no){taslakBirak();navDon2()}if(NV.ac&&NV.mod==='git'&&Date.now()-NV.acT>2e4)NV.ac=0;
   if(NV.mod==='git'){const R=NV.R,dk=Math.max(0,navNerede(R,NV.ds).dk),var_=Date.now()+dk*6e4,s=j?var_>NV.son&&NV.son>Date.now()?{t:`SLA ${saat(NV.son)}, yetişmiyor`,r:'re'}:navSla(j):{t:'Listeden çıktı',r:''},yz=Math.min(100,Math.round((NV.yolG+NV.ds)/Math.max(1,NV.yolG+R.m)*100));
     // Yandex'in düzeni: km, varış, dakika, altında ilerleme çubuğu; sağda Google'daki gibi kırmızı Çık. Çatal sağda, pusulanın üstünde (kullanıcı isteği, 2026-12-27)
     return navKoy(a,`<div class="nyp"><div class="f1"><div class="nys"><b>${navKm2(Math.max(0,R.m-NV.ds))}</b><b aria-label="Varış ${saat(var_)}">${saat(var_)}</b><b>${navDk(dk)}</b></div><div class="nyc" aria-hidden="true"><i style="width:${yz}%"></i><svg width="16" height="14" viewBox="0 0 16 14" style="left:${yz}%"><path d="M2 1.500 14.500 7 2 12.500 4.500 7z" fill="#fedd60" stroke="#000" stroke-width="1.600" stroke-linejoin="round"/></svg></div></div><button class="nyk" data-nav="cik" aria-label="Çık, rota ekranına dön">Çık</button></div><div class="c nbk nis">${NV.gen?navSecCip():(NV.ac?navOzet():'')+`<div class="nbh">${j?navPin(j):''}<span class="w el f1">${esc(NV.ad)}</span><span class="nsl ${s.r}">${esc(s.t)}</span></div>${navGun()}`}</div>`)}
@@ -697,7 +697,7 @@ function navParmak(c){
   const p=new Map();let u=0,cev=0,don=false,bs=0,kon=false;const serbest=()=>{NV.gen=0;NV.gez=1;if(NV.izle||NV.hedef){NV.izle=false;NV.hedef=null;const oy=NV.koy;NV.koy=NV.h/2;const co=Math.cos(NV.kr),si=Math.sin(NV.kr),v=(NV.h/2-oy)/NV.z;NV.kx+=v*si;NV.ky+=v*co;navAlt()}};
   c.onpointerdown=e=>{NV.dokT=Date.now();p.set(e.pointerId,[e.clientX,e.clientY]);u=0;cev=0;don=false;try{c.setPointerCapture(e.pointerId)}catch{}
     // Basılı tutunca yer işareti: tek parmak, kıpırdamadan, altında iğne yokken
-    clearTimeout(bs);kon=false;if(p.size===1&&!(e.button>0))bs=setTimeout(()=>{const q=[...p.values()][0];if(p.size!==1||NV.elle||u>=7||!c.isConnected||NV.mod==='vardi')return;const r=c.getBoundingClientRect(),X=q[0]-r.left,Y1=q[1]-r.top;if((NV.ign||[]).some(i=>navHip(i.px-X,i.py-20*i.b-Y1)<30))return;const X0=X-NV.w/2,Y0=Y1-NV.koy,co=Math.cos(NV.kr),si=Math.sin(NV.kr),no=isaretKoy((NV.kx+(X0*co+Y0*si)/NV.z)/20,(NV.ky+(Y0*co-X0*si)/NV.z)/20);kon=true;if(no){navTik('is:'+no);navDon2()}},550)};
+    clearTimeout(bs);kon=false;if(p.size===1&&!(e.button>0))bs=setTimeout(()=>{const q=[...p.values()][0];if(p.size!==1||NV.elle||u>=7||!c.isConnected||NV.mod==='vardi'||NV.no===taslak())return;const r=c.getBoundingClientRect(),X=q[0]-r.left,Y1=q[1]-r.top;if((NV.ign||[]).some(i=>navHip(i.px-X,i.py-20*i.b-Y1)<30))return;const X0=X-NV.w/2,Y0=Y1-NV.koy,co=Math.cos(NV.kr),si=Math.sin(NV.kr),no=isaretKoy((NV.kx+(X0*co+Y0*si)/NV.z)/20,(NV.ky+(Y0*co-X0*si)/NV.z)/20);kon=true;if(no){navTik('is:'+no);navDon2()}},550)};
   c.oncontextmenu=e=>e.preventDefault();
   c.onpointermove=e=>{const o=p.get(e.pointerId);if(!o||kon&&p.size===1)return;NV.dokT=Date.now();const dx=e.clientX-o[0],dy=e.clientY-o[1];if(!NV.elle&&p.size<2&&(u+=navHip(dx,dy))<7){p.set(e.pointerId,[e.clientX,e.clientY]);return}
     NV.elle=1;serbest();if(p.size>=2){
@@ -720,6 +720,7 @@ function navTik(k){
   navUyan();
   if(k.startsWith('is:')){NV.sec=k.slice(3);NV.secT=Date.now();NV.uy1=null}
   else if(k==='kapat')NV.sec=null;
+  else if(k==='iskay'){isaretKaydet(NV.sec);navDon2()}
   else if(k==='isil'){const n=NV.sec;NV.sec=null;isaretSil(n);navDon2()}
   else if(k==='uyx')NV.uy1=null;
   else if(k==='ozet'){NV.ac=NV.ac?0:1;NV.acT=Date.now()}
