@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612262256
+// @version      5.59.202612270215
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -913,7 +913,7 @@ function tsBarkodKutu(inp,o={}){
 // Yalnız dosya kutusunu doldurur, "Dosyayı yükle"ye basmaz (03'te aktarım bitince formun kendi kuralı işler, elle seçilen dosyadaki gibi).
 async function tsFotoYukle(o){
   const kutu=()=>[...o.kap.querySelectorAll('input[type=file]')].filter(i=>!i.disabled).pop();
-  const f=await tsKameraAc('foto',o);if(!f)return '';
+  const f=await tsKameraAc('foto',o);if(!f)return '';if(o.hazir)await o.hazir();
   const i=kutu();if(!i)return 'olmadi';
   if(f==='dosya'){i.click();return 'dosya';}
   const satir=()=>o.kap.querySelectorAll('.ruUploadProgress,.ruUploadSuccess,.ruUploadFailure,.ruFileName,.ruCancel,.ruRemove').length,once=satir();
