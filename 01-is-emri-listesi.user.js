@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270313
+// @version      5.59.202612270901
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -2183,7 +2183,7 @@ function openCardJob(no) {
       var a=kEv(o),son=isLast(o),ad=esc(o.isy||o.no||'İş ayrıntıları'),no=esc(son?lastNo():o.no||'');
       return '<div class="k-kart'+(a?' k-ac':'')+(son?' k-sonis':'')+'" data-k="'+esc(o.no||ky(o))+'"><div class="k-bas"><div class="k-sol"><button type="button" class="k-ad" aria-expanded="'+a+'">'+ad+'</button><div class="k-rz">'+kRozet(o)+'</div>'+
         (o.ac?'<p class="k-on">'+esc(o.ac.slice(0,110))+'</p>':'')+'<div class="k-al">'+kGeldi(o)+kHap(o,Date.now())+'</div></div>'+
-        (CAN_GO&&o.no?'<div class="k-sag"><button type="button" class="k-git" data-act="goto" data-no="'+no+'" aria-label="'+ad+(son?', işe devam et':', iş emrine gir')+'">'+ki(son?'devam':'arti')+'</button><button type="button" class="k-hrt" data-kh="'+esc(o.no)+'" aria-label="'+ad+' haritada göster">'+ki('harita')+'</button></div>':'')+'</div>'+(a?kIc(o):'')+'</div>';
+        (CAN_GO&&o.no?'<div class="k-sag"><button type="button" class="k-git" data-act="goto" data-no="'+no+'" aria-label="'+ad+(son?', işe devam et':', iş emrine gir')+'">'+ki(son?'devam':'arti')+'</button><button type="button" class="k-gi" data-git="'+esc(o.no)+'" aria-label="'+ad+', iPhone\'da navigasyonu aç">'+ki('git')+'<span aria-live="polite">Git</span></button></div>':'')+'</div>'+(a?kIc(o):'')+'</div>';
     }
     // Telefon satırı: solda numara (dokununca kopyalanır), sağda WhatsApp ve ARA. Sabit hatta WhatsApp çıkmaz.
     // Kapalıyken yalnız ilk numara durur; başkası varsa yanındaki +1 düğmesi ötekileri açar (kullanıcı isteği, 2026-12-27).
@@ -2232,7 +2232,6 @@ function openCardJob(no) {
       var x,o,k=c.dataset.k,t=e.target;
       if(t.closest('a,[data-act]'))return false;
       try{
-        if(x=t.closest('[data-kh]')){parent.tsHaritaIs(x.dataset.kh);return true}
         if(x=t.closest('[data-git]')){parent.tsGit(x.dataset.git,x);return true}
         if(t.closest('[data-ip]')){parent.tsIpAc(kBul(k));return true}
         if(x=t.closest('[data-bar]')){o=kBul(k)||{};parent.__tdkOpenBc({ser:x.dataset.bar,model:[o.mk,o.md].filter(Boolean).join(' ')||o.mc||''});return true}
@@ -2318,9 +2317,10 @@ html[data-ts-theme=light] #list .k-ac{background:#fff}
 .k-sl{flex:none;border-radius:10px;padding:4px 10px;font-size:var(--f1);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}.k-sl b{font-size:var(--f3);font-weight:750}
 .k-iyi{background:var(--k-iy);color:var(--k-iyt)}.k-tur{background:var(--k-tu);color:var(--k-tut)}.k-kir{background:var(--k-ki);color:var(--k-kit)}.k-yok{background:var(--k-k2);color:var(--k-s)}
 .k-sag{flex:none;display:flex;flex-direction:column;gap:8px}
-#list .k-git,#list .k-hrt{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--k-m);color:var(--k-md)}
+#list .k-git,#list .k-gi{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--k-m);color:var(--k-md)}
 #list .k-git .k-i{width:24px;height:24px;stroke-width:2.6}
-#list .k-hrt{background:var(--k-k2);color:var(--k-m)}
+#list .k-gi{align-content:center;gap:2px;background:var(--k-k2);color:var(--k-m);font-size:var(--f1);font-weight:760;line-height:1.1}.k-gi .k-i{width:19px;height:19px}
+#list .k-gi:disabled{display:flex;align-items:center;justify-content:center;gap:7px;width:118px;margin-left:-70px;position:relative;background:var(--k-m);color:var(--k-md);opacity:1;font-size:var(--f2);white-space:nowrap}
 #list .k-sonis .k-bas .k-git{background:#7c4fe0;color:#fff}
 .k-ic{display:flex;flex-direction:column;gap:8px;padding:0 12px 13px}
 @media(prefers-reduced-motion:no-preference){.k-ic{animation:k-gel .16s ease-out}@keyframes k-gel{from{opacity:0}}}
