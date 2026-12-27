@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612272125
+// @version      5.59.202612272355
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -3576,10 +3576,13 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
 html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-term-form] :is(input[type=text],input:not([type]),select,.riTextBox,.rcbInput){background:#fff!important;color:#17332b!important;-webkit-text-fill-color:#17332b!important;border:1px solid #c6dbd2!important}
 }`;
   const fold=s=>norm(s);
-  // Banka seçimi: renkli düğmeler. Bilinen bankalar + INGENICO-OKC + HUGIN otomatik, kalanı "Diğer"de.
+  // Banka seçimi: renkli düğmeler. Bilinen bankalar üstte, kalanı "Diğer"de.
   // Klavye yalnız 🔍 ile açılır. Seçim sitenin kendi kutusuna (RadComboBox veya select) aktarılır.
   const BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#c8102e'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#b08400'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
-  const bankInfo=t=>{const k=String(t||'').trim().toLocaleUpperCase('tr').replace(/\s+/g,'');if(BK[k])return BK[k];const f=norm(t);if(/^ingenicookc$/.test(f))return['INGENICO-OKC','#4b5563'];if(/^hugin/.test(f))return['HUGIN','#475569'];if(/^ingenico.*okc/.test(f))return['INGENICO-OKC','#4b5563'];if(/^veryurtici/.test(f))return['Veryurtiçi','#0f766e'];if(/^albaraka/.test(f))return['Albaraka Türk','#c8102e'];if(/^vak(?:if)?katilim/.test(f))return['Vakıf Katılım','#b08400'];return null;};
+  // Üstte duran bankalar, bu sırayla. Ad, sitenin kutuda yazdığı addır (site 10 harfte kesiyor: INGENI-OKC). 11'deki tabloyla aynıdır (pos.test.cjs farkı yakalar).
+  const TS_POS_BANKA=[['GAR','Garanti BBVA','#00a65a'],['İŞB','İş Bankası','#0b5cad'],['VAK','VakıfBank','#9c6b00'],['AKB','Akbank','#e31e24'],['YKB','Yapı Kredi','#2b3990'],['FNS','QNB Finansbank','#7b2d8b'],['DEN','DenizBank','#00a3e0'],['VAKKATILIM','Vakıf Katılım','#b08400'],['ZRT','Ziraat Bankası','#e30613'],['HALK','Halkbank','#d71920'],['TEB','TEB','#006b63'],['ALBARAKA','Albaraka Türk','#c8102e'],['HUGIN','HUGIN','#475569'],['ZKB','Ziraat Katılım','#c8102e'],['VERYURTICI','Veryurtiçi','#0f766e'],['INGENI-OKC','INGENICO-OKC','#4b5563'],['KUVEYT','Kuveyt Türk','#00843d'],['TFKB','Türkiye Finans','#1f6f43'],['SEKERBANK','Şekerbank','#3a8f3a'],['INGBANK','ING','#ff6200']];
+  const bankaYeri=t=>{const f=norm(t),i=TS_POS_BANKA.findIndex(b=>norm(b[0])===f);return i<0?99:i;};
+  const bankInfo=t=>{const u=TS_POS_BANKA[bankaYeri(t)];if(u)return[u[1],u[2]];const k=String(t||'').trim().toLocaleUpperCase('tr').replace(/\s+/g,'');if(BK[k])return BK[k];const f=norm(t);if(/^ingenicookc$/.test(f))return['INGENICO-OKC','#4b5563'];if(/^hugin/.test(f))return['HUGIN','#475569'];if(/^ingenico.*okc/.test(f))return['INGENICO-OKC','#4b5563'];if(/^veryurtici/.test(f))return['Veryurtiçi','#0f766e'];if(/^albaraka/.test(f))return['Albaraka Türk','#c8102e'];if(/^vak(?:if)?katilim/.test(f))return['Vakıf Katılım','#b08400'];return null;};
   const bankSource=form=>tsBankaKutu(form,window);
   // Yazı kutularına ana sayfadaki gibi ✕: dokununca yazılanı hemen siler.
   function clearButtons(form){
@@ -3609,7 +3612,8 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
       const fill=()=>{
         const items=src.items(),known=w.querySelector('.ts-bp-known'),f=norm(q.value);
         known.replaceChildren();other.replaceChildren();
-        items.forEach(it=>{
+        // Eşit olan yerinde kalır: tabloda olmayanlar sitenin sırasındadır.
+        [...items].sort((a,b)=>bankaYeri(a.text)-bankaYeri(b.text)).forEach(it=>{
           if(/^secin/.test(norm(it.text)))return;
           if(f&&!norm(it.text).includes(f))return;
           const inf=bankInfo(it.text),b=document.createElement('button');b.type='button';
