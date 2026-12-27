@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271451
+// @version      5.59.202612272050
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -444,6 +444,152 @@ const stokDefter=window.tsStokDefter=(()=>{
   }
   document.addEventListener('ts-stok-iste',()=>run(true));
   setTimeout(run,20000);setInterval(run,2*MIN);
+})();
+// Telefon panelinden istenen sorgular (kullanıcı isteği, 2026-12-27): "Stok seri sorgula" (cihaz kimde), "Gönderilmiş onay bekleyen transferler", "Gelen transfer" ve "POS terminal sorgulama".
+// Mac'te iş listesi açıkken sitenin kendi sayfası görünmez çerçevede açılır; numara yazılır, "Tüm depolar" işaretlenir, Listele'ye (POS'ta Ara'ya) bir kez basılır.
+// Kabul et ve Red Et dahil başka hiçbir düğmeye basılmaz, cevap gelmezse kendiliğinden yinelenmez. 10 islem.swift ts-sorgu-iste yazıp haber verir, cevap ts-sorgu-cevap'tan okunur.
+// Sayfanın tablosu sütun adlarından tanınır: {bos:true} (kayıt yok), null (tanınmadı) ya da {L:[{s,k,a,d,t,b,n,u,e}],cok}. s seri, k kod, a ad, d depo, t tarih, b belge, n adet, u tür, e öteki sütunlar.
+function tsSorguTablo(d,tur){
+  const ad=c=>norm(c.textContent).replace(/sirala$/,''),duz=c=>c.textContent.replace(/\s+/g,' ').trim();
+  const BIL=/^(seri(no|numarasi)|malzeme(kodu|adi|aciklamasi|no)?|belgeno|transferno|transfernumarasi|adet|miktar|(gonderen|gonderilen|hedef|kaynak|mevcut|bulundugu|teknisyen)?depo(kodu|adi)?|teknisyen(adi)?|[a-z]*tarihi?|saglam|supheli|arizali|durum|islemsonucu)$/;
+  let bas=null,en=1;
+  for(const r of d.querySelectorAll('table tr')){
+    if(r.closest('.RadComboBox,.RadCalendar,.rgPager,.navbar')||r.querySelector('table'))continue;
+    const n=[...r.cells].filter(c=>BIL.test(ad(c))).length;if(n>en){en=n;bas=r;}
+  }
+  const yok=[...d.querySelectorAll('.rgNoRecords,td[colspan]')].some(n=>/kayitbulunamadi|kayityok|kriterinizeuygun|norecords/.test(norm(n.textContent)));
+  if(!bas)return yok?{bos:true}:null;
+  const kap=bas.closest('.RadGrid')||bas.closest('table'),K=[...bas.cells].map(c=>[ad(c),duz(c)]),L=[];
+  const ALICI=tur==='gelen'?/^(gonderen|kaynak)/:/^(gonderilen|hedef|alici|alan)/,DEPO=/depo|teknisyen/;
+  for(const r of kap.querySelectorAll('tr')){
+    if(r===bas||r.matches('.rgFilterRow,.rgFooter,.rgPager,.rgGroupHeader,.rgCommandRow,.rgNoRecords')||r.closest('thead')&&r!==bas)continue;
+    let kay=0;if(r.cells.length!==K.length){const i=[...r.cells].findIndex(c=>c.querySelector('input[type=checkbox]')),j=K.findIndex(k=>/^(sec|secim|seciminiz|toplusil)$/.test(k[0]));if(i<0||r.cells.length<3)continue;kay=(j<0?K.findIndex(k=>BIL.test(k[0]))-1:j)-i;if(Math.abs(kay)>2)continue;}
+    const x={s:'',k:'',a:'',d:'',t:'',b:'',n:'',u:'',e:[]};let depo2='';
+    [...r.cells].forEach((c,i)=>{
+      const [k,y]=K[i+kay]||['',''],v=duz(c);if(!v||c.querySelector('input:not([type=hidden]),select,textarea,button'))return;
+      const st=/^(saglam|supheli|arizali)$/.exec(k)?.[1];
+      if(st){if(parseFloat(v.replace(/\./g,'').replace(',','.'))>0||/^(x|evet|✓)$/i.test(v))x.u=st;}
+      else if(/^seri(no|numara)/.test(k)&&!x.s)x.s=v;
+      else if(/^(malzemekodu|malzeme|malzemeno|parcakodu)$/.test(k)&&!x.k)x.k=v;
+      else if(/^(malzemeadi|malzemeaciklamasi|malzemetanimi|cihazadi|model)$/.test(k)&&!x.a)x.a=v;
+      else if(/tarih/.test(k)&&!x.t)x.t=v;
+      else if(DEPO.test(k)){
+        // Gönderilende alıcı, gelende gönderen, sorgulamada bulunduğu depo öne çıkar; kod ile ad birleşir.
+        if(tur!=='seri'&&!ALICI.test(k))depo2=depo2.includes(v)?depo2:(depo2+' '+v).trim();
+        else if(!x.d.includes(v))x.d=/^\d/.test(v)?(v+' '+x.d).trim():(x.d+' '+v).trim();
+      }
+      else if(/^(belgeno|transferno|transfernumarasi|belgenumarasi)$/.test(k)&&!x.b)x.b=v;
+      else if(/^(adet|miktar|stok|stokadedi)$/.test(k)){if(!/^0*1(?:[.,]0+)?$/.test(v))x.n=v;}
+      else if(/^(stokturu|tur|durum|stokdurumu)$/.test(k)&&/saglam|supheli|arizali/.test(norm(v)))x.u=/saglam|supheli|arizali/.exec(norm(v))[0];
+      else if(y&&x.e.length<4)x.e.push([y.slice(0,30),v.slice(0,60)]);
+    });
+    if(!x.d&&depo2)x.d=depo2;
+    if(x.s||x.k||x.a||x.d)L.push(Object.fromEntries(Object.entries(x).filter(([,v])=>v.length)));
+  }
+  return L.length?{L,cok:kap.querySelectorAll('.rgPager .rgNumPart a').length>1}:yok||kap.querySelector('.rgNoRecords')?{bos:true}:null;
+}
+// POS terminal sorgulamanın sonuç tablosu: {L:[{a işyeri, b iş emri, d kimin üstünde, t tarih, e öteki sütunlar}]}. Telefon numarası telefona gönderilmez.
+function tsPosTablo(d){
+  const ad=c=>norm(c.textContent).replace(/sirala$/,''),duz=c=>c.textContent.replace(/\s+/g,' ').trim(),BIL=/^(isemri(numarasi|no)?|bildirimno|(uye)?isyeri(adi|no)|terminal(no|numarasi)|durum|bildirimtarihi|teknisyen(adi)?|istipi|seri(no|numarasi))$/;
+  let bas=null,en=2;for(const r of d.querySelectorAll('table tr')){if(r.closest('.RadComboBox,.RadCalendar,.rgPager,.navbar')||r.querySelector('table'))continue;const n=[...r.cells].filter(c=>BIL.test(ad(c))).length;if(n>en){en=n;bas=r;}}
+  const yok=[...d.querySelectorAll('.rgNoRecords,td[colspan]')].some(n=>/kayitbulunamadi|kayityok|kriterinizeuygun|norecords/.test(norm(n.textContent)));
+  if(!bas)return yok?{bos:true}:null;
+  // Terminal, seri ve iş emri sütunları dışında telefona benzeyen her sayı silinir.
+  const kap=bas.closest('.RadGrid')||bas.closest('table'),K=[...bas.cells].map(c=>[ad(c),duz(c)]),L=[],tel=v=>v.replace(/(?<!\d)(?:\+?90|0)?[\s(.-]*[2-5]\d{2}[\s).-]*\d{3}[\s.-]*\d{2}[\s.-]*\d{2}(?!\d)/g,'').replace(/\s+/g,' ').trim();
+  for(const r of kap.querySelectorAll('tr')){
+    if(r===bas||r.cells.length!==K.length||r.matches('.rgFilterRow,.rgFooter,.rgPager,.rgGroupHeader,.rgCommandRow,.rgNoRecords'))continue;
+    const x={a:'',b:'',d:'',t:'',e:[]};
+    [...r.cells].forEach((c,i)=>{
+      const [k,y]=K[i],v=duz(c);if(!v||!k||/tel(efon)?|gsm|cep/.test(k))return;
+      if(/^(uye)?isyeriadi$/.test(k)&&!x.a)x.a=tel(v).slice(0,120);else if(/^isemri(numarasi|no)?$/.test(k)&&!x.b)x.b=v.slice(0,40);else if(/^teknisyen(adi)?$/.test(k)&&!x.d)x.d=tel(v).slice(0,80);else if(k==='bildirimtarihi'&&!x.t)x.t=v.slice(0,40);
+      else if(x.e.length<10){const w=/^(terminal|uyeisyerino|seri|isemri|bildirimno|musteri\w*no)/.test(k)?v:tel(v);if(w)x.e.push([y.slice(0,30),w.slice(0,140)]);}
+    });
+    if(x.a||x.b||x.e.length>1)L.push(Object.fromEntries(Object.entries(x).filter(([,v])=>v.length)));
+  }
+  return L.length?{L,cok:kap.querySelectorAll('.rgPager .rgNumPart a').length>1}:yok?{bos:true}:null;
+}
+// POS sorgusunun kutusu: numara cihaz serisi gibiyse seri kutusu, değilse terminal kutusu. Tek ve kesin bulunamazsa null.
+function tsPosAlan(form,no){
+  if(!form)return null;
+  const gor=e=>e.getClientRects().length,I=[...form.querySelectorAll('input[type=text],input:not([type]),textarea')].filter(i=>gor(i)&&!i.disabled&&!i.readOnly&&!i.closest('.RadGrid,table.rgMasterTable,.RadComboBox'));
+  const yazi=i=>{let t=[...(i.labels||[])].map(l=>l.textContent).join(' ');for(let e=i;!t.trim()&&e&&e!==form;e=e.parentElement){for(let p=e.previousSibling;p&&!t.trim();p=p.previousSibling){if(p.nodeType===1&&(p.matches('input,select,textarea')||p.querySelector('input:not([type=hidden]),select,textarea')))return norm(t);t=p.textContent||'';}}return norm(t);};
+  const seri=/\*/.test(no)||no.length>10,B=I.map(i=>{const k=norm(i.id+' '+i.name);return[i,/terminal|seri/.test(k)?k:yazi(i)];}),sec=B.filter(([,t])=>seri?/seri/.test(t):/terminal/.test(t)&&!/seri/.test(t)).map(x=>x[0]);
+  const ara=[...form.querySelectorAll('input[type=submit],input[type=button],button')].filter(b=>gor(b)&&norm(b.value||b.textContent)==='ara');
+  return sec.length===1&&ara.length===1?{kutu:sec[0],ara:ara[0]}:null;
+}
+(function sorguOku(){
+  if(!/^sapisemridownloadandlist$/.test(file)||!/Macintosh/.test(navigator.userAgent)||navigator.maxTouchPoints>1)return;
+  const ISTE='ts-sorgu-iste',CEVAP='ts-sorgu-cevap',GIDEN=/\/stockreportsendlist\.aspx$/i,FORM=/^\/teknodesk\/sapcontent\/forms\/\w+\.aspx$/i;let suren=null;
+  const adres=tur=>{
+    const L=[...document.links].filter(a=>a.origin===location.origin&&FORM.test(a.pathname));
+    if(tur==='pos')return new URL('SAPIncidentReportTerminalSearchPOS.aspx',location.href).href;
+    if(tur==='gelen')return L.find(a=>/^gelenonaybekleyentransfer/.test(norm(a.textContent))&&!GIDEN.test(a.pathname))?.href||new URL('StockReportComingList.aspx?opentype=new',location.href).href;
+    if(tur==='giden')return L.find(a=>GIDEN.test(a.pathname))?.href||new URL('StockReportSendList.aspx?opentype=new',location.href).href;
+    const a=L.find(a=>/^stokserisorgula/.test(norm(a.textContent)));if(a)return a.href;
+    try{const u=new URL(localStorage.getItem('ts-serial-route')||'',location.origin);return u.origin===location.origin&&FORM.test(u.pathname)?u.href:'';}catch{return '';}
+  };
+  function calis(){
+    let q;try{q=JSON.parse(localStorage.getItem(ISTE));localStorage.removeItem(ISTE);}catch{}
+    if(!q?.id||!(Math.abs(Date.now()-q.t)<18e4)||!['seri','giden','gelen','pos'].includes(q.is))return;
+    const yaz=o=>{try{localStorage.setItem(CEVAP,JSON.stringify({id:q.id,...o}));}catch{}},noLu=q.is==='seri'||q.is==='pos',no=noLu?tsSeriSap(q.seri||''):'';
+    if(noLu&&!/^[\w*./-]{4,40}$/.test(no))return yaz({d:'bitti',k:'hata',m:'Numara okunamadı.'});
+    // Yeni istek geldiyse öncekinin sonucuna bakan kalmamıştır.
+    suren?.();const href=adres(q.is),yol=href&&new URL(href).pathname.toLowerCase();
+    if(!href)return yaz({d:'bitti',k:'hata',m:'Sitede "Stok seri sorgula" bağlantısı bulunamadı.'});
+    yaz({d:'calisiyor',a:'TeknoDesk sayfası açılıyor'});
+    const fr=document.createElement('iframe');fr.setAttribute('sandbox','allow-same-origin allow-scripts allow-forms');fr.setAttribute('aria-hidden','true');fr.tabIndex=-1;
+    fr.style.cssText='position:fixed;left:-3000px;top:0;width:1200px;height:900px;border:0;opacity:0;pointer-events:none';
+    let adim='',tum=false,sure=0,bak=0;
+    const kapa=()=>{clearTimeout(sure);clearTimeout(bak);adim='bitti';fr.remove();if(suren===kapa)suren=null;},son=o=>{if(adim==='bitti')return;kapa();yaz({d:'bitti',...o});},hata=m=>son({k:'hata',m});
+    suren=kapa;sure=setTimeout(()=>hata('Site cevap vermedi. Biraz sonra yeniden dene.'),9e4);
+    const mesgul=()=>{try{return !!fr.contentWindow.Sys.WebForms.PageRequestManager.getInstance().get_isInAsyncPostBack();}catch{return false;}};
+    const uyari=d=>[...new Set([...d.querySelectorAll('.validator,[id*=Validator],[role=alert],.alert,.has-error,.error,.sweet-alert p')].filter(n=>n.getClientRects().length&&fr.contentWindow.getComputedStyle(n).visibility!=='hidden').map(n=>n.textContent.replace(/\s+/g,' ').trim()).filter(t=>t&&t.length<200))].slice(0,2).join(' ');
+    function oku(){
+      if(adim!=='liste')return;const d=fr.contentDocument,r=q.is==='pos'?tsPosTablo(d):tsSorguTablo(d,q.is),u=uyari(d);
+      if(r?.L){
+        // Cevap telefona tek şifreli iletiyle gider; sığmayan satır sayısıyla söylenir.
+        const L=r.L.slice(0,q.is==='seri'?8:q.is==='pos'?12:80);while(JSON.stringify(L).length>6200)L.pop();
+        return son({k:'tamam',l:L,n:r.L.length,m:r.cok?'ilk':''});
+      }
+      if(r?.bos)return son({k:'yok',l:[],n:0,m:u});
+      hata(u?'Site: '+u:'Site listeyi göstermedi.');
+    }
+    function hazirla(){
+      if(adim!=='sayfa'&&adim!=='tum')return;const w=fr.contentWindow,d=fr.contentDocument;
+      if(q.is==='seri'){
+        const a=tsSeriAlan(d.querySelector('form'));if(!a)return hata('Seri sorgulama sayfası tanınmadı.');
+        if(a.tum&&!a.tum.checked){
+          if(tum)return hata('"Tüm depolar" işaretlenemedi.');
+          tum=true;adim='tum';a.tum.click();
+          // Kutu sayfayı yenilerse sonraki adım yenilenince, yenilemezse burada başlar.
+          return void(bak=setTimeout(()=>{if(adim==='tum'&&!mesgul()&&fr.contentDocument===d)hazirla();},1500));
+        }
+        adim='liste';yaz({d:'calisiyor',a:'Bütün depolarda aranıyor'});tsSeriDoldur(a.seri,no,w);return a.listele.click();
+      }
+      if(q.is==='pos'){
+        const a=tsPosAlan(d.querySelector('form'),no);if(!a)return hata('POS sorgulama sayfası tanınmadı.');
+        adim='liste';yaz({d:'calisiyor',a:'Kayıtlar aranıyor'});tsSeriDoldur(a.kutu,no,w);return a.ara.click();
+      }
+      // Gelen liste sayfa açılınca dolu gelebilir; o zaman hiçbir düğmeye basılmaz.
+      if(q.is==='gelen'&&tsSorguTablo(d,q.is)?.L){adim='liste';return oku();}
+      const b=[...d.querySelectorAll('input[type=submit],input[type=button],input[type=image],button,a')].filter(e=>e.getClientRects().length&&/^(stok)?listele$/.test(norm(e.value||e.textContent||e.title||e.alt)));
+      if(!b.length&&q.is==='gelen'){adim='liste';return oku();}
+      if(b.length!==1)return hata('Listele düğmesi bulunamadı.');
+      adim='liste';yaz({d:'calisiyor',a:'Liste isteniyor'});b[0].click();
+    }
+    const ilerle=()=>{clearTimeout(bak);bak=setTimeout(()=>{try{if(mesgul())return ilerle();adim==='liste'?oku():hazirla();}catch{hata('Sayfa okunamadı.');}},adim==='sayfa'?1200:500);};
+    fr.addEventListener('load',()=>{
+      try{
+        const w=fr.contentWindow;if(!fr.contentDocument||w.location.href==='about:blank')return;
+        if(w.location.pathname.toLowerCase()!==yol)return hata("TeknoDesk oturumu kapanmış. Mac'te giriş yap.");
+        const pm=w.Sys?.WebForms?.PageRequestManager?.getInstance();
+        if(pm)pm.add_endRequest(new w.Function('f','return function(s,a){f(s,a)}')((_,a)=>{if(a?.get_error?.())hata('Site sorguyu tamamlayamadı.');else ilerle();}));
+        if(!adim)adim='sayfa';ilerle();
+      }catch{hata('Sayfa açılamadı.');}
+    });
+    fr.src=href;document.body.append(fr);
+  }
+  document.addEventListener(ISTE,calis);
 })();
 // Mac'te iş listesi açıkken TeknoDesk ana sayfasındaki dört grafik (Başarılı Müdahale, Randevusuz, Anlık Kapama, SLA) 2 saatte bir okunur. Yalnız sayfa istenir, form gönderilmez.
 // ts-oran: {t,v:{b,r,a,s},g:{gün:[b,r,a,s]}}. Telefon paneli gösterir (09 panel.py).
@@ -1286,30 +1432,33 @@ html.ts-ss #tk-ops output{display:none!important}html:not(.tk-ops) #ts-ss{displa
 @media print{#ts-ss{display:none}}
 @media screen and (prefers-reduced-motion:no-preference){#ts-ss .et[data-is] .cz::after{animation:ts-ss-l 1.1s ease-in-out infinite alternate}#ts-ss .et[data-yeni] .cz svg{animation:ts-ss-c .34s ease-out}#ts-ss .so[data-yeni]>.kt{animation:ts-ss-k .24s ease-out}}
 @keyframes ts-ss-l{to{transform:translateY(89px)}}@keyframes ts-ss-c{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}@keyframes ts-ss-k{from{opacity:0;transform:translateY(-10px)}}`;
+// Seri sorgulama sayfasının kendi alanları yazılarından bulunur. Seri kutusu ya da Listele bulunamazsa null döner.
+function tsSeriAlan(form){
+  if(!form)return null;
+  const a={};let bek='';
+  const w=form.ownerDocument.createTreeWalker(form,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);
+  while(w.nextNode()){
+    const n=w.currentNode;
+    if(n.nodeType===3){const t=norm(n.data);if(/^(malzemekodu|malzeme|malzemeno)$/.test(t))bek='kod';else if(/^(serino|serinumarasi|serinolar)$/.test(t))bek='seri';continue;}
+    if(n.closest('.RadGrid,[data-tk-grid],.navbar,.modal,.RadComboBox,script,style'))continue;
+    if(n.matches('input[type=checkbox]')){
+      let y=n.labels?.[0]?.textContent||'';for(let k=n.nextSibling;!y.trim()&&k;k=k.nextSibling)y=k.textContent;y=norm(y||n.parentElement?.textContent);
+      if(y.startsWith('tumdepolar'))a.tum=n;else if(y.startsWith('sadeceserino'))a.sadece=n;
+    }else if(n.matches('textarea,input[type=text],input[type=search],input[type=tel],input:not([type])')){
+      if(!n.id.endsWith('_ClientState')){const b=bek||(/seri/i.test(n.id+n.name)?'seri':/malzeme|matnr/i.test(n.id+n.name)?'kod':'');if(b&&!a[b])a[b]=n;}bek='';
+    }else if(!a.listele&&n.matches('input[type=submit],input[type=button],button,a,.rtbWrap')&&norm(n.value||n.textContent||n.title)==='listele')a.listele=n;
+  }
+  return a.seri&&a.listele?a:null;
+}
+const tsSeriDoldur=(k,v,w)=>{if(!k)return;if(k.matches('input'))v=v.split('\n')[0];if(k.value===v)return;const r=w.$find?.(k.id);if(r?.set_value)r.set_value(v);else k.value=v;for(const n of ['input','change'])k.dispatchEvent(new w.Event(n,{bubbles:true}));};
 function tsSeriSor(header,yenile){
   const GEC='ts-seri-son',DUR='ts-seri-sorgu',root=document.documentElement,form=document.querySelector('form');
   const esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),oku=(d,k,b)=>{try{return JSON.parse(d.getItem(k))||b;}catch{return b;}},yazK=(d,k,v)=>{try{d.setItem(k,JSON.stringify(v));}catch{}};
   const son3=s=>{s=String(s);return s.length>3?esc(s.slice(0,-3))+'<em>'+esc(s.slice(-3))+'</em>':esc(s);};
-  // Sitenin kendi alanları yazılarından bulunur. Seri kutusu ya da Listele bulunamazsa sayfa olduğu gibi kalır.
-  function alan(){
-    if(!form)return null;
-    const a={};let bek='';
-    const w=document.createTreeWalker(form,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);
-    while(w.nextNode()){
-      const n=w.currentNode;
-      if(n.nodeType===3){const t=norm(n.data);if(/^(malzemekodu|malzeme|malzemeno)$/.test(t))bek='kod';else if(/^(serino|serinumarasi|serinolar)$/.test(t))bek='seri';continue;}
-      if(n.closest('.RadGrid,[data-tk-grid],.navbar,.modal,.RadComboBox,script,style'))continue;
-      if(n.matches('input[type=checkbox]')){
-        let y=n.labels?.[0]?.textContent||'';for(let k=n.nextSibling;!y.trim()&&k;k=k.nextSibling)y=k.textContent;y=norm(y||n.parentElement?.textContent);
-        if(y.startsWith('tumdepolar'))a.tum=n;else if(y.startsWith('sadeceserino'))a.sadece=n;
-      }else if(n.matches('textarea,input[type=text],input[type=search],input[type=tel],input:not([type])')){
-        if(!n.id.endsWith('_ClientState')){const b=bek||(/seri/i.test(n.id+n.name)?'seri':/malzeme|matnr/i.test(n.id+n.name)?'kod':'');if(b&&!a[b])a[b]=n;}bek='';
-      }else if(!a.listele&&n.matches('input[type=submit],input[type=button],button,a,.rtbWrap')&&norm(n.value||n.textContent||n.title)==='listele')a.listele=n;
-    }
-    return a.seri&&a.listele?a:null;
-  }
+  // Seri kutusu ya da Listele bulunamazsa sayfa olduğu gibi kalır.
+  const alan=()=>tsSeriAlan(form);
   const ilk=alan();if(!ilk)return null;
-  const doldur=(k,v)=>{if(!k)return;if(k.matches('input'))v=v.split('\n')[0];if(k.value===v)return;const r=window.$find?.(k.id);if(r?.set_value)r.set_value(v);else k.value=v;k.dispatchEvent(new Event('input',{bubbles:true}));k.dispatchEvent(new Event('change',{bubbles:true}));};
+  const doldur=(k,v)=>tsSeriDoldur(k,v,window);
   // Sorgu sayfayı baştan açabilir; yazılan ve aranan bilgi o açılışa taşınır. Sayfaya yeniden girilince boş başlar.
   let ayni=false;try{ayni=new URL(document.referrer).pathname===location.pathname||performance.getEntriesByType('navigation')[0]?.type==='reload';}catch{}
   const st=ayni?oku(sessionStorage,DUR,{}):{};

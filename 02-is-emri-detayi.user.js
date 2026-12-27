@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271956
+// @version      5.59.202612272050
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -1473,8 +1473,9 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
       if (document.hidden||!visible(document.getElementById('pwGenel'))||flowBusy()) return;
       prepareStart();
       var el, miss = [], banka = tsBankaPlan();
-      // Banka ile Faaliyet Alanı'nın ikisi de siteyi yeniler. İkisi de seçilecekse tek yenilemede birlikte gider.
-      if (!tsSektorElle()) selBy('Faaliyet Alani', function (t) { return t.indexOf('avm') === 0; }, miss, !!banka);
+      // Site, Faaliyet Alanı ya da banka değişince sayfayı baştan yükler. Betiğin seçtiği değer yenilemeden yazılır, İleri'ye basınca formla birlikte gider
+      // (kullanıcı, 2026-12-27: "işlem bilgilerine geçince bir kere yeniliyo sayfayı"). Elle seçimde site eskisi gibi yeniler.
+      if (!tsSektorElle()) selBy('Faaliyet Alani', function (t) { return t.indexOf('avm') === 0; }, miss, true);
       selBy('Isyeri Sahibine Ulasildi', function (t) { return t.indexOf('evet') === 0; }, miss);
       el = field('Ariza Tipi');
       if (el && el.tagName === 'SELECT' && !el.matches(':disabled,[aria-disabled=true]') &&
@@ -1495,7 +1496,7 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
         if (!el.value && !window.__tdkYetkiliManual && el.getAttribute('data-tdk-manual') !== '1') setText(el, 'KAŞE');
       } else miss.push('Yetkili');
       if ((el = document.getElementById('input_teknisyennotu') || field('Teknisyen Notu'))) { if (el.value !== ' ' && !el.value.trim()) setText(el, ' '); try { tsSahadaOk(); } catch (e) {} } else miss.push('Not');
-      if (banka) { tsOrtuTut(); tsBankaSec(banka); }
+      if (banka) tsBankaSec(banka);
       if (++tries % 6 === 0) console.log('[TDK] detay: sorunlar =', miss.join(' ; ') || 'yok');
     } catch (e) { console.log('[TDK] detay doldurma hatası', e); }
   }
@@ -3971,10 +3972,13 @@ function slaSt(o,now){
     // İş emrinde sağ üstte yalnız barkod durur (kullanıcı isteği, 2026-12-27); transfer ve gelen ☰ menüdedir. Menü "Gelen" için bu gizli düğmeyi kullanır.
     incoming.style.setProperty('display','none','important');
     // ☰ her ekranda solda (kullanıcı isteği, 2026-12-27): uygulamadaki gibi menü soldan açılır.
-    bar.append(bMn,brand,bBc,bSt,incoming);
+    // IP: işin bankasının IP ve portu tek dokunuşta; düğme sade, yalnız dünya kırmızı (kullanıcı isteği, 2026-12-27: "çok abartı oldu"). Pencere 01'dedir.
+    var bIp=document.createElement('button');bIp.type='button';bIp.id='ts-ip-ust';bIp.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5.5 5 11.5 0 17M12 3.5c-5 5.5-5 11.5 0 17"/></svg>IP';bIp.title='Bankanın IP bilgileri';bIp.setAttribute('aria-label',bIp.title);
+    bIp.onclick=function(){if(window.tsIpIs)window.tsIpIs();else alert('IP listesi için 01 İş Emri Listesi modülünü güncelle.');};
+    bar.append(bMn,brand,bIp,bBc,bSt,incoming);
     var navStyle=jobStyle();
     navStyle.textContent=`
-    html body #tdk-topnav#tdk-topnav{display:grid!important;grid-template-columns:clamp(34px,10.6vw,42px) minmax(0,1fr) clamp(34px,10.6vw,42px);align-items:center;gap:4px 5px!important;background:#122924!important;padding:4px 9px 8px!important;box-sizing:border-box!important;height:auto!important;border-bottom:1px solid #427061!important;position:sticky!important;top:0!important}
+    html body #tdk-topnav#tdk-topnav{display:grid!important;grid-template-columns:clamp(34px,10.6vw,42px) minmax(0,1fr) clamp(38px,12vw,48px) clamp(34px,10.6vw,42px);align-items:center;gap:4px 7px!important;background:#122924!important;padding:4px 9px 8px!important;box-sizing:border-box!important;height:auto!important;border-bottom:1px solid #427061!important;position:sticky!important;top:0!important}
     html body #tdk-topnav#tdk-topnav button{display:flex!important;align-items:center;justify-content:center;flex:1 1 0!important;min-width:0!important;width:100%!important;padding:0!important;margin:0!important;height:40px!important;min-height:40px!important;box-shadow:none!important;border-radius:10px!important;background:#203d35!important;border:1px solid #39574e!important;color:#e6f6ef!important;font:700 13px system-ui!important;letter-spacing:0!important}
     html body #tdk-topnav#tdk-topnav nav button:first-child{background:#98dfba!important;color:#122e24!important}
     #tdk-topnav>a svg{flex:none}
@@ -6486,9 +6490,13 @@ function tsBankaPlan(){
 function tsBankaSec({x,o,key}){
   let v=[0,0];try{v=JSON.parse(sessionStorage.getItem(key)||'[0,0]');}catch(_){}if(!Array.isArray(v))v=[0,0];
   try{sessionStorage.setItem(key,JSON.stringify([v[0]+1,Date.now()]));}catch(_){}
-  x.selectedIndex=o.index;x.dispatchEvent(new Event('input',{bubbles:true}));x.dispatchEvent(new Event('change',{bubbles:true}));
+  // Yalnız "Diğer" seçilince sayfa yenilenir: ikinci banka listesini site o zaman gönderir.
+  const bag=faultKey(o.text)==='diger'?null:x.getAttribute('onchange');
+  if(bag)x.removeAttribute('onchange');else tsOrtuTut();
+  x.selectedIndex=o.index;
+  try{for(const n of ['input','change'])x.dispatchEvent(new Event(n,{bubbles:true}));}finally{if(bag)x.setAttribute('onchange',bag);}
 }
-// Seçimi Bölüm 4 Faaliyet Alanı ile birlikte yapar; o çalışmıyorsa banka tek başına seçilir.
+// Seçimi Bölüm 4 yapar; o çalışmıyorsa burada yapılır.
 onLayout(()=>{if(tsGenelDolar||flowBusy())return;const b=tsBankaPlan();if(b)tsBankaSec(b);});
 // Başlık şeridi geç oluşursa banka seçimi yine denensin.
 for(const ms of [1200,3000,6000])setTimeout(()=>{try{scheduleLayout();}catch(_){}},ms);
@@ -7387,6 +7395,9 @@ if(detailPopup)(function tsCam(){
     /* Üst: çubuk, düğmeler ve sekmeler tek parça */
     ${K}#tdk-topnav{background:var(--ts-dock-bg)!important}
     ${K}#tdk-topnav>button{background:var(--c-k)!important;border-color:transparent!important;box-shadow:none!important}
+    ${B}#tdk-topnav>button#ts-ip-ust{gap:3px!important;font:750 13px system-ui!important}
+    ${B}#tdk-topnav>button#ts-ip-ust svg{color:#c9342d!important}
+    ${K}#tdk-topnav>button#ts-ip-ust svg{color:#ff7369!important}
     ${K}#tdk-quick :is(#tdk-term,#tdk-geri){background:var(--c-k)!important;color:var(--c-t)!important;border:1px solid var(--c-c)!important;box-shadow:none!important}
     ${K}#tdk-quick #tdk-ileri{background:var(--c-m)!important;color:var(--c-md)!important;border:0!important;box-shadow:none!important}
     ${K}#tdk-quick #tdk-ileri *{color:inherit!important;-webkit-text-fill-color:currentColor!important}

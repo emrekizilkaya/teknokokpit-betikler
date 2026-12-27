@@ -79,7 +79,7 @@ function simAd(k,kisa){
 const renk=k=>COLOR[parse(k).bank]||'#4d6470';
 
 /* ---- çizim parçaları ---- */
-const P={mik:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',oku:'<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>',kyt:'<path d="M7 4h10v16l-5-4-5 4z"/>',takvim:'<rect x="4" y="5.500" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/>',ag:'<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c3.200 2.400 3.200 14.600 0 17M12 3.500c-3.200 2.400-3.200 14.600 0 17"/>',zil:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',ayar:'<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',map:'<path d="M9 4 3 6.500v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13"/>',bar:'<path d="M4 6v12M7.500 6v12M10 6v12M14 6v12M16.500 6v12M20 6v12"/>',home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',bag:'<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>',go:'<path d="m9 6 6 6-6 6"/>',geri:'<path d="m15 6-6 6 6 6"/>',nav:'<path d="M20 4 4 11l7 2 2 7z"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',dis:'<path d="M14 5h5v5M19 5l-8 8M11 6H6v12h12v-5"/>',arti:'<path d="M12 5v14M5 12h14"/>',eksi:'<path d="M5 12h14"/>',menu:'<path d="M4 9h16M4 15h10"/>',ara:'<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>',kopya:'<path d="M9 9h11v11H9zM15 9V4H4v11h5"/>',igne:'<path d="M12 21s-7-6.500-7-11.500a7 7 0 0 1 14 0C19 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',tik:'<path d="m5 12.500 4.500 4.500L19 7.500"/>',graf:'<path d="M5 20v-7M12 20V5M19 20v-10"/>',kutu:'<path d="M4 8 12 4l8 4v8.500L12 20l-8-3.500zM4 8l8 4 8-4M12 12v8"/>',eksik:'<path d="M12 4 3 19h18zM12 10v4M12 16.500h.01"/>',cevir:'<path d="M4 9h13l-3.500-3.500M20 15H7l3.500 3.500"/>',kamyon:'<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7.500" cy="17.500" r="1.800"/><circle cx="17" cy="17.500" r="1.800"/>',ben:'<circle cx="12" cy="12" r="3.500"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',sig:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'};
+const P={okut:'<path d="M3 8V5a1 1 0 0 1 1-1h3M17 4h3a1 1 0 0 1 1 1v3M21 16v3a1 1 0 0 1-1 1h-3M7 20H4a1 1 0 0 1-1-1v-3M7 8.500v7M10.500 8.500v7M13.500 8.500v7M17 8.500v7"/>',cikan:'<path d="M6 15 17 4M9 4h8v8M4 20h16"/>',mik:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',oku:'<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>',kyt:'<path d="M7 4h10v16l-5-4-5 4z"/>',takvim:'<rect x="4" y="5.500" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/>',ag:'<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c3.200 2.400 3.200 14.600 0 17M12 3.500c-3.200 2.400-3.200 14.600 0 17"/>',zil:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',ayar:'<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',map:'<path d="M9 4 3 6.500v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13"/>',bar:'<path d="M4 6v12M7.500 6v12M10 6v12M14 6v12M16.500 6v12M20 6v12"/>',home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',bag:'<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>',go:'<path d="m9 6 6 6-6 6"/>',geri:'<path d="m15 6-6 6 6 6"/>',nav:'<path d="M20 4 4 11l7 2 2 7z"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',dis:'<path d="M14 5h5v5M19 5l-8 8M11 6H6v12h12v-5"/>',arti:'<path d="M12 5v14M5 12h14"/>',eksi:'<path d="M5 12h14"/>',menu:'<path d="M4 9h16M4 15h10"/>',ara:'<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>',kopya:'<path d="M9 9h11v11H9zM15 9V4H4v11h5"/>',igne:'<path d="M12 21s-7-6.500-7-11.500a7 7 0 0 1 14 0C19 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',tik:'<path d="m5 12.500 4.500 4.500L19 7.500"/>',graf:'<path d="M5 20v-7M12 20V5M19 20v-10"/>',kutu:'<path d="M4 8 12 4l8 4v8.500L12 20l-8-3.500zM4 8l8 4 8-4M12 12v8"/>',eksik:'<path d="M12 4 3 19h18zM12 10v4M12 16.500h.01"/>',cevir:'<path d="M4 9h13l-3.500-3.500M20 15H7l3.500 3.500"/>',kamyon:'<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7.500" cy="17.500" r="1.800"/><circle cx="17" cy="17.500" r="1.800"/>',ben:'<circle cx="12" cy="12" r="3.500"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',sig:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'};
 const I=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
 // Simgenin iç rengi: ÖKC'nin sarı zemininde koyu (01 ICI ile aynı).
 const ICI=ad=>ad==='atm'?'#2b2410':'#fff';
@@ -576,11 +576,11 @@ function aksesuar(){
 
 /* ---- telefondan stok işlemi: seçilen cihazların hepsi tek formda gider (kullanıcı isteği, 2026-12-27). Telefon yalnız istek yazar; formu Mac'teki TEKNOSER uygulaması doldurur.
    islem/istek: telefonun yazdığı, islem/durum: Mac'in cevabı. Her istek bir kez çalışır, hiçbir adım kendiliğinden tekrarlanmaz. ---- */
-let IS={},isBas=null,isSon='',yerSon='';const yerIz=()=>{const q=IS.istek,n=q?.is==='yer'&&yerNe(q.no);return n?q.id+n.d+(n.c?.a||''):''};const TURK=['saglam','supheli','arizali'],BEKLE=40e3;
+let IS={},isBas=null,isSon='',yerSon='';const yerIz=()=>{const q=IS.istek,n=q?.is==='yer'&&yerNe(q.no);return n?q.id+n.d+(n.c?.a||''):''};const TURK=['saglam','supheli','arizali'],BEKLE=40e3,SORGU=['yer','stok','adres','seri','giden','gelen','pos'];
 const giden=()=>kay.al('ts-giden',{}),gitti=n=>giden()[n]>(Number(V.stok?.simt)||0);
 // Geçerli işlem: telefonda kapatılmamış son istek ve varsa Mac'in ona verdiği cevap
 function islemNe(){
-  const q=IS.istek,d=IS.durum;if(!q?.id||['yer','stok','adres'].includes(q.is)||q.id===kay.al('ts-islem-bitti',''))return null;
+  const q=IS.istek,d=IS.durum;if(!q?.id||SORGU.includes(q.is)||q.id===kay.al('ts-islem-bitti',''))return null;
   const c=d?.id===q.id?d:null;if(!c&&Date.now()-q.t>9e5)return null;
   // Mac'ten on bir dakikadır haber yoksa (en uzun bekleyiş on dakika) bağlantı kopmuştur.
   return{q,c,d:c?c.d!=='bitti'&&Date.now()-c.t>66e4?'kopuk':c.d:(q.onay==='vazgec'?'vazgec':Date.now()-q.t>BEKLE?'yok':'bekle')};
@@ -595,7 +595,7 @@ async function istekYaz(v){
   if(!db)return bildir('Örnek veride işlem yapılmaz');
   const eski=IS.istek;IS.istek=v;ciz();
   try{await db.doc('islem/istek').set(v)}catch(e){IS.istek=eski;isBas=null;ciz();return bildir('Gönderilemedi, internetini kontrol et')}
-  if(!v.onay&&v.cevap===undefined)setTimeout(()=>{if(IS.istek?.id===v.id&&IS.durum?.id!==v.id&&(islemEkran()||['yer','stok','adres'].includes(v.is)))v.is==='yer'?yerCiz():v.is==='adres'?adresKart():v.is==='stok'?stokCiz():ciz()},BEKLE+500);
+  if(!v.onay&&v.cevap===undefined)setTimeout(()=>{if(IS.istek?.id===v.id&&IS.durum?.id!==v.id&&(islemEkran()||SORGU.includes(v.is)))v.is==='yer'?yerCiz():OKU.includes(v.is)?sorguCiz():v.is==='adres'?adresKart():v.is==='stok'?stokCiz():ciz()},BEKLE+500);
 }
 /* ---- "Doğru yerini bul": yeri kesin olmayan tek işi Mac'teki Yandex betiği (07) birkaç ayrı yazımla arar. Hiçbir şey gönderilmez, SAP'a dokunulmaz.
    Aynı kapı ya da aynı sokakta aynı adlı işyeri çıkarsa yer kendiliğinden düzelir; emin olunamazsa adayları kullanıcı seçer. ---- */
@@ -611,7 +611,7 @@ function yerAra(no,sec){
   if(V.ozet?.ornek)return bildir('Örnek veride arama yapılmaz');
   if(islemYolda())return bildir('Önce açık stok işlemini bitir');
   if(adresYolda())return bildir('Önce haritadaki arama bitsin');
-  if(yerAranan())return bildir(sadeNo(yerAranan())===n?'Zaten aranıyor':'Önce süren arama bitsin');
+  if(yerAranan()||sorguYolda())return bildir(sadeNo(yerAranan())===n?'Zaten aranıyor':'Önce süren arama bitsin');
   istekYaz({v:1,id:'yer-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),t:Date.now(),is:'yer',no:n,...(sec===undefined?{}:{sec:String(sec)})}).then(yerCiz);
 }
 // Bulunan yer hemen kullanılır; Mac kendi kaydını gönderince bu kopyaya gerek kalmaz. Adres değişirse eski yer geçmez.
@@ -642,7 +642,7 @@ function stokIste(el){ // el: düğmeye basıldı
   if(V.ozet?.ornek||!db)return el&&bildir('Örnek veride okunmaz');
   if(stokNe()?.d==='oku')return el&&bildir('Zaten okunuyor');
   const y=IS.istek?.is==='yer'&&yerNe(IS.istek.no)?.d;
-  if(islemNe()||y==='ara'||y==='aday'||adresYolda())return el&&bildir('Önce açık işlemi bitir');
+  if(islemNe()||y==='ara'||y==='aday'||adresYolda()||sorguYolda())return el&&bildir('Önce açık işlemi bitir');
   if(!el&&(Date.now()-(Number(V.stok?.simt)||0)<6e5||Date.now()-kay.al('ts-stok-ist',0)<3e5||['yok','uzak','eski'].includes(macHal())))return;
   kay.yaz('ts-stok-ist',Date.now());istekYaz({v:1,id:'stok-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),t:Date.now(),is:'stok'}).then(stokCiz);
 }
@@ -676,7 +676,7 @@ function islemGeldi(){ // tamamlanan cihaz listeden düşer; stok yeniden okunan
 const SONUC={kismen:['uyar','Hepsi gitmedi'],tamam:['iyi','Tamamlandı'],hata:['kotu','Olmadı'],iptal:['','Vazgeçildi'],belirsiz:['uyar','Sonuç belli değil']};
 function islemKart(k){
   const n=islemNe();if(!n)return'';if(/^(randevu|nedenler)$/.test(n.q.is))return rdKart(k,n);
-  const{q,c,d}=n,t=q.is==='tur',dl=q.is==='depolar',dn=q.is==='dene'||dl,ad=dl?'Depo listesi':dn?'Bağlantı denemesi':t?'Stok türü değiştir':'Cihaz gönder',cok=q.L?.length,cz=cok?null:cihazBul(q.sn),kisa=cok?cok+' cihaz':dl?'':esc(cz?.ad||q.kod)+', sonu '+esc(q.sn.slice(-3)),kim=dl?'':`<p class="ik">${cok?kisa:esc(cz?.ad||q.kod)+' '+seriH(q.sn)}</p>`;
+  const{q,c,d}=n,t=q.is==='tur',dl=q.is==='depolar',dn=q.is==='dene'||dl,ad=dl?'Depo listesi':dn?'Bağlantı denemesi':t?'Stok türü değiştir':'Stok transfer et',cok=q.L?.length,cz=cok?null:cihazBul(q.sn),kisa=cok?cok+' cihaz':dl?'':esc(cz?.ad||q.kod)+', sonu '+esc(q.sn.slice(-3)),kim=dl?'':`<p class="ik">${cok?kisa:esc(cz?.ad||q.kod)+' '+seriH(q.sn)}</p>`;
   // Çok cihazda her satır: ad, seri, sağda tür ya da sonuç; altında nedeni
   const cl=(L,sag,alt)=>`<ul class="onl">${L.map(x=>`<li><span class="f1"><span class="on1"><span>${seriH(x[0])}</span><span class="el">${esc(cihazBul(x[0])?.ad||'')}</span></span>${alt?.(x)?`<small>${esc(alt(x))}</small>`:''}</span>${sag(x)}</li>`).join('')}</ul>`;
   if(k==='panel'){if(dn||d==='bitti'||d==='vazgec'||d==='yok'||d==='kopuk')return'';return `<button class="c is0" data-g="${q.is}"><span class="bs0"><span class="f1"><span class="w el">${d==='hazir'?'Onayını bekliyor':d==='soru'?'Site soru soruyor':ad}</span><span class="l el">${kisa}</span></span>${I('go')}</span></button>`}
@@ -803,12 +803,101 @@ function islem(k){
   // İki yol: Mac hazırsa önce o, değilse bu telefon öne geçer.
   const macY=`<button class="btn${engel?'':' p'}" data-basla="${k}" ${tamam?'':'disabled'}>${I(t?'cevir':'kamyon')}${ML.length>1?ML.length+" cihazı Mac'te hazırla":ML.length?`Sonu ${esc(ML[0].s.slice(-3))} olanı Mac'te hazırla`:is0?'Hepsi zaten bu türde':'Önce cihaz işaretle'}</button><p class="l">${ML.length&&SL.length<is0?`${is0-SL.length} cihaz zaten ${DURUM[+yeniTur][0]}, atlanacak. `:''}${engel?`<span class="or">${engel}</span> `:''}Mac formu doldurur, özeti burada görürsün. SAP'a ancak sen onaylayınca${ML.length>1?', hepsi birlikte':''} gider.${SL.length>MACN?` Bir seferde en çok ${MACN} cihaz.`:''}</p>`;
   const telY=`<a class="btn${engel?' p':''}" data-tel="${k}" ${TL.length?`href="${telUrl(k,TL)}"`:'aria-disabled="true"'}>${I('dis')}${TL.length>1?TL.length+' cihazı bu':'Bu'} telefonda hazırla</a><p class="l">Mac gerekmez. TeknoDesk açılır, cihazlar forma eklenir, SAP'a gönder düğmesine sen basarsın. <button class="lk" data-g="macsiz">Form boş açılırsa</button></p>`;
-  return bas(t?'Stok türü değiştir':'Cihaz gönder',L.length?`${cok&&!hep?is0+' / ':''}${L.length} cihaz seçili`:'')+stokEski()+islemKart(k)+bekliyor()+`
+  return bas(t?'Stok türü değiştir':'Stok transfer et',L.length?`${cok&&!hep?is0+' / ':''}${L.length} cihaz seçili`:'')+stokEski()+islemKart(k)+bekliyor()+`
 ${L.length?`<section class="gr">${hepsi}${GL.map(satir).join('')}${L.length>5?`<button class="cr tl" data-tuml aria-expanded="${!kisa}">${kisa?L.length-GL.length+' cihaz daha göster':'Listeyi kısalt'}</button>`:''}</section>`:'<div class="c l">Daha cihaz seçmedin.</div>'}
-<button class="btn" data-ekle>${I('arti')}Stoktan cihaz seç</button>${ek?`<button class="btn" data-depoekle>Depoya verilecek ${ek} cihazı ekle</button>`:''}
+${okutVar()?`<div class="i2 ok2"><button class="btn" data-okut>${I('okut')}Barkod okut</button><button class="btn" data-ekle>${I('arti')}Stoktan seç</button></div>`:`<button class="btn" data-ekle>${I('arti')}Stoktan cihaz seç</button>`}${ek?`<button class="btn" data-depoekle>Depoya verilecek ${ek} cihazı ekle</button>`:''}
 ${t&&L.length?`<h2>Yeni tür ne olacak?</h2><div class="t3">${DURUM.map(([a],i)=>`<button class="d${i}" data-yt="${i}" aria-pressed="${yeniTur===String(i)}" ${L.every(c=>c.d===i)?'disabled':''}>${a}</button>`).join('')}</div>`:''}
 ${L.length&&!yolda?`${t?'':`<h2>Nereye gidecek?</h2><button class="c hdf" data-hedefac aria-label="Hedef depoyu değiştir"><span class="bs0"><span class="f1"><span class="w${hedef===GUNES?'':' or'}">${esc(hedefBol(hedef.ad)[1])}</span><span class="l">${esc(hedefBol(hedef.ad)[0]||'Hedef depo')}</span></span><span class="hdg">Değiştir</span>${I('go')}</span></button>`}${engel?telY+macY:macY+telY}`:''}
 <h2>Elle yapmak istersen</h2>${barkodlar(L,'Barkodları sırayla göster').replace('btn p','btn')}<a class="btn" href="${FORM}${t?'StockTurDegistir':'StockAssign'}.aspx?opentype=new">${I('dis')}TeknoDesk'te ${t?'stok türü değiştir':'stok transferi'}</a>${yolda||D().ornek?'':`<button class="giz" data-basla="dene" data-tur="${k}">Mac bağlantısını dene</button>`}${L.length?'<button class="giz" data-bosalt>Listeyi boşalt</button>':''}`;
+}
+
+/* ---- barkod okuyucu (web panelinde kamera.js, 01'deki pencerenin aynısı): okutulan cihaz gönderilecekler listesine girer, göndermeyi yine kullanıcı onaylar (kullanıcı isteği, 2026-12-27). ---- */
+const okutVar=()=>!!WEB&&typeof tsKameraAc==='function'&&!!navigator.mediaDevices?.getUserMedia;
+const seriSade=t=>String(t).toUpperCase().replace(/[^0-9A-Z]/g,'').slice(-16),seriBul=no=>{const s=seriSade(no);return s.length>3?env().find(c=>seriSade(c.s)===s):null};
+// Kamera penceresi numaranın stokta olup olmadığını bunlardan öğrenir.
+self.tsSeriler=()=>env().map(c=>c.s);
+self.tsStokNe=no=>{const c=seriBul(no);return c?{model:c.ad,banka:c.b?KISA[c.b]||BANKS[c.b]||'':'',renk:COLOR[c.b]||'#4d6470',durum:TURK[c.d]}:null};
+async function okutSepet(){
+  if(!env().length)return bildir('Stok listesi daha gelmedi, önce "Şimdi oku"ya bas');
+  const bil=c=>({ad:c.ad,banka:c.b?KISA[c.b]||BANKS[c.b]||'':'',renk:COLOR[c.b]||'#4d6470',alt:DURUM[c.d][0]});
+  await tsKameraAc('barkod',{ad:'Cihazları okut',say:()=>sepetL().length,
+    seri(no){const c=seriBul(no);if(!c)return{hal:'yok',alt:'Stok listende yok'};if(sepet.has(c.s))return{hal:'var',...bil(c)};sepet.add(c.s);haric.delete(c.s);sepetYaz();return{hal:'yeni',...bil(c)}},
+    geri(no){const c=seriBul(no);if(c){sepet.delete(c.s);sepetYaz()}}});
+  ciz();
+}
+/* ---- iki sorgu: "Stok seri sorgula" (cihaz kimde) ve "Gönderilmiş onay bekleyen transferler". Mac'teki TeknoDesk sayfayı arka planda açıp yalnız Listele'ye basar (05 sorguOku); hiçbir şey göndermez.
+   Son cevap bu telefonda durur. ---- */
+let srQ='',srSon=kay.al('ts-seri-son',null),psQ='',psSon=null;const OKU=['seri','giden','gelen','pos'],gdSon=k=>kay.al('ts-'+k+'-onay',null);
+function sorguNe(is){
+  const q=IS.istek,d=IS.durum;if(q?.is!==is||!(Date.now()-q.t<18e5))return null;const c=d?.id===q.id?d:null;
+  return{q,c,d:c?c.d==='bitti'?c.k:Date.now()-c.t>2e5?'mac':'ara':Date.now()-q.t>BEKLE?'mac':'ara'};
+}
+const sorguYolda=()=>OKU.some(k=>sorguNe(k)?.d==='ara');
+const sorguCiz=()=>{const a=G[G.length-1][0];if(a==='seri'||a==='cek'||a==='pos'){const e=$('#srs');if(e)e.innerHTML=a==='pos'?psSonuc():srSonuc(a==='cek')}else if(a==='giden'||a==='gelen')ciz()};
+// Yalnız beklenen biçimdeki satır alınır.
+const sorguL=l=>(Array.isArray(l)?l:[]).filter(x=>x&&typeof x==='object').map(x=>{const r={};for(const k of['s','k','a','d','t','b','n','u'])if(typeof x[k]==='string'&&x[k])r[k]=x[k].slice(0,120);r.e=(Array.isArray(x.e)?x.e:[]).filter(e=>Array.isArray(e)&&e.length===2).slice(0,12).map(e=>e.map(String));return r});
+let sorguIz='';
+function sorguGeldi(){
+  const q=IS.istek,c=IS.durum;if(!OKU.includes(q?.is))return;
+  const iz=q.id+(c?.id===q.id?c.d+(c.k||'')+(c.a||''):'');if(iz===sorguIz)return;sorguIz=iz;
+  if(c?.id===q.id&&c.d==='bitti'&&(c.k==='tamam'||c.k==='yok')){
+    const v={t:c.t,L:sorguL(c.l),n:Number(c.n)||0,m:String(c.m||'').slice(0,200)};
+    if(q.is==='giden'||q.is==='gelen')kay.yaz('ts-'+q.is+'-onay',v);else if(q.is==='pos')psSon={no:q.seri,...v};else{srSon={no:q.seri,...v};kay.yaz('ts-seri-son',srSon)}
+  }
+  sorguCiz();
+}
+function sorguIste(is,ek,el){
+  const hm=macHal(),engel=V.ozet?.ornek||!db?'Örnek veride sorgu yapılmaz':islemYolda()?'Önce açık stok işlemini bitir':sorguYolda()?'Önce süren sorgu bitsin':yerAranan()||adresYolda()||stokNe()?.d==='oku'?'Mac başka bir aramayı bitiriyor, birazdan yeniden dene':['uzak','yok'].includes(hm)?MACNE[hm]:'';
+  // Kendiliğinden yenileme, okunmamış bir işlem sonucunun yerine geçmez.
+  if(engel||!el&&islemNe())return el&&bildir(engel),false;
+  istekYaz({v:1,id:is+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),t:Date.now(),is,...ek}).then(sorguCiz);return true;
+}
+const macSoz=n=>n.d==='mac'?["Mac cevap vermedi. Mac'te TEKNOSER uygulaması açık olmalı.",macHal()!=='kapali'&&MACNE[macHal()]].filter(Boolean).pop():n.c?.m||'Okunamadı.';
+const kodAd=x=>{const p=x.k?parse(x.k):{};return{ad:p.sim?'SIM kart'+(/android/i.test(simAd(x.k))?', Android':''):p.adp?cihaz(p.adp)+' adaptör':p.model?cihaz(p.model):x.a||x.k||'',b:p.bank||''}};
+const kodRz=b=>b?rozetB(b,KISA[b]||BANKS[b]||b):'',turYazi=u=>{const i=TURK.indexOf(u);return i<0?'':`<span class="d${i}">${DURUM[i][0]}</span>`};
+const srYaz=no=>/^\d{24}$/.test(no)?no.slice(-16):no.replace(/^(\d{3})[-*]?(\d{3})[-*]?(\d{3})$/,'$1*$2*$3');
+function srAra(no){ // stokta varsa hemen gösterilir; yoksa bütün depolarda Mac arar
+  no=srYaz(String(no||'').trim());if(!/^[\w*./-]{4,40}$/.test(no))return bildir('Seri numarasını kontrol et');
+  srQ=no;srSon={no};kay.yaz('ts-seri-son',srSon);const i=$('#srk');if(i){i.value=no;$('[data-srsil]').hidden=false}
+  if(!seriBul(no))srSor(no);sorguCiz();
+}
+const srSor=no=>sorguIste('seri',{seri:no},true);
+async function okutSeri(){const no=await tsKameraAc('barkod',{ad:'Seri numarasını okut',sure:700});if(no)srAra(no)}
+function srSonuc(cek){
+  if(!srSon?.no)return cek?'<p class="l">Önce numarayı okut ya da yaz. Cihazın şu an kimde olduğu burada görünür.</p>':'<p class="l">Stokundaki cihaz hemen görünür. Stokunda olmayanı Mac, TeknoDesk\'te bütün depolarda arar.</p>';
+  const no=srSon.no,c=seriBul(no),n=sorguNe('seri'),bu=n?.q.seri===no?n:null,hm=macHal(),L=srSon.L,dg=(t,p='')=>`<button class="btn${p}" data-srsor="${esc(no)}">${I('ara')}${t}</button>`;
+  const kart=(ust,ad,ic)=>`<div class="c srk"><span class="l">${ust}</span><b class="srb">${ad}</b>${ic}</div>`;
+  const kendi=c?kart('Senin stokunda',esc(c.ad),`<span class="rzs" style="margin:0;padding:0">${kodRz(c.b)}</span><p>${seriH(c.s)} <span class="d${c.d}">${DURUM[c.d][0]}</span></p><p class="l">${yasYazi(yas(c))}</p>`):'';
+  const satir=x=>{const m=kodAd(x);return kart(x.d?'Bulunduğu yer':'Bulundu',esc(x.d||m.ad),`<span class="rzs" style="margin:0;padding:0">${kodRz(m.b)}</span><p>${x.d?esc(m.ad)+' ':''}${turYazi(x.u)}</p>${x.s?`<p>${seriH(x.s)}</p>`:''}${[...(x.k?[['Malzeme kodu',x.k]]:[]),...(x.t?[['Tarih',x.t]]:[]),...(x.n?[['Adet',x.n]]:[]),...x.e].map(([a,v])=>`<p class="l">${esc(a)}: ${esc(v)}</p>`).join('')}`)};
+  const site=bu?.d==='ara'?`<div class="c"><i class="don" aria-hidden="true"></i>${esc(bu.c?.a||"Mac'e soruldu")}</div>`:
+    bu&&!['tamam','yok'].includes(bu.d)?`<div class="c"><span class="w or">Aranamadı</span><p class="l" style="margin-top:3px">${esc(macSoz(bu))}</p></div>${dg('Yeniden sor',' p')}`:
+    L?(L.length?L.map(satir).join('')+(srSon.n>L.length?`<p class="l">${srSon.n} kayıttan ilk ${L.length} tanesi.</p>`:''):`<div class="c"><span class="w">TeknoDesk'te kayıt çıkmadı</span><p class="l" style="margin-top:3px">${esc(srSon.m||'Numarayı cihazın etiketiyle karşılaştır.')}</p></div>`)+`<p class="l">TeknoDesk'ten ${once(srSon.t)} okundu.</p>`+dg('Yeniden sor'):
+    c?dg("TeknoDesk'te de sor"):`${['uzak','yok'].includes(hm)?`<p class="l"><span class="or">${MACNE[hm]}</span></p>`:''}${dg("TeknoDesk'te sor",' p')}`;
+  // Depona çekme bir SAP işlemidir: burada yalnız numara hazırlanır, çekmeyi TeknoDesk'te kullanıcı yapar.
+  return kendi+site+(!cek?'':c?'<p class="l">Bu cihaz zaten stokunda, çekmene gerek yok.</p>':`<button class="btn p" data-cekac="${esc(no)}">${I('dis')}Numarayı kopyala, TeknoDesk'te aç</button><p class="l">Açılan sayfada numarayı kutuya yapıştır, çekme düğmesine sen bas.</p>`);
+}
+function seriSayfa(cek){return bas(cek?'Seriyi depona çek':'Stok seri sorgula','Cihaz kimin üstünde')+`<label class="as">${I('ara')}<input id="srk" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Seri numarası" aria-label="Seri numarası" value="${esc(srQ)}"><button class="ib" data-srsil aria-label="Numarayı sil" ${srQ?'':'hidden'}>${I('x')}</button></label>${okutVar()?`<button class="btn p" data-srok>${I('okut')}Barkod okut</button>`:''}<div id="srs">${srSonuc(cek)}</div>`}
+/* POS terminal sorgulama: terminal, seri ya da üye işyeri numarasıyla TeknoDesk'in kendi sorgusu. Sonuç yalnız ekranda durur, telefona kaydedilmez. */
+const psAra=no=>{no=srYaz(String(no||'').trim());if(!/^[\w*./-]{4,40}$/.test(no))return bildir('Numarayı kontrol et');psQ=no;const i=$('#psk');if(i){i.value=no;$('[data-pssil]').hidden=false}if(sorguIste('pos',{seri:no},true)){psSon=null;sorguCiz()}};
+function psSonuc(){
+  const n=sorguNe('pos'),hm=macHal(),no=n?.q.seri||psSon?.no,L=psSon?.L;
+  if(n?.d==='ara')return`<div class="c"><i class="don" aria-hidden="true"></i>${esc(n.c?.a||"Mac'e soruldu")}</div>`;
+  if(n&&!['tamam','yok'].includes(n.d))return`<div class="c"><span class="w or">Aranamadı</span><p class="l" style="margin-top:3px">${esc(macSoz(n))}</p></div><button class="btn p" data-pssor="${esc(no)}">${I('ara')}Yeniden sor</button>`;
+  if(!L)return(['uzak','yok'].includes(hm)?`<p class="l"><span class="or">${MACNE[hm]}</span></p>`:'')+"<p class=\"l\">Terminal numarasını ya da cihazın seri numarasını yaz. Sorguyu Mac'teki TeknoDesk yapar.</p>";
+  return(L.length?L.map(x=>`<div class="c srk">${x.b?`<span class="l">İş emri ${esc(x.b)}</span>`:''}<b class="srb">${esc(x.a||'İşyeri adı yok')}</b>${x.d?`<p>${esc(x.d)}</p>`:''}${x.t?`<p class="l">${esc(x.t)}</p>`:''}${x.e.map(([a,v])=>`<p class="l">${esc(a)}: ${esc(v)}</p>`).join('')}</div>`).join(''):`<div class="c"><span class="w">Kayıt çıkmadı</span>${psSon.m?`<p class="l" style="margin-top:3px">${esc(psSon.m)}</p>`:''}</div>`)+(psSon.n>L.length?`<p class="l">${psSon.n} kayıttan ilk ${L.length} tanesi.</p>`:'');
+}
+function posSayfa(){return bas('POS terminal sorgulama','Terminal ya da seri numarasıyla')+`<label class="as">${I('ara')}<input id="psk" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Terminal ya da seri no" aria-label="Terminal ya da seri numarası" value="${esc(psQ)}"><button class="ib" data-pssil aria-label="Numarayı sil" ${psQ?'':'hidden'}>${I('x')}</button></label><div class="i2 ok2"><button class="btn p" data-psara>${I('ara')}Sorgula</button>${okutVar()?`<button class="btn" data-psok>${I('okut')}Barkod okut</button>`:''}</div><div id="srs">${psSonuc()}</div><a class="btn" href="${FORM}SAPIncidentReportTerminalSearchPOS.aspx">${I('dis')}TeknoDesk'te aç</a>`}
+function rndlSayfa(){const L=uyarilar().find(u=>u.k==='randevu')?.l||[];return bas('Randevu önerisi',L.length?L.length+' iş':'')+(L.length?L.map(j=>satir(j)).join('')+'<p class="l">İşi açınca "Randevu gir" düğmesi içindedir.</p>':'<div class="c">Şimdilik randevu girmen gereken iş yok.</div>')}
+const gdSor=(k,el)=>sorguIste(k,{},el);
+function onaySayfa(k){
+  const gl=k==='gelen',S=gdSon(k),n=sorguNe(k),L=S?.L||[],ara=n?.d==='ara',kotu=n&&!['ara','tamam','yok'].includes(n.d),hm=macHal(),m=new Map();
+  for(const x of L){const k=[x.d||(gl?'Gönderen yazmıyor':'Hedef depo yazmıyor'),x.t||'',x.b||''].join('\n');m.set(k,[...(m.get(k)||[]),x])}
+  const satir=x=>{const a=kodAd(x);return`<div class="cr"><span class="f1">${x.s?seriH(x.s):`<span class="w">${esc(a.ad)}</span>`}<small class="el">${x.s?esc(a.ad)+' ':''}${turYazi(x.u)}${x.n?' '+esc(x.n.replace(/[.,]0+$/,''))+' adet':''}</small>${x.e.map(([k,v])=>`<small>${esc(k)}: ${esc(v)}</small>`).join('')}</span>${kodRz(a.b)}</div>`};
+  return bas(gl?'Gelen transfer':'Gönderilmiş onay bekleyen transferler',S?`${S.n||L.length} kayıt, ${once(S.t)} okundu`:'')+
+    (ara?`<div class="c"><i class="don" aria-hidden="true"></i>${esc(n.c?.a||"Mac'e soruldu")}</div>`:kotu?`<div class="c"><span class="w or">Yenilenemedi</span><p class="l" style="margin-top:3px">${esc(macSoz(n))}</p></div>`:!S&&['uzak','yok'].includes(hm)?`<div class="c or">${MACNE[hm]}</div>`:'')+
+    (S&&!L.length?`<div class="c"><span class="w">Onay bekleyen transfer yok</span>${S.m?`<p class="l" style="margin-top:3px">${esc(S.m)}</p>`:''}</div>`:[...m].map(([k,X])=>{const[dp,t,b]=k.split('\n');return`<section class="gr"><div class="gh" style="min-height:58px"><span class="f1"><span class="w">${esc(dp)}</span>${t||b?`<span class="l" style="display:block">${esc([t,b&&'Belge '+b].filter(Boolean).join(', '))}</span>`:''}</span><b>${X.length}</b></div>${X.map(satir).join('')}</section>`}).join(''))+
+    (S&&S.n>L.length?`<p class="l">${S.n} kayıttan ilk ${L.length} tanesi burada.</p>`:S?.m==='ilk'?'<p class="l">Sitedeki listenin ilk sayfası.</p>':'')+
+    (ara?'':`<button class="btn${S?'':' p'}" data-gdsor="${k}">${I('cevir')}Şimdi oku</button>`)+`<a class="btn" href="${FORM}${gl?'StockReportComingList':'StockReportSendList'}.aspx?opentype=new">${I('dis')}TeknoDesk'te aç</a><p class="l">${gl?"Buradan yalnız bakılır. Kabul etmek için TeknoDesk'te aç.":'Karşı taraf kabul edince listeden düşer. Buradan yalnız bakılır, bir şey gönderilmez ve reddedilmez.'}</p>`;
 }
 
 /* ---- barkod penceresi: tek cihaz ya da sırayla bir liste ---- */
@@ -832,18 +921,29 @@ function soldur(e){e.classList.add('sol');setTimeout(()=>e.classList.remove('sol
 
 /* ---- menü ---- */
 // Mozilla'daki menüyle aynı düzen: soldan açılır, işler üstte, stok yeşil, transfer sarı, sorgular mavi (kullanıcı isteği, 2026-12-26).
-const MENU=()=>[['',[['isler','list','Açık işler',say('toplam')+' iş'],...(ozVar()?[['ozet','oku','Gün özeti'],['asistan','mik','Asistan']]:[]),['panel','home','Panel'],['harita','map','Harita']]],
-  ['Stok',[['stok','bag','Stoktaki cihazlar',env().length&&env().length+' adet'],['eksik','eksik','Eksik malzeme',eksikN()&&eksikN()+' adet','or'],['tur','cevir','Stok türü değiştir'],['sim','bar','SIM barkodu',simN()&&simN()+' adet']]],
-  ['Transfer',[['gonder','kamyon','Cihaz gönder'],['depo','kutu','Depoya verilecekler',depo().length&&depo().length+' adet','or']]],
-  ['Sorgu ve kayıt',[['kapanan','tik','Bugün kapananlar',say('kapama')&&say('kapama')+' iş'],['uyarilar','zil','Uyarılar',uyarilar().length],['ist','graf','İstatistikler'],['ip','ag','IP listesi']]]];
+// Raylı menü (kullanıcı seçimi B, 2026-12-27): solda bölümler, yanda seçilen bölümün satırları; hiçbir bölüm kaymaz. Bölümler, sıra, ad ve simgeler Mozilla'daki ☰ menüyle aynıdır (01 tsMenu;
+// "her gün tıkladığım butonları gözüm aramasın"). Farklar: oradaki "Son işe dön"ün yerinde burada Ana sayfa durur, yalnız panelde olanlar bölümün sonundadır. menu.test.cjs farkı yakalar.
+const MS={is:'<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/>',transfer:'<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',gelen:'<path d="M20 4 9 15M9 7v8h8M4 20h16"/>',ses:'<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>',harita:'<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',pos:'<rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M9 7h6v3H9zM9 14h.01M12 14h.01M15 14h.01M9 17.5h.01M12 17.5h.01M15 17.5h.01"/>',seri:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5M9 9v4M12 9v4"/>',kapanan:'<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16 9.8"/>',ag:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5.5 5 11.5 0 17M12 3.5c-5 5.5-5 11.5 0 17"/>',stok:'<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9"/>',cek:'<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v5h16v-5"/>',tur:'<path d="M4 8h14l-4-4M20 16H6l4 4"/>',giden:'<path d="M5 15 16 4M8 4h8v8M4 20h16"/>',barkod:'<path d="M3 8V4h4M17 4h4v4M3 16v4h4M17 20h4v-4M8 8v8M12 8v8M16 8v8"/>',canta:'<path d="M5 8h14l1 12H4zM9 8V6a3 3 0 0 1 6 0v2M9.5 14l1.8 1.8 3.4-3.4"/>',randevu:'<rect x="4" y="5" width="16" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M4 10.5h16M9 15.2l2.1 2.1 3.9-4"/>',irsaliye:'<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h4"/>'};
+const MENU=()=>{const n=(x,b)=>x?x+' '+b:'',k=Number(D().say?.form)||0,rn=(uyarilar().find(u=>u.k==='randevu')?.n)||0,pos=['pos','pos','POS terminal sorgulama'],g=Number(say('gunluk'))||0;return[
+  ['is','Genel',[['isler','is','Açık işler',n(say('toplam'),'iş')+(g?', '+g+' günlük':'')],['gonder','transfer','Stok transfer et'],['gelen','gelen','Gelen transfer','Kabul bekleyenler'],pos,['panel','home','Ana sayfa'],['ozet','ses','Gün özeti','Asistan da burada'],['harita','harita','Harita']]],
+  ['pos','Sorgula',[pos,['seri','seri','Stok seri sorgula'],['kapanan','kapanan','Kapatılan işler',k?n(k,'form yüklenmedi'):say('kapama')?'Bugün '+say('kapama')+' iş':'',k?'or':''],['ara','ara','Ara','İş, firma, seri']]],
+  ['stok','Stok',[['stok','stok','Stok listele',n(env().length,'cihaz ve SIM')],['cek','cek','Seriyi depona çek'],['tur','tur','Stok türü değiştir'],['giden','giden','Gönderilmiş onay bekleyen'],['eksik','canta','Yanına al',n(eksikN(),'eksik'),'or'],['depo','kutu','Depoya verilecekler',n(depo().length,'adet'),'or']]],
+  ['randevu','Takip',[['rndl','randevu','Randevu önerisi',n(rn,'iş'),'or'],['irs','irsaliye','E-İrsaliye'],['uyarilar','zil','Uyarılar',n(uyarilar().length,'uyarı')],['ist','graf','İstatistikler']]]]};
+// Şeritte sabit duranlar: hangi bölümde olunursa olunsun tek dokunuş (kullanıcı isteği, 2026-12-27).
+const SABIT=[['sim','barkod','Barkod'],['ip','ag','IP','IP listesi',' ip']],mS=s=>MS[s]?`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${MS[s]}</svg>`:I(s);
+let mnI=0;
 function mnCiz(){
-  const ad=G[G.length-1][0];
-  $('.mg').innerHTML=MENU().map(([b,L])=>`<div${b?' class="gp"':''}>${b?`<h3>${b}</h3>`:''}<div class="mr">${L.map(([k,s,t,n,c])=>`<button class="mi0${k==='isler'?' an':''}" data-m="${k}" ${k===ad?'aria-current="page"':''}>${I(s)}<span>${t}${n?`<b class="${c||''}">${n}</b>`:''}</span></button>`).join('')}</div></div>`).join('');
+  const ad=G[G.length-1][0],M=MENU();
+  $('.mry').innerHTML=M.map(([s,b],i)=>`<button role="tab" data-mb="${i}" aria-selected="${i===mnI}">${mS(s)}${b}</button>`).join('')+SABIT.map(([k,s,t,l,c=''],i)=>`<button class="syb${i?'':' ilk'}${c}" data-m="${k}"${l?` aria-label="${l}"`:''}>${mS(s)}${t}</button>`).join('')+`<button class="alt" data-m="ayar">${I('ayar')}Ayarlar</button><a href="${LISTE}">${I('dis')}TeknoDesk</a>`;
+  $('#mnb').textContent=M[mnI][1];
+  $('.mg').innerHTML=M[mnI][2].filter(([k])=>k!=='ozet'||ozVar()).map(([k,s,t,n,c])=>`<button class="mi0" data-m="${k}" ${k===ad?'aria-current="page"':''}>${mS(s)}<span>${t}${n?`<small class="${c||''}">${n}</small>`:''}</span></button>`).join('');
 }
-function mnAc(){$('.mk').style.animation='';$('#mn').hidden=false;ortu();mnCiz();$('.mk').focus({preventScroll:true})}
+// Alttaki çubuk menü açıkken de görünür; menü onun üstünde biter (kullanıcı isteği, 2026-12-27). Çubuğun gizli olduğu ekranda (navigasyon) menü tam boydur.
+function mnBoy(){const r=$('#nav').getBoundingClientRect(),v=r.height&&r.top<innerHeight&&getComputedStyle($('#nav')).visibility!=='hidden',c=v&&$('#nav').firstElementChild?.getBoundingClientRect();$('.mk').style.bottom=v?Math.round(innerHeight-Math.min(r.top,c?.top||r.top))+6+'px':''}
+function mnAc(){mnI=0;mnBoy();$('.mk').style.animation='';$('#mn').hidden=false;ortu();mnCiz();$('.mk').focus({preventScroll:true})}
 function mnKapat(odak){if($('#mn').hidden)return false;$('#mn').hidden=true;ortu();if(odak)$('[data-menu]')?.focus({preventScroll:true});return true}
 // Açık pencerenin arkası dokunulmaz ve kaymaz olur.
-function ortu(){const a=['#mn','#yp','#bl'].some(s=>!$(s).hidden);$('#app').inert=$('#nav').inert=a;document.documentElement.style.overflow=a?'hidden':''}
+function ortu(){const a=['#mn','#yp','#bl'].some(s=>!$(s).hidden);$('#app').inert=a;$('#nav').inert=a&&['#yp','#bl'].some(s=>!$(s).hidden);$('#nav').classList.toggle('ust',!$('#mn').hidden);document.documentElement.style.overflow=a?'hidden':''}
 
 /* ---- ekranlar ---- */
 const bas=(t,a='',geri=1)=>`<header class="hd">${menuD()}<div><h1>${esc(t)}</h1>${a?`<small>${a}</small>`:''}</div>${geri?`<button class="ib" data-geri aria-label="Geri dön">${I('x')}</button>`:''}</header>`;
@@ -905,10 +1005,11 @@ depo(){
 },
 rnd(no){return rdSayfa(no)},
 gonder(){return islem('gonder')},tur(){return islem('tur')},
+seri(){return seriSayfa()},cek(){return seriSayfa(true)},pos(){return posSayfa()},giden(){return onaySayfa('giden')},gelen(){return onaySayfa('gelen')},rndl(){return rndlSayfa()},
 macsiz(){
   const h=macHal(),ok=h==='hazir';
   return bas('Mac ve bu telefon')+islemKart('macsiz')+`<div class="c"><span class="w">${ok?'Mac hazır':h==='eski'?'Mac açık':h==='uzak'?"Mac'ten haber yok":'Mac açık, işlem yapamıyor'}</span><p class="l" style="margin-top:3px">${MACNE[h]||(ok?'Telefondan cihaz gönderme, tür değiştirme ve randevu girme çalışır.':"Hazır olup olmadığını bildirmiyor. Mac'te TEKNOSER uygulamasını kapatıp yeniden aç.")}</p>${islemYolda()||D().ornek||!env().length?'':'<button class="btn" style="margin-top:10px" data-basla="dene">Bağlantıyı dene</button><p class="l" style="margin-top:6px">Mac formu ve stok listeni açıp kapatır. Hiçbir şey seçilmez ve gönderilmez.</p>'}</div>
-<h2>Mac kapalıyken çalışanlar</h2><div class="c"><ul class="ml"><li>Cihaz gönder ve stok türü değiştir. "Bu telefonda hazırla" düğmesi TeknoDesk'i açar ve formu doldurur.</li><li>Barkodlar, harita, adresler ve son gelen bilgiler.</li>${WEB?'<li>İşler ve stok. Aşağıdaki bağlantıyı bir kez kurarsan, telefonda TeknoDesk açıkken panel de yenilenir.</li>':''}</ul></div>
+<h2>Mac kapalıyken çalışanlar</h2><div class="c"><ul class="ml"><li>Stok transfer et ve stok türü değiştir. "Bu telefonda hazırla" düğmesi TeknoDesk'i açar ve formu doldurur.</li><li>Barkodlar, harita, adresler ve son gelen bilgiler.</li>${WEB?'<li>İşler ve stok. Aşağıdaki bağlantıyı bir kez kurarsan, telefonda TeknoDesk açıkken panel de yenilenir.</li>':''}</ul></div>
 <h2>Mac kapalıyken duranlar</h2><div class="c"><ul class="ml"><li>Randevu girme</li><li>iPhone bildirimleri ve ana ekran widget'ı</li><li>İstatistiklerdeki dört oran</li>${WEB?'':'<li>Buradaki bilgilerin yenilenmesi. Telefondan yenileme yalnız web panelinde var.</li>'}</ul></div>
 <h2>Form boş açılıyorsa</h2><div class="c"><ul class="ml"><li><b>Android, Firefox:</b> TEKNOSER betikleri kuruluysa hazır gelir. Açılmadıysa Violentmonkey'de Günlük İşlemler'i güncelle.</li><li><b>iPhone, Safari:</b> Userscripts uygulamasına Köprü betiğini bir kez ekle.</li></ul><a class="btn" style="margin-top:10px" href="${KOPRU}" target="_blank" rel="noopener">${I('dis')}Köprü betiğini aç</a></div>${WEB?.telBagla?.(LISTE,ffde)||''}`;
 },
@@ -967,6 +1068,7 @@ function git(ad,a,bastan){
   else G.push([ad,a]);
   secim.gizli='';if(ad==='sim'&&a)secim.sim={k:a,i:0};
   yeniEkran(0,false,G.length>2||!NAV.some(n=>n[0]===ad)?1:0);if(ad==='ara')$('#ara')?.focus();
+  if((ad==='giden'||ad==='gelen')&&!(Date.now()-(gdSon(ad)?.t||0)<6e5))gdSor(ad);
 }
 // × yanlışlıkla basılmış olabilir: birkaç saniye "Geri dön" çıkar, aynı yer geri gelir (kullanıcı isteği, 2026-12-27).
 // Harita yumuşakça çekilir, altından önceki sayfa çıkar; soldan çekerek dönmedeki arka sayfa kullanılır.
@@ -1001,6 +1103,8 @@ document.addEventListener('click',async e=>{
   if(d.g==='stok'&&secStok.ev){Object.assign(secStok,{t:'',d:'',ev:0});secStok.ac.clear()}
   if(d.g)return git(d.g,d.a);
   if('menu'in d)return mnAc();
+  if(d.mb){mnI=+d.mb;return mnCiz()}
+  if(d.m==='irs')return location.assign(FORM+'StockReportEIrsaliye.aspx?opentype=new');
   if(d.m)return d.m==='ayar'?git('ayar'):git(d.m,undefined,true);
   if('mx' in d)return kapa(null,'kapat');
   if('geri'in d)return kapa();
@@ -1055,6 +1159,16 @@ document.addEventListener('click',async e=>{
   if('hedefac'in d){hedefQ='';return git('hedef','')}
   if('bosalt'in d){sepet.clear();yeniTur='';hedef=GUNES;sepetYaz();return ciz()}
   if('ekle'in d){secMod='sec';git('stok','sec');return}
+  if('okut'in d)return okutSepet();
+  if('srok'in d)return okutSeri();
+  if('srsil'in d){srQ='';const i=$('#srk');i.value='';b.hidden=true;i.focus();return}
+  if('srsor'in d)return srSor(d.srsor);
+  if(d.gdsor)return gdSor(d.gdsor,true);
+  if(d.cekac){navigator.clipboard?.writeText(d.cekac).catch(()=>{});return location.assign(FORM+'StockDeponaCek.aspx?opentype=new')}
+  if('psara'in d){$('#psk').blur();return psAra(psQ)}
+  if('pssor'in d)return psAra(d.pssor);
+  if('pssil'in d){psQ='';const i=$('#psk');i.value='';b.hidden=true;i.focus();return}
+  if('psok'in d)return tsKameraAc('barkod',{ad:'POS seri numarasını okut',sure:700}).then(no=>{if(no)psAra(no)});
   if('depoekle'in d){depo().forEach(c=>sepet.add(c.s));sepetYaz();return d.git?git(d.git):ciz()}
   if(d.yt){yeniTur=yeniTur===d.yt?'':d.yt;return ciz()}
   if(d.hazir){const v={...hazir};v[d.hazir]?delete v[d.hazir]:v[d.hazir]=Date.now();const V0=new Set(depo().map(c=>c.s));hazir=Object.fromEntries(Object.entries(v).filter(x=>V0.has(x[0])));kay.yaz('ts-depo-hazir',hazir);return ciz()}
@@ -1080,10 +1194,10 @@ function ayarBas(k){
 addEventListener('keydown',e=>{if(e.key!=='Escape'||blKapat(true)||mnKapat(true)||ypKapat())return;if(G.length>1)geri()});
 function araYaz(q){const ad=G[G.length-1][0];if(ad==='isler')secIs.q=q;else if(ad==='hedef')hedefQ=q;else if(ad==='ip')ipQ=q;else if(ad==='stok'){secStok.q=q;secStok.ac.clear()}else araQ=q;$('[data-temiz]').hidden=!q;lstCiz()}
 document.addEventListener('change',e=>{const v=e.target.value;if(e.target.id==='rdg'&&/^\d{4}-\d\d-\d\d$/.test(v)){RD.gun=v;ciz()}else if(e.target.id==='rds'&&/^\d\d:\d\d/.test(v)){RD.saat=v.slice(0,5);ciz()}});
-document.addEventListener('input',e=>{if(e.target.id==='ara')araYaz(e.target.value);else if(e.target.id==='harq')harAra(e.target.value);else if(e.target.dataset?.isad)isaretYaz(e.target.dataset.isad,{ad:e.target.value.trim().slice(0,40)})});
+document.addEventListener('input',e=>{if(e.target.id==='ara')araYaz(e.target.value);else if(e.target.id==='harq')harAra(e.target.value);else if(e.target.id==='srk'){srQ=e.target.value;$('[data-srsil]').hidden=!srQ}else if(e.target.id==='psk'){psQ=e.target.value;$('[data-pssil]').hidden=!psQ}else if(e.target.dataset?.isad)isaretYaz(e.target.dataset.isad,{ad:e.target.value.trim().slice(0,40)})});
 document.addEventListener('focusin',e=>{if(e.target.id==='harq'&&e.target.value)harAra(e.target.value)});
 document.addEventListener('keydown',e=>{if(e.target.id==='harq'&&e.key==='Enter')$('#har .cr')?.click();else if(e.target.dataset?.isad&&e.key==='Enter')e.target.blur()});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ara')e.target.blur()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ara')e.target.blur();if(e.key==='Enter'&&/^(srk|psk)$/.test(e.target.id)){e.preventDefault();e.target.blur();e.target.id==='srk'?srAra(srQ):psAra(psQ)}});
 // Menü sola kaydırınca, barkod penceresi başlığından aşağı çekince kapanır.
 /* ---- soldan sağa çekme: içerideki sayfada geri döner, ana sayfada menüyü açar ----
    Harita parmakla kaydığı için orada yalnız sol kenardan (28 piksel) başlar. */
@@ -1099,7 +1213,7 @@ function ckArka(){
 function ckBasla(){
   ck.on=true;ck.z=setTimeout(()=>ckBitir(false),6000);
   if(ck.tur==='geri'){if(ck.h){[H.x,H.y]=ck.h;haritaBirak();haritaCiz()}ck.e=$('#app');ck.w=innerWidth;ck.arka=ckArka();ck.e.classList.add('ck');return}
-  ck.e=$('.mk');ck.e.style.animation='none';if(ck.tur==='menu'){mnCiz();$('#mn').hidden=false}ck.w=ck.e.offsetWidth;
+  ck.e=$('.mk');ck.e.style.animation='none';if(ck.tur==='menu'){mnI=0;mnBoy();mnCiz();$('#mn').hidden=false;$('#nav').classList.add('ust')}ck.w=ck.e.offsetWidth;
 }
 // p: 0 başlangıç, 1 önceki sayfa ya da menü tam açık
 function ckCiz(p,ms=0){
@@ -1129,7 +1243,7 @@ function kapa(son,tur='geri'){
 {let x=0,y=0;
 document.addEventListener('touchstart',e=>{
   const t=e.touches[0];x=t.clientX;y=t.clientY;if(ck?.bit)return;if(ck?.on)return ckBitir(false);ck=null;
-  if(e.touches.length>1||G[G.length-1][0]==='nav'&&$('#nc')||$('#app').hidden||!$('#yp').hidden||!$('#bl').hidden)return;
+  if(e.touches.length>1||e.target.closest?.('ts-kamera')||G[G.length-1][0]==='nav'&&$('#nc')||$('#app').hidden||!$('#yp').hidden||!$('#bl').hidden)return;
   const mn=!$('#mn').hidden,hr=e.target.closest?.('#hr');if(!mn&&(hr&&x>28||e.target===document.activeElement&&/^(INPUT|TEXTAREA)$/.test(e.target.tagName)||ckSerit(e.target)))return;
   ck={x,y,a:0,v:0,n:e.timeStamp,t:e.timeStamp,tur:mn?'kapat':G.length>1?'geri':'menu',h:hr&&[H.x,H.y]};
 },{passive:true});
@@ -1209,7 +1323,7 @@ async function adresBul(ad,p=null){
   if(p){const r=$('#hr').getBoundingClientRect();H.k=Math.max(15,Math.min(H.k,40));hOrta(p.x,p.y,r.width/2,r.height*.42)}
   haritaCiz();adresKart();if(kapiAyir(ad))await kapiAl();if(BA!==B)return;
   const b=adresBilinen(ad,p);if(b)return adresSec(b);
-  const hm=macHal(),engel=V.ozet?.ornek||!db?'Örnek veride arama yapılmaz.':islemYolda()?'Önce açık stok işlemini bitir.':yerAranan()||stokNe()?.d==='oku'?'Mac başka bir aramayı bitiriyor, birazdan yeniden dene.':['uzak','yok'].includes(hm)?MACNE[hm]:'';
+  const hm=macHal(),engel=V.ozet?.ornek||!db?'Örnek veride arama yapılmaz.':islemYolda()?'Önce açık stok işlemini bitir.':yerAranan()||sorguYolda()||stokNe()?.d==='oku'?'Mac başka bir aramayı bitiriyor, birazdan yeniden dene.':['uzak','yok'].includes(hm)?MACNE[hm]:'';
   if(engel){B.hal='mac';B.m=engel;return adresKart()}
   B.id='adres-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
   // Yalnız Mac'in kabul ettiği işaretler gider.
@@ -1571,7 +1685,7 @@ function telefon(){
   const birakI=dinle('islem',s=>{
     const n={};s.docs.forEach(d=>n[d.id]=d.data());
     if(n.durum?.d!==IS.durum?.d)isBas=null;
-    const yb=yerSon;IS=n;islemGeldi();yerIsle();isSon=islemNe()?.d;yerSon=yerIz();stokGeldi();rdGeldi();adresGeldi();if(V.ozet)yb!==yerSon?yerCiz():islemEkran()&&ciz();
+    const yb=yerSon;IS=n;islemGeldi();yerIsle();isSon=islemNe()?.d;yerSon=yerIz();stokGeldi();rdGeldi();adresGeldi();sorguGeldi();if(V.ozet)yb!==yerSon?yerCiz():islemEkran()&&ciz();
   });
   // Kalan süre ve tazelik yazısı; ekran yeniden çizilmez, yalnız yazılar değişir.
   setInterval(()=>{
@@ -1616,8 +1730,8 @@ function kopru(m){
   // Telefondan gelen istek: yalnız bilinen alanlar, yalnız taze olan ve yalnız gönderim açıkken dosyaya yazılır.
   let ist=null,sonIst='',sonDur='',mesgulI=false,durma=0,sorgu=0,bagS=0;
   const temizIs=q=>{
-    if(!q||q.v!==1||!/^[a-z0-9-]{8,40}$/.test(q.id)||!['gonder','tur','dene','randevu','nedenler','depolar','yer','adres','stok'].includes(q.is)||!(Math.abs(Date.now()-q.t)<9e5))return null;
-    const r={v:1,id:q.id,t:+q.t,is:q.is};for(const k of['sn','kod','tur','yeni','depo','isno','neden','gun','saat','onay','no','sec'])if(typeof q[k]==='string'&&q[k])r[k]=q[k].slice(0,k==='depo'||k==='neden'?80:60);if(q.is==='adres'&&typeof q.adres==='string')r.adres=q.adres.slice(0,100);if(['gonder','tur'].includes(q.is)&&Array.isArray(q.L)&&q.L.length>1&&q.L.length<=40&&q.L.every(x=>Array.isArray(x)&&x.length===3&&x.every(z=>typeof z==='string'&&z)))r.L=q.L.map(x=>x.map(z=>z.slice(0,60)));if(typeof q.cevap==='boolean')r.cevap=q.cevap;return r;
+    if(!q||q.v!==1||!/^[a-z0-9-]{8,40}$/.test(q.id)||!['gonder','tur','dene','randevu','nedenler','depolar','yer','adres','stok','seri','giden','gelen','pos'].includes(q.is)||!(Math.abs(Date.now()-q.t)<9e5))return null;
+    const r={v:1,id:q.id,t:+q.t,is:q.is};for(const k of['sn','kod','tur','yeni','depo','isno','neden','gun','saat','onay','no','sec','seri'])if(typeof q[k]==='string'&&q[k])r[k]=q[k].slice(0,k==='depo'||k==='neden'?80:60);if(q.is==='adres'&&typeof q.adres==='string')r.adres=q.adres.slice(0,100);if(['gonder','tur'].includes(q.is)&&Array.isArray(q.L)&&q.L.length>1&&q.L.length<=40&&q.L.every(x=>Array.isArray(x)&&x.length===3&&x.every(z=>typeof z==='string'&&z)))r.L=q.L.map(x=>x.map(z=>z.slice(0,60)));if(typeof q.cevap==='boolean')r.cevap=q.cevap;return r;
   };
   async function islemTur(){
     if(!acik||mesgulI||!ist)return;mesgulI=true;const q=ist;
@@ -1687,7 +1801,7 @@ async function macKarti(m){
   k.querySelector('button').onclick=async()=>{try{const r=await m.install[s==='installed'?'open':'request']();if(r==='installed')macKarti(m);else if(r!=='cancelled'&&r!=='opened')bildir('Yüklenemedi. Sayfanın menüsünden Uygulama olarak yükle seçeneğini dene.')}catch{bildir('Bu pencereden yüklenemedi')}};
 }
 
-A=ayarSuz(kay.al('ts-panel-ayar',null));uygula();$('[data-blk]').innerHTML=I('x');$('.mf .ib').innerHTML=I('ayar');$('.mf .ap').innerHTML=I('ara')+'İş, firma, seri ara';$('[data-mx]').innerHTML=I('x');$('.mf .p').innerHTML=I('dis');$('.mf .p').href=LISTE;
+A=ayarSuz(kay.al('ts-panel-ayar',null));uygula();$('[data-blk]').innerHTML=I('x');$('[data-mx]').innerHTML=I('x');
 {const k={malzeme:'stok'}[location.hash.slice(1)]||location.hash.slice(1);if(!gezOku(k)&&k!=='panel'&&k!=='is'&&Object.hasOwn(E,k))G=[['panel'],[k]]}
 ciz();
 (async()=>{
