@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271552
+// @version      5.59.202612271942
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -2173,13 +2173,23 @@ function attachmentGrid(table){
      Ortak POS bilgisi iş listesinden gelir (01 isOrtak); iş listede yoksa iş emrindeki yazıya ve banka sayısına bakılır. */
   let ortakSon=null;
   const isNo=()=>{let no='';try{new URLSearchParams(location.search).forEach((v,k)=>{if(k.toLowerCase()==='bildirimno')no=v.replace(/^0+/,'');});}catch(e){}return no;};
-  function ortakMi(){
+  function dosyaIsi(){
     const no=isNo();
-    if(ortakSon?.no===no&&(ortakSon.v||Date.now()-ortakSon.t<4000))return ortakSon.v;
-    let v=false;
-    try{const m=JSON.parse(localStorage.getItem('isemri_v1')||'{}')||{};for(const k in m){const o=m[k];if(o&&no&&String(o.no||'').trim().replace(/^0+/,'')===no){v=!!o.op||/ortakpos/.test(clean(o.tip));break;}}}catch(e){}
+    if(ortakSon?.no===no&&(ortakSon.v||Date.now()-ortakSon.t<4000))return ortakSon;
+    let v=false,mus='',tip='';
+    try{const m=JSON.parse(localStorage.getItem('isemri_v1')||'{}')||{};for(const k in m){const o=m[k];if(o&&no&&String(o.no||'').trim().replace(/^0+/,'')===no){mus=o.mus;tip=o.tip;v=!!o.op||/ortakpos/.test(clean(tip));break;}}}catch(e){}
     if(!v)v=/ortakpos/.test(clean(document.getElementById('tdk-hdr')?.dataset.raw))||document.querySelectorAll('#pwBankalar tr[data-tdk-bank-row]').length>1;
-    ortakSon={no,v,t:Date.now()};return v;
+    ortakSon={no,v,mus,tip,t:Date.now()};return ortakSon;
+  }
+  // Garanti kurulumunda Ortak POS olsa bile iki bankanın aktivasyon slibi istenmez.
+  function garantiKurulum(){
+    const h=(document.getElementById('tdk-hdr')?.dataset.raw||'').split(/\s*\/\s*/);
+    const banka=clean(document.querySelector('#tdk-hdr span')?.textContent||(h.length>1&&h[0])||dosyaIsi().mus);
+    return /^(?:gar$|t?garanti|turkiyegaranti)/.test(banka)&&/kurulum/.test(clean(h[2]||dosyaIsi().tip||h[0]));
+  }
+  function digerBankaSlibi(t){
+    const ad=clean(t),c=slipCins(ad);
+    return c==='#ykb'||c==='#qnb'||(!c&&/(?:ykb|yapi(?:ve)?kredi|qnb|fns|finans).*sli[bp]|sli[bp].*(?:ykb|yapi(?:ve)?kredi|qnb|fns|finans)/.test(ad));
   }
   function isBankasi(){const b=clean(document.querySelector('#tdk-hdr span')?.textContent);return /yapikredi|^ykb/.test(b)?'ykb':/qnb|^fns|^finansbank/.test(b)?'qnb':'';}
   /* Site yükleyeni yazmaz. "Sen" yalnız bu telefondan yüklenende çıkar: "Yükle"ye basınca listedeki dosyalar not edilir, ardından aynı türde beliren tek yeni kayıt bu telefonundur. */
@@ -2212,7 +2222,7 @@ function attachmentGrid(table){
   function evrakTurleri(opts,gerek){
     const var_=new Set(),l=[];
     for(const o of opts){
-      const yazi=o.textContent.trim(),ad=clean(yazi);if(!ad||o.disabled||/^(0|)$/.test(o.value)||/^sec/.test(ad))continue;
+      const yazi=o.textContent.trim(),ad=clean(yazi);if(!ad||o.hidden||o.disabled||/^(0|)$/.test(o.value)||/^sec/.test(ad))continue;
       const c=slipCins(ad),ilk=c&&!var_.has(c);if(c)var_.add(c);
       l.push({v:o.value,ad,c,t:ilk?TS_SLIP_AD[c]:yazi,istege:/servisformu|^diger/.test(ad)||(c==='#ykb'||c==='#qnb')&&!gerek(c.slice(1))});
     }
@@ -2227,7 +2237,7 @@ function attachmentGrid(table){
       const tur=dosyaTur(r),onay=hucre(r,'onaydurumu'),o=clean(onay),ad=kayitAd(r),m=hucre(r,'kayittarihi').match(/(\d+)\.(\d+)\.(\d{4})(?:\s+(\d+):(\d+)(?::(\d+))?)?/),c=[...tur].find(x=>TS_SLIP_AD[x]);
       return {r,ad,tur,red:/red/.test(o),onay,onayli:/^onayland/.test(o)&&!/ma(mis|di)/.test(o),saat:dosyaSaat(r),z:m?+new Date(m[3],m[2]-1,m[1],m[4]||0,m[5]||0,m[6]||0):0,t:TS_SLIP_AD[c]||hucre(r,'dosyaadi')||'Dosya',ben:benim.has(ad),sl:!!sil&&(r===sil.tr||!!ozgun(r)&&ozgun(r)===sil.ad)};
     }).sort((a,b)=>b.z-a.z);
-    const ortak=ortakMi(),banka=isBankasi(),turler=evrakTurleri([...sel.options],k=>ortak||banka===k||kayit.some(x=>x.tur.has('#'+k)));
+    const ortak=dosyaIsi().v,banka=isBankasi(),turler=evrakTurleri([...sel.options],k=>ortak||banka===k||kayit.some(x=>x.tur.has('#'+k)));
     let box=document.getElementById('tk-slips'),alt=document.getElementById('ts-dosya-alt');
     if(!turler.length&&!kayit.length){box?.remove();delete pane.dataset.tsB;return;}
     if(!box){
@@ -2358,13 +2368,16 @@ function attachmentGrid(table){
       sel.addEventListener('change', function () { var cc = combo(), x = cc && cc.findItemByValue(sel.value); if (x) { console.log('[TDK] dosya tipi:', x.get_text()); x.select(); } slipNot='';setTimeout(function(){tsSlipCiz?.();},0); });
       orig.parentNode.insertBefore(sel, orig);
     }
-    var items=c.get_items();
+    var items=c.get_items(),garanti=garantiKurulum();
     for(var i=0;i<items.get_count();i++){
       var item=items.getItem(i), entry=sel.options[i]||sel.appendChild(document.createElement('option'));
       var text=String(item.get_text()).trim();
       if(entry.textContent!==text)entry.textContent=text;
       if(entry.value!==String(item.get_value()))entry.value=String(item.get_value());
       entry.disabled=!!item.get_enabled && !item.get_enabled();
+      // Yalnız bizim kopyamızda gizle. Sitenin seçeneklerine ve dosya türü değerine dokunma.
+      const gizli=garanti&&digerBankaSlibi(text);
+      if(entry.hidden!==gizli)entry.hidden=gizli;
     }
     if(sel.options.length>items.get_count())sel.options.length=items.get_count();
     sel.disabled=!!c.get_enabled && !c.get_enabled();
@@ -6633,7 +6646,8 @@ function choicePicker(field,buttonId,title){
     field.setAttribute('aria-hidden','true');
     field.classList.add('tdk-native-status');
   }
-  var selected=field.selectedOptions[0]?.label||'Seçiminiz';
+  const secilen=field.selectedOptions[0];
+  var selected=buttonId==='tdk-file-button'&&secilen?.hidden?'Seçiniz':secilen?.label||'Seçiminiz';
   if(trigger.textContent!==selected)trigger.textContent=selected;
   const caption=title+' · '+selected,off=field.matches(':disabled,[readonly],[aria-disabled=true]');
   if(trigger.getAttribute('aria-label')!==caption)trigger.setAttribute('aria-label',caption);
