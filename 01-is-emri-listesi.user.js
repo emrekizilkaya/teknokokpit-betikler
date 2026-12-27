@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271451
+// @version      5.59.202612271454
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -4967,6 +4967,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   const spot=o=>o.pos||o.rough;
   // İğne, işin Yandex listesindeki simge ve renkle çizilir. 07 kapalıysa aynı kuralla (07 listFor) iş türü ve bankadan seçilir.
   // Kurulum: POS ve artı (kullanıcı seçimi, 2026-12-27). Yandex yalnız kendi simgelerini kabul ettiği için oradaki listede telefon durur; bu yüzden adı mobile-phones kalır, çizimi Yandex'ten alınmaz.
+  const BIZIM=/^(?:mobile-phones|atm)$/, ICI=ad=>ad==='atm'?'#2b2410':'#fff'; // çizimi bizim olan simgeler; simgenin iç rengi
   const GLYPH={'mobile-phones':'<path fill-rule="evenodd" d="M8 5.2h7a1.8 1.8 0 0 1 1.8 1.8v5.2a5 5 0 0 0 -3.7 7.6H8A1.8 1.8 0 0 1 6.2 18V7A1.8 1.8 0 0 1 8 5.2zM8.6 7.2h5.8a0.6 0.6 0 0 1 0.6 0.6v2.1a0.6 0.6 0 0 1 -0.6 0.6h-5.8a0.6 0.6 0 0 1 -0.6 -0.6v-2.1a0.6 0.6 0 0 1 0.6 -0.6zM8.05 13a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0zM10.65 13a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0zM8.05 15.6a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0zM10.65 15.6a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0zM13.4 16.8a3.9 3.9 0 1 0 7.8 0a3.9 3.9 0 1 0 -7.8 0zM16.55 14.05h1.5v2h2v1.5h-2v2h-1.5v-2h-2v-1.5h2z"/>',
     'construction-tool':'<path d="M7.8 8.3c2.4-1.4 5-1.5 7.3-.8l3.1.9v2.5h-2.6l-1.1-.6v1h-3.3V9.7c-1.2-.4-2.2-.3-3.4.2z"/><path d="M11.5 12.1h2.7l.5 6.7h-3.7z"/>',
     'auto-parts':'<path d="M18.3 9.3l-2 2-1.5-.4-.4-1.5 2-2a3.4 3.4 0 0 0-4.3 4.3l-4.2 4.2a1.5 1.5 0 0 0 2.2 2.2l4.2-4.2a3.4 3.4 0 0 0 4-4.6z"/><path d="M7.7 8.4l1-1 2.2 1.3 1.2 1.5-1.5 1.5-1.6-1.2zM14.2 15.3l1.1-1.1 3 3a.9.9 0 0 1-1.2 1.2z"/>',
@@ -4974,13 +4975,14 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     banks:'<path d="M13 6.9l5.6 3.1v1.3H7.4V10zM8.5 12.2h1.8v3.5H8.5zM12.1 12.2h1.8v3.5h-1.8zM15.7 12.2h1.8v3.5h-1.8zM7.4 16.6h11.2v1.7H7.4z"/>',
     school:'<g fill="none" stroke="#fff" stroke-width="1.2"><circle cx="13" cy="11.8" r="4.5"/><path d="M8.5 11.8h9M13 7.3c-2.7 2.7-2.7 6.3 0 9 2.7-2.7 2.7-6.3 0-9M13 16.3v2.4M10.4 18.7h5.2"/></g>',
     country:'<path d="M8.3 7.2h1.5v11.6H8.3zM10.5 7.9h7.6l-1.6 2.7 1.6 2.7h-7.6z"/>',
-    atm:'<path fill-rule="evenodd" d="M7 9h12v8H7zM13 10.7a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 0 0 0-4.6zM8.3 12.1v1.8h1.1v-1.8zM16.6 12.1v1.8h1.1v-1.8z"/>',
+    // ÖKC: sarı zeminde koyu yazarkasa (kullanıcı seçimi, 2026-12-27); Yandex'teki listede para simgesi durur, rengi aynı sarıdır.
+    atm:'<path d="M13.4 4.6h4.8a0.8 0.8 0 0 1 0.8 0.8v2a0.8 0.8 0 0 1 -0.8 0.8h-4.8a0.8 0.8 0 0 1 -0.8 -0.8v-2a0.8 0.8 0 0 1 0.8 -0.8zM15.2 7.8h1.3v2.2h-1.3zM7.9 5.4h3a0.3 0.3 0 0 1 0.3 0.3v4a0.3 0.3 0 0 1 -0.3 0.3h-3a0.3 0.3 0 0 1 -0.3 -0.3v-4a0.3 0.3 0 0 1 0.3 -0.3z"/><path fill-rule="evenodd" d="M7.7 9.6h10.6l1.7 6.2H6zM8.65 11.2a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0zM10.75 11.2a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0zM12.85 11.2a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0zM8.15 13.7a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0zM10.55 13.7a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0zM12.95 13.7a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0zM15.7 10.7h1.2a0.4 0.4 0 0 1 0.4 0.4v2.8a0.4 0.4 0 0 1 -0.4 0.4h-1.2a0.4 0.4 0 0 1 -0.4 -0.4v-2.8a0.4 0.4 0 0 1 0.4 -0.4zM6.5 16.7h13a0.9 0.9 0 0 1 0.9 0.9v2.1a0.9 0.9 0 0 1 -0.9 0.9h-13a0.9 0.9 0 0 1 -0.9 -0.9v-2.1a0.9 0.9 0 0 1 0.9 -0.9zM12.2 18h1.6a0.6 0.6 0 0 1 0.6 0.6v0a0.6 0.6 0 0 1 -0.6 0.6h-1.6a0.6 0.6 0 0 1 -0.6 -0.6v0a0.6 0.6 0 0 1 0.6 -0.6z"/>',
     trash:'<path d="M8 8.1h3.1l.6-1.1h2.6l.6 1.1H18v1.5H8zM8.9 10.6h8.2l-.6 7.3c-.1.6-.5 1-1.1 1h-4.8c-.6 0-1-.4-1.1-1z"/>',
     mark:'<path d="M9.4 7.6h7.2v10.9L13 15.9l-3.6 2.6z"/>'};
   function listIcon(o) {
     const type=compact(o.tip), bank=fold(o.mus).trim();
     if (o.pr) return 'country:#9c8b7c';
-    if (/okc/.test(compact([o.tip,o.mus,o.mc].join(' ')))) return 'atm:#676767';
+    if (/okc/.test(compact([o.tip,o.mus,o.mc].join(' ')))) return 'atm:#ffbb00';
     if (/ariza|degisim|kurulum/.test(type)) return /^(?:zrt|ziraat)\b(?!\s*kat)/.test(bank)?'grass:#f56151':/^(?:fns|qnb|finans(?:bank)?)\b/.test(bank)?'banks:#9b50e5':
       /^(?:ykb|yapi\s*kredi)\b/.test(bank)?'school:#3d8af5':/kurulum/.test(type)?'mobile-phones:#50ba3d':'auto-parts:#ff8b52';
     return /gerialim|hurda/.test(type)?'trash:#69bfaa':'auto-parts:#ff8b52';
@@ -4989,7 +4991,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   // Telefon bildirimi de aynı kuralı kullanır. Buradaki simge veya renk değişirse: swift simgeler/ciz.swift (yayinla.sh eksik resmi söyler).
   window.tsListIcon=listIcon;
   // İş kartındaki daire simge: iğnenin içiyle aynı çizim ve renk.
-  window.tsListeSimge=o=>{const [ad,c]=listIcon(o).split(':');return {ad,svg:'<circle cx="13" cy="13" r="13" fill="'+c+'"/><g fill="#fff">'+glyph(ad)+'</g>'};};
+  window.tsListeSimge=o=>{const [ad,c]=listIcon(o).split(':');return {ad,svg:'<circle cx="13" cy="13" r="13" fill="'+c+'"/><g fill="'+ICI(ad)+'">'+glyph(ad)+'</g>'};};
   const ICONS='https://maps.yastatic.net/s3/front-maps-static/maps-front-maps/static/v57/icons/rubrics/', asked=new Set();
   const iconOf=o=>(/^[\w-]+:#[0-9a-f]{6}$/i.test(o.icon)?o.icon:listIcon(o)).split(':');
   let shapes={};
@@ -5001,12 +5003,12 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     return [...t.matchAll(/<path\b[^>]*>/g)].map(m=>[/ d="([^"]+)"/.exec(m[0])?.[1],/fill-rule="evenodd"/.test(m[0])?1:0]);
   }
   function glyph(name) {
-    const p=name!=='mobile-phones'&&shapes[name];
+    const p=!BIZIM.test(name)&&shapes[name];
     if (!p?.length || !p.every(q=>/^[\w\s.,+-]+$/.test(q[0]))) return GLYPH[name]||GLYPH.mark;
     return '<g transform="translate(5.8 5.8) scale(.6)">'+p.map(([d,even])=>'<path'+(even?' fill-rule="evenodd"':'')+' d="'+d+'"/>').join('')+'</g>';
   }
   async function loadShapes(list=view.jobs,done) {
-    const need=[...new Set(list.map(o=>iconOf(o)[0]))].filter(n=>n!=='mobile-phones' && !shapes[n] && !asked.has(n));
+    const need=[...new Set(list.map(o=>iconOf(o)[0]))].filter(n=>!BIZIM.test(n) && !shapes[n] && !asked.has(n));
     if (!need.length) return;
     await Promise.all(need.map(async n=>{
       asked.add(n);
@@ -5057,7 +5059,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     const level=tagged&&countdown(o,Date.now())?'':urgency(o,Date.now());
     return '<svg xmlns="http://www.w3.org/2000/svg" class="'+(cls||'')+'" viewBox="'+(cls==='map'?'-3 -3 32 38':'0 0 26 33')+'" aria-hidden="true">'+
       '<path class="body-p" d="M13 32.5 7 23.4a12 12 0 1 1 12 0z" fill="'+color+'" stroke-linejoin="round" '+(prior(o)?'stroke="#ffc21f" stroke-width="2.6"':'stroke="#fff" stroke-width="1.6"')+
-      (cls==='ic'||o.pos?.route?'':' stroke-dasharray="3.2 2.2" fill-opacity=".82"')+'/><g fill="#fff">'+glyph(icon)+'</g>'+
+      (cls==='ic'||o.pos?.route?'':' stroke-dasharray="3.2 2.2" fill-opacity=".82"')+'/><g fill="'+ICI(icon)+'">'+glyph(icon)+'</g>'+
       (level?'<circle cx="22.5" cy="4" r="4.2" fill="'+(level==='over'?'#d32020':'#f08a00')+'" stroke="#fff" stroke-width="1.6"/>':'')+'</svg>';
   }
   // Her iş ayrı iğnedir. x,y yuvarlağın ortası; ucu 19,5 piksel aşağıdaki gerçek yeri (tx,ty) gösterir. Üst üste binenler ayrılır, fix olan yerinde kalır.
@@ -6131,8 +6133,8 @@ body :is(div,form,table){min-height:0!important}`;
     return t?(/banka|sube/.test(k)?'🏦':/ariza/.test(k)?'🔧':/degisim/.test(k)?'🔄':/geri ?alim|sokum|iptal/.test(k)?'📤':/kurulum/.test(k)?'📥':'📋')+' '+t:'';
   }
   // Bildirim simgesi: işlerin hepsi aynı listedense o listenin simgesi, karışıksa boş (T harfi). red: SLA'nın kırmızı zemini.
-  // Bark resmi adresine göre sakladığı için kurulumun yeni çizimi ayrı adla durur.
-  function jobIcon(l,red){try{var s=l.map(function(o){var x=window.tsListIcon(o).replace('mobile-phones','pos-arti');return red?x.split(':')[0]+'-d32020':x.replace(':#','-');});return s.every(function(x){return x===s[0];})?s[0]:'';}catch(e){return '';}}
+  // Bark resmi adresine göre sakladığı için kurulumun ve ÖKC'nin çizimi ayrı adla durur.
+  function jobIcon(l,red){try{var s=l.map(function(o){var x=window.tsListIcon(o).replace('mobile-phones','pos-arti').replace(/^atm/,'yazarkasa');return red?x.split(':')[0]+'-d32020':x.replace(':#','-');});return s.every(function(x){return x===s[0];})?s[0]:'';}catch(e){return '';}}
   function toast(msg){
     var t=document.createElement('div');t.setAttribute('role','alert');t.textContent=msg;
     t.style.cssText='position:fixed;left:12px;right:12px;bottom:84px;z-index:2147483600;padding:14px 16px;border-radius:18px;background:var(--c-tu,#4a3719);color:var(--c-tut,#ffd49a);border:1px solid #f59e0b99;font:750 15px/1.35 system-ui;box-shadow:0 8px 24px #0003';
