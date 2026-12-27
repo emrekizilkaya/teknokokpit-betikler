@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271454
+// @version      5.59.202612271459
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -181,8 +181,12 @@
       if(!d||!/^\d{4,14}$/.test(d.no)||document.hidden||kapali()||!(d.t>(+localStorage.getItem(SON)||0))||Math.abs(Date.now()-d.t)>66e4)return;
       try{localStorage.setItem(SON,String(d.t));}catch(e){}
       const no=asil(d.no),acik=/popupisemridetaypos\.aspx/i.test(location.pathname)&&String(new URLSearchParams(location.search).get('BildirimNo')||'').replace(/^0+/,'')===no.replace(/^0+/,'');
-      let k='acildi';if(!acik&&!(/SapIsEmriDownloadAndList\.aspx/i.test(location.pathname)&&window.__tdkOpenJob?.(no))){k='soruldu';sor(no);}
-      const m=await itme.kilit(a.k,'is-onay',{t:d.t,k});for(const s of itme.S)fetch(s+'/'+a.konu+'k',{method:'POST',body:m}).catch(()=>{});
+      // Dokunulmadan açılan yeni sekmede Firefox "Bu site açılsın mı?" diye sorar; bu yüzden listeden aynı sekmede açılır, geri tuşu listeye döner (2026-12-27).
+      // Açık pencere ya da yazılan bir kutu varsa yarıda bırakılmaz, sorulur.
+      const git=!acik&&window.__tdkJobUrl&&/SapIsEmriDownloadAndList\.aspx/i.test(location.pathname)&&!document.querySelector('ts-pencere,dialog[open]')&&!document.activeElement?.value;
+      const k=acik||git?'acildi':'soruldu';if(k==='soruldu')sor(no);
+      const m=await itme.kilit(a.k,'is-onay',{t:d.t,k}),y=itme.S.map(s=>fetch(s+'/'+a.konu+'k',{method:'POST',body:m,keepalive:true}));
+      if(git){await Promise.race([Promise.any(y).catch(()=>{}),new Promise(r=>setTimeout(r,1200))]);location.assign(window.__tdkJobUrl(no));}else for(const p of y)p.catch(()=>{});
     }
     async function dinle(){
       if(document.hidden||kapali())return kapat();
