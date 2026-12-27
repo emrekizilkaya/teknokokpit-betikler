@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271946
+// @version      5.59.202612271958
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -827,22 +827,24 @@ function tsKodSec(K,orta){
   return sec?{ne:'sec',sec}:{ne:farkli?'cok':'cizgi'};
 }
 const TS_KOD_AYAR={formats:['Code128','Code39','Code93','ITF','Codabar','DataMatrix','QRCode'],tryHarder:true,tryRotate:false,tryInvert:false,maxNumberOfSymbols:8};
-// Kamerayı değiştirmeden yalnız açık video izinin ışığını yönet.
+// Kamerayı değiştirmeden yalnız açık video izinin ışığını yönet. Firefox'ta kamera flaşı hiç yok (kaynağında `torch` geçmiyor; 162 ve 164, 27.12.2026):
+// düğme çizili kalır ama basınca nedenini söyler, sessiz durmaz.
 function tsKameraIsik(iz,dugme,barkod,uyar=()=>{}){
   let destek;
   try{destek=iz.getCapabilities?.().torch;}catch(e){}
   const durum=()=>{try{return iz.getSettings?.().torch;}catch(e){}};
   const varMi=(Array.isArray(destek)?destek.includes(true):destek??(typeof durum()==='boolean'))&&typeof iz.applyConstraints==='function';
   const goster=ac=>{
-    dugme.hidden=!varMi&&!barkod;dugme.disabled=!varMi;
+    dugme.hidden=!varMi&&!barkod;dugme.disabled=false;
     dugme.setAttribute('aria-pressed',ac==null?'mixed':String(ac));
-    dugme.setAttribute('aria-label',!varMi?'Canlı flaş desteklenmiyor':ac===false?'Flaşı aç':'Flaşı kapat');
+    dugme.setAttribute('aria-label',!varMi?'Flaş açılamıyor':ac===false?'Flaşı aç':'Flaşı kapat');
     dugme.toggleAttribute('data-yok',!varMi);
     dugme.removeAttribute('data-on');
   };
   goster(varMi&&durum()===true);
   dugme.onclick=async()=>{
     if(dugme.disabled||iz.readyState==='ended')return;
+    if(!varMi){uyar((/Firefox/.test(navigator.userAgent)?'Firefox telefonun flaşını açamıyor.':'Bu kamerada flaş açılamıyor.')+' Barkodu ışığa tut.');return;}
     const ac=dugme.getAttribute('aria-pressed')==='false';
     dugme.disabled=true;
     // Tarayıcı bir kısıtı hata vermeden atlayabilir. Kameranın yanıtını kontrol et.
@@ -882,7 +884,7 @@ svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-wi
 .et .t{flex:none;display:grid;place-items:center;width:50px;height:50px;border-radius:50%;background:var(--m);color:var(--md)}.et .t svg{width:31px;height:31px;stroke-width:3.2}
 .et .s2{display:flex;flex-wrap:wrap;align-items:center;gap:8px 9px;margin-top:16px;font-weight:700;font-size:18px;white-space:nowrap}.et .s2 i{padding:5px 12px;border-radius:15px;color:#fff;font:700 14px/20px system-ui;max-width:100%;overflow:hidden;text-overflow:ellipsis}.et .s2 small{margin-left:auto;color:#b8efd5;font-weight:600;font-size:15px}.et .s2 small[data-d=yok]{margin-left:0;color:var(--s)}.et .s2 small[data-d=supheli]{color:#ffe08a}.et .s2 small[data-d=arizali]{color:#ffb3a8}
 @media(prefers-reduced-motion:no-preference){.et{animation:et .2s ease-out}.et .t svg{animation:tk .28s .06s ease-out backwards}}@keyframes et{from{opacity:0;transform:scale(.96)}}@keyframes tk{from{transform:scale(.3)}}
-.y[data-yok]{color:var(--s);cursor:default;position:relative}.y[data-yok]::after{content:"";position:absolute;width:29px;height:2px;background:currentColor;transform:rotate(45deg);box-shadow:0 0 0 2px #10181b}
+.y[data-yok]{color:var(--s);position:relative}.y[data-yok]::after{content:"";position:absolute;width:29px;height:2px;background:currentColor;transform:rotate(45deg);box-shadow:0 0 0 2px #10181b}
 .y[data-on]{border:2px solid #ffc56b}
 @media(min-width:360px){.b .y[data-is=isik]:not([data-yok]){width:112px;display:flex;align-items:center;justify-content:center;gap:5px;border-radius:18px;font-size:14px;font-weight:650}.b .y[data-is=isik]:not([data-yok])::after{content:attr(aria-label)}}
 /* Peş peşe okutma: altta son okunanlar ve bitirme düğmesi durur, en yenisi büyüktür. */
@@ -990,11 +992,11 @@ function tsKameraAc(tur,o){
       akis=s;iz=s.getVideoTracks()[0];iz.addEventListener('ended',()=>{if(!bitti&&benim===nesil)hata('Kamera kapandı. Pencereyi kapatıp yeniden aç.');});
       v.srcObject=s;try{await v.play();}catch(e){}
       if(bitti)return;
-      tsKameraIsik(iz,isik,barkod,t=>{if(!bitti&&benim===nesil&&barkod){sus=performance.now()+2800;yaz(t,'hata');}});
+      tsKameraIsik(iz,isik,barkod,t=>{if(!bitti&&benim===nesil&&barkod){sus=performance.now()+4000;yaz(t,'hata');}});
       if(!barkod){yaz('');$('.s').hidden=false;return;}
       $('.h').hidden=false;yaz('Barkod okuyucu hazırlanıyor…');
       let Z;try{Z=await okuyucu;}catch(e){if(!bitti)hata('Barkod okuyucu indirilemedi. İnterneti kontrol et ya da klavyedeki okuyucuyla devam et.');return;}
-      if(!bitti&&benim===nesil){yaz('Barkodu çizginin üstüne getir');tara(Z,benim);}
+      if(!bitti&&benim===nesil){if(performance.now()>=sus)yaz('Barkodu çizginin üstüne getir');tara(Z,benim);}
     }).catch(e=>{
       if(bitti||benim!==nesil)return;
       hata(/NotAllowed|Security/.test(e?.name)?'Kamera izni verilmedi. Adres çubuğundaki kilit simgesinden bu site için Kamera iznini aç.':/NotFound|Overconstrained/.test(e?.name)?'Kamera bulunamadı.':'Kamera açılamadı. Başka bir uygulama kullanıyor olabilir.');
@@ -1029,9 +1031,9 @@ function tsKameraAc(tur,o){
             else if(S.ne==='cizgi')hal('cok','Çizgiyi barkodun üstüne getir','degil');
             else if(z-gordu>500){
               let is=0,m=0;for(let i=0;i<g.data.length;i+=4096){is+=g.data[i]+g.data[i+1]+g.data[i+2];m+=3;}
-              const karanlik=is/m<45,oner=!isik.disabled&&isik.getAttribute('aria-pressed')==='false';
+              const karanlik=is/m<45,oner=!isik.hasAttribute('data-yok')&&isik.getAttribute('aria-pressed')==='false';
               isik.toggleAttribute('data-on',karanlik&&oner);
-              hal('ara',karanlik?(oner?'Burası karanlık, flaşı açabilirsin':isik.hasAttribute('data-yok')?'Canlı flaş desteklenmiyor. Barkodu aydınlat.':'Barkodu aydınlat.'):z-Math.max(bas,gordu)>5000?'Okunmuyorsa biraz uzaklaştır, parlamayı azalt':'Barkodu çizginin üstüne getir');
+              hal('ara',karanlik?(oner?'Burası karanlık, flaşı açabilirsin':'Burası karanlık. Barkodu ışığa tut.'):z-Math.max(bas,gordu)>5000?'Okunmuyorsa biraz uzaklaştır, parlamayı azalt':'Barkodu çizginin üstüne getir');
             }
           }
         }catch(e){}
