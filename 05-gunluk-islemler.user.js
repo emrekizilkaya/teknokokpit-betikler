@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612272121
+// @version      5.59.202612272123
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -3553,7 +3553,8 @@ html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th-s em{font:800 12px/1.2 sy
 html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th-s em[data-k=good]{background:#15803d}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th-s em[data-k=bad]{background:#dc2626}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th-s em[data-k=open]{background:#2563eb}
-html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th button.ts-th-x{width:100%!important;min-height:44px!important;border-top:1px solid var(--tt-line)!important;color:var(--tt-muted)!important;-webkit-text-fill-color:var(--tt-muted)!important;font:700 13px system-ui!important}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th button:is(.ts-th-x,.ts-th-d){width:100%!important;min-height:44px!important;border-top:1px solid var(--tt-line)!important;color:var(--tt-muted)!important;-webkit-text-fill-color:var(--tt-muted)!important;font:700 13px system-ui!important}
+html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th button.ts-th-d{color:var(--tt-ink)!important;-webkit-text-fill-color:var(--tt-ink)!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th-m{padding:10px 14px;border-top:1px solid var(--tt-line);font:700 13px/1.4 system-ui;color:#ffb27a!important;-webkit-text-fill-color:#ffb27a!important}
 html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th-m{color:#8c3b13!important;-webkit-text-fill-color:#8c3b13!important}
 html.ts-term.tk-ops body form:not(#_t):not(#_u) .ts-th [hidden]{display:none!important}
@@ -3667,28 +3668,46 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
   // Mac yedeği (kullanıcı isteği, 2026-12-28: "hiç kaybolmasın, Mac'e gönder"). Panel bu tarayıcıya bağlıysa aramalar şifreli olarak Mac'e gider, Mac eksik olanları geri verir (09 arama.py).
   // Mac kapalıysa mesaj aktarmada 12 saat bekler, cevap sonraki açılışta gelir. 'ts-term-yedek': son gönderilen, 'ts-term-sil': geçmişin elle temizlendiği an.
   const YEDEK='ts-term-yedek',SIL='ts-term-sil',silAn=()=>{try{return +localStorage.getItem(SIL)||0;}catch(e){return 0;}},bagli=()=>{try{return !!localStorage.getItem('ts-panel-bag');}catch(e){return false;}};
+  // Mac'e şifreli sorar; cevap gelmezse null döner.
+  async function macSor(o){
+    const m=await window.tsGunSes?.();if(!m)return null;
+    const t=Date.now(),kapat=[];
+    try{
+      let p=await m.kilitle('arama',{t,...o});
+      // Aktarmanın tek mesaj sınırı 4096 bayttır.
+      if(p.length>4000)p=await m.kilitle('arama',{t,...o,l:o.l.slice(0,8)});
+      const cevap=new Promise(ok=>{for(const s of m.S){const e=new EventSource(s+'/'+m.konu+'z/sse?since=30s');kapat.push(()=>e.close());e.onmessage=o=>{try{m.ac('arama-yedek',JSON.parse(o.data).message).then(v=>{if(v?.t===t)ok({...v,l:Array.isArray(v.l)?v.l.filter(x=>x&&(x.t||x.s)):[]});},()=>{});}catch(x){}};}});
+      await Promise.any(m.S.map(async s=>{const r=await fetch(s+'/'+m.konu+'y',{method:'POST',body:p,signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error(r.status);}));
+      return await Promise.race([cevap,new Promise(ok=>setTimeout(ok,12000,null))]);
+    }catch(e){return null;}finally{for(const f of kapat)f();}
+  }
+  const yedekIz=()=>{try{return JSON.parse(localStorage.getItem(YEDEK)||'null')||{};}catch(e){return{};}};
   let yedekte=false;
   async function yedekle(){
     if(yedekte||document.hidden||navigator.onLine===false||!bagli()||!window.tsGunSes||!tsModeOn())return;
     const iz=()=>[silAn(),...past().map(x=>x.a+(x.w||x.d?'+':''))].join(),yaz=o=>{try{localStorage.setItem(YEDEK,JSON.stringify({z:iz(),t:Date.now(),...o}));}catch(e){}};
-    let d=null;try{d=JSON.parse(localStorage.getItem(YEDEK)||'null');}catch(e){}
-    if(d?.z===iz()&&Math.abs(Date.now()-d.t)<(d.ok?6e5:6e4))return;
-    yedekte=true;const kapat=[];
+    const d=yedekIz();
+    if(d.z===iz()&&Math.abs(Date.now()-d.t)<(d.ok?6e5:6e4))return;
+    yedekte=true;yaz({ok:0,n:d.n});
     try{
-      const m=await window.tsGunSes();if(!m)return;
-      const t=Date.now(),l=past();let p=await m.kilitle('arama',{t,c:silAn(),l});
-      // Aktarmanın tek mesaj sınırı 4096 bayttır.
-      if(p.length>4000)p=await m.kilitle('arama',{t,c:silAn(),l:l.slice(0,8)});
-      const cevap=new Promise(ok=>{for(const s of m.S){const e=new EventSource(s+'/'+m.konu+'z/sse?since=30s');kapat.push(()=>e.close());e.onmessage=o=>{try{m.ac('arama-yedek',JSON.parse(o.data).message).then(v=>{if(v?.t===t)ok(v);},()=>{});}catch(x){}};}});
-      await Promise.any(m.S.map(async s=>{const r=await fetch(s+'/'+m.konu+'y',{method:'POST',body:p,signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error(r.status);}));
-      yaz({ok:0});
-      const v=await Promise.race([cevap,new Promise(ok=>setTimeout(ok,12000,null))]);if(!v)return;
+      const v=await macSor({c:silAn(),l:past()});if(!v)return;
       // Beklerken yeni arama yapılmış olabilir; kayıt yeniden okunup birleştirilir.
-      const once=past(),son=esitBirlestir.merge({term:{c:silAn(),l:once}},{term:{c:+v.c||0,l:Array.isArray(v.l)?v.l.filter(x=>x&&(x.t||x.s)):[]}}).term;
+      const once=past(),son=esitBirlestir.merge({term:{c:silAn(),l:once}},{term:{c:+v.c||0,l:v.l}}).term;
       if(son.c>silAn())localStorage.setItem(SIL,String(son.c));
       if(esitBirlestir.str(son.l)!==esitBirlestir.str(once))localStorage.setItem(PAST,JSON.stringify(son.l));
-      yaz({ok:1});const form=document.querySelector('form');if(form)history(form);
-    }catch(e){yaz({ok:0});}finally{for(const f of kapat)f();yedekte=false;}
+      yaz({ok:1,n:+v.n||0});const form=document.querySelector('form');if(form)history(form);
+    }catch(e){}finally{yedekte=false;}
+  }
+  // "Daha eski aramalar" (kullanıcı isteği, 2026-12-28): 20'den eskiler Mac'ten yirmişer gelir. Yalnız ekranda durur, bu tarayıcıya kaydedilmez.
+  // eskiBas: getirilenlerin eklendiği listenin en eski araması; liste kayarsa getirilenler kapanır, arada satır eksik kalmaz.
+  let eski=[],eskiBas=0,eskiHal='';
+  async function dahaEski(form){
+    const son=past().at(-1);if(eskiHal==='bekle'||!son)return;
+    if(!eski.length)eskiBas=son.a;eskiHal='bekle';history(form);
+    const v=await macSor({c:silAn(),l:[],e:(eski.at(-1)||son).a});
+    eskiHal=v?'':'hata';
+    if(v&&past().at(-1)?.a===eskiBas){eski=eski.concat(v.l);if(!v.l.length)eskiHal='bitti';}
+    const f=document.querySelector('form');if(f)history(f);
   }
   setTimeout(yedekle,1000);setInterval(yedekle,2e4);document.addEventListener('visibilitychange',()=>{if(!document.hidden)yedekle();});
   function remember(form){
@@ -3751,7 +3770,8 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
   }
   function history(form){
     const go=form.querySelector('[data-ts-term-go]');if(!go)return;
-    const list=past();let w=form.querySelector('.ts-th');
+    const yakin=past();if(eski.length&&yakin.at(-1)?.a!==eskiBas)eski=[],eskiHal='';
+    const list=yakin.concat(eski),kalan=bagli()&&eskiHal!=='bitti'?(yedekIz().n||0)-list.length:0;let w=form.querySelector('.ts-th');
     if(!list.length){w?.remove();return;}
     if(!w){
       // Arama kutularının tamamını saran en küçük kabın hemen altına.
@@ -3765,7 +3785,7 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
       w.append(h);box.after(w);
     }
     // Sonuç varken kapalı durur, kartların önünü kapatmaz.
-    const open=pastOpen??!form.querySelector('[data-ts-term-row]'),key=JSON.stringify([open,pastNote,list,new Date().getDate()]);
+    const open=pastOpen??!form.querySelector('[data-ts-term-row]'),key=JSON.stringify([open,pastNote,list,kalan,eskiHal,new Date().getDate()]);
     if(w.dataset.k===key)return;
     w.dataset.k=key;
     const h=w.firstChild;h.replaceChildren('Son aramalar ('+list.length+')',Object.assign(document.createElement('span'),{textContent:open?'▴':'▾'}));
@@ -3784,8 +3804,13 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
         if(x.d){const e=document.createElement('em');e.dataset.k=x.k||'wait';e.textContent=x.d;side.append(e);}
         side.append(d);b.append(l,side);b.onclick=()=>again(x);rows.push(b);
       }
+      if(kalan>0){
+        const e=document.createElement('button');e.type='button';e.className='ts-th-d';e.disabled=eskiHal==='bekle';
+        e.textContent=eskiHal==='bekle'?'Mac’ten getiriliyor…':eskiHal==='hata'?'Mac cevap vermedi, yeniden dene':'Daha eski aramalar ('+kalan+')';
+        e.onclick=()=>dahaEski(form);rows.push(e);
+      }
       const c=document.createElement('button');c.type='button';c.className='ts-th-x';c.textContent='Geçmişi temizle';
-      c.onclick=()=>{if(confirm((window.tsEsitle?.on()||bagli()?'Son aramalar bütün cihazlarında silinsin mi?':'Son aramalar silinsin mi?')+(bagli()?' Mac’teki yedekte kalır.':''))){try{localStorage.setItem(SIL,String(Date.now()));localStorage.removeItem(PAST);}catch(e){}pastNote='';history(form);yedekle();}};rows.push(c);
+      c.onclick=()=>{if(confirm((window.tsEsitle?.on()||bagli()?'Son aramalar bütün cihazlarında silinsin mi?':'Son aramalar silinsin mi?')+(bagli()?' Mac’teki yedekte kalır.':''))){try{localStorage.setItem(SIL,String(Date.now()));localStorage.removeItem(PAST);}catch(e){}pastNote='';eski=[];eskiHal='';history(form);yedekle();}};rows.push(c);
     }
     w.replaceChildren(h,...rows);
   }
