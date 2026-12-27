@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271958
+// @version      5.59.202612272004
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -7153,9 +7153,9 @@ button:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
 svg{display:block;flex:none;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .x{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--mut)}
 /* Uzun ekranda düğmeler boşluğu doldurup büyür, kısa ekranda en küçük boyuna iner. */
-.gp{--r:1;flex:var(--r) 0 auto;display:flex;flex-direction:column;box-sizing:border-box;max-height:calc(var(--r)*88px + 42px);padding:8px;border:1px solid var(--line);border-radius:20px;background:var(--card)}
-.gp.iki{--r:2}
-.g{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(58px,1fr);gap:6px}.ilk .g{grid-template-rows:minmax(50px,.8fr)}
+.gp{--r:1;flex:var(--r) 0 auto;display:flex;flex-direction:column;box-sizing:border-box;max-height:calc(var(--r)*88px + var(--ek,0px) + 42px);padding:8px;border:1px solid var(--line);border-radius:20px;background:var(--card)}
+.gp.ilk{--ek:52px}
+.g{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(58px,1fr);gap:6px}.ilk .g{grid-template-rows:46px}
 .t{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:3px;min-width:0;padding:7px 5px 6px 8px;border-radius:14px;background:var(--tile);font:640 12.5px/1.14 system-ui}
 .t:active,.set:active{opacity:.65}
 .t span{min-width:0;overflow-wrap:break-word}
@@ -7164,8 +7164,8 @@ svg{display:block;flex:none;width:21px;height:21px;fill:none;stroke:currentColor
 .t i{position:absolute;top:8px;right:8px;font:700 12px/1.2 system-ui;color:var(--mut)}
 .t :is(i,small).warn{color:var(--warn)}
 .t[aria-current]{box-shadow:inset 0 0 0 1.5px var(--mint)}.t[aria-current] svg{color:var(--mint)}
-.pos{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;padding:6px 14px;background:var(--mint);color:var(--on);font:740 17px/1.2 system-ui}
-.pos svg{width:25px;height:25px}.pos[aria-current]{box-shadow:inset 0 0 0 2px var(--on)}.pos[aria-current] svg{color:inherit}
+.pos{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:4px 12px;background:var(--mint);color:var(--on);font:720 15px/1.2 system-ui}
+.pos svg{width:22px;height:22px}.pos[aria-current]{box-shadow:inset 0 0 0 2px var(--on)}.pos[aria-current] svg{color:inherit}
 .kisa{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 .kisa .t svg{width:21px;height:21px}.kisa .t{align-items:center;justify-content:center;gap:3px;min-height:44px;padding:2px 0;background:none;color:var(--mut);font-size:12px;white-space:nowrap}
 .kisa .t i{top:3px;right:calc(50% - 25px)}
@@ -7177,7 +7177,8 @@ svg{display:block;flex:none;width:21px;height:21px;fill:none;stroke:currentColor
 .set[aria-checked=true] b{color:var(--mint)}
 .exit{color:var(--exit)}
 [hidden]{display:none!important}
-@media(max-width:350px){.t{font-size:11.5px;padding:6px 3px 5px 6px}.t i{font-size:11px;right:6px}.pos{font-size:15.5px;padding:6px 12px}.kisa .t{font-size:11px;letter-spacing:-.2px;padding:3px 0}.set{font-size:9.5px;letter-spacing:-.4px}.set b{font-size:11px}}
+@media(max-height:760px){.g{grid-auto-rows:minmax(50px,1fr);gap:5px}.ilk .g{grid-template-rows:40px}.bd{gap:5px}.gp{padding:6px 8px 7px}h3{margin-bottom:3px}.gp .t:not(.pos){padding-top:5px;padding-bottom:5px;gap:2px}.gp .t:not(.pos) svg{width:17px;height:17px}}
+@media(max-width:350px){.t{font-size:11.5px;padding:6px 3px 5px 6px}.t i{font-size:11px;right:6px}.pos{font-size:14px;padding:4px 10px}.kisa .t{font-size:11px;letter-spacing:-.2px;padding:3px 0}.set{font-size:9.5px;letter-spacing:-.4px}.set b{font-size:11px}}
 @media print{:host{display:none!important}}`;
   let host,dlg,sheet,body,view=null;
   const el=(tag,cls,html)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(html)n.innerHTML=html;if(tag==='button')n.type='button';return n;};
@@ -7222,7 +7223,7 @@ svg{display:block;flex:none;width:21px;height:21px;fill:none;stroke:currentColor
     const f=facts(),last=lastJob(),list=here==='sapisemridownloadandlist';
     const top=el('div','top','<h2 id="b">Menü</h2>'),x=el('button','x',svg('kapat'));x.setAttribute('aria-label','Menüyü kapat');x.onclick=()=>close(true);top.append(x);
     const make=([icon,name,fn,match,full],o)=>tile(icon,name,fn,{full,here:!!match&&isHere(match),...o});
-    const group=(title,cls,tiles)=>{const gp=el('section','gp'+cls,'<h3></h3><div class="g"></div>');gp.firstChild.textContent=title;gp.lastChild.append(...tiles);return gp;};
+    const group=(title,cls,tiles)=>{const gp=el('section','gp'+cls,'<h3></h3><div class="g"></div>');gp.firstChild.textContent=title;gp.lastChild.append(...tiles);gp.style.setProperty('--r',Math.ceil(tiles.filter(t=>!t.classList.contains('pos')).length/3));return gp;};
     const top4=el('div','kisa');
     top4.append(tile('is','İş emirleri',()=>{if(!list)location.assign(FORMS+'SapIsEmriDownloadAndList.aspx?operationtype=POS');},
       {here:list,warn:!!f.near,n:f.near||'',say:f.near?f.near+' işin süresi bitiyor':f.count?f.count+' günlük iş':''}));
@@ -7242,9 +7243,9 @@ svg{display:block;flex:none;width:21px;height:21px;fill:none;stroke:currentColor
     }
     today.push(make(IRSALIYE,f.eirs?{warn:true,sub:'Yapılmadı',say:'Bugün yapılmadı'}:{}));
     body.replaceChildren(top4,
-      group('Sorgula',' iki ilk',SORGU.map(t=>make(t,t[0]==='pos'?{cls:'pos'}:t[0]==='kapanan'?closed:{}))),
+      group('Sorgula',' ilk',SORGU.map(t=>make(t,t[0]==='pos'?{cls:'pos'}:t[0]==='kapanan'?closed:{}))),
       group('Bugün','',today),
-      group('Stok ve transfer',' iki',STOK.map(t=>make(t))));
+      group('Stok ve transfer','',STOK.map(t=>make(t))));
     const foot=el('div','ft');foot.append(settings());sheet.replaceChildren(top,body,foot);
   }
   // Sola çekince kapanır.
