@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271503
+// @version      5.59.202612271508
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -167,6 +167,9 @@
     try{const bag=JSON.parse(localStorage.getItem('ts-panel-bag'))||'';if(/^[\w-]{64}$/.test(bag)&&/SapIsEmriDownloadAndList\.aspx/i.test(location.pathname)&&Date.now()-(oku().z||0)>216e5)addEventListener('load',()=>anahtar(bag).then(a=>tazele(a.k,a.konu)).catch(()=>{}),{once:true});}catch(e){}
     return{S,anahtar,ac,kilit,hazir,yolla};
   })();
+  // Gün özetinin doğal sesi (11 gun.js): panel bağlıysa Mac'in okuduğu şifreli kayıtlar çalınır.
+  window.tsGunSes=async()=>{let bag='';try{bag=JSON.parse(localStorage.getItem('ts-panel-bag'))||'';}catch(e){}if(!/^[\w-]{64}$/.test(bag))return null;const a=await itme.anahtar(bag),p=[...atob(bag.replace(/-/g,'+').replace(/_/g,'/'))].slice(0,16).map(c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
+    return{p,ac:(ad,m)=>itme.ac(a.k,ad,m),iste:async s=>{const m=await itme.kilit(a.k,'ses-iste',{t:Date.now(),s});return Promise.any(itme.S.map(x=>fetch(x+'/'+a.konu+'s',{method:'POST',body:m})));}};};
   // Panelde + (kullanıcı isteği, 2026-12-27: "iPhone'da artıya basınca Mozilla'da işi açacak"). Git'in tersi: yalnız iş numarası gelir, o da şifreli.
   // İş listesindeyken iş kendisi açılır. Firefox yeni sekmeye izin vermezse ya da başka bir ekran açıksa sorulur; yarım kalan iş kapanmaz.
   (function(){
@@ -6696,7 +6699,7 @@ strong{font:700 15px/1.25 system-ui;overflow-wrap:anywhere}
 (function tsGunOzeti(){
   if(window.top!==window||window.tsGunAc)return;
 // Gün özeti (kullanıcı isteği, 2026-12-27): güne başlamadan önce sayılar, eksikler, uyarılar ve önem sırası; yazılı ve sesli, soru da sorulur.
-// Kaynak tektir: web paneli bu dosyayı kullanır, 01'e gun-uret.cjs yerleştirir. Hesap ve cevaplar telefonda yapılır, iş bilgisi hiçbir yere gönderilmez.
+// Kaynak tektir: web paneli bu dosyayı kullanır, 01'e gun-uret.cjs yerleştirir. Hesap ve cevaplar telefonda yapılır, sesi Mac okur (09 ses.py), arada yalnız şifreli metin ve ses gider.
 const tsGun=(()=>{
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),
     fold=s=>String(s||'').replace(/İ/g,'i').replace(/I/g,'ı').toLowerCase().replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
@@ -6721,12 +6724,13 @@ const tsGun=(()=>{
     const L=[...T].sort((a,b)=>(a.se||9e15)-(b.se||9e15)||once(a)-once(b)||(a.ge||9e15)-(b.ge||9e15)),w=k=>L.filter(j=>j.w?.includes(k)),pr=L.filter(j=>j.pr).length;
     const n=+s.toplam||L.length,st=Math.max(+v?.stok?.stok?.t||0,+v?.stok?.simt||0),T0=new Map;for(const j of L){const t=(okc(j)?'ÖKC ':'')+tur(j);if(t)T0.set(t,(T0.get(t)||0)+1)}
     return{now,L,n,proje:+s.toplam?+s.proje||0:pr,gunluk:+s.toplam?+s.gunluk||0:n-pr,tur:[...T0].sort((a,b)=>b[1]-a[1]),doldu:L.filter(j=>j.se&&j.se<=now),bugun:L.filter(j=>j.se>now&&gunFark(j.se,now)===0),randevu:w('randevu'),oncelik:L.filter(j=>!once(j)),
-      eksik:(ek.eksik||o.eksik||[]).map(e=>({...e,L:(e.i||[]).map(no=>L.find(j=>+j.no===+no)).filter(Boolean)})),sube:L.filter(j=>j.su),adres:w('adres'),ozel:L.map(j=>({j,k:ozel(j)})).filter(e=>e.k.length),form:+s.form||0,kapama:+s.kapama||0,yeni:L.filter(j=>j.ye).length,stok:v?.stok,eski:!st?'yok':now-st>864e5?'eski':'',st};
+      eksik:(ek.eksik||o.eksik||[]).map(e=>({...e,a:String(e.a||'').replace(/ BBVA\b/g,''),y:String(e.y||'').replace(/ BBVA\b/g,''),L:(e.i||[]).map(no=>L.find(j=>+j.no===+no)).filter(Boolean)})),sube:L.filter(j=>j.su),adres:w('adres'),ozel:L.map(j=>({j,k:ozel(j)})).filter(e=>e.k.length),form:+s.form||0,kapama:+s.kapama||0,yeni:L.filter(j=>j.ye).length,stok:v?.stok,eski:!st?'yok':now-st>864e5?'eski':'',st};
   }
   const adlar=(L,en=6)=>L.slice(0,en).map(j=>ad(j.ad)).join(', ')+(L.length>en?' ve '+(L.length-en)+' iş daha':''),say=(n,s)=>n+' '+s;
   const eksikNe=e=>String(e.a).replace(/, depodan al$/,'').replace(/\//g,' '),depodan=e=>/, depodan al$/.test(e.a);
   // Söylenen kısa sıra: ad, banka, tür, yer, süre
   const isSoz=(j,now)=>[ad(j.ad),[okc(j)?'yazarkasa':banka(j),tur(j)].filter(Boolean).join(' '),yer(j),!j.se?'':j.se<=now?'süresi doldu':'süresi '+sure(j,now).toLocaleLowerCase('tr')+(j.sa?'':' bitiyor')].filter(Boolean).join(', ')+(j.w?.includes('randevu')?'. Randevu girmeni öneriyorum':'')+'.';
+  const SIRA=(B=>[...B,'Onuncu',...B.map(x=>'On '+x.toLocaleLowerCase('tr')),'Yirminci',...B.map(x=>'Yirmi '+x.toLocaleLowerCase('tr')),'Otuzuncu'])(['Birinci','İkinci','Üçüncü','Dördüncü','Beşinci','Altıncı','Yedinci','Sekizinci','Dokuzuncu']),HAZIR=['İlk nereye gideyim?','Ne almalıyım?','Bugün biten işler','Özel not var mı?'];
   function soz(g){
     const s=new Date(g.now).getHours(),R=[],k=(a,t)=>R.push({k:a,t});
     if(!g.L.length)return[{k:'bas',t:'Üstünde açık iş görünmüyor.'}];
@@ -6742,7 +6746,7 @@ const tsGun=(()=>{
     if(g.ozel.length){k('ozel',`${g.ozel.length} işin açıklamasında özel bir not var.`);for(const e of g.ozel.slice(0,8))k('ozel:'+e.j.no,`${ad(e.j.ad)}, ${e.k[0]}: ${notSoz(e.j.ac)}`)}
     if(g.form)k('form',`${g.form} servis formu eksik görünüyor.`);
     k('sira','Şimdi önem sırasına göre işlerin.');
-    g.L.forEach((j,i)=>k('is:'+j.no,`${i+1}. ${isSoz(j,g.now)}`));
+    g.L.forEach((j,i)=>k('is:'+j.no,`${SIRA[i]||'Sonra'}. ${isSoz(j,g.now)}`));
     k('son','Özet bitti. Kolay gelsin.');return R;
   }
   const notSoz=t=>{const s=String(t||'').replace(/\s+/g,' ').trim();return(s===s.toLocaleUpperCase('tr')?s.toLocaleLowerCase('tr'):s).slice(0,220)};
@@ -6787,21 +6791,71 @@ const tsGun=(()=>{
     return ver('Bunu bilmiyorum. İşlerin, eksiklerin, randevular, süreler, bankalar, mahalleler ya da bir işyerinin adıyla sorabilirsin.');
   }
 
-  /* Ses: telefonun kendi sesi, cümle cümle okur. Sayfa kapanınca susar. */
-  const SES=typeof speechSynthesis!=='undefined'&&typeof SpeechSynthesisUtterance!=='undefined',S={q:'',c:null,oku:0,k:'',n:0,mik:0,kilit:null};let K=null,H={},G=null;
-  const TANI=typeof self!=='undefined'&&(self.SpeechRecognition||self.webkitSpeechRecognition),sesAcik=()=>{try{return localStorage.getItem('ts-gun-ses')!=='0'}catch{return true}};
-  const turkce=()=>{const L=speechSynthesis.getVoices().filter(v=>/^tr/i.test(v.lang));return L.find(v=>/premium|enhanced|geliştirilmiş|natural|neural|siri/i.test(v.name+' '+v.voiceURI))||L.find(v=>v.localService)||L[0]};
-  function oku(L,gez){
-    if(!SES||!L.length)return;const n=++S.n;speechSynthesis.cancel();S.oku=1;if(gez)uyanik(1);
-    const sira=i=>{
-      if(n!==S.n)return;clearTimeout(S.z);if(i>=L.length)return sus();
-      const u=S.u=new SpeechSynthesisUtterance(L[i].t);u.lang='tr-TR';u.rate=1;const v=turkce();if(v)u.voice=v;let bitti=0;const son=()=>{if(!bitti&&n===S.n){bitti=1;sira(i+1)}};u.onend=son;u.onerror=e=>{if(e.error==='not-allowed'||e.error==='interrupted'||e.error==='canceled'){if(n===S.n)sus()}else son()};
-      // Bazı telefonlarda "bitti" olayı gelmez
-      const bak=()=>{if(n!==S.n||bitti)return;if(!speechSynthesis.speaking)return son();S.z=setTimeout(bak,1500)};S.z=setTimeout(bak,L[i].t.length*95+3500);
-      S.k=gez?L[i].k:'';isaret(gez);speechSynthesis.speak(u);
-    };sira(0);
+  /* Ses: Mac'in önceden okuduğu doğal ses (09 ses.py, navigasyondaki "Kadın 1"). Kayıtlar gizli notta şifreli durur, telefonda çözülür; adı cümleden türer.
+     Kaydı olmayan cümle Mac'ten istenir. O da gelmezse telefonun kendi sesi okur. Yalnız burada müzik durur (kullanıcı isteği, 2026-12-27). */
+  const W=typeof self!=='undefined'?self:{},AC=W.AudioContext||W.webkitAudioContext,TS=typeof speechSynthesis!=='undefined'&&typeof SpeechSynthesisUtterance!=='undefined',SES=TS||!!AC,S={q:'',c:null,oku:0,k:'',n:0,mik:0,kilit:null,bek:0},D={f:null,gs:null,H:new Map};let K=null,H={},G=null;
+  const TANI=W.SpeechRecognition||W.webkitSpeechRecognition,sesAcik=()=>{try{return localStorage.getItem('ts-gun-ses')!=='0'}catch{return true}},dur=ms=>new Promise(r=>setTimeout(r,ms));
+  const parca=t=>(String(t).replace(/\s*\n\s*/g,'. ').match(/.+?(?:[.?!]+(?=\s|$)|$)/g)||[]).map(x=>x.trim().slice(0,300)).filter(x=>/[\p{L}\d]/u.test(x));
+  // Mac'in önceden okuyacağı cümleler: şimdiki özet, yarın sabahki özet, hazır soruların ve tek tek işlerin cevabı
+  function sesler(v,now=Date.now()){
+    const R=[],sabah=new Date(now);sabah.setHours(8,0,0,0);if(sabah<=now)sabah.setDate(sabah.getDate()+1);
+    for(const z of[now,+sabah]){const g=kur(v,z);for(const e of soz(g))R.push(e.t);if(z===now){for(const h of[9,14,20])R.push(soz({...g,now:new Date(now).setHours(h,0,0,0)})[0].t);for(const q of[...HAZIR,...g.L.map(j=>ad(j.ad))])R.push(cevap(g,q).s)}}
+    return[...new Set(R.flatMap(parca))];
   }
-  function sus(){S.n++;clearTimeout(S.z);const o=S.oku;S.oku=0;S.k='';if(SES&&o)speechSynthesis.cancel();uyanik(0);isaret()}
+  const NOT='https://gist.githubusercontent.com/emrekizilkaya/',CEP='ts-gun-ses';
+  const kaynakAl=()=>D.gs??=(async()=>{try{const o=await D.f?.();if(!o)return null;const r=await fetch(NOT+o.p+'/raw/gs.txt?n='+Math.floor(Date.now()/6e4));if(!r.ok)return null;const d=await o.ac('gs',(await r.text()).trim());return/^[0-9a-f]{32}$/.test(d?.g)?{...o,...d}:null}catch{return null}})().then(x=>{if(!x)setTimeout(()=>{D.gs=null},2e4);return x});
+  const adi=async(z,t)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(z+'|'+t)))].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,24);
+  // Bir cümlenin kaydı ya da null. Şifreli hâli telefonda saklanır, aynı cümle bir daha inmez.
+  function kayit(t,taze){
+    const e=D.H.get(t);if(e&&!taze)return e;
+    const p=(async()=>{try{
+      const o=await kaynakAl();if(!o)return null;const n=await adi(o.z,t),u=NOT+o.g+'/raw/'+n+'.txt',c=await W.caches?.open(CEP).catch(()=>null);
+      let r=await c?.match(u);if(!r){r=await fetch(u+(taze?'?n='+Date.now():''));if(!r.ok)return null;c?.put(u,r.clone()).catch(()=>{})}
+      const d=await o.ac('ses',(await r.text()).trim());return Uint8Array.from(atob(d.b),x=>x.charCodeAt(0));
+    }catch{return null}})();D.H.set(t,p);return p;
+  }
+  // Eksik kayıtlar Mac'ten bir kez istenir, gelene kadar kısa aralıklarla bakılır. bekle: en çok kaç ms
+  const istenen=new Map;
+  function iste(L){
+    L=L.filter(t=>!(Date.now()-istenen.get(t)<6e4));if(!L.length)return;for(const t of L)istenen.set(t,Date.now());
+    kaynakAl().then(o=>{for(let i=0;i<Math.min(L.length,60);i+=12)o?.iste?.(L.slice(i,i+12))?.catch?.(()=>{})});
+  }
+  async function bekleKayit(t,ms,no){
+    let b=await Promise.race([kayit(t),dur(6000)]);if(b||!await kaynakAl())return b||null;iste([t]);
+    for(const son=Date.now()+ms;Date.now()<son&&no===S.n;){await dur(1200);b=await kayit(t,1);if(b)return b}return null;
+  }
+  // Sayfa açılınca kayıtlar indirilir; "dinle"ye basınca beklenmez. Artık söylenmeyen kayıtlar silinir.
+  async function hazirla(){
+    const g=G;if(!g||!D.f||!AC||!await kaynakAl())return;const L=[...new Set(soz(g).flatMap(e=>parca(e.t)))],Q=[...L],yok=[];
+    await Promise.all([1,2,3,4,5].map(async()=>{for(let t;t=Q.shift();)if(!await kayit(t))yok.push(t)}));if(yok.length&&g===G)iste(yok);
+    try{const c=await W.caches?.open(CEP),k=await c?.keys();for(const x of(k||[]).slice(0,-250))await c.delete(x)}catch{}
+  }
+  const turkce=()=>{const L=speechSynthesis.getVoices().filter(v=>/^tr/i.test(v.lang));return L.find(v=>/premium|enhanced|geliştirilmiş|natural|neural|siri/i.test(v.name+' '+v.voiceURI))||L.find(v=>v.localService)||L[0]};
+  const telefon=(t,no)=>!TS?Promise.resolve():new Promise(bit=>{
+    const u=S.u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';u.rate=1;const v=turkce();if(v)u.voice=v;u.onend=u.onerror=bit;
+    // Bazı telefonlarda "bitti" olayı gelmez
+    const bak=()=>{if(no!==S.n||!speechSynthesis.speaking)return bit();setTimeout(bak,1500)};setTimeout(bak,t.length*95+3500);speechSynthesis.speak(u);
+  });
+  const sesTuru=t=>{try{if(navigator.audioSession)navigator.audioSession.type=t}catch{}};
+  const cal=async(c,b,no)=>{const d=await c.decodeAudioData(b.slice().buffer);if(no!==S.n)return;await new Promise(bit=>{const k=S.cal=c.createBufferSource();k.buffer=d;k.connect(c.destination);k.onended=bit;S.bit=bit;k.start(c.currentTime+.05)})};
+  // Ses kanalı dokunuş sırasında açılmalı, bu yüzden ilk satırlar beklemeden çalışır
+  async function oku(L,gez){
+    if(!SES||!L.length)return;sus();const no=++S.n;S.oku=1;if(gez)uyanik(1);const P=L.flatMap(e=>parca(e.t).map((t,i,a)=>({k:e.k,t,ara:i===a.length-1?260:90})));
+    let c=null;if(AC&&D.f)try{sesTuru('playback');c=S.cx=new AC;c.resume().catch(()=>{})}catch{c=null}
+    const bek=x=>{if(S.bek!==x&&no===S.n){S.bek=x;isaret()}};S.k=gez?P[0].k:'';isaret(gez);let robot=!c;
+    for(let i=0;i<P.length&&no===S.n;i++){
+      const{k,t,ara}=P[i];S.k=gez?k:'';isaret(gez);let b=null;
+      if(!robot){const y=setTimeout(bek,350,1);b=await bekleKayit(t,i?9000:14000,no);clearTimeout(y);bek(0);if(no!==S.n)return;for(const e of P.slice(i+1,i+4))kayit(e.t)}
+      if(b)try{await cal(c,b,no)}catch{b=null}
+      if(!b&&no===S.n){robot=true;await telefon(t,no)}
+      if(no===S.n)await dur(ara);
+    }
+    if(no===S.n)sus();
+  }
+  function sus(){
+    S.n++;const o=S.oku;S.oku=S.bek=0;S.k='';if(S.cx){try{S.cal?.stop()}catch{}S.bit?.();S.cx.close?.().catch?.(()=>{}).then?.(()=>{if(!S.cx)sesTuru('ambient')});S.cx=S.cal=null}
+    if(TS&&o)speechSynthesis.cancel();uyanik(0);isaret();
+  }
   async function uyanik(a){try{if(a)S.kilit??=await navigator.wakeLock?.request('screen');else{const k=S.kilit;S.kilit=null;await k?.release()}}catch{}}
   const kok=()=>K?.querySelector('.gz');
   function isaret(gez){
@@ -6812,7 +6866,7 @@ const tsGun=(()=>{
   }
   function sor(t){
     t=String(t||'').trim().slice(0,160);S.q=t;const c=S.c=cevap(G,t,H);cizCevap();const i=kok()?.querySelector('input');if(i)i.value=t;
-    if(c.oku)return oku(soz(G),1);sus();if(sesAcik())oku([{k:'',t:c.s.replace(/\n/g,'. ')}]);
+    if(c.oku)return oku(soz(G),1);sus();if(sesAcik())oku([{k:'',t:c.s}]);
   }
   function konus(){
     if(S.mik){try{S.mik.stop()}catch{}return}
@@ -6822,7 +6876,7 @@ const tsGun=(()=>{
   }
 
   const P={oku:'<path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/>',dur:'<rect x="7" y="6.500" width="10" height="11" rx="2" fill="currentColor"/>',mik:'<rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',ses:'<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>'},I=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
-  const dugme=()=>S.oku?I('dur')+'<span>Durdur</span>':I('oku')+'<span>Özeti dinle</span>';
+  const dugme=()=>S.bek?I('dur')+'<span>Ses hazırlanıyor</span>':S.oku?I('dur')+'<span>Durdur</span>':I('oku')+'<span>Özeti dinle</span>';
   const isDug=(j,alt,sag='')=>`<button type="button" class="gz-j" data-gz="is:${esc(j.no)}"><span><b>${esc(ad(j.ad))}</b><small>${alt}</small></span>${sag}</button>`;
   const cevapH=m=>m?`<p class="gz-l">${esc(m)}</p>`:!S.c?'':`<p>${esc(S.c.y).replace(/\n/g,'<br>')}</p>${S.c.l.map(no=>G.L.find(j=>j.no===no)).filter(Boolean).slice(0,8).map(j=>isDug(j,esc(ozetAlt(j)),`<em>${esc(sure(j,G.now))}</em>`)).join('')}`;
   function cizCevap(m){const y=kok()?.querySelector('.gz-y');if(y){y.innerHTML=cevapH(m);y.hidden=!y.innerHTML}kok()?.querySelector('[data-gz=mik]')?.setAttribute('aria-pressed',!!S.mik)}
@@ -6840,7 +6894,7 @@ const tsGun=(()=>{
     if(g.form)r.push(`<section class="gz-k gz-cr" data-gs="form"><h3>${g.form} servis formu eksik</h3></section>`);
     return`<div class="gz"><section class="gz-b" data-gs="bas"><div class="gz-n"><p><b>${g.n}</b>iş</p><p><b>${g.gunluk}</b>günlük</p><p><b>${g.proje}</b>projeli</p></div><p class="gz-l">${esc(g.tur.map(([t,n])=>n+' '+t).join(', '))}</p>${SES?`<button type="button" class="gz-d" data-gz="oku" aria-pressed="${!!S.oku}">${dugme()}</button>`:'<p class="gz-l">Bu tarayıcıda sesli okuma yok.</p>'}</section>
 <section class="gz-k gz-s"><div class="gz-i"><input type="text" maxlength="160" enterkeyhint="send" autocomplete="off" placeholder="${TANI?'Yaz ya da söyle':'İşlerin hakkında sor'}" aria-label="İşlerin hakkında soru" value="${esc(S.q)}">${TANI?`<button type="button" class="gz-m" data-gz="mik" aria-pressed="false" aria-label="Sesle sor">${I('mik')}</button>`:''}<button type="button" class="gz-g" data-gz="sor">Sor</button></div>
-<div class="gz-c">${['İlk nereye gideyim?','Ne almalıyım?','Bugün biten işler','Özel not var mı?',...(ek.yakin?['En yakın iş']:[])].map(s=>`<button type="button" data-gz="s:${esc(s)}">${esc(s)}</button>`).join('')}</div>${`<div class="gz-y" aria-live="polite"${S.c?'':' hidden'}>${cevapH()}</div>`}${SES?`<button type="button" class="gz-t" data-gz="ses" role="switch" aria-checked="${sesAcik()}">${I('ses')}<span>Cevabı sesli söyle</span><i></i></button>`:''}</section>
+<div class="gz-c">${[...HAZIR,...(ek.yakin?['En yakın iş']:[])].map(s=>`<button type="button" data-gz="s:${esc(s)}">${esc(s)}</button>`).join('')}</div>${`<div class="gz-y" aria-live="polite"${S.c?'':' hidden'}>${cevapH()}</div>`}${SES?`<button type="button" class="gz-t" data-gz="ses" role="switch" aria-checked="${sesAcik()}">${I('ses')}<span>Cevabı sesli söyle</span><i></i></button>`:''}</section>
 <h2 class="gz-h">Çıkmadan önce</h2>${r.join('')}<h2 class="gz-h" data-gs="sira">Önem sırası</h2><section class="gz-k gz-o">${g.L.map((j,i)=>`<div data-gs="is:${esc(j.no)}"><u class="${j.se&&j.se<=g.now?'r':j.se&&gunFark(j.se,g.now)===0?'o':''}">${i+1}</u>${isDug(j,esc(ozetAlt(j)),`<em class="${j.se&&j.se<=g.now?'r':j.se&&gunFark(j.se,g.now)===0?'o':''}">${esc(sure(j,g.now)||'Süresiz')}</em>`)}</div>`).join('')}</section></div>`;
   }
   const CSS=`.gz{display:grid;gap:10px;min-width:0}.gz *{box-sizing:border-box}.gz p{margin:0}.gz button{cursor:pointer;text-align:left;-webkit-user-select:none;user-select:none}.gz svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.900;stroke-linecap:round;stroke-linejoin:round}
@@ -6857,15 +6911,16 @@ const tsGun=(()=>{
   // kok: olayların dinleneceği yer (panelde belge, Mozilla'da pencere). Bir yere bir kez bağlanır.
   const bagli=new WeakSet;
   function bagla(r,ac){
-    K=r;S.ac=ac;if(bagli.has(r))return;bagli.add(r);
+    K=r;S.ac=ac;clearTimeout(D.z);D.z=setTimeout(hazirla,300);if(bagli.has(r))return;bagli.add(r);
     r.addEventListener('click',e=>{const b=e.target.closest?.('[data-gz]');if(!b)return;const k=b.dataset.gz;
       if(k==='oku')S.oku?sus():oku(soz(G),1);else if(k==='sor')sor(kok().querySelector('input').value);else if(k==='mik')konus();else if(k.startsWith('s:'))sor(k.slice(2));else if(k==='ses'){const a=!sesAcik();try{localStorage.setItem('ts-gun-ses',a?'1':'0')}catch{}b.setAttribute('aria-checked',a);if(!a&&S.oku&&!S.k)sus()}else if(k.startsWith('is:')){sus();S.ac(k.slice(3))}});
     r.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest?.('.gz-i')&&e.target.tagName==='INPUT'){e.preventDefault();e.target.blur();sor(e.target.value)}});
     r.addEventListener('input',e=>{if(e.target.closest?.('.gz-i'))S.q=e.target.value});
   }
   if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.oku)sus()});
-  return{kur,soz,cevap,html,uyariN,CSS,bagla,sus,oku:()=>{if(G)oku(soz(G),1)},_ad:ad,_ozel:ozel,_sure:sure,_yer:yer};
+  return{kaynak:f=>{D.f=f;D.gs=null},sesler,parca,kur,soz,cevap,html,uyariN,CSS,bagla,sus,oku:()=>{if(G)oku(soz(G),1)},_ad:ad,_ozel:ozel,_sure:sure,_yer:yer};
 })();
+  if(window.tsGunSes)tsGun.kaynak(window.tsGunSes);
   window.tsGunAc=ac=>{
     const v=window.tsPanelVeri?.();if(!v)return alert(window.tsPanelVeri?'İş listesi boş. Listeyi bir kez aç, sonra tekrar dene.':'Gün özeti için 05 Günlük İşlemler modülünü güncelle.');
     const p=window.tsTake?.now(),ek=p&&p.t&&Date.now()-p.t<864e5?{eksik:window.tsTake.eksik(p)}:{},r=window.tsPencere('Gün özeti','',tsGun.html(v,ek),null,tsGun.CSS),d=r.querySelector('dialog');

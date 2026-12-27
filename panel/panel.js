@@ -362,6 +362,7 @@ function blKapat(odak){if($('#bl').hidden)return false;$('#bl').hidden=true;sold
 const tarih=()=>new Date().toLocaleDateString('tr-TR',{weekday:enP()<380?'short':'long',day:'numeric',month:'long'}).replace(/^(.*) (\S+)$/,'$2, $1');
 const menuD=()=>`<button class="ib" data-menu aria-haspopup="dialog" aria-label="Menüyü aç">${I('menu')}</button>`;
 /* Gün özeti (gun.js; kullanıcı isteği, 2026-12-27): ana sayfada bir satır, sağındaki düğme doğrudan okur. */
+if(WEB&&typeof tsGun==='object')tsGun.kaynak(()=>tpWeb.sesKaynak());
 const ozVar=()=>!!WEB&&typeof tsGun==='object',ozVeri=()=>({ozet:D(),stok:V.stok}),
   ozEk=()=>({yakin:()=>KN.p?isler().map(j=>[j,yer(j)]).filter(e=>e[1]&&!e[1].s).map(([j,p])=>[j,Math.hypot(p.x-KN.p.x,p.y-KN.p.y)*BIRIM]).sort((a,b)=>a[1]-b[1]):[]});
 function ozKutu(){
