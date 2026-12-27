@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271401
+// @version      5.59.202612271418
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -2252,8 +2252,12 @@ function openCardJob(no) {
     }
     // YK kodu Yurtiçi Kargo'dur.
     function kBanka(m){if(!m)return '';if(ccode({mus:m})==='YK')return 'Yurtiçi Kargo';var b=tsBank(m);return b?b[1]:bankaAdi(m)}
+    // Banka kısaltması ve iş türü ilk bakışta okunur (kullanıcı isteği, 2026-12-27): küçük renkli kod, sağında renkli tür. Tablo 11 ile aynıdır, kart.test.cjs farkı yakalar.
+    var KKOD=[[/^gar/,'GAR','#00854a'],[/^isb/,'İŞB','#0b5cad'],[/^(ziraatkat|zkb|zkt)/,'ZKB','#b3132a'],[/^(zrt|ziraat)/,'ZRT','#c4161c'],[/^(qnb|fns|finansb)/,'QNB','#7b2d8b'],[/^(ykb|yapikredi)/,'YKB','#2b4fae'],[/^(yk$|yurtici)/,'YURTİÇİ','#0072aa'],[/^(kvt|kuveyt)/,'KVT','#00704a'],[/^(dnz|denizb)/,'DNZ','#00739c'],[/^teb/,'TEB','#00784f'],[/^(hal|hlk|hlb)/,'HLK','#0067b1'],[/^(vakt|vakifk)/,'VKT','#8a5f00'],[/^(vak|vkf)/,'VKF','#8a5f00'],[/^akb/,'AKB','#cf141a'],[/okc$|^okc/,'ÖKC','#5d686d']];
+    function kKod(m){var s=function(x){return fold(x).replace(/[^a-z0-9]/g,'')},ad=kBanka(m),a=s(m),b=s(ad),k=KKOD.find(function(x){return x[0].test(a)||x[0].test(b)});return ad?'<span class="k-kod" style="background:'+(k?k[2]:'#5d686d')+'" title="'+esc(ad)+'">'+esc(k?k[1]:ad)+'</span> ':''}
+    function kTip(t,m){if(/okc$/.test(fold(m).trim()))t=t.replace(/^[öo]kc\s+/i,'');var f=fold(t);return t?'<span class="'+(/kurulum/.test(f)?'k-tk':/geri|hurda/.test(f)?'k-tg':'k-ta')+'">'+esc(t)+'</span>':''}
     function kBilgi(o){
-      var y=kYer(o),r=[nearTag(o),esc(kBanka(o.mus)),esc(etip(o))],ek=function(c,t){r.push('<b class="'+c+'">'+t+'</b>')};
+      var y=kYer(o),r=[kKod(o.mus)+kTip(etip(o),o.mus),nearTag(o)],ek=function(c,t){r.push('<b class="'+c+'">'+t+'</b>')};
       if(isOrtak(o)&&!/ortak/.test(fold(etip(o))))r.push('Ortak POS');
       if(nw(o))ek('k-bm','Yeni iş');
       if(pri(o)||installJob(o))ek('k-bo','Öncelikli');
@@ -2396,6 +2400,8 @@ html[data-ts-theme=light] #list .k-ac{background-color:#fff}
 .k-sol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
 #list .k-ad{display:block;width:100%;font-size:13px;font-weight:690;line-height:16px;overflow-wrap:anywhere}
 .k-bi{margin:2px 0 0;width:100%;font-size:var(--f1);line-height:15px;color:var(--k-s);overflow-wrap:anywhere}.k-bi b,.k-bi .ts-yakin{font-weight:650;white-space:nowrap}
+.k-kod{display:inline-block;max-width:100%;padding:0 5px;border-radius:5px;color:#fff;font-size:10.5px;font-weight:760;line-height:14px;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top}.k-ta,.k-tk,.k-tg{font-size:12.5px;font-weight:720;white-space:nowrap}.k-ta{color:#ffa566}.k-tk{color:#86dd74}.k-tg{color:#7fd8c2}
+:root:is([data-theme=light],[data-ts-theme=light]) .k-ta{color:#a8440a}:root:is([data-theme=light],[data-ts-theme=light]) .k-tk{color:#2a7518}:root:is([data-theme=light],[data-ts-theme=light]) .k-tg{color:#17705d}
 .k-bm,.k-bi .ts-yakin{color:var(--k-m)}.k-bo{color:var(--r2t)}.k-by{color:var(--r5t)}.k-bs{color:var(--r4t)}
 .k-on{margin:2px 0 0;width:100%;font-size:var(--f1);line-height:15px;color:var(--k-s);opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Geliş günü simgenin altında, kartın sol kenarında (kullanıcı isteği, 2026-12-27); açıklama yoksa simgeye binmesin diye boşluk artar. */
