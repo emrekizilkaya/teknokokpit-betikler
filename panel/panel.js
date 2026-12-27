@@ -833,16 +833,17 @@ function sorguNe(is){
   return{q,c,d:c?c.d==='bitti'?c.k:Date.now()-c.t>2e5?'mac':'ara':Date.now()-q.t>BEKLE?'mac':'ara'};
 }
 const sorguYolda=()=>OKU.some(k=>sorguNe(k)?.d==='ara');
-const sorguCiz=()=>{const a=G[G.length-1][0];if(a==='seri'||a==='cek'||a==='pos'){const e=$('#srs');if(e)e.innerHTML=a==='pos'?psSonuc():srSonuc(a==='cek')}else if(a==='giden'||a==='gelen')ciz()};
+const sorguCiz=()=>{if(yp?.pos)ypCiz();const a=G[G.length-1][0];if(a==='pos'&&$('#psb'))$('#psb').innerHTML=psBankaD();if(a==='seri'||a==='cek'||a==='pos'){const e=$('#srs');if(e)e.innerHTML=a==='pos'?psSonuc():srSonuc(a==='cek')}else if(a==='giden'||a==='gelen')ciz()};
 // Yalnız beklenen biçimdeki satır alınır.
 const sorguL=l=>(Array.isArray(l)?l:[]).filter(x=>x&&typeof x==='object').map(x=>{const r={};for(const k of['s','k','a','d','t','b','n','u'])if(typeof x[k]==='string'&&x[k])r[k]=x[k].slice(0,120);r.e=(Array.isArray(x.e)?x.e:[]).filter(e=>Array.isArray(e)&&e.length===2).slice(0,12).map(e=>e.map(String));return r});
 let sorguIz='';
 function sorguGeldi(){
   const q=IS.istek,c=IS.durum;if(!OKU.includes(q?.is))return;
   const iz=q.id+(c?.id===q.id?c.d+(c.k||'')+(c.a||''):'');if(iz===sorguIz)return;sorguIz=iz;
+  if(q.is==='pos'&&c?.id===q.id&&c.d==='bitti'&&c.k==='banka')psListeGeldi(q,c);
   if(c?.id===q.id&&c.d==='bitti'&&(c.k==='tamam'||c.k==='yok')){
     const v={t:c.t,L:sorguL(c.l),n:Number(c.n)||0,m:String(c.m||'').slice(0,200)};
-    if(q.is==='giden'||q.is==='gelen')kay.yaz('ts-'+q.is+'-onay',v);else if(q.is==='pos')psSon={no:q.seri,...v};else{srSon={no:q.seri,...v};kay.yaz('ts-seri-son',srSon)}
+    if(q.is==='giden'||q.is==='gelen')kay.yaz('ts-'+q.is+'-onay',v);else if(q.is==='pos')psSon={no:q.seri,bk:q.banka||'',...v};else{srSon={no:q.seri,...v};kay.yaz('ts-seri-son',srSon)}
   }
   sorguCiz();
 }
@@ -877,16 +878,45 @@ function srSonuc(cek){
   return kendi+site+(!cek?'':c?'<p class="l">Bu cihaz zaten stokunda, çekmene gerek yok.</p>':`<button class="btn p" data-cekac="${esc(no)}">${I('dis')}Numarayı kopyala, TeknoDesk'te aç</button><p class="l">Açılan sayfada numarayı kutuya yapıştır, çekme düğmesine sen bas.</p>`);
 }
 function seriSayfa(cek){return bas(cek?'Seriyi depona çek':'Stok seri sorgula','Cihaz kimin üstünde')+`<label class="as">${I('ara')}<input id="srk" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Seri numarası" aria-label="Seri numarası" value="${esc(srQ)}"><button class="ib" data-srsil aria-label="Numarayı sil" ${srQ?'':'hidden'}>${I('x')}</button></label>${okutVar()?`<button class="btn p" data-srok>${I('okut')}Barkod okut</button>`:''}<div id="srs">${srSonuc(cek)}</div>`}
-/* POS terminal sorgulama: terminal, seri ya da üye işyeri numarasıyla TeknoDesk'in kendi sorgusu. Sonuç yalnız ekranda durur, telefona kaydedilmez. */
-const psAra=no=>{no=srYaz(String(no||'').trim());if(!/^[\w*./-]{4,40}$/.test(no))return bildir('Numarayı kontrol et');psQ=no;const i=$('#psk');if(i){i.value=no;$('[data-pssil]').hidden=false}if(sorguIste('pos',{seri:no},true)){psSon=null;sorguCiz()}};
+/* POS terminal sorgulama: terminal ya da seri numarasıyla TeknoDesk'in kendi sorgusu. Site bankasız aramaz (kullanıcı, 2026-12-28); bankalar sitenin kendi kutusundan okunur, elle yazılmaz.
+   Seçilen banka ve liste bu telefonda durur, sonuç yalnız ekrandadır. */
+let psL=kay.al('ts-pos-bankalar',null),psB=kay.al('ts-pos-banka',''),psBekle='';
+const PSK={isb:'ISB',gar:'GAR',den:'DNZ',dnz:'DNZ',zkb:'ZKTL',fns:'FNS',qnb:'FNS',zrt:'ZRT',ykb:'YKB',akb:'AKB',vak:'VAK',vkf:'VAK',halk:'HALK',hlk:'HALK',teb:'TEB',ing:'INGB',kvt:'KVT',kuv:'KVT',alb:'ALBT',sek:'SEK',vkt:'VAKTL',tfk:'TFKB'};
+const psDuz=t=>fold(t).replace(/[^a-z0-9]/g,''),psKod=t=>{const f=psDuz(t);return PSK[f]||Object.keys(BANKS).find(k=>psDuz(BANKS[k])===f)||(/^albaraka/.test(f)?'ALBT':/^vak(if)?katilim/.test(f)?'VAKTL':'')},psAd=t=>BANKS[psKod(t)]||t;
+const psBoya=(t,c='')=>{const k=psKod(t);return`class="${c}${k==='VAK'?' ko':''}" style="--bk:${COLOR[k]||'#4d6470'}"`},psSira=()=>{const B=Object.keys(BANKS),n=t=>{const i=B.indexOf(psKod(t));return i<0?99:i};return(psL?.L||[]).map((t,i)=>[t,i]).sort((a,b)=>n(a[0])-n(b[0])||a[1]-b[1]).map(x=>x[0])};
+const psListe=el=>sorguIste('pos',{},el);
+const psBankaD=()=>`<button data-psbanka aria-haspopup="dialog" ${psB?psBoya(psB,'sd'):'class="sd" style="--bk:var(--k2)"'}><span class="w el">${psB?esc(psAd(psB)):'Banka seç'}</span>${psB&&psAd(psB)!==psB?`<span>${esc(psB)}</span>`:''}${I('go')}</button>`;
+function psBankaAc(no=''){psBekle=no;if(!psL?.L?.length&&!sorguYolda())psListe(true);ypAc({pos:1},'Banka seç')}
+function psBankaCiz(){
+  const L=psSira(),n=sorguNe('pos'),ara=n?.d==='ara'&&!n.q.seri,kotu=n&&!n.q.seri&&!['ara','tamam','yok','banka'].includes(n.d);
+  $('.yk').innerHTML=`<header><div class="f1"><h2>Hangi banka?</h2></div><button class="ib" data-ypk aria-label="Banka listesini kapat">${I('x')}</button></header>`+
+    (L.length?`<div class="st2">${L.map(t=>`<button data-psb="${esc(t)}" ${psBoya(t)} aria-pressed="${t===psB}"><span class="el">${esc(psAd(t))}</span>${psAd(t)!==t?`<small>${esc(t)}</small>`:''}</button>`).join('')}</div>`:
+      ara?`<div class="isk pbs" aria-hidden="true">${'<span></span>'.repeat(10)}</div>`:'')+
+    (ara?`<p class="l" role="status">Bankalar Mac'ten okunuyor. Bir kez okunur, sonra bu telefonda durur.</p>`:kotu?`<p class="l"><span class="or">${esc(macSoz(n))}</span></p>`:'')+
+    (ara?'':`<button class="btn${L.length?'':' p'}" data-psliste>${I('cevir')}${L.length?'Listeyi yenile':'Bankaları oku'}</button>`);
+}
+// Mac'in okuduğu banka listesi. Numara bankasız gittiyse seçim penceresi açılır, seçince aynı numara aranır.
+function psListeGeldi(q,c){
+  const L=(Array.isArray(c.bl)?c.bl:[]).filter(t=>typeof t==='string'&&/^[\p{L}0-9 .,:/&'’()+_*-]{1,60}$/u.test(t));if(!L.length)return;
+  psL={t:c.t,L};kay.yaz('ts-pos-bankalar',psL);if(psB&&!L.includes(psB)){psB='';kay.yaz('ts-pos-banka','')}
+  if(q.seri&&!yp&&G[G.length-1][0]==='pos')psBankaAc(q.seri);
+}
+function psSec(t){psB=t;kay.yaz('ts-pos-banka',t);const no=psBekle;psBekle='';ypKapat();sorguCiz();if(no)psAra(no);else $('[data-psbanka]')?.focus({preventScroll:true})}
+function psAra(no){
+  no=srYaz(String(no||'').trim());if(!/^[\w*./-]{4,40}$/.test(no))return bildir('Numarayı kontrol et');
+  psQ=no;const i=$('#psk');if(i){i.value=no;$('[data-pssil]').hidden=false}
+  if(!psB)return psBankaAc(no);
+  if(sorguIste('pos',{seri:no,banka:psB},true)){psSon=null;sorguCiz()}
+}
 function psSonuc(){
   const n=sorguNe('pos'),hm=macHal(),no=n?.q.seri||psSon?.no,L=psSon?.L;
-  if(n?.d==='ara')return`<div class="c"><i class="don" aria-hidden="true"></i>${esc(n.c?.a||"Mac'e soruldu")}</div>`;
-  if(n&&!['tamam','yok'].includes(n.d))return`<div class="c"><span class="w or">Aranamadı</span><p class="l" style="margin-top:3px">${esc(macSoz(n))}</p></div><button class="btn p" data-pssor="${esc(no)}">${I('ara')}Yeniden sor</button>`;
-  if(!L)return(['uzak','yok'].includes(hm)?`<p class="l"><span class="or">${MACNE[hm]}</span></p>`:'')+"<p class=\"l\">Terminal numarasını ya da cihazın seri numarasını yaz. Sorguyu Mac'teki TeknoDesk yapar.</p>";
-  return(L.length?L.map(x=>`<div class="c srk">${x.b?`<span class="l">İş emri ${esc(x.b)}</span>`:''}<b class="srb">${esc(x.a||'İşyeri adı yok')}</b>${x.d?`<p>${esc(x.d)}</p>`:''}${x.t?`<p class="l">${esc(x.t)}</p>`:''}${x.e.map(([a,v])=>`<p class="l">${esc(a)}: ${esc(v)}</p>`).join('')}</div>`).join(''):`<div class="c"><span class="w">Kayıt çıkmadı</span>${psSon.m?`<p class="l" style="margin-top:3px">${esc(psSon.m)}</p>`:''}</div>`)+(psSon.n>L.length?`<p class="l">${psSon.n} kayıttan ilk ${L.length} tanesi.</p>`:'');
+  if(n?.d==='ara'&&n.q.seri)return`<div class="c"><i class="don" aria-hidden="true"></i>${esc(n.c?.a||"Mac'e soruldu")}</div>`;
+  if(n?.d==='banka'&&n.q.seri)return`<div class="c"><span class="w or">Banka seçilmedi</span><p class="l" style="margin-top:3px">${esc(macSoz(n))}</p></div>`;
+  if(n?.q.seri&&!['tamam','yok'].includes(n.d))return`<div class="c"><span class="w or">Aranamadı</span><p class="l" style="margin-top:3px">${esc(macSoz(n))}</p></div><button class="btn p" data-pssor="${esc(no)}">${I('ara')}Yeniden sor</button>`;
+  if(!L)return(['uzak','yok'].includes(hm)?`<p class="l"><span class="or">${MACNE[hm]}</span></p>`:'')+"<p class=\"l\">Bankayı seç, terminal numarasını ya da cihazın seri numarasını yaz. Sorguyu Mac'teki TeknoDesk yapar.</p>";
+  return(psSon.bk?`<p class="l">${esc(psAd(psSon.bk))}, ${esc(psSon.no)}</p>`:'')+(L.length?L.map(x=>`<div class="c srk">${x.b?`<span class="l">İş emri ${esc(x.b)}</span>`:''}<b class="srb">${esc(x.a||'İşyeri adı yok')}</b>${x.d?`<p>${esc(x.d)}</p>`:''}${x.t?`<p class="l">${esc(x.t)}</p>`:''}${x.e.map(([a,v])=>`<p class="l">${esc(a)}: ${esc(v)}</p>`).join('')}</div>`).join(''):`<div class="c"><span class="w">Kayıt çıkmadı</span>${psSon.m?`<p class="l" style="margin-top:3px">${esc(psSon.m)}</p>`:''}</div>`)+(psSon.n>L.length?`<p class="l">${psSon.n} kayıttan ilk ${L.length} tanesi.</p>`:'');
 }
-function posSayfa(){return bas('POS terminal sorgulama','Terminal ya da seri numarasıyla')+`<label class="as">${I('ara')}<input id="psk" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Terminal ya da seri no" aria-label="Terminal ya da seri numarası" value="${esc(psQ)}"><button class="ib" data-pssil aria-label="Numarayı sil" ${psQ?'':'hidden'}>${I('x')}</button></label><div class="i2 ok2"><button class="btn p" data-psara>${I('ara')}Sorgula</button>${okutVar()?`<button class="btn" data-psok>${I('okut')}Barkod okut</button>`:''}</div><div id="srs">${psSonuc()}</div><a class="btn" href="${FORM}SAPIncidentReportTerminalSearchPOS.aspx">${I('dis')}TeknoDesk'te aç</a>`}
+function posSayfa(){return bas('POS terminal sorgulama','Terminal ya da seri numarasıyla')+`<div id="psb">${psBankaD()}</div><label class="as">${I('ara')}<input id="psk" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Terminal ya da seri no" aria-label="Terminal ya da seri numarası" value="${esc(psQ)}"><button class="ib" data-pssil aria-label="Numarayı sil" ${psQ?'':'hidden'}>${I('x')}</button></label><div class="i2 ok2"><button class="btn p" data-psara>${I('ara')}Sorgula</button>${okutVar()?`<button class="btn" data-psok>${I('okut')}Barkod okut</button>`:''}</div><div id="srs">${psSonuc()}</div><a class="btn" href="${FORM}SAPIncidentReportTerminalSearchPOS.aspx">${I('dis')}TeknoDesk'te aç</a>`}
 function rndlSayfa(){const L=uyarilar().find(u=>u.k==='randevu')?.l||[];return bas('Randevu önerisi',L.length?L.length+' iş':'')+(L.length?L.map(j=>satir(j)).join('')+'<p class="l">İşi açınca "Randevu gir" düğmesi içindedir.</p>':'<div class="c">Şimdilik randevu girmen gereken iş yok.</div>')}
 const gdSor=(k,el)=>sorguIste(k,{},el);
 function onaySayfa(k){
@@ -907,6 +937,7 @@ const barkodAc=(L,i=0)=>ypAc({L,i},'Cihaz barkodu');
 // Bankaların yeri kart sayısına göre değişmez; sıra BANKS tablosundan gelir.
 const simBoya=(k,c='')=>`class="${c}${parse(k).bank==='VAK'?' ko':''}" style="--bk:${renk(k)}"`,simSira=()=>{const B=Object.keys(BANKS),n=x=>{const i=B.indexOf(parse(x.k).bank);return i<0?99:i};return simler().sort((a,b)=>n(a)-n(b)||a.k.length-b.k.length||(a.k<b.k?-1:1))};
 function ypCiz(){
+  if(yp.pos)return psBankaCiz();
   if(yp.sim){
     const S=simSira();if(!S.length)return ypKapat();
     $('.yk').innerHTML=`<header><div class="f1"><h2>Hangi bankanın SIM'i?</h2></div><button class="ib" data-ypk aria-label="Banka listesini kapat">${I('x')}</button></header><div class="st2">${S.map(s=>`<button data-sec="sim" data-a="${esc(s.k)}" ${simBoya(s.k)} aria-pressed="${s.k===secim.sim?.k}" aria-label="${esc(simAd(s.k))}, ${s.s.length} kart"><span>${esc(simAd(s.k,1))}</span><b>${s.s.length}</b></button>`).join('')}</div>`;return;
@@ -1068,6 +1099,7 @@ function git(ad,a,bastan){
   else G.push([ad,a]);
   secim.gizli='';if(ad==='sim'&&a)secim.sim={k:a,i:0};
   yeniEkran(0,false,G.length>2||!NAV.some(n=>n[0]===ad)?1:0);if(ad==='ara')$('#ara')?.focus();
+  if(ad==='pos'&&!psL?.L?.length)psListe();
   if((ad==='giden'||ad==='gelen')&&!(Date.now()-(gdSon(ad)?.t||0)<6e5))gdSor(ad);
 }
 // × yanlışlıkla basılmış olabilir: birkaç saniye "Geri dön" çıkar, aynı yer geri gelir (kullanıcı isteği, 2026-12-27).
@@ -1166,6 +1198,9 @@ document.addEventListener('click',async e=>{
   if(d.gdsor)return gdSor(d.gdsor,true);
   if(d.cekac){navigator.clipboard?.writeText(d.cekac).catch(()=>{});return location.assign(FORM+'StockDeponaCek.aspx?opentype=new')}
   if('psara'in d){$('#psk').blur();return psAra(psQ)}
+  if('psbanka'in d)return psBankaAc();
+  if(d.psb)return psSec(d.psb);
+  if('psliste'in d){if(psListe(true))ypCiz();return}
   if('pssor'in d)return psAra(d.pssor);
   if('pssil'in d){psQ='';const i=$('#psk');i.value='';b.hidden=true;i.focus();return}
   if('psok'in d)return tsKameraAc('barkod',{ad:'POS seri numarasını okut',sure:700}).then(no=>{if(no)psAra(no)});
@@ -1731,7 +1766,7 @@ function kopru(m){
   let ist=null,sonIst='',sonDur='',mesgulI=false,durma=0,sorgu=0,bagS=0;
   const temizIs=q=>{
     if(!q||q.v!==1||!/^[a-z0-9-]{8,40}$/.test(q.id)||!['gonder','tur','dene','randevu','nedenler','depolar','yer','adres','stok','seri','giden','gelen','pos'].includes(q.is)||!(Math.abs(Date.now()-q.t)<9e5))return null;
-    const r={v:1,id:q.id,t:+q.t,is:q.is};for(const k of['sn','kod','tur','yeni','depo','isno','neden','gun','saat','onay','no','sec','seri'])if(typeof q[k]==='string'&&q[k])r[k]=q[k].slice(0,k==='depo'||k==='neden'?80:60);if(q.is==='adres'&&typeof q.adres==='string')r.adres=q.adres.slice(0,100);if(['gonder','tur'].includes(q.is)&&Array.isArray(q.L)&&q.L.length>1&&q.L.length<=40&&q.L.every(x=>Array.isArray(x)&&x.length===3&&x.every(z=>typeof z==='string'&&z)))r.L=q.L.map(x=>x.map(z=>z.slice(0,60)));if(typeof q.cevap==='boolean')r.cevap=q.cevap;return r;
+    const r={v:1,id:q.id,t:+q.t,is:q.is};for(const k of['sn','kod','tur','yeni','depo','isno','neden','gun','saat','onay','no','sec','seri','banka'])if(typeof q[k]==='string'&&q[k])r[k]=q[k].slice(0,k==='depo'||k==='neden'?80:60);if(q.is==='adres'&&typeof q.adres==='string')r.adres=q.adres.slice(0,100);if(['gonder','tur'].includes(q.is)&&Array.isArray(q.L)&&q.L.length>1&&q.L.length<=40&&q.L.every(x=>Array.isArray(x)&&x.length===3&&x.every(z=>typeof z==='string'&&z)))r.L=q.L.map(x=>x.map(z=>z.slice(0,60)));if(typeof q.cevap==='boolean')r.cevap=q.cevap;return r;
   };
   async function islemTur(){
     if(!acik||mesgulI||!ist)return;mesgulI=true;const q=ist;

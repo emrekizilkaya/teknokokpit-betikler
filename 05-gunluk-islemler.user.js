@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612272112
+// @version      5.59.202612272121
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -517,6 +517,23 @@ function tsPosAlan(form,no){
   const ara=[...form.querySelectorAll('input[type=submit],input[type=button],button')].filter(b=>gor(b)&&norm(b.value||b.textContent)==='ara');
   return sec.length===1&&ara.length===1?{kutu:sec[0],ara:ara[0]}:null;
 }
+// POS terminal sorgulamanın banka kutusu; Mozilla'daki sayfa ve Mac'in okuduğu görünmez sayfa aynı kodu kullanır (w: sayfanın kendi penceresi).
+function tsBankaKutu(form,w){
+  // Banka kutusu: kimliğinde ya da hemen yanındaki etikette "banka" geçen select / RadComboBox (sonuç tablosu dışında).
+  const cands=[...form.querySelectorAll('select,.RadComboBox')].filter(e=>!e.closest('.RadGrid,table.rgMasterTable,.ts-bp,[data-ts-term-grid]')&&(e.tagName!=='SELECT'||!e.closest('.RadComboBox')));
+  const lab=e=>{const p=e.parentElement;return norm(e.id+' '+(p?[...p.childNodes].filter(n=>n!==e&&!(n.nodeType===1&&n.classList.contains('ts-bp'))).map(n=>n.textContent).join(' '):'')+' '+(p?.previousElementSibling?.textContent||''));};
+  const ctl=cands.find(e=>/bank/.test(lab(e)));
+  if(!ctl)return null;
+  const field=ctl.parentElement;
+  const sel=ctl.tagName==='SELECT'?ctl:null;
+  if(sel)return{field,el:sel,items:()=>[...sel.options].filter(o=>o.text.trim()&&!o.hidden).map((o,i)=>({text:o.text.trim(),pick:()=>{sel.value=o.value;sel.dispatchEvent(new Event('change',{bubbles:true}));}})),current:()=>sel.selectedOptions[0]?.text.trim()||''};
+  const rc=ctl;
+  const api=()=>{try{return w.$find&&w.$find(rc.id);}catch(e){return null;}};
+  const input=rc.querySelector('input.rcbInput,input[type=text]');
+  return{field,el:rc,items:()=>{const c=api();if(c&&c.get_items){const it=c.get_items(),n=it.get_count(),out=[];for(let i=0;i<n;i++){const x=it.getItem(i);const t=(x.get_text()||'').trim();if(t)out.push({text:t,pick:()=>{x.select();}});}return out;}
+      return [...form.ownerDocument.querySelectorAll('#'+CSS.escape(rc.id)+'_DropDown .rcbList li')].map(li=>({text:li.textContent.trim(),pick:()=>{li.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));li.click();}})).filter(x=>x.text);},
+    current:()=>{const c=api();return((c&&c.get_text&&c.get_text())||input?.value||'').trim();},input};
+}
 (function sorguOku(){
   if(!/^sapisemridownloadandlist$/.test(file)||!/Macintosh/.test(navigator.userAgent)||navigator.maxTouchPoints>1)return;
   const ISTE='ts-sorgu-iste',CEVAP='ts-sorgu-cevap',GIDEN=/\/stockreportsendlist\.aspx$/i,FORM=/^\/teknodesk\/sapcontent\/forms\/\w+\.aspx$/i;let suren=null;
@@ -531,7 +548,7 @@ function tsPosAlan(form,no){
   function calis(){
     let q;try{q=JSON.parse(localStorage.getItem(ISTE));localStorage.removeItem(ISTE);}catch{}
     if(!q?.id||!(Math.abs(Date.now()-q.t)<18e4)||!['seri','giden','gelen','pos'].includes(q.is))return;
-    const yaz=o=>{try{localStorage.setItem(CEVAP,JSON.stringify({id:q.id,...o}));}catch{}},noLu=q.is==='seri'||q.is==='pos',no=noLu?tsSeriSap(q.seri||''):'';
+    const yaz=o=>{try{localStorage.setItem(CEVAP,JSON.stringify({id:q.id,...o}));}catch{}},noLu=q.is==='seri'||q.is==='pos'&&!!q.seri,no=noLu?tsSeriSap(q.seri||''):'';
     if(noLu&&!/^[\w*./-]{4,40}$/.test(no))return yaz({d:'bitti',k:'hata',m:'Numara okunamadı.'});
     // Yeni istek geldiyse öncekinin sonucuna bakan kalmamıştır.
     suren?.();const href=adres(q.is),yol=href&&new URL(href).pathname.toLowerCase();
@@ -539,7 +556,7 @@ function tsPosAlan(form,no){
     yaz({d:'calisiyor',a:'TeknoDesk sayfası açılıyor'});
     const fr=document.createElement('iframe');fr.setAttribute('sandbox','allow-same-origin allow-scripts allow-forms');fr.setAttribute('aria-hidden','true');fr.tabIndex=-1;
     fr.style.cssText='position:fixed;left:-3000px;top:0;width:1200px;height:900px;border:0;opacity:0;pointer-events:none';
-    let adim='',tum=false,sure=0,bak=0;
+    let adim='',tum=false,sec=false,gidiyor=false,sure=0,bak=0;
     const kapa=()=>{clearTimeout(sure);clearTimeout(bak);adim='bitti';fr.remove();if(suren===kapa)suren=null;},son=o=>{if(adim==='bitti')return;kapa();yaz({d:'bitti',...o});},hata=m=>son({k:'hata',m});
     suren=kapa;sure=setTimeout(()=>hata('Site cevap vermedi. Biraz sonra yeniden dene.'),9e4);
     const mesgul=()=>{try{return !!fr.contentWindow.Sys.WebForms.PageRequestManager.getInstance().get_isInAsyncPostBack();}catch{return false;}};
@@ -555,19 +572,34 @@ function tsPosAlan(form,no){
       hata(u?'Site: '+u:'Site listeyi göstermedi.');
     }
     function hazirla(){
-      if(adim!=='sayfa'&&adim!=='tum')return;const w=fr.contentWindow,d=fr.contentDocument;
+      if(!['sayfa','tum','banka'].includes(adim))return;const w=fr.contentWindow,d=fr.contentDocument;
       if(q.is==='seri'){
         const a=tsSeriAlan(d.querySelector('form'));if(!a)return hata('Seri sorgulama sayfası tanınmadı.');
         if(a.tum&&!a.tum.checked){
           if(tum)return hata('"Tüm depolar" işaretlenemedi.');
           tum=true;adim='tum';a.tum.click();
           // Kutu sayfayı yenilerse sonraki adım yenilenince, yenilemezse burada başlar.
-          return void(bak=setTimeout(()=>{if(adim==='tum'&&!mesgul()&&fr.contentDocument===d)hazirla();},1500));
+          return void(bak=setTimeout(()=>{if(adim==='tum'&&!gidiyor&&!mesgul()&&fr.contentDocument===d)hazirla();},1500));
         }
         adim='liste';yaz({d:'calisiyor',a:'Bütün depolarda aranıyor'});tsSeriDoldur(a.seri,no,w);return a.listele.click();
       }
       if(q.is==='pos'){
-        const a=tsPosAlan(d.querySelector('form'),no);if(!a)return hata('POS sorgulama sayfası tanınmadı.');
+        // Site bankasız aramaz. Seçilecek ad sitenin kendi listesinden gelir; seçilmemişse ya da listede yoksa telefona liste döner, arama yapılmaz.
+        const form=d.querySelector('form'),b=form&&tsBankaKutu(form,w),B=(b?.items()||[]).filter(x=>!/^(lutfen|bir|banka)*sec(in|iniz)?$/.test(norm(x.text)));
+        const liste=m=>son({k:'banka',bl:[...new Set(B.map(x=>x.text.replace(/\s+/g,' ')))].slice(0,120),m});
+        if(!q.seri)return B.length?liste(''):hata('Banka listesi okunamadı.');
+        if(b){
+          const X=B.filter(x=>norm(x.text)===norm(q.banka||''));
+          if(!B.length)return hata('Banka listesi okunamadı.');
+          if(!q.banka||!X.length)return liste(q.banka?'Seçtiğin banka sitenin listesinde yok.':'Önce bankayı seç.');
+          if(norm(b.current())!==norm(X[0].text)){
+            if(sec)return hata('Banka seçilemedi.');
+            sec=true;adim='banka';yaz({d:'calisiyor',a:'Banka seçiliyor'});X[0].pick();
+            // Seçim sayfayı yenilerse sonraki adım yenilenince, yenilemezse burada başlar.
+            return void(bak=setTimeout(()=>{if(adim==='banka'&&!gidiyor&&!mesgul()&&fr.contentDocument===d)hazirla();},1500));
+          }
+        }
+        const a=tsPosAlan(form,no);if(!a)return hata('POS sorgulama sayfası tanınmadı.');
         adim='liste';yaz({d:'calisiyor',a:'Kayıtlar aranıyor'});tsSeriDoldur(a.kutu,no,w);return a.ara.click();
       }
       // Gelen liste sayfa açılınca dolu gelebilir; o zaman hiçbir düğmeye basılmaz.
@@ -581,6 +613,7 @@ function tsPosAlan(form,no){
     fr.addEventListener('load',()=>{
       try{
         const w=fr.contentWindow;if(!fr.contentDocument||w.location.href==='about:blank')return;
+        gidiyor=false;w.addEventListener('beforeunload',()=>{gidiyor=true;});
         if(w.location.pathname.toLowerCase()!==yol)return hata("TeknoDesk oturumu kapanmış. Mac'te giriş yap.");
         const pm=w.Sys?.WebForms?.PageRequestManager?.getInstance();
         if(pm)pm.add_endRequest(new w.Function('f','return function(s,a){f(s,a)}')((_,a)=>{if(a?.get_error?.())hata('Site sorguyu tamamlayamadı.');else ilerle();}));
@@ -3546,22 +3579,7 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
   // Klavye yalnız 🔍 ile açılır. Seçim sitenin kendi kutusuna (RadComboBox veya select) aktarılır.
   const BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#c8102e'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#b08400'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
   const bankInfo=t=>{const k=String(t||'').trim().toLocaleUpperCase('tr').replace(/\s+/g,'');if(BK[k])return BK[k];const f=norm(t);if(/^ingenicookc$/.test(f))return['INGENICO-OKC','#4b5563'];if(/^hugin/.test(f))return['HUGIN','#475569'];if(/^ingenico.*okc/.test(f))return['INGENICO-OKC','#4b5563'];if(/^veryurtici/.test(f))return['Veryurtiçi','#0f766e'];if(/^albaraka/.test(f))return['Albaraka Türk','#c8102e'];if(/^vak(?:if)?katilim/.test(f))return['Vakıf Katılım','#b08400'];return null;};
-  function bankSource(form){
-    // Banka kutusu: kimliğinde ya da hemen yanındaki etikette "banka" geçen select / RadComboBox (sonuç tablosu dışında).
-    const cands=[...form.querySelectorAll('select,.RadComboBox')].filter(e=>!e.closest('.RadGrid,table.rgMasterTable,.ts-bp,[data-ts-term-grid]')&&(e.tagName!=='SELECT'||!e.closest('.RadComboBox')));
-    const lab=e=>{const p=e.parentElement;return fold(e.id+' '+(p?[...p.childNodes].filter(n=>n!==e&&!(n.nodeType===1&&n.classList.contains('ts-bp'))).map(n=>n.textContent).join(' '):'')+' '+(p?.previousElementSibling?.textContent||''));};
-    const ctl=cands.find(e=>/bank/.test(lab(e)));
-    if(!ctl)return null;
-    const field=ctl.parentElement;
-    const sel=ctl.tagName==='SELECT'?ctl:null;
-    if(sel)return{field,el:sel,items:()=>[...sel.options].filter(o=>o.text.trim()&&!o.hidden).map((o,i)=>({text:o.text.trim(),pick:()=>{sel.value=o.value;sel.dispatchEvent(new Event('change',{bubbles:true}));}})),current:()=>sel.selectedOptions[0]?.text.trim()||''};
-    const rc=ctl;
-    const api=()=>{try{return window.$find&&window.$find(rc.id);}catch(e){return null;}};
-    const input=rc.querySelector('input.rcbInput,input[type=text]');
-    return{field,el:rc,items:()=>{const c=api();if(c&&c.get_items){const it=c.get_items(),n=it.get_count(),out=[];for(let i=0;i<n;i++){const x=it.getItem(i);const t=(x.get_text()||'').trim();if(t)out.push({text:t,pick:()=>{x.select();}});}return out;}
-        return [...document.querySelectorAll('#'+CSS.escape(rc.id)+'_DropDown .rcbList li')].map(li=>({text:li.textContent.trim(),pick:()=>{li.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));li.click();}})).filter(x=>x.text);},
-      current:()=>{const c=api();return((c&&c.get_text&&c.get_text())||input?.value||'').trim();},input};
-  }
+  const bankSource=form=>tsBankaKutu(form,window);
   // Yazı kutularına ana sayfadaki gibi ✕: dokununca yazılanı hemen siler.
   function clearButtons(form){
     for(const inp of form.querySelectorAll('input[type=text],input[type=search],input:not([type])')){
