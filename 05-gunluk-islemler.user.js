@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612272050
+// @version      5.59.202612272112
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -693,18 +693,19 @@ const esitBirlestir=(()=>{
 (function tsEsitle(){
   if(window.top!==window||window.tsEsitle||/print/i.test(location.pathname)||!window.crypto?.subtle)return;
   const {merge,str,TERM,BAR,list,map}=esitBirlestir,API='https://api.github.com',FILE='teknoser.txt',NOTE='TEKNOSER cihaz eşitleme (şifreli)';
-  const KEY='ts-esitle',ST='ts-esitle-durum',MARK='ts-esitle-iz',FORM='tdk_service_form_added_559_';
+  const KEY='ts-esitle',ST='ts-esitle-durum',MARK='ts-esitle-iz',FORM='tdk_service_form_added_559_',SIL='ts-term-sil';
   const K={term:'ts-term-gecmis',bar:'tk-recent-barcodes-v1',ozet:'ts-stok-ozet',kayit:'ts-stok-kayit',okuma:'ts-stok-okuma',kap:'ts-closed-mine',acik:'ts-not-closed',banka:'ts-bank-idx',yer:'ts-yer',canta:'ts-canta'};
   const raw=k=>{try{return localStorage.getItem(k);}catch{return null;}},read=k=>{try{return JSON.parse(raw(k)||'null');}catch{return null;}};
   const put=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v));}catch{}};
   const token=()=>raw(KEY)||'',state=()=>map(read(ST)),note=o=>put(ST,{...state(),...o});
   const hash=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677);}return(a>>>0).toString(36)+(b>>>0).toString(36)+s.length;};
-  // Yerel kayıtlar. Önceki satırların hepsi gitmişse geçmiş elle temizlenmiştir; bu bilgi diğer cihazlara da gider.
+  // Yerel kayıtlar. Barkodlarda önceki satırların hepsi gitmişse geçmiş elle temizlenmiştir; bu bilgi diğer cihazlara da gider.
+  // Son aramalar yalnız "Geçmişi temizle" ile silinir (SIL anı); kayıt başka nedenle kaybolduysa nottan geri gelir (kullanıcı isteği, 2026-12-28).
   function local(){
     const mark=map(read(MARK)),was=str(mark),now=Date.now(),out={};
     for(const [n,o] of [['term',TERM],['bar',BAR]]){
       const l=list(read(K[n])).filter(x=>x&&o.at(x)),m=map(mark[n]),ids=new Set(l.map(o.id)),old=list(m.s).filter(x=>!o.age||now-x[1]<o.age);
-      let c=+m.c||0;if(old.length&&!old.some(x=>ids.has(x[0])))c=l.length?Math.min(...l.map(o.at))-1:now;
+      let c=Math.max(+m.c||0,n==='term'&&+raw(SIL)||0);if(n!=='term'&&old.length&&!old.some(x=>ids.has(x[0])))c=l.length?Math.min(...l.map(o.at))-1:now;
       out[n]={c,l};mark[n]={c,s:l.map(x=>[o.id(x),o.at(x)])};
     }
     const bag=raw(K.canta),bm=map(mark.canta);
@@ -3576,7 +3577,7 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
   // Seri kutusunda barkod düğmesi hep durur, doluyken yanında silme tuşu çıkar. Okunan numara kutuya yazılır; sitenin F8 yolu varsa klavyedeki okuyucu gibi sorgu bir kez başlar (02 tsOkut).
   function barkodDugmesi(form){
     const inp=inputs(form).s;if(!inp||!window.tsKamera?.kutu)return;
-    if(inp.__tsBk?.isConnected)inp.__tsBk.__yer();else window.tsKamera.kutu(inp,{hep:true,verildi:k=>window.tsOkut?.ver?.(k)});
+    if(inp.__tsBk?.isConnected)inp.__tsBk.__yer();else window.tsKamera.kutu(inp,{hep:true,verildi:k=>{if(window.tsOkut?.ver?.(k))okutuldu(k);}});
   }
   function bankPicker(form){
     const src=bankSource(form);if(!src)return;
@@ -3645,6 +3646,33 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
     const w=(cell(last,/^(uyeisyeriadi|isyeriadi)$/)?.textContent||'').replace(/\s+/g,' ').trim(),d=st?.dataset.tsToneText||'',k=st?.dataset.tsTone||'';
     try{sessionStorage.removeItem(WAITS);if(w||d)localStorage.setItem(PAST,JSON.stringify(past().map(x=>x.a===at?{...x,w,d,k}:x)));}catch(e){}
   }
+  // Mac yedeği (kullanıcı isteği, 2026-12-28: "hiç kaybolmasın, Mac'e gönder"). Panel bu tarayıcıya bağlıysa aramalar şifreli olarak Mac'e gider, Mac eksik olanları geri verir (09 arama.py).
+  // Mac kapalıysa mesaj aktarmada 12 saat bekler, cevap sonraki açılışta gelir. 'ts-term-yedek': son gönderilen, 'ts-term-sil': geçmişin elle temizlendiği an.
+  const YEDEK='ts-term-yedek',SIL='ts-term-sil',silAn=()=>{try{return +localStorage.getItem(SIL)||0;}catch(e){return 0;}},bagli=()=>{try{return !!localStorage.getItem('ts-panel-bag');}catch(e){return false;}};
+  let yedekte=false;
+  async function yedekle(){
+    if(yedekte||document.hidden||navigator.onLine===false||!bagli()||!window.tsGunSes||!tsModeOn())return;
+    const iz=()=>[silAn(),...past().map(x=>x.a+(x.w||x.d?'+':''))].join(),yaz=o=>{try{localStorage.setItem(YEDEK,JSON.stringify({z:iz(),t:Date.now(),...o}));}catch(e){}};
+    let d=null;try{d=JSON.parse(localStorage.getItem(YEDEK)||'null');}catch(e){}
+    if(d?.z===iz()&&Math.abs(Date.now()-d.t)<(d.ok?6e5:6e4))return;
+    yedekte=true;const kapat=[];
+    try{
+      const m=await window.tsGunSes();if(!m)return;
+      const t=Date.now(),l=past();let p=await m.kilitle('arama',{t,c:silAn(),l});
+      // Aktarmanın tek mesaj sınırı 4096 bayttır.
+      if(p.length>4000)p=await m.kilitle('arama',{t,c:silAn(),l:l.slice(0,8)});
+      const cevap=new Promise(ok=>{for(const s of m.S){const e=new EventSource(s+'/'+m.konu+'z/sse?since=30s');kapat.push(()=>e.close());e.onmessage=o=>{try{m.ac('arama-yedek',JSON.parse(o.data).message).then(v=>{if(v?.t===t)ok(v);},()=>{});}catch(x){}};}});
+      await Promise.any(m.S.map(async s=>{const r=await fetch(s+'/'+m.konu+'y',{method:'POST',body:p,signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error(r.status);}));
+      yaz({ok:0});
+      const v=await Promise.race([cevap,new Promise(ok=>setTimeout(ok,12000,null))]);if(!v)return;
+      // Beklerken yeni arama yapılmış olabilir; kayıt yeniden okunup birleştirilir.
+      const once=past(),son=esitBirlestir.merge({term:{c:silAn(),l:once}},{term:{c:+v.c||0,l:Array.isArray(v.l)?v.l.filter(x=>x&&(x.t||x.s)):[]}}).term;
+      if(son.c>silAn())localStorage.setItem(SIL,String(son.c));
+      if(esitBirlestir.str(son.l)!==esitBirlestir.str(once))localStorage.setItem(PAST,JSON.stringify(son.l));
+      yaz({ok:1});const form=document.querySelector('form');if(form)history(form);
+    }catch(e){yaz({ok:0});}finally{for(const f of kapat)f();yedekte=false;}
+  }
+  setTimeout(yedekle,1000);setInterval(yedekle,2e4);document.addEventListener('visibilitychange',()=>{if(!document.hidden)yedekle();});
   function remember(form){
     try{sessionStorage.removeItem(WAITS);}catch(e){}
     oldRows=new WeakSet(form.querySelectorAll('tr[data-ts-term-row]'));
@@ -3657,6 +3685,15 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
     pastNote='';
   }
   document.addEventListener('click',e=>{const go=e.target.closest?.('[data-ts-term-go]');if(go&&go.form&&root.classList.contains('tk-ops'))remember(go.form);},true);
+  // Barkod okuyucu (F8) ve Enter, ARA'ya basmadan da sorgu başlatabilir. F8 numaradan önce gelebildiği için kutu dolup durulunca kaydedilir.
+  function okutuldu(inp){
+    const bak=(n,once)=>{const k=inp.isConnected?inp:document.getElementById(inp.id),v=k?.value.trim();if(v&&v===once)return remember(k.form);if(n<60)setTimeout(bak,30,n+1,v);};
+    bak(0,inp.value.trim());
+  }
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='F8'&&e.key!=='Enter'||!e.target?.form||!root.classList.contains('tk-ops'))return;
+    const f=inputs(e.target.form);if(e.target===f.t||e.target===f.s)okutuldu(e.target);
+  },true);
   function again(x){
     try{sessionStorage.setItem(AGAIN,JSON.stringify({b:x.b,t:x.t,s:x.s,at:Date.now()}));}catch(e){}
     pastNote='';repeat();
@@ -3730,7 +3767,7 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
         side.append(d);b.append(l,side);b.onclick=()=>again(x);rows.push(b);
       }
       const c=document.createElement('button');c.type='button';c.className='ts-th-x';c.textContent='Geçmişi temizle';
-      c.onclick=()=>{if(confirm(window.tsEsitle?.on()?'Son aramalar bütün cihazlarında silinsin mi?':'Son aramalar silinsin mi?')){try{localStorage.removeItem(PAST);}catch(e){}pastNote='';history(form);}};rows.push(c);
+      c.onclick=()=>{if(confirm((window.tsEsitle?.on()||bagli()?'Son aramalar bütün cihazlarında silinsin mi?':'Son aramalar silinsin mi?')+(bagli()?' Mac’teki yedekte kalır.':''))){try{localStorage.setItem(SIL,String(Date.now()));localStorage.removeItem(PAST);}catch(e){}pastNote='';history(form);yedekle();}};rows.push(c);
     }
     w.replaceChildren(h,...rows);
   }
