@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270902
+// @version      5.59.202612270906
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -962,7 +962,7 @@ function scheduleLayout(){
     if(e.isTrusted&&e.target.matches?.('select')){touched.add(e.target);delete e.target.dataset.jobDefault;}
   },true);
   onLayout(()=>{
-    const bank=document.querySelector('#tdk-hdr > span:first-child')?.textContent;
+    const bank=document.querySelector('#tdk-hdr span:first-child')?.textContent;
     if(!['isbankasi','isb','turkiyeisbankasi'].includes(normalize(bank)))return;
     const found=new Map();
     for(const field of document.querySelectorAll('select')){
@@ -2511,7 +2511,7 @@ function attachClosePrint(manager) {
   function job(dev){
     var hdr=document.getElementById('tdk-hdr')||document.querySelector('[data-tdk-hdr="1"]');
     var hraw=String(hdr&&(hdr.getAttribute('data-raw')||hdr.textContent)||'');
-    var chip=hdr?Array.from(hdr.children).find(function(e){return e.style&&e.style.getPropertyValue('--bk');}):null;
+    var chip=hdr?Array.from(hdr.querySelectorAll('span')).find(function(e){return e.style&&e.style.getPropertyValue('--bk');}):null;
     var bank=bankOf([chip&&chip.textContent,String(dev.model||'').split(/[_ -]/).pop()].concat(hraw.split(/\s\/\s|[_ -]/)));
     var type=devType(dev.model,dev.con);
     var d=dialog(bank?bank[1]:'Banka');
@@ -2839,11 +2839,14 @@ function attachClosePrint(manager) {
     if (box && box.getAttribute('data-raw') === t && box.parentNode === dest) { if (box !== dest.lastElementChild) dest.appendChild(box); if (src.style.display !== 'none') jobHide(src); return; }
     if (box) box.remove();
     box = document.createElement('div'); box.id = 'tdk-hdr'; box.setAttribute('data-raw', t);
-    t.split(/\s\/\s/).forEach(function (x, k) {
-      var c = document.createElement('span'); c.textContent = x.trim();
+    // Tek satır (kullanıcı isteği, 2026-12-27): isim sağda sabit durur, ötekiler solunda sağa sola kaydırılır, alta taşmaz.
+    var kay = document.createElement('div'); kay.className = 'ts-hk'; box.appendChild(kay);
+    t.split(/\s\/\s/).forEach(function (x, k, L) {
+      var c = document.createElement('span'), ad = k > 3 && k === L.length - 1 && !/\d/.test(x); c.textContent = x.trim();
       c.style.cssText = 'flex:none;white-space:nowrap;font:700 11px system-ui,sans-serif;padding:3px 9px;border-radius:999px;border:1px solid ' + (k === 0 ? '#d97757' : '#46453f') + ';background:' + (k === 0 ? '#d97757' : '#30302e') + ';color:' + (k === 0 ? '#fff' : '#f0eee6');
       if (k === 0) { var BKX = { 'İŞB': ['İş Bankası', '#0b5cad'], 'ISB': ['İş Bankası', '#0b5cad'], 'GAR': ['Garanti BBVA', '#00a65a'], 'DEN': ['DenizBank', '#00a3e0'], 'ZKB': ['Ziraat Katılım', '#c8102e'], 'FNS': ['QNB Finansbank', '#7b2d8b'], 'ZRT': ['Ziraat Bankası', '#e30613'], 'YKB': ['Yapı Kredi', '#2b3990'], 'AKB': ['Akbank', '#e31e24'], 'VAK': ['VakıfBank', '#9c6b00'], 'HALK': ['Halkbank', '#d71920'], 'TEB': ['TEB', '#006b63'] }, bk = BKX[x.trim().toLocaleUpperCase('tr')]; if (bk) { c.textContent = bk[0]; c.style.setProperty('--bk', bk[1]); } }
-      box.appendChild(c);
+      if (ad) { c.className = 'ts-ad'; c.title = c.textContent; }
+      (ad ? box : kay).appendChild(c);
     });
     dest.appendChild(box); jobHide(src);
   }
@@ -4772,7 +4775,7 @@ setInterval(jobMaterialDefaults,850);
     var u0=String(info.u||value(field(pane,['inputUyeIsYeriNo','input_uyeisyeri_no']))||'').trim();
     var t0=String(info.t||value(field(pane,['inputTerminalNo','inputTerminalNumarasi','input_terminalno','inputTerminal']))||'').trim();
     var nativeHdr=document.getElementById('tdk-hdr');
-    var chips=nativeHdr?Array.from(nativeHdr.children).map(function(e){return {v:value(e),c:e.style.getPropertyValue('--bk')};}).filter(function(x){return x.v;}):[];
+    var chips=nativeHdr?Array.from(nativeHdr.querySelectorAll('span')).map(function(e){return {v:value(e),c:e.style.getPropertyValue('--bk')};}).filter(function(x){return x.v;}):[];
     var type=String(order.tip||'').trim();
     if(!type) {var found=chips.find(function(x){return typeTone(x.v);});type=found?found.v:'';}
     var typeColor=typeTone(type);
@@ -6683,7 +6686,12 @@ html body #pwEksikAriza :is(legend,h3,h4,[id*=baslik i]){font:750 14px system-ui
   }
   html body #tdk-hdr#tdk-hdr#tdk-hdr span,html body #tdk-job-summary-v535 .tdk35-chip{
     flex:0 0 auto!important;white-space:nowrap!important;max-width:none!important;overflow-wrap:normal!important
-  }`;
+  }
+  html body #tdk-hdr .ts-hk{display:flex!important;flex:1 1 0!important;min-width:0!important;gap:5px!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none;overscroll-behavior-x:contain;
+    -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 14px),transparent)}
+  html body #tdk-hdr .ts-hk::-webkit-scrollbar{display:none}
+  html body #tdk-hdr .ts-hk::after{content:"";flex:0 0 9px}
+  html body #tdk-hdr#tdk-hdr#tdk-hdr span.ts-ad{flex:0 1 auto!important;max-width:60%!important;overflow:hidden!important;text-overflow:ellipsis!important}`;
   sheet.textContent+=`
   @media screen{
     html body #pwEksikAriza#pwEksikAriza :is([data-ts-fault-title],.ts-fault-title){
@@ -7092,7 +7100,7 @@ if(detailPopup)(function tsCam(){
     /* İşlem adımları */
     ${K}:is(#pwGenel,#pwDosyalar,#pwEksikAriza) ${kutu},${K}#tdk-hdr{background:var(--c-k)!important;border:1px solid var(--c-c)!important}
     ${B}:is(#pwGenel,#pwDosyalar,#pwEksikAriza) ${kutu},${B}#tdk-hdr{border-radius:20px!important}
-    ${K}#tdk-hdr>span:not(:first-child){background:var(--c-k2)!important;color:var(--c-t)!important;border-color:transparent!important}
+    ${K}#tdk-hdr span:not(:first-child){background:var(--c-k2)!important;color:var(--c-t)!important;border-color:transparent!important}
     ${K}#pwBankalar .header-pos{border:0!important;box-shadow:none!important;color:var(--c-yet)!important;background:var(--c-ye)!important}
     ${B}#pwBankalar .header-pos{border-radius:16px!important}
     ${K}#pwBankalar .header-pos:not(.header-pos ~ .header-pos){color:var(--c-kit)!important;background:var(--c-ki)!important}
@@ -7664,10 +7672,10 @@ startDetailSession();
         color:var(--step-ink)!important;-webkit-text-fill-color:currentColor!important;box-sizing:border-box!important;
         width:100%!important;min-width:0!important;height:48px!important;margin:0!important;padding:0 12px!important;
         font:650 16px/1.3 system-ui!important;border-radius:10px!important;appearance:auto!important}
-      ${step} #tdk-hdr{flex-wrap:wrap!important;gap:6px!important;padding:10px!important;
+      ${step} #tdk-hdr{flex-wrap:nowrap!important;gap:6px!important;padding:10px!important;
         color:var(--step-ink)!important;background:var(--step-panel)!important;border:1px solid var(--step-line)!important;
         border-radius:12px!important;box-sizing:border-box!important}
-      ${step} #tdk-hdr>span:not(:first-child){background:var(--step-bg)!important;color:var(--step-label)!important;border:1px solid var(--step-line)!important;white-space:normal!important;overflow-wrap:anywhere!important}
+      ${step} #tdk-hdr span:not(:first-child){background:var(--step-bg)!important;color:var(--step-label)!important;border:1px solid var(--step-line)!important}
       ${step} :is(#pwGenel,#pwBankalar,#pwMalzemeler,#pwYrdMalzemeler,#pwEksikAriza,#pwDosyalar)
         :is(select:not([multiple]),input[type=text],input[type=number],input[type=time],textarea):not(.rcbInput,.tdk-native-status,[data-tk-original],[data-job-answer],[aria-invalid=true],.riError){
         background-color:var(--step-bg)!important;color:var(--step-ink)!important;-webkit-text-fill-color:currentColor!important;
