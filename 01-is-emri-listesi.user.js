@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271903
+// @version      5.59.202612271946
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -828,31 +828,36 @@ function tsKodSec(K,orta){
 }
 const TS_KOD_AYAR={formats:['Code128','Code39','Code93','ITF','Codabar','DataMatrix','QRCode'],tryHarder:true,tryRotate:false,tryInvert:false,maxNumberOfSymbols:8};
 // Kamerayı değiştirmeden yalnız açık video izinin ışığını yönet.
-function tsKameraIsik(iz,dugme,barkod){
+function tsKameraIsik(iz,dugme,barkod,uyar=()=>{}){
   let destek;
   try{destek=iz.getCapabilities?.().torch;}catch(e){}
   const durum=()=>{try{return iz.getSettings?.().torch;}catch(e){}};
   const varMi=(Array.isArray(destek)?destek.includes(true):destek??(typeof durum()==='boolean'))&&typeof iz.applyConstraints==='function';
-  const goster=(ac,varsa=true)=>{
-    dugme.hidden=!varsa&&!barkod;dugme.disabled=!varsa;
-    dugme.setAttribute('aria-pressed',String(ac));
-    dugme.setAttribute('aria-label',!varsa?'Canlı flaş desteklenmiyor':ac?'Flaşı kapat':'Flaşı aç');
-    dugme.toggleAttribute('data-yok',!varsa);
+  const goster=ac=>{
+    dugme.hidden=!varMi&&!barkod;dugme.disabled=!varMi;
+    dugme.setAttribute('aria-pressed',ac==null?'mixed':String(ac));
+    dugme.setAttribute('aria-label',!varMi?'Canlı flaş desteklenmiyor':ac===false?'Flaşı aç':'Flaşı kapat');
+    dugme.toggleAttribute('data-yok',!varMi);
     dugme.removeAttribute('data-on');
   };
-  goster(varMi&&durum()===true,varMi);
+  goster(varMi&&durum()===true);
   dugme.onclick=async()=>{
     if(dugme.disabled||iz.readyState==='ended')return;
-    const ac=dugme.getAttribute('aria-pressed')!=='true';
+    const ac=dugme.getAttribute('aria-pressed')==='false';
     dugme.disabled=true;
-    try{
-      await iz.applyConstraints({advanced:[{torch:ac}]});
-      const sonuc=durum()??ac;
-      goster(sonuc,sonuc===ac||sonuc);
-    }catch(e){
-      // Işık açıksa kapatmayı tekrar denemeye izin ver.
-      const sonuc=durum()??!ac;goster(sonuc,sonuc);
+    // Tarayıcı bir kısıtı hata vermeden atlayabilir. Kameranın yanıtını kontrol et.
+    let kabul=false;
+    for(const ayar of [{torch:{exact:ac}},{advanced:[{torch:ac}]}]){
+      try{await iz.applyConstraints(ayar);kabul=true;}catch(e){continue;}
+      if(iz.readyState==='ended')return;
+      if(durum()!==ac)await new Promise(r=>setTimeout(r,240));
+      if(iz.readyState==='ended')return;
+      if(durum()===ac)return goster(ac);
     }
+    if(iz.readyState==='ended')return;
+    const son=durum()??(kabul?null:!ac);
+    goster(son);
+    if(son!==ac)uyar(son===null?'Kamera flaş durumunu bildirmedi.':ac?'Flaş açılamadı. Tekrar dene.':'Flaş kapanmadı. Okuyucuyu kapatabilirsin.');
   };
 }
 const TS_KAMERA_CSS=`:host{all:initial}
@@ -985,7 +990,7 @@ function tsKameraAc(tur,o){
       akis=s;iz=s.getVideoTracks()[0];iz.addEventListener('ended',()=>{if(!bitti&&benim===nesil)hata('Kamera kapandı. Pencereyi kapatıp yeniden aç.');});
       v.srcObject=s;try{await v.play();}catch(e){}
       if(bitti)return;
-      tsKameraIsik(iz,isik,barkod);
+      tsKameraIsik(iz,isik,barkod,t=>{if(!bitti&&benim===nesil&&barkod){sus=performance.now()+2800;yaz(t,'hata');}});
       if(!barkod){yaz('');$('.s').hidden=false;return;}
       $('.h').hidden=false;yaz('Barkod okuyucu hazırlanıyor…');
       let Z;try{Z=await okuyucu;}catch(e){if(!bitti)hata('Barkod okuyucu indirilemedi. İnterneti kontrol et ya da klavyedeki okuyucuyla devam et.');return;}
