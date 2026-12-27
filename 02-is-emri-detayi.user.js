@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270948
+// @version      5.59.202612270951
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -2149,6 +2149,18 @@ function attachmentGrid(table){
   const istekte=()=>!!window.Sys?.WebForms?.PageRequestManager?.getInstance?.()?.get_isInAsyncPostBack?.();
   const yukleyici=()=>document.querySelector('#pwDosyalar .RadAsyncUpload');
   function slipSoyle(t){slipNot=t;tsSlipCiz?.();}
+  /* YKB ve QNB slibi yalnız Ortak POS işinde istenir; tek bankalı işte satır olmaz, "Seçiniz" listesinde kalır (kullanıcı bilgisi, 2026-12-27). İşin kendi bankasının slibi satırdır.
+     Ortak POS bilgisi iş listesinden gelir (01 isOrtak); iş listede yoksa iş emrindeki yazıya ve banka sayısına bakılır. */
+  let ortakSon=null;
+  function ortakMi(){
+    let no='';try{new URLSearchParams(location.search).forEach((v,k)=>{if(k.toLowerCase()==='bildirimno')no=v.replace(/^0+/,'');});}catch(e){}
+    if(ortakSon?.no===no&&(ortakSon.v||Date.now()-ortakSon.t<4000))return ortakSon.v;
+    let v=false;
+    try{const m=JSON.parse(localStorage.getItem('isemri_v1')||'{}')||{};for(const k in m){const o=m[k];if(o&&no&&String(o.no||'').trim().replace(/^0+/,'')===no){v=!!o.op||/ortakpos/.test(clean(o.tip));break;}}}catch(e){}
+    if(!v)v=/ortakpos/.test(clean(document.getElementById('tdk-hdr')?.dataset.raw))||document.querySelectorAll('#pwBankalar tr[data-tdk-bank-row]').length>1;
+    ortakSon={no,v,t:Date.now()};return v;
+  }
+  function isBankasi(){const b=clean(document.querySelector('#tdk-hdr span')?.textContent);return /yapikredi|^ykb/.test(b)?'ykb':/qnb|^fns|^finansbank/.test(b)?'qnb':'';}
   function slipButtons(sel){
     var pane=document.getElementById('pwDosyalar');if(!pane||!sel.options.length)return;
     var opts=Array.from(sel.options),find=function(re){return opts.find(function(o){return re.test(clean(o.textContent))&&!o.disabled;});};
@@ -2157,8 +2169,14 @@ function attachmentGrid(table){
     var fns=find(/(finans|fns|qnb).*akt/)||find(/akt.*(finans|fns|qnb)/);
     var list=[];
     if(test)list.push({o:test,t:'Test slibi',k:'test'});
-    if(ykb)list.push({o:ykb,t:'YKB slibi',k:'ykb'});
-    if(fns)list.push({o:fns,t:'QNB slibi',k:'qnb'});
+    const kayit=new Map();
+    for(const r of pane.querySelectorAll('tr.tk-file')){
+      const onay=hucre(r,'onaydurumu'),saat=dosyaSaat(r);
+      for(const t of dosyaTur(r))kayit.set(t,{n:(kayit.get(t)?.n||0)+1,onay,saat});
+    }
+    const ortak=ortakMi(),banka=isBankasi(),gerek=k=>ortak||banka===k||kayit.has('#'+k);
+    if(ykb&&gerek('ykb'))list.push({o:ykb,t:'YKB slibi',k:'ykb'});
+    if(fns&&gerek('qnb'))list.push({o:fns,t:'QNB slibi',k:'qnb'});
     var box=document.getElementById('tk-slips');
     if(!list.length){box&&box.remove();delete pane.dataset.tsB;slipListe(pane);return;}
     if(!box){box=document.createElement('div');box.id='tk-slips';box.addEventListener('click',slipTikla);}
@@ -2166,11 +2184,6 @@ function attachmentGrid(table){
     const kap=yukleyici(),y=tsYukDurum?.()||{},var_=q=>!!kap?.querySelector(q);
     const dosya=var_('.ruUploadProgress,.ruUploadSuccess,.ruUploadFailure,.ruFileName,.tk-remove'),bitti=y.durum==='pending'||var_('.ruUploadSuccess');
     const acik=!!kap&&!sel.disabled&&(dosya||y.durum==='istek'||[...kap.querySelectorAll('input[type=file]')].some(i=>!i.disabled));
-    const kayit=new Map();
-    for(const r of pane.querySelectorAll('tr.tk-file')){
-      const onay=hucre(r,'onaydurumu'),saat=dosyaSaat(r);
-      for(const t of dosyaTur(r))kayit.set(t,{n:(kayit.get(t)?.n||0)+1,onay,saat});
-    }
     const simdi=sel.value,slipte=list.some(x=>x.o.value===simdi);
     const satir=list.map(function(x){
       const v=x.o.value,bu=v===simdi,ad=clean(x.o.textContent),k=kayit.get(ad)||kayit.get('#'+x.k),sl=!!sil&&(sil.tur.has(ad)||sil.tur.has('#'+x.k));let d='bekle',m='Bekliyor';
