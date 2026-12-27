@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271031
+// @version      5.59.202612271108
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -288,7 +288,7 @@ html{--ts-cb:#223238;--ts-ci:#c3d6cf;--ts-cm:#98e4c5;--ts-cs:0 0 0 1px #ffffff1f
 html body #tdk-topnav#tdk-topnav#tdk-topnav{position:fixed!important;inset:auto 10px calc(8px + env(safe-area-inset-bottom,0px))!important;z-index:2147483000!important;width:auto!important;max-width:470px!important;height:62px!important;margin:0 auto!important;padding:5px 6px!important;box-sizing:border-box!important;display:flex!important;align-items:stretch!important;gap:0!important;border:0!important;border-radius:31px!important;background:var(--ts-cb)!important;box-shadow:var(--ts-cs)!important;filter:none!important;transition:transform .16s,visibility .16s}
 html[data-ts-yaz] body #tdk-topnav#tdk-topnav#tdk-topnav{transform:translateY(90px);visibility:hidden}
 html.ts-ops-page:not(.tk-shelf) body #tdk-topnav#tdk-topnav#tdk-topnav{display:none!important}
-html body #tdk-topnav#tdk-topnav#tdk-topnav>:is(a,button){all:unset;box-sizing:border-box!important;order:2;flex:1 1 0!important;min-width:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;border-radius:26px!important;color:var(--ts-ci)!important;-webkit-text-fill-color:currentColor!important;font:640 12px/1 system-ui!important;letter-spacing:0!important;cursor:pointer;-webkit-tap-highlight-color:transparent;background:none!important;border:0!important;box-shadow:none!important}
+html body #tdk-topnav#tdk-topnav#tdk-topnav>:is(a,button){all:unset;box-sizing:border-box!important;order:2;flex:1 1 0!important;min-width:0!important;height:auto!important;min-height:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;border-radius:26px!important;color:var(--ts-ci)!important;-webkit-text-fill-color:currentColor!important;font:640 12px/1 system-ui!important;letter-spacing:0!important;cursor:pointer;-webkit-tap-highlight-color:transparent;background:none!important;border:0!important;box-shadow:none!important}
 html body #tdk-topnav#tdk-topnav#tdk-topnav>[aria-label=Menü]{order:0}html body #tdk-topnav#tdk-topnav#tdk-topnav>a{order:1}
 html body #tdk-topnav#tdk-topnav#tdk-topnav>:is(a,button):active{opacity:.6}#tdk-topnav#tdk-topnav>:is(a,button):focus-visible{outline:2px solid var(--ts-cm)!important}
 html body #tdk-topnav#tdk-topnav#tdk-topnav>[aria-current]{color:var(--ts-cm)!important;background:color-mix(in srgb,var(--ts-cm) 15%,transparent)!important}
