@@ -215,45 +215,47 @@ function navSube(L,x,y,t,G){
 // ---- Ekran ---- index.html kendi yardımcılarını Y ile verir (betiği kapalı bir bloktadır).
 const navEkran=Y=>{
 const{$,esc,I,kay,bas,bul,yer,yol,duz,igne,isler,yerler,isaretKoy,isaretKaydet,isaretSil,taslakBirak,taslak,saat,sonAn,git,cik,rotaBul,rotaHesap,H,KN,RT,aciliyet,gun,kalan,slaYazi,say,uyAc,uyarilar,esik,degis}=Y;
-const NV={g:null,ag:0,no:null,mod:'',R:null,T:null,k:null,bek:0,uq:[]},navTer=()=>NV.ter??={ses:1,sz:0,ad:1,uyari:1,hiz:1,ucret:1,banka:1,gun:1,...kay.al('ts-nav',{})},navYaz=o=>{const t={...navTer(),...o};kay.yaz('ts-nav',t);NV.ter=t};
-const NAY={ses:'Sesli anlatım (bilgisayar sesi)',...(navigator.audioSession?{sz:'Telefon sessizdeyken de konuş'}:{}),ad:'İşlerin adı ve SLA saati',uyari:'Yoldayken uyarılar',hiz:'Hız sınırı ve kamera uyarısı',ucret:'Ücretli yolları öne al',banka:'Bankanın yanından geçerken gerialım uyarısı',gun:'Günün sayıları'},NAC='<path d="M13 32.500 7 23.400a12 12 0 1 1 12 0z" fill="#d32020" stroke="#fff" stroke-width="1.600"/><circle cx="13" cy="12" r="4.500" fill="#fff"/>';
+const NV={g:null,ag:0,no:null,mod:'',R:null,T:null,k:null,bek:0,uq:[]},navTer=()=>NV.ter??={ses:1,sz2:0,ad:1,uyari:1,hiz:1,ucret:1,banka:1,gun:1,...kay.al('ts-nav',{})},navYaz=o=>{const t={...navTer(),...o};kay.yaz('ts-nav',t);NV.ter=t};
+const NAY={ses:'Sesli anlatım (bilgisayar sesi)',...(navigator.audioSession?{sz2:'Telefon sessizdeyken de konuş (konuşurken müzik durur)'}:{}),ad:'İşlerin adı ve SLA saati',uyari:'Yoldayken uyarılar',hiz:'Hız sınırı ve kamera uyarısı',ucret:'Ücretli yolları öne al',banka:'Bankanın yanından geçerken gerialım uyarısı',gun:'Günün sayıları'},NAC='<path d="M13 32.500 7 23.400a12 12 0 1 1 12 0z" fill="#d32020" stroke="#fff" stroke-width="1.600"/><circle cx="13" cy="12" r="4.500" fill="#fff"/>';
 const navSes=typeof speechSynthesis!=='undefined'&&typeof SpeechSynthesisUtterance!=='undefined';
 // Ses seçilmezse telefon kendi ayarındaki Türkçe sesi kullanır; tarayıcı daha doğal bir ses sunuyorsa o seçilir.
 const navSesSec=()=>speechSynthesis.getVoices().find(v=>/^tr/i.test(v.lang)&&/premium|enhanced|geliştirilmiş|natural|neural|siri/i.test(v.name+' '+v.voiceURI));
 // Ses üç kademelidir (Yandex'teki gibi): 1 tümü, 2 yalnız uyarılar, 0 kapalı. uy: bu söz bir uyarıdır.
 const navSesAd={1:'Ses açık',2:'Yalnız uyarılar sesli',0:'Ses kapalı'};
 function navKonus(s,kes,uy){
-  const k=navTer().ses;if(!k||k===2&&!uy||!s?.trim())return;if(kes)navSus();if(!navCal(s))navOku(s);
+  const k=navTer().ses;if(!k||k===2&&!uy||!s?.trim())return;if(kes)navSus();if(navAC)navCal(s);else navOku(s);
 }
+// Telefonun kendi sesi yalnız ses kanalı olmayan tarayıcıda okur: iPhone'da çalan müziği durduruyor, paket inene kadar da iki ayrı ses duyuluyordu (kullanıcı, 2026-12-27).
 function navOku(s){if(navSes)try{const u=new SpeechSynthesisUtterance(s);u.lang='tr-TR';u.rate=1;const v=navSesSec();if(v)u.voice=v;speechSynthesis.speak(u)}catch{}}
-// Ses paketi: hazır okunmuş cümleler (Supertonic 3 ile üretildi). Bir kez iner, saklanır. İnmemişse ya da cümle pakette yoksa telefonun kendi sesi okur.
+// Ses paketi: hazır okunmuş cümleler (Supertonic 3 ile üretildi). Bir kez iner, saklanır. İnene kadar söz en çok 4 saniye bekler, sonra söylenmez (tabelada yazıyor).
 const navAC=self.AudioContext||self.webkitAudioContext,navSesVar=navSes||!!navAC;
-async function navSesAl(){
-  if(NV.sp||NV.spA||!navAC||!navTer().ses)return;NV.spA=1;
-  try{const r=await fetch('ses.bin');if(!r.ok)throw 0;const b=await r.arrayBuffer(),n=new DataView(b).getUint32(0,true);NV.sp={b,i:JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n))),o:4+n}}catch{}NV.spA=0;
+const navSesAl=()=>NV.sp||!navAC||!navTer().ses?Promise.resolve():NV.spA||=navSesIndir();
+async function navSesIndir(){
+  try{const r=await fetch('ses.bin');if(!r.ok)throw 0;const b=await r.arrayBuffer(),n=new DataView(b).getUint32(0,true);NV.sp={b,i:JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n))),o:4+n}}catch{}NV.spA=null;
 }
-// Müzik çalarken araya girer, telefon sessizdeyse susar. Ayarlar'daki düğme açıksa sessizde de konuşur (o zaman müziği durdurabilir).
-const navSesTur=t=>{try{if(navigator.audioSession)navigator.audioSession.type=t||(navTer().sz?'playback':'transient')}catch{}};
+// Çalan müzik hiç durmaz: boştayken 'ambient', konuşurken 'transient' (müzik sürer, telefon isterse kısar). Ses kanalı açılmadan önce ayarlanır.
+const navSesTur=t=>{try{if(navigator.audioSession&&navigator.audioSession.type!==t)navigator.audioSession.type=t}catch{}},navSesDur=()=>NV.cx?.suspend?.().catch(()=>{}).then(()=>{if(!NV.sesI)navSesTur('ambient')});navSesTur('ambient');
 function navSus(){NV.sesNo=(NV.sesNo||0)+1;NV.sesB=0;for(const k of NV.sesK||[])try{k.stop()}catch{}NV.sesK?.clear();if(navSes)speechSynthesis.cancel();navSesBit()}
 // Ses kanalı yalnız konuşurken açık durur: açık kalırsa telefon çalan müziği yol boyunca kısar
-function navSesBit(){clearTimeout(NV.sesU);NV.sesU=setTimeout(()=>{if(!NV.sesI&&!NV.sesK?.size&&NV.cx?.state==='running')NV.cx.suspend().catch(()=>{})},500)}
+function navSesBit(){clearTimeout(NV.sesU);NV.sesU=setTimeout(()=>{if(!NV.sesI&&!NV.sesK?.size&&NV.cx?.state==='running')navSesDur()},500)}
 function navCal(s){
-  const S=NV.sp,c=NV.cx,P=(s.match(/[^.]+\./g)||[]).map(x=>x.trim());if(!S||!c||!P.length||!P.every(p=>S.i[p]))return false;
+  const c=NV.cx,P=(s.match(/[^.]+\./g)||[]).map(x=>x.trim());if(!c||!P.length)return false;
   clearTimeout(NV.sesU);NV.sesI=(NV.sesI||0)+1;const no=NV.sesNo||0,K=NV.sesK||=new Set,dur=()=>no!==(NV.sesNo||0);
   NV.sesZ=(NV.sesZ||Promise.resolve()).then(async()=>{
     try{
-      if(dur())return;const uyku=c.state!=='running';await Promise.race([c.resume(),new Promise((_,j)=>setTimeout(j,1500))]);if(uyku)NV.sesB=c.currentTime+.3; // arabanın Bluetooth'u uyanana kadar cümlenin başı yutulmasın
+      if(!NV.sp)await Promise.race([navSesAl(),new Promise(r=>setTimeout(r,4000))]);const S=NV.sp;if(dur()||!S||!P.every(p=>S.i[p]))return;navSesTur(navTer().sz2?'playback':'transient');const uyku=c.state!=='running';await Promise.race([c.resume(),new Promise((_,j)=>setTimeout(j,1500))]);if(uyku)NV.sesB=c.currentTime+.3; // arabanın Bluetooth'u uyanana kadar cümlenin başı yutulmasın
       for(const p of P){
         const[o,n]=S.i[p],d=await c.decodeAudioData(S.b.slice(S.o+o,S.o+o+n));if(dur())return;
         const k=c.createBufferSource(),t=Math.max(c.currentTime+.02,NV.sesB||0);k.buffer=d;k.connect(c.destination);k.onended=()=>{K.delete(k);navSesBit()};k.start(t);NV.sesB=t+d.duration+.08;K.add(k);
       }
-    }catch{if(!dur())navOku(s)}finally{NV.sesI--;navSesBit()}});
+    }catch{NV.takil=1}finally{NV.sesI--;navSesBit()}});
   return true;
 }
-// iPhone sesi ancak bir dokunuştan sonra açar: ses kanalı dokunuş sırasında bir kez açılır, paket yoksa duyulmayan bir söz telefonun sesini açar.
+// iPhone sesi ancak bir dokunuştan sonra açar: ses kanalı dokunuş sırasında bir kez açılır. Arama gibi bir şey kanalı kapattıysa sonraki dokunuş yeniden açar.
 function navUyan(){
-  if(!navTer().ses)return;if(navAC)try{if(!NV.cx){NV.cx=new navAC;navSesTur();NV.cx.resume().catch(()=>{});navSesBit()}if(NV.g)navSesAl()}catch{}
-  if(!navSes||NV.uyan||NV.sp)return;try{const u=new SpeechSynthesisUtterance(' ');u.lang='tr-TR';u.volume=0;u.onend=()=>{NV.uyan=1};speechSynthesis.speak(u)}catch{}}
+  if(!navTer().ses)return;if(navAC)try{if(!NV.cx||NV.takil){NV.takil=0;if(!NV.cx){navSesTur('ambient');NV.cx=new navAC}NV.cx.resume().catch(()=>{});navSesBit()}if(NV.g)navSesAl()}catch{}
+  if(navAC||!navSes||NV.uyan)return;try{const u=new SpeechSynthesisUtterance(' ');u.lang='tr-TR';u.volume=0;u.onend=()=>{NV.uyan=1};speechSynthesis.speak(u)}catch{}}
+document.addEventListener('pointerdown',()=>{if(NV.takil)navUyan()});
 const navKilit=async()=>{try{if(NV.mod==='git'&&!document.hidden)NV.wl=await navigator.wakeLock?.request('screen')}catch{}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&NV.mod==='git'){navKilit();navDinle();navDon2()}});
 // Yol ağı bir kez iner; aynı anda isteyen herkes aynı inişi bekler.
@@ -288,7 +290,7 @@ function navAc(no){
 }
 function navKapat(){
   if(NV.iz!=null){navigator.geolocation.clearWatch(NV.iz);NV.iz=null}if(!NV.mod)return;
-  NV.mod='';cancelAnimationFrame(NV.raf);clearTimeout(NV.uy);NV.raf=NV.uy=0;NV.c=null;NV.ken=NV.etk=null;navZemSil();navSus();NV.cx?.suspend?.().catch(()=>{});navSesTur('auto');NV.wl?.release?.().catch(()=>{});NV.wl=null;document.body.classList.remove('sur');
+  NV.mod='';cancelAnimationFrame(NV.raf);clearTimeout(NV.uy);NV.raf=NV.uy=0;NV.c=null;NV.ken=NV.etk=null;navZemSil();navSus();navSesDur();NV.wl?.release?.().catch(()=>{});NV.wl=null;document.body.classList.remove('sur');
 }
 // Yeni ölçüm
 function navOlcum(p){
