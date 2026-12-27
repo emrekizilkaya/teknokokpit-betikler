@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271529
+// @version      5.59.202612271840
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -827,18 +827,33 @@ function tsKodSec(K,orta){
   return sec?{ne:'sec',sec}:{ne:farkli?'cok':'cizgi'};
 }
 const TS_KOD_AYAR={formats:['Code128','Code39','Code93','ITF','Codabar','DataMatrix','QRCode'],tryHarder:true,tryRotate:false,tryInvert:false,maxNumberOfSymbols:8};
-// Flaşlı fotoğraftan okuma: önce tamamı, çıkmazsa şerit şerit (uzaktan çekilmiş ya da çizik etiket ancak yakından okunuyor).
-async function tsFotoOku(Z,kaynak,W,H,stok){
-  const k=Math.min(1,2600/Math.max(W,H)),w=Math.round(W*k),h=Math.round(H*k),c=document.createElement('canvas');c.width=w;c.height=h;
-  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(kaynak,0,0,w,h);
-  const bak=async(a,b,e,f,ek)=>tsKodlar(await Z.readBarcodes(x.getImageData(a,b,e,f),{...TS_KOD_AYAR,...ek}),stok).filter(r=>r.tur);
-  const tek=L=>[...new Map(L.map(r=>[tsSeriSade(r.t),r])).values()],iyi=L=>{const s=L.filter(r=>r.tur===3);return tek(s.length?s:L);};
-  let L=await bak(0,0,w,h,{tryRotate:true,tryInvert:true});if(L.some(r=>r.tur===3))return iyi(L);
-  const b=Math.round(h*.16);
-  for(const en of [.5,.8])for(let y=0;y+b<=h;y+=Math.round(b*.5)){
-    const e=Math.round(w*en);L=L.concat(await bak(Math.round((w-e)/2),y,e,b,{tryInvert:y%2===1}));if(L.some(r=>r.tur===3))return iyi(L);
-  }
-  return iyi(L);
+// Kamerayı değiştirmeden yalnız açık video izinin ışığını yönet.
+function tsKameraIsik(iz,dugme,barkod){
+  let destek;
+  try{destek=iz.getCapabilities?.().torch;}catch(e){}
+  const durum=()=>{try{return iz.getSettings?.().torch;}catch(e){}};
+  const varMi=(Array.isArray(destek)?destek.includes(true):destek??(typeof durum()==='boolean'))&&typeof iz.applyConstraints==='function';
+  const goster=(ac,varsa=true)=>{
+    dugme.hidden=!varsa&&!barkod;dugme.disabled=!varsa;
+    dugme.setAttribute('aria-pressed',String(ac));
+    dugme.setAttribute('aria-label',!varsa?'Canlı flaş desteklenmiyor':ac?'Flaşı kapat':'Flaşı aç');
+    dugme.toggleAttribute('data-yok',!varsa);
+    dugme.removeAttribute('data-on');
+  };
+  goster(varMi&&durum()===true,varMi);
+  dugme.onclick=async()=>{
+    if(dugme.disabled||iz.readyState==='ended')return;
+    const ac=dugme.getAttribute('aria-pressed')!=='true';
+    dugme.disabled=true;
+    try{
+      await iz.applyConstraints({advanced:[{torch:ac}]});
+      const sonuc=durum()??ac;
+      goster(sonuc,sonuc===ac||sonuc);
+    }catch(e){
+      // Işık açıksa kapatmayı tekrar denemeye izin ver.
+      const sonuc=durum()??!ac;goster(sonuc,sonuc);
+    }
+  };
 }
 const TS_KAMERA_CSS=`:host{all:initial}
 dialog{--m:#98e4c5;--md:#112b24;--t:#eaf5f1;--s:#c3d5d0;--k:#10181bcc;--c:#ffffff30;color-scheme:dark;box-sizing:border-box;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;outline:0;overflow:hidden;background:#000;color:var(--t);font:16px/1.35 system-ui,-apple-system,sans-serif;touch-action:none;overscroll-behavior:contain}
@@ -862,9 +877,11 @@ svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-wi
 .et .t{flex:none;display:grid;place-items:center;width:50px;height:50px;border-radius:50%;background:var(--m);color:var(--md)}.et .t svg{width:31px;height:31px;stroke-width:3.2}
 .et .s2{display:flex;flex-wrap:wrap;align-items:center;gap:8px 9px;margin-top:16px;font-weight:700;font-size:18px;white-space:nowrap}.et .s2 i{padding:5px 12px;border-radius:15px;color:#fff;font:700 14px/20px system-ui;max-width:100%;overflow:hidden;text-overflow:ellipsis}.et .s2 small{margin-left:auto;color:#b8efd5;font-weight:600;font-size:15px}.et .s2 small[data-d=yok]{margin-left:0;color:var(--s)}.et .s2 small[data-d=supheli]{color:#ffe08a}.et .s2 small[data-d=arizali]{color:#ffb3a8}
 @media(prefers-reduced-motion:no-preference){.et{animation:et .2s ease-out}.et .t svg{animation:tk .28s .06s ease-out backwards}}@keyframes et{from{opacity:0;transform:scale(.96)}}@keyframes tk{from{transform:scale(.3)}}
-.q{display:grid;gap:8px;width:100%}
+.y[data-yok]{color:var(--s);cursor:default;position:relative}.y[data-yok]::after{content:"";position:absolute;width:29px;height:2px;background:currentColor;transform:rotate(45deg);box-shadow:0 0 0 2px #10181b}
+.y[data-on]{border:2px solid #ffc56b}
+@media(min-width:360px){.b .y[data-is=isik]:not([data-yok]){width:112px;display:flex;align-items:center;justify-content:center;gap:5px;border-radius:18px;font-size:14px;font-weight:650}.b .y[data-is=isik]:not([data-yok])::after{content:attr(aria-label)}}
 /* Peş peşe okutma: altta son okunanlar ve bitirme düğmesi durur, en yenisi büyüktür. */
-.sr .h{top:29%;height:136px}.sr .a{padding:0;gap:12px}.sr .q{box-sizing:border-box;max-width:560px;padding:0 14px}.sr .a>button{width:calc(100% - 28px);max-width:532px}
+.sr .h{top:29%;height:136px}.sr .a{padding:0;gap:12px}
 .tp{width:100%;max-width:560px;padding:14px 14px calc(16px + env(safe-area-inset-bottom,0px));border-radius:26px 26px 0 0;background:#10191c;box-shadow:0 -1px 0 var(--c)}
 .tp .r{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 0 0 4px;color:var(--s)}.tp .r+.r{border-top:1px solid #ffffff1c}
 .tp .r>div{flex:1;min-width:0}.tp strong{display:block;font:700 17px/1.25 system-ui;font-variant-numeric:tabular-nums;color:var(--t);overflow-wrap:anywhere}.tp em{display:inline-block;font-style:normal;color:#ffb454}
@@ -875,7 +892,7 @@ svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-wi
 .tp .r button{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;color:var(--s)}.tp .r button svg{width:21px;height:21px}
 .tp .d{width:100%;margin-top:10px;font-size:17px}
 @media(prefers-reduced-motion:no-preference){.tp[data-yeni] .r:first-child>span{animation:tk .28s ease-out}}
-.d svg{width:22px;height:22px;flex:none}.d.g{width:100%}.d[data-on]{border:2px solid #ffc56b}
+.d svg{width:22px;height:22px;flex:none}
 .a{position:absolute;z-index:2;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 16px calc(22px + env(safe-area-inset-bottom,0px))}
 .n{max-width:100%;padding:11px 16px;border-radius:18px;background:var(--k);text-align:center;font-weight:600}.n[data-k=hata]{background:#54272b;color:#ffc9c3}
 .s{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;width:100%}.s>:first-child{justify-self:start}
@@ -890,15 +907,15 @@ function tsKameraAc(tur,o){
     const barkod=tur==='barkod',host=document.createElement('ts-kamera'),kok=host.attachShadow({mode:'open'});
     kok.innerHTML='<style>'+TS_KAMERA_CSS+'</style><dialog'+(barkod?' class="b'+(o.seri?' sr':'')+'"':'')+'><video playsinline muted autoplay></video><canvas hidden></canvas>'+(barkod?'<div class="h" hidden></div><svg class="iz" aria-hidden="true"></svg>':'')+
       '<div class="u"><b></b><button type="button" class="y" data-is="isik" aria-label="Flaş" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"/></svg></button><button type="button" class="y" data-is="kapat" aria-label="Kapat"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>'+
-      '<div class="a"><div class="n" role="status">Kamera açılıyor…</div>'+(barkod?'<div class="q" hidden></div><button type="button" class="d g" data-is="flas" hidden><svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"/></svg>Flaşlı fotoğraf çek</button><button type="button" class="d g" data-is="don" hidden>Canlı okuyucuya dön</button><input type="file" accept="image/*" capture="environment" hidden>'+(o.seri?'<div class="tp"><div class="rl"></div><button type="button" class="d" data-is="kapat">Kapat</button></div>':''):'<div class="s" hidden><button type="button" class="d" data-is="dosya">Dosya seç</button><button type="button" class="c" data-is="cek" aria-label="Fotoğraf çek"></button><span></span></div><div class="o" hidden><button type="button" class="d" data-is="tekrar">Tekrar çek</button><button type="button" class="d m" data-is="kullan">Kullan</button></div>')+'</div></dialog>';
+      '<div class="a"><div class="n" role="status">Kamera açılıyor…</div>'+(barkod?(o.seri?'<div class="tp"><div class="rl"></div><button type="button" class="d" data-is="kapat">Kapat</button></div>':''):'<div class="s" hidden><button type="button" class="d" data-is="dosya">Dosya seç</button><button type="button" class="c" data-is="cek" aria-label="Fotoğraf çek"></button><span></span></div><div class="o" hidden><button type="button" class="d" data-is="tekrar">Tekrar çek</button><button type="button" class="d m" data-is="kullan">Kullan</button></div>')+'</div></dialog>';
     const $=s=>kok.querySelector(s),d=$('dialog'),v=$('video'),tuval=$('canvas'),not=$('.n');$('.u b').textContent=o.ad||(barkod?'Barkod okut':'Fotoğraf çek');
-    let akis=null,iz=null,bitti=false,zaman=0,disari=false,nesil=0,ses=null;
-    const stok=barkod?tsStokSeri():null,dosya=$('input'),flas=$('[data-is=flas]'),don=$('[data-is=don]');
+    let akis=null,iz=null,bitti=false,zaman=0,nesil=0,ses=null;
+    const stok=barkod?tsStokSeri():null,isik=$('[data-is=isik]');
     const yaz=(t,k)=>{if(not.textContent!==t)not.textContent=t;not.hidden=!t;not.dataset.k=k||'';};
     const sondur=()=>{nesil++;clearTimeout(zaman);akis?.getTracks().forEach(t=>t.stop());akis=null;};
     const kaldir=()=>{document.removeEventListener('visibilitychange',arka);removeEventListener('pagehide',cik);ses?.close().catch(()=>{});ses=null;if(d.open)d.close();host.remove();};
     const bitir=sonuc=>{if(bitti)return kaldir();bitti=true;sondur();v.srcObject=null;kaldir();cevap(sonuc??null);};
-    const cik=()=>bitir(null),arka=()=>{if(document.hidden&&!disari)cik();};
+    const cik=()=>bitir(null),arka=()=>{if(document.hidden)cik();};
     const bip=(hz,sn)=>{try{if(ses){const g=ses.createGain(),q=ses.createOscillator();q.frequency.value=hz;g.gain.value=.12;q.connect(g).connect(ses.destination);q.start();q.stop(ses.currentTime+sn);}}catch(e){}};
     // Peş peşe okutma: numara çağırana sorulur, kamera açık kalır. o.seri(no) → {hal:'yeni'|'var'|'yok',ad,banka,renk,alt}; o.geri(no) seçimi geri alır; o.say() seçili sayısı.
     let tepsi=[],sonT='',sonG=0,sus=0;
@@ -921,7 +938,7 @@ function tsKameraAc(tur,o){
       tepsi=[{...r,no},...tepsi.filter(x=>x.no!==no&&x.hal==='yeni')];tepsiCiz(true);
       const iyi=r.hal==='yeni';$('.h').dataset.h=iyi?'tamam':'degil';yaz(iyi?'Seçildi, sıradaki cihaz':r.hal==='var'?'Bunu zaten seçtin':r.alt||'Listede yok',iyi?'oku':'degil');
       try{navigator.vibrate?.(iyi?[70,40,70]:r.hal==='var'?60:260);}catch(e){}bip(iyi?1760:r.hal==='var'?1175:330,iyi?.11:.24);
-      if(iz?.readyState!=='live'){disari=false;$('.q').hidden=true;don.hidden=true;ac();}
+      if(iz?.readyState!=='live')ac();
     };
     // Numara hemen verilir; sonuç bir an ekranda kalır, dokununca kapanır.
     const okundu=t=>{
@@ -949,11 +966,7 @@ function tsKameraAc(tur,o){
       const is=e.target.closest('[data-is]')?.dataset.is;if(!is)return;e.preventDefault();
       if(is==='kapat')cik();
       else if(is==='geri'){const no=e.target.closest('button').dataset.no;o.geri(no);tepsi=tepsi.filter(x=>x.no!==no);tepsiCiz();}
-      else if(is==='flas'){disari=true;sondur();v.srcObject=null;$('.h').hidden=true;$('.iz').replaceChildren();$('.q').hidden=true;don.hidden=false;yaz('Telefonun kamerasında flaşı açıp barkodu çek');dosya.value='';dosya.click();}
-      else if(is==='don'){disari=false;$('.q').hidden=true;don.hidden=true;ac();}
-      else if(is==='sec')okundu(e.target.closest('button').dataset.no);
       else if(is==='dosya')bitir('dosya');
-      else if(is==='isik'){const y=e.target.closest('button'),ac=y.getAttribute('aria-pressed')!=='true';iz.applyConstraints({advanced:[{torch:ac}]}).then(()=>y.setAttribute('aria-pressed',String(ac)),()=>{y.hidden=true;});}
       else if(is==='cek'){
         if(!v.videoWidth)return;tuval.width=v.videoWidth;tuval.height=v.videoHeight;tuval.getContext('2d').drawImage(v,0,0);
         tuval.hidden=false;v.hidden=true;$('.s').hidden=true;$('.o').hidden=false;yaz('Yazılar okunuyor mu?');
@@ -966,26 +979,13 @@ function tsKameraAc(tur,o){
     document.documentElement.append(host);d.tabIndex=-1;d.showModal();d.focus();
     if(barkod)try{ses=new AudioContext();}catch(e){}
     if(o.seri)tepsiCiz();
-    let okuyucu=barkod?tsOkuyucu():null;okuyucu?.catch(()=>{});
-    dosya?.addEventListener('cancel',()=>{if(!bitti){disari=false;don.hidden=true;ac();}});
-    dosya?.addEventListener('change',async()=>{
-      const f=dosya.files[0];disari=false;if(!f||bitti)return;yaz('Fotoğraf okunuyor…');
-      let L=null;
-      try{const Z=await(okuyucu=okuyucu.catch(()=>tsOkuyucu())),b=await createImageBitmap(f);L=await tsFotoOku(Z,b,b.width,b.height,stok);b.close?.();}catch(e){}
-      if(bitti)return;
-      if(L?.length===1&&L[0].tur===3)return okundu(L[0].t);
-      if(!L?.length)return yaz(L?'Fotoğrafta seri barkodu bulunamadı. Yaklaşıp yeniden çek.':'Fotoğraf okunamadı. Yeniden dene.','hata');
-      yaz(L.length>1?'Birkaç numara çıktı, doğrusunu seç':'Bu numara mı?');
-      const q=$('.q');q.replaceChildren(...L.slice(0,4).map(r=>{const y=document.createElement('button');y.type='button';y.className='d m';y.dataset.is='sec';y.dataset.no=r.t;y.textContent=tsSeriYaz(r.t);return y;}));q.hidden=false;
-    });
+    const okuyucu=barkod?tsOkuyucu():null;okuyucu?.catch(()=>{});
     const ac=()=>{const benim=++nesil;yaz('Kamera açılıyor…');navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:barkod?1920:2560},height:{ideal:barkod?1080:1440}}}).then(async s=>{
       if(bitti||benim!==nesil){s.getTracks().forEach(t=>t.stop());return;}
       akis=s;iz=s.getVideoTracks()[0];iz.addEventListener('ended',()=>{if(!bitti&&benim===nesil)hata('Kamera kapandı. Pencereyi kapatıp yeniden aç.');});
       v.srcObject=s;try{await v.play();}catch(e){}
       if(bitti)return;
-      // Canlı flaşı tarayıcı veriyorsa aç/kapa düğmesi çıkar. Firefox vermez; orada flaş telefonun kendi kamerasıyla kullanılır.
-      let isik=false;try{isik=!!iz.getCapabilities?.().torch;}catch(e){}
-      $('[data-is=isik]').hidden=!isik;$('[data-is=isik]').setAttribute('aria-pressed','false');if(flas)flas.hidden=isik;
+      tsKameraIsik(iz,isik,barkod);
       if(!barkod){yaz('');$('.s').hidden=false;return;}
       $('.h').hidden=false;yaz('Barkod okuyucu hazırlanıyor…');
       let Z;try{Z=await okuyucu;}catch(e){if(!bitti)hata('Barkod okuyucu indirilemedi. İnterneti kontrol et ya da klavyedeki okuyucuyla devam et.');return;}
@@ -1024,8 +1024,9 @@ function tsKameraAc(tur,o){
             else if(S.ne==='cizgi')hal('cok','Çizgiyi barkodun üstüne getir','degil');
             else if(z-gordu>500){
               let is=0,m=0;for(let i=0;i<g.data.length;i+=4096){is+=g.data[i]+g.data[i+1]+g.data[i+2];m+=3;}
-              const karanlik=is/m<45;flas.toggleAttribute('data-on',karanlik);
-              hal('ara',karanlik?'Burası karanlık, flaşı kullan':z-Math.max(bas,gordu)>5000?'Okunmuyorsa biraz uzaklaştır, parlamayı azalt':'Barkodu çizginin üstüne getir');
+              const karanlik=is/m<45,oner=!isik.disabled&&isik.getAttribute('aria-pressed')==='false';
+              isik.toggleAttribute('data-on',karanlik&&oner);
+              hal('ara',karanlik?(oner?'Burası karanlık, flaşı açabilirsin':isik.hasAttribute('data-yok')?'Canlı flaş desteklenmiyor. Barkodu aydınlat.':'Barkodu aydınlat.'):z-Math.max(bas,gordu)>5000?'Okunmuyorsa biraz uzaklaştır, parlamayı azalt':'Barkodu çizginin üstüne getir');
             }
           }
         }catch(e){}
