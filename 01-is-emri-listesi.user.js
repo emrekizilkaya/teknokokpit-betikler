@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271459
+// @version      5.59.202612271502
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -2438,7 +2438,7 @@ html[data-ts-theme=light] #list .k-ac{background-color:#fff}
 .k-sol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
 #list .k-ad{display:block;width:100%;font-size:13px;font-weight:690;line-height:16px;overflow-wrap:anywhere}
 .k-bi{margin:2px 0 0;width:100%;font-size:var(--f1);line-height:15px;color:var(--k-s);overflow-wrap:anywhere}.k-bi b,.k-bi .ts-yakin{font-weight:650;white-space:nowrap}
-.k-kod{display:inline-block;max-width:100%;padding:0 5px;border-radius:5px;color:#fff;font-size:10.5px;font-weight:760;line-height:14px;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top}.k-ta,.k-tk,.k-tg{font-size:12.5px;font-weight:720;white-space:nowrap}.k-ta{color:#ffa566}.k-tk{color:#86dd74}.k-tg{color:#7fd8c2}
+.k-kod{display:inline-block;max-width:100%;padding:0 5px;border-radius:5px;color:#fff;font-size:10.5px;font-weight:760;line-height:14px;letter-spacing:.2px;white-space:nowrap;overflow:clip;text-overflow:ellipsis;vertical-align:.7px}.k-ta,.k-tk,.k-tg{font-size:12.5px;font-weight:720;white-space:nowrap}.k-ta{color:#ffa566}.k-tk{color:#86dd74}.k-tg{color:#7fd8c2}
 :root:is([data-theme=light],[data-ts-theme=light]) .k-ta{color:#a8440a}:root:is([data-theme=light],[data-ts-theme=light]) .k-tk{color:#2a7518}:root:is([data-theme=light],[data-ts-theme=light]) .k-tg{color:#17705d}
 .k-bm,.k-bi .ts-yakin{color:var(--k-m)}.k-bo{color:var(--r2t)}.k-by{color:var(--r5t)}.k-bs{color:var(--r4t)}
 .k-on{margin:2px 0 0;width:100%;font-size:var(--f1);line-height:15px;color:var(--k-s);opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -5285,7 +5285,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       #ts-map .bi{display:block;margin-top:2px;font-size:11.5px;line-height:15px;color:var(--k-s,var(--m))}#ts-map .bi b{font-weight:650;color:var(--k-m,var(--a))}
       #ts-map .yr{margin-top:2px;font-size:11.5px;line-height:15px;color:var(--k-s,var(--m));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       #ts-map .uz{margin-top:3px;font-size:11.5px;line-height:15px;font-weight:650}
-      #ts-map .k-kod{display:inline-block;max-width:100%;padding:0 5px;border-radius:5px;color:#fff;font-size:10.5px;font-weight:760;line-height:14px;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+      #ts-map .k-kod{display:inline-block;max-width:100%;padding:0 5px;border-radius:5px;color:#fff;font-size:10.5px;font-weight:760;line-height:14px;letter-spacing:.2px;white-space:nowrap;overflow:clip;text-overflow:ellipsis;vertical-align:.7px}
       #ts-map :is(.k-ta,.k-tk,.k-tg){font-size:12.5px;font-weight:720}#ts-map .k-ta{color:#ffa566}#ts-map .k-tk{color:#86dd74}#ts-map .k-tg{color:#7fd8c2}
       html[data-ts-theme=light] #ts-map .k-ta{color:#a8440a}html[data-ts-theme=light] #ts-map .k-tk{color:#2a7518}html[data-ts-theme=light] #ts-map .k-tg{color:#17705d}
       #ts-map .k-sl{display:block;flex:none;width:92px;padding:2px 0;border-radius:8px;font-size:11.5px;line-height:16px;font-weight:550;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}#ts-map .k-sl b{font-weight:760}
