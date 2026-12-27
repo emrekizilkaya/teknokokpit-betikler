@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270919
+// @version      5.59.202612270940
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -142,6 +142,62 @@ function tsDockBottom(){
   b=Math.round(b);
   try{if(b)sessionStorage.setItem('ts-dock-bottom',String(b));}catch{}
   return b;
+}
+// Silüet: Durum Detay seçilince gelen yeni sayfa hazır olana kadar boş ekran yerine, ekrandaki kutular kendi yerinde soluk durur ve
+// üstlerinden ışık geçer (kullanıcı isteği, 2026-12-27; renk ve ışık 01'deki açılışla aynı). Sayfa giderken yalnız kutuların yeri,
+// boyu ve köşesi saklanır; yazı saklanmaz. Ölçü ekran enine göre çizilir, sayfa açılınca düğmeler silüetin tam üstüne gelir.
+function tsSilOlc(){
+  const W=innerWidth,H=innerHeight,k=[],y=[],n=v=>Math.round(v*4)/4,ust=document.documentElement.hasAttribute('data-ts-dock');
+  const dolu=c=>c!=='transparent'&&!/,\s*0\)$/.test(c);
+  const renk=c=>{const m=(c.match(/[\d.]+/g)||[]).map(Number);return m.length<3?[0,0,0,0]:[m[0],m[1],m[2],m[3]??1];},tam=document.documentElement.clientWidth-2;
+  const bak=(e,sabit,kes,zemin)=>{
+    if(k.length>70||e.id==='ts-dock-space')return;
+    const r=e.getBoundingClientRect();if(!r.width||!r.height){if(getComputedStyle(e).display!=='contents')return;}
+    const c=getComputedStyle(e);if(c.visibility!=='visible'||+c.opacity<.1||c.clipPath.startsWith('inset(50%'))return;
+    const t=r.top+(sabit?0:scrollY);if(t>H)return;
+    const cer=['Top','Right','Bottom','Left'].map(x=>parseFloat(c['border'+x+'Width'])>0&&c['border'+x+'Style']!=='none'&&dolu(c['border'+x+'Color']));
+    // Zeminiyle aynı renkteki veya köşeli sarmalayıcılar ile bütün bölümü kaplayan zemin gözle seçilmez, çizilmez.
+    const q=renk(c.backgroundColor),ayni=q[3]<.04||q[3]>.6&&zemin&&q.slice(0,3).every((v,i)=>Math.abs(v-zemin[i])<9);if(q[3]>.6)zemin=q;
+    if(r.width>20&&r.height>18&&(!ayni&&(parseFloat(c.borderTopLeftRadius)>0||parseFloat(c.borderBottomLeftRadius)>0||sabit)||cer[0]||cer[2])&&!(r.height>H*.5&&(!cer.some(Boolean)||r.left<=1&&r.width>=tam))){
+      const kose=[c.borderTopLeftRadius,c.borderTopRightRadius,c.borderBottomRightRadius,c.borderBottomLeftRadius].map(x=>Math.min(parseFloat(x)||0,r.height/2));
+      k.push([n(r.left),n(t),n(r.width),n(r.height),kose.map(n),cer.map(Number).join(''),sabit&&r.width>=W-20?c.backgroundColor:'']);
+    }
+    if(/^(SELECT|INPUT|TEXTAREA|SVG)$/i.test(e.tagName))return;
+    // Kapalı açıklamanın gizli satırları gibi taşan yazılar kutunun dışına çizilmez.
+    if(c.overflowX!=='visible'||c.overflowY!=='visible')kes=[Math.max(kes[0],r.left),Math.max(kes[1],r.top),Math.min(kes[2],r.right),Math.min(kes[3],r.bottom)];
+    for(const d of e.childNodes){
+      if(e.tagName==='DETAILS'&&!e.open&&d.tagName!=='SUMMARY')continue;
+      if(d.nodeType===1)bak(d,sabit||ust&&/^(tdk-topnav|tdk-quick|ctl00_ContentPlaceHolder1_RadTabPos)$/.test(d.id),kes,zemin);
+      else if(d.nodeType===3&&d.data.trim()&&y.length<60){
+        const a=document.createRange();a.selectNodeContents(d);
+        for(const q of a.getClientRects()){
+          const x0=Math.max(q.left,kes[0]),x1=Math.min(q.right,kes[2]),b=q.height*.56,z=q.top+(q.height-b)/2;
+          if(x1-x0>8&&q.height>8&&z>=kes[1]&&z+b<=kes[3]+1&&z+(sabit?0:scrollY)<H)y.push([n(x0),n(z+(sabit?0:scrollY)),n(x1-x0),n(b)]);
+        }
+      }
+    }
+  };
+  const nav=document.getElementById('tdk-topnav'),is=document.getElementById('sap_incident_screen');
+  const acik=[0,-1e6,W,1e6];if(nav)bak(nav,true,acik);if(is)bak(is,false,acik);
+  return k.length>5?{w:W,k,y}:null;
+}
+function tsSilCiz(s){
+  const acik=jobTheme()!=='dark',el=document.createElement('div'),say=v=>Number.isFinite(+v)?+v:0,u=v=>'calc(var(--u)*'+say(v)+')';
+  const yer=b=>'left:'+u(b[0])+';top:'+u(b[1])+';width:'+u(b[2])+';height:'+u(b[3]);
+  const kose=b=>';border-radius:'+b[4].map(u).join(' ');
+  const icte=(b,L)=>L.some(o=>o!==b&&!o[6]&&o[4].some(v=>v>0)&&o[0]<=b[0]&&o[1]<=b[1]&&o[0]+o[2]>=b[0]+b[2]&&o[1]+o[3]>=b[1]+b[3]&&o[2]*o[3]>b[2]*b[3]);
+  const kart=s.k.filter(b=>!b[6]&&b[4].some(v=>v>0)&&b[2]>s.w*.7&&b[3]>56),isik=kart.filter(b=>!icte(b,kart)).slice(0,5);
+  el.id='ts-siluet';el.setAttribute('aria-hidden','true');el.style.setProperty('--u','calc(100vw/'+(say(s.w)||360)+')');
+  el.innerHTML='<style>#ts-siluet{'+(acik?'--k:#ffffffe0;--n:#15332c0f;--c:#c3d8ce;--i:#15332c1c;--p:#98e4c561':'--k:#ffffff17;--n:#ffffff17;--c:#ffffff24;--i:#ffffff1f;--p:#98e4c52e')+
+    ';position:fixed!important;inset:0!important;z-index:2147483640!important;overflow:hidden!important;pointer-events:none!important;display:block!important}'+
+    '#ts-siluet i{position:absolute;box-sizing:border-box;display:block;margin:0}#ts-siluet .k{background:var(--k);border:1px solid var(--c)}#ts-siluet .n{background:var(--n)}#ts-siluet .y{background:var(--i);border-radius:7px}'+
+    '#ts-siluet .p{overflow:hidden}#ts-siluet .p::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 28%,var(--p) 50%,transparent 72%);transform:translateX(-100%);animation:tsSil 1.7s linear infinite}'+
+    '@keyframes tsSil{to{transform:translateX(100%)}}@media(prefers-reduced-motion:reduce){#ts-siluet .p::after{animation:none}}</style>'+
+    s.k.map(b=>b[6]?'<i style="'+yer(b)+';background:'+(/^rgba?\([\d., /%]+\)$/.test(b[6])?b[6]:'none')+'"></i>':
+      '<i class="k'+(icte(b,s.k)?' n':'')+'" style="'+yer(b)+kose(b)+(/0/.test(b[5])?';border-width:'+[...b[5]].map(x=>x==='1'?'1px':'0').join(' '):'')+'"></i>').join('')+
+    s.y.map(b=>'<i class="y" style="'+yer(b)+'"></i>').join('')+isik.map(b=>'<i class="p" style="'+yer(b)+kose(b)+'"></i>').join('');
+  document.documentElement.append(el);
+  return ()=>el.remove();
 }
 // Hafif soluklaşma: sayfa görünür kalır, yalnız soluklaşır ve üstte ince bir çizgi akar (orijinal sitedeki gibi). Perde yok.
 function tsBusy(on){
@@ -317,7 +373,7 @@ function cancelShortcut(){
 const flowOrder=new URLSearchParams(location.search.toLowerCase()).get('bildirimno');
 function armShortcut(kind,until=Date.now()+15000){
   cancelShortcut();
-  if(!modeOn()||!['status','files'].includes(kind)||!Number.isFinite(until)||until<=Date.now())return;
+  if(!modeOn()||!['status','files','bank'].includes(kind)||!Number.isFinite(until)||until<=Date.now())return;
   shortcut={kind,until,order:flowOrder};
   const root=document.documentElement;
   let stable=0;
@@ -328,7 +384,9 @@ function armShortcut(kind,until=Date.now()+15000){
       stable=0;return later();
     }
     if(root.hasAttribute('data-ts-dialog-cover')||[...document.querySelectorAll(flowDialogs+',.alert-danger,.validation-summary-errors,[role=alert]')].some(el=>visible(el)&&el.textContent.trim()))return cancelShortcut();
-    const pane=document.getElementById(kind==='status'?'pwDurumDetay':'pwGenel');
+    // Bankalar: yalnız İşlem bilgilerinden ileri gidilince geçilir (kullanıcı isteği, 2026-12-27). Geri ile dönülünce burası kurulmaz, sayfa durur.
+    if(kind==='bank'&&['pwDurumDetay','pwMalzemeler','pwYrdMalzemeler','pwEksikAriza'].some(id=>visible(document.getElementById(id))))return cancelShortcut();
+    const pane=document.getElementById({status:'pwDurumDetay',files:'pwGenel',bank:'pwBankalar'}[kind]);
     if(!visible(pane)||visible(document.getElementById('pwDosyalar'))){stable=0;return later();}
     const dd=pane.querySelector('[id$="ddlDurumDetay_pwDurumDetay"]');
     if(kind==='status'&&!successStatus(dd))return cancelShortcut();
@@ -797,6 +855,7 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
     return ()=>{r.removeAttribute('data-ts-step-hide');st.remove();};
   };
   const close0=stepNav?stepHide():showJobLoading(document);
+  let silKalk=null;if(stepNav?.dd&&stepNav.sil)try{silKalk=tsSilCiz(stepNav.sil);}catch{}
   // Tam yenilemede perdenin üstündeki boşlukta sitenin eski başlığı/sekmeleri görünmesin: bizim üst bar gelene kadar aynı renkte kapak.
   let cap=null;
   if(false&&stepNav&&stepNav.top>0){try{
@@ -806,7 +865,7 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
     document.documentElement.append(cap);
   }catch(_){cap=null;}}
   const dropCap=()=>{if(cap){cap.remove();cap=null;}};
-  const close=()=>{dropCap();close0();};
+  const close=()=>{dropCap();silKalk?.();silKalk=null;close0();};
   let ended=false, frame=0;
   function finish(){
     ended=true;try{sessionStorage.removeItem('ts-open-t0');}catch(_){}
@@ -821,7 +880,8 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
     if(ended)return;
     ensureViewport();
     // Adım geçişinde üst alan ve özet kartı hazır olur olmaz aç. İlk açılışta düzenin oturmasını da bekle.
-    const deadline=performance.now()+(stepNav?1000:1800);let quietSince=performance.now(),laidAt=0;
+    // Yavaş telefonda süre dolunca eski düzen bir an görünüyordu; süre yalnız düzen hiç kurulmazsa işler.
+    const deadline=performance.now()+(silKalk?8000:stepNav?3000:1800);let quietSince=performance.now(),laidAt=0,sonBoy=0;
     const mo=new MutationObserver(muts=>{if(muts.some(m=>m.type==='childList'||m.type==='attributes'))quietSince=performance.now();});
     try{mo.observe(document.body||document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','open']});}catch(_){}
     const done=()=>{mo.disconnect();finish();};
@@ -833,9 +893,12 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
       }
       const root=document.documentElement;
       if(cap&&root.hasAttribute('data-ts-dock')&&document.getElementById('tdk-topnav'))dropCap();
-      const laid=root.hasAttribute('data-ts-dock')&&(!tsNeedSummary()||!!document.getElementById('tdk-job-summary-v535'));
+      const laid=root.hasAttribute('data-ts-dock')&&(!stepNav||[...document.querySelectorAll('#sap_incident_screen [id^=pw]:not([id^=pw_])')].some(p=>p.getClientRects().length))&&
+        (!tsNeedSummary()||!!document.getElementById('tdk-job-summary-v535')?.getClientRects().length);
       if(laid&&!laidAt)laidAt=performance.now();
-      if(laid&&(stepNav||performance.now()-quietSince>=60||performance.now()-laidAt>=300)){requestAnimationFrame(done);return;}
+      // Adım geçişinde art arda iki karede boyu değişmeyen düzen açılır; kutular açıldıktan sonra yerinden oynamaz.
+      const boyu=laid&&stepNav?document.getElementById('sap_incident_screen')?.scrollHeight||1:0,oturdu=boyu&&boyu===sonBoy;sonBoy=boyu;
+      if(laid&&(oturdu||!stepNav&&performance.now()-quietSince>=60||performance.now()-laidAt>=300)){requestAnimationFrame(done);return;}
       frame=requestAnimationFrame(paint);
     }
     frame=requestAnimationFrame(paint);
@@ -843,14 +906,14 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
   // Sayfa giderken (tam postback: Durum Detay seçimi, İleri/Geri vb.) perde hemen gelir; yeni sayfanın perdesiyle kesintisiz birleşir.
   // tel:/mailto:/geo: ve indirme bağlantıları sayfadan çıkmaz: onlarda perde açılmaz. Gidiş iptal olursa perde kendiliğinden kalkar.
-  let externalTap=0,leaveClose=null,leaveTimer=0;
+  let externalTap=0,leaveClose=null,leaveTimer=0,ddAt=0;
   document.addEventListener('click',e=>{const a=e.target&&e.target.closest&&e.target.closest('a[href]');if(a&&(/^(tel|mailto|geo|sms|intent|whatsapp):/i.test(a.getAttribute('href')||'')||a.hasAttribute('download')||a.target==='_blank'))externalTap=Date.now();},true);
   const dropLeave=()=>{clearTimeout(leaveTimer);if(leaveClose){leaveClose();leaveClose=null;}};
   window.addEventListener('beforeunload',()=>{
     if(!modeOn()||Date.now()-externalTap<1500)return;
-    const dd=Date.now()-(window.__tsDdAt||0)<4000,top=tsDockBottom();
+    const dd=Date.now()-ddAt<4000,top=tsDockBottom();let sil=null;if(dd)try{sil=tsSilOlc();}catch{}
     let nb=0,nbg='',pbg='';try{const n=document.getElementById('tdk-topnav');if(n){const r=n.getBoundingClientRect();nb=Math.round(r.bottom);nbg=getComputedStyle(n).backgroundColor;}pbg=getComputedStyle(document.body).backgroundColor;}catch{}
-    try{sessionStorage.setItem('ts-step-nav',JSON.stringify({t:Date.now(),top,dd,nb,nbg,pbg,shortcut}));}catch{}
+    try{sessionStorage.setItem('ts-step-nav',JSON.stringify({t:Date.now(),top,dd,sil,nb,nbg,pbg,shortcut}));}catch{}
     if(leaveClose||document.getElementById('ts-job-opening'))return;
     try{leaveClose=tsBusy(true);}catch(_){return;}
     leaveTimer=setTimeout(dropLeave,7000);
@@ -885,11 +948,11 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
   // Seçim postback başlatmazsa (istek yok, sayfa gitmiyor) perde 700 ms sonra düzen oturunca kalkar.
   const ddStart=()=>{const t=Date.now();ddOn();setTimeout(()=>{if(ddClose&&!ddLeaving&&ddBegun<t)ddSettle();},700);};
   // Durum Detay seçiminde (Başarılı, Sorunlu...) de aynı yükleniyor perdesi üst alanın altında gösterilir.
-  document.addEventListener('change',e=>{if(e.target&&e.target.id==='ddlDurumDetay_pwDurumDetay')ddStart();},true);
+  document.addEventListener('change',e=>{if(e.target&&e.target.id==='ddlDurumDetay_pwDurumDetay'){ddAt=Date.now();ddStart();}},true);
   // İleri / Geri (betiğin ve sitenin düğmeleri): adım değişimi de aynı perdeyle gizlenir. Pasif düğmede perde açılmaz.
   const NAV='#tdk-ileri,#tdk-geri,#pw_gonext,#pw_goback,.Navigations :is(a,button,input[type=submit],input[type=button]),#ctl00_ContentPlaceHolder1_RadTabPos .rtsLink:not(.rtsSelected,.rtsSelected *)';
   document.addEventListener('click',e=>{
-    if(!e.isTrusted)return;const b=e.target&&e.target.closest&&e.target.closest(NAV);
+    const b=e.target&&e.target.closest&&e.target.closest(NAV);if(b)ddAt=0;if(!e.isTrusted)return;
     if(!b||b.disabled||b.getAttribute('aria-disabled')==='true'||b.classList.contains('aspNetDisabled'))return;
     ddStart();
   },true);
@@ -1500,9 +1563,10 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
       box=document.createElement('div');box.id='tk-complete';
       // Sitenin "Hiçbir Malzeme ve Cihaz Hareketi Yok" kutusu, "Malzeme var / yok" gibi iki düğme (kullanıcı isteği, 2026-12-27).
       var sw=document.createElement('div');sw.id='ts-hrk-sec';sw.setAttribute('role','group');sw.setAttribute('aria-label','Malzeme ve cihaz hareketi');
-      [['Hareket var'],['Hareket yok',1]].forEach(function(x){
-        var b=document.createElement('button');b.type='button';b.textContent=x[0];if(x[1])b.dataset.yok='';
-        b.onclick=function(){var cb=movement();if(cb&&!cb.matches(':disabled')&&cb.checked!==!!x[1]){cb.click();refresh();}};
+      // Altındaki küçük yazı ne olacağını söyler: "var" cihaz ve malzeme adımlarına gider, "yok" seçilince iş bu sayfadan kapatılır.
+      [['Stok hareketi var','Cihaz ve malzeme gir'],['Stok hareketi yok','Direkt işi kapat',1]].forEach(function(x){
+        var b=document.createElement('button'),ad=document.createElement('b'),alt=document.createElement('small');b.type='button';ad.textContent=x[0];alt.textContent=x[1];b.append(ad,alt);if(x[2])b.dataset.yok='';
+        b.onclick=function(){var cb=movement();if(cb&&!cb.matches(':disabled')&&cb.checked!==!!x[2]){cb.click();refresh();}};
         sw.append(b);
       });
       box.append(sw);
@@ -1563,7 +1627,9 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
       if(!modeOn()||flowBusy()||!prepareStart(true))return;
       continueBankStep(nb,()=>{
         const n=nextEl();
-        if(actionAvailable(n))n.click();
+        if(!actionAvailable(n))return;
+        if(visible(document.getElementById('pwGenel')))armShortcut('bank');
+        n.click();
       });
     }, true);
     gb.id = 'tdk-geri'; nb.id = 'tdk-ileri'; tb.id = 'tdk-term';
@@ -2842,14 +2908,13 @@ function attachClosePrint(manager) {
     if (box && box.getAttribute('data-raw') === t && box.parentNode === dest) { if (box !== dest.lastElementChild) dest.appendChild(box); if (src.style.display !== 'none') jobHide(src); return; }
     if (box) box.remove();
     box = document.createElement('div'); box.id = 'tdk-hdr'; box.setAttribute('data-raw', t);
-    // Tek satır (kullanıcı isteği, 2026-12-27): isim sağda sabit durur, ötekiler solunda sağa sola kaydırılır, alta taşmaz.
+    // Tek satır, alta taşmaz; isim dahil bütün etiketler birlikte sağa sola kayar, sabit duran yoktur (kullanıcı isteği, 2026-12-27).
     var kay = document.createElement('div'); kay.className = 'ts-hk'; box.appendChild(kay);
-    t.split(/\s\/\s/).forEach(function (x, k, L) {
-      var c = document.createElement('span'), ad = k > 3 && k === L.length - 1 && !/\d/.test(x); c.textContent = x.trim();
+    t.split(/\s\/\s/).forEach(function (x, k) {
+      var c = document.createElement('span'); c.textContent = x.trim();
       c.style.cssText = 'flex:none;white-space:nowrap;font:700 11px system-ui,sans-serif;padding:3px 9px;border-radius:999px;border:1px solid ' + (k === 0 ? '#d97757' : '#46453f') + ';background:' + (k === 0 ? '#d97757' : '#30302e') + ';color:' + (k === 0 ? '#fff' : '#f0eee6');
       if (k === 0) { var BKX = { 'İŞB': ['İş Bankası', '#0b5cad'], 'ISB': ['İş Bankası', '#0b5cad'], 'GAR': ['Garanti BBVA', '#00a65a'], 'DEN': ['DenizBank', '#00a3e0'], 'ZKB': ['Ziraat Katılım', '#c8102e'], 'FNS': ['QNB Finansbank', '#7b2d8b'], 'ZRT': ['Ziraat Bankası', '#e30613'], 'YKB': ['Yapı Kredi', '#2b3990'], 'AKB': ['Akbank', '#e31e24'], 'VAK': ['VakıfBank', '#9c6b00'], 'HALK': ['Halkbank', '#d71920'], 'TEB': ['TEB', '#006b63'] }, bk = BKX[x.trim().toLocaleUpperCase('tr')]; if (bk) { c.textContent = bk[0]; c.style.setProperty('--bk', bk[1]); } }
-      if (ad) { c.className = 'ts-ad'; c.title = c.textContent; }
-      (ad ? box : kay).appendChild(c);
+      kay.appendChild(c);
     });
     dest.appendChild(box); jobHide(src);
   }
@@ -3169,9 +3234,22 @@ function slaSt(o,now){
     var nums = [], seen = {};
     (String(t).match(/\+?\d[\d\s().-]{8,}\d/g) || []).forEach(function (r) {
       var d = r.replace(/\D/g, '').replace(/^0+/, ''); if (/^90\d{10}$/.test(d)) d = d.slice(2);
-      if (/^[2-5]\d{9}$/.test(d)) { var n = '0' + d; if (!seen[n]) { seen[n] = 1; nums.push(n); } }
+      // Yan yana yazılmış numaralar tek parça gelir; içinden ayrı ayrı alınır.
+      (/^[2-5]\d{9}$/.test(d) ? [d] : r.length > 18 ? (r.match(/[2-5](?:[\s().-]*\d){9}(?!\d)/g) || []).map(function (x) { return x.replace(/\D/g, ''); }) : []).forEach(function (x) {
+        var n = '0' + x; if (!seen[n]) { seen[n] = 1; nums.push(n); }
+      });
     });
     return nums;
+  }
+  // Telefon kutusu iş kartındakinin aynısıdır (01 kTel) ve hep açıktır (kullanıcı isteği, 2026-12-27): solda numara (dokununca kopyalanır),
+  // sağda WhatsApp ve ARA. Sabit hatta WhatsApp çıkmaz; ikinci numara +1 düğmesinin altındadır.
+  function phoneRow(p, n, L) {
+    var c = p.indexOf('05') === 0, ik = function (d) { return '<svg class="ts-ik" viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; };
+    return '<div class="ts-tr"><button type="button" class="ts-no" data-c="' + p + '" title="Numarayı kopyala"><small>' + (c ? 'Cep telefonu' : 'Telefon') + '</small>' + ik('<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M5.5 15.5a2 2 0 0 1-1-1.7V6.5a2 2 0 0 1 2-2h7.3a2 2 0 0 1 1.7 1"/>') +
+      '<b>' + p.replace(/^(\d{4})(\d{3})(\d{2})(\d{2})$/, '$1 $2 $3 $4') + '</b></button>' +
+      (!n && L.length > 1 ? '<button type="button" class="ts-tt" aria-expanded="false" aria-label="Öteki numaralar">+' + (L.length - 1) + ik('<path d="m6 9.5 6 6 6-6"/>') + '</button>' : '') +
+      (c ? '<a class="ts-wa" target="_blank" rel="noopener" href="https://wa.me/90' + p.slice(1) + '" aria-label="WhatsApp"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></a>' : '') +
+      '<a class="ts-ara" href="tel:' + p + '" aria-label="Telefonla ara">ARA</a></div>';
   }
   function top() {
     var anchor = topAnchor(); if (!anchor || !anchor.parentNode) return;
@@ -3191,14 +3269,14 @@ function slaSt(o,now){
         '<a class="tdk-gg" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) + '"><img alt="" src="' + GM + '">Google Haritalar</a></div>';
     }
     if (nums.length || tx.trim()) {
-      h += '<details class="tdk-phones-v544"><summary><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span>Telefonlar' + (nums.length ? ' (' + nums.length + ')' : '') + '</span></summary>';
-      if (nums.length) h += nums.map(function (n) {
-        return '<div class="tdk-phone-v544"><strong>' + n.replace(/^(\d{4})(\d{3})(\d{2})(\d{2})$/, '$1 $2 $3 $4') + '</strong><a href="tel:' + n + '">Ara</a></div>';
-      }).join('');
-      else if (tx.trim()) h += '<div class="tdk-raw">' + esc(tx.replace(/\s+/g, ' ').trim()) + '</div>';
-      h += '</details>';
+      h += '<div class="tdk-phones-v544 ts-tl">' + (nums.length ? nums.map(phoneRow).join('') : '<div class="tdk-raw">' + esc(tx.replace(/\s+/g, ' ').trim()) + '</div>') + '</div>';
     }
     box = document.createElement('div'); box.id = 'tdk-top'; box.setAttribute('data-k', key); box.innerHTML = h;
+    box.querySelector('.ts-tl')?.addEventListener('click',e=>{
+      const no=e.target.closest('.ts-no'),tt=e.target.closest('.ts-tt'),tl=e.currentTarget;
+      if(tt)tt.setAttribute('aria-expanded',tl.toggleAttribute('data-ac'));
+      if(no){const ad=no.firstElementChild,once=ad.dataset.ad||(ad.dataset.ad=ad.textContent);copyJobText(no.dataset.c,ok=>{ad.textContent=ok?'Kopyalandı ✓':'Kopyalanamadı';clearTimeout(no._t);no._t=setTimeout(()=>ad.textContent=once,1500);});}
+    });
     const copyAddress=box.querySelector('.ts-copy-address');
     if(copyAddress)copyAddress.addEventListener('click',()=>{
       copyJobText(adr,ok=>{
@@ -4542,12 +4620,12 @@ setInterval(jobMaterialDefaults,850);
   }
   function fill(el,key,make){if(el.__tdkKey!==key){el.replaceChildren.apply(el,make());el.__tdkKey=key;}}
   function remove(id){var e=document.getElementById(id);if(e)e.remove();}
-  // Telefonlar düğmesi telefonda "İş emri bilgileri"nin dışında, hemen üstünde durur; kart yenilenince yeni numaralarla değişir.
+  // Telefon kutusu telefonda "İş emri bilgileri"nin dışında, hemen üstünde durur; kart yenilenince yeni numaralarla değişir, açık +1 açık kalır.
   function phonesOut(anchor){
     var top=document.getElementById('tdk-top'),out=document.getElementById('tdk-phones-out'),src=top&&top.querySelector('.tdk-phones-v544'),k=top&&top.getAttribute('data-k');
     if(src){
       if(!out){out=node('section');out.id='tdk-phones-out';out.setAttribute('aria-label','Telefonlar');}
-      src.open=!!(out.firstElementChild&&out.firstElementChild.open);
+      if(out.firstElementChild?.hasAttribute('data-ac')){src.setAttribute('data-ac','');src.querySelector('.ts-tt')?.setAttribute('aria-expanded','true');}
       out.replaceChildren(src);out.setAttribute('data-k',k);
     }else if(out&&(!top||out.getAttribute('data-k')!==k)){out.remove();out=null;}
     if(out&&anchor.nextElementSibling!==out)anchor.after(out);
@@ -4753,10 +4831,6 @@ setInterval(jobMaterialDefaults,850);
       'html['+ATTR+'] #pwDurumDetay [data-tdk-sticker-v544]{display:none!important}'+
       'html['+ATTR+'] #pwDurumDetay .controls-panel:has(>'+ '#tdk-status-label-v544)>#tdk-status-label-v544{display:block!important;margin:0 0 4px!important;color:#f0eee6!important;letter-spacing:0!important;font:650 14px system-ui!important;text-transform:none!important}'+
       'html['+ATTR+'] #pwDurumDetay #'+DD+'#'+DD+'{min-height:51px!important}'+
-      '#tdk-top .tdk-phones-v544{margin:7px 0 0;background:#343430;border:1px solid #46453f;border-radius:10px;padding:6px 9px}'+
-      '#tdk-top .tdk-phones-v544 summary{min-height:30px;padding:4px 0;cursor:pointer;font-weight:800;color:#f5f1e9}'+
-      '#tdk-top .tdk-phone-v544{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 5px 3px 9px;margin:4px 0;background:#272725;color:#fff;border-radius:9px}'+
-      '#tdk-top .tdk-phone-v544 a{display:inline-flex;align-items:center;justify-content:center;min-width:60px;min-height:42px;padding:0 7px;background:#82cba7!important;color:#173126!important;border-radius:9px;text-decoration:none;font:800 13px system-ui}'+
       'html['+ATTR+'] #pwDurumDetay #tdk-call{display:none!important}';
     document.head.appendChild(st);
   }
@@ -5254,6 +5328,10 @@ setInterval(jobMaterialDefaults,850);
     var old=pane.querySelector('[id$="_grdBankalar_eski"]'), fresh=pane.querySelector('[id$="_grdBankalar_yeni"]');
     if(!old&&!fresh)return;
     set(pane,'data-tdk-bank-stage','1');
+    // Ekle yalnız ekleme formunu açar; banka listesi başlığına dokunulmadan açılmaz (kullanıcı isteği, 2026-12-27). Formun düğmeleri adından tanınır.
+    pane.querySelectorAll('input[type=button],input[type=submit],button,a').forEach(function(b){
+      var ad=authFold(b.value||b.textContent).replace(/\s+/g,' ').trim(),r=ad==='banka ekle'?'ekle':ad==='cikis'?'cik':'';if(r)set(b,'data-ts-bf',r);
+    });
     [[old,'old',['Banka','Banka tipi','Üye işyeri no','Terminal no']],[fresh,'new',['Sil','Banka','Banka tipi','Üye işyeri no','Terminal no']]].forEach(function(item){
       var root=item[0];if(!root)return;
       var title=root.previousElementSibling;
@@ -5261,7 +5339,6 @@ setInterval(jobMaterialDefaults,850);
         set(title,'data-tdk-bank-title',item[1]);
         // Bölüm varsayılan kapalı; başlığa dokununca açılır. Durum sekme boyunca hatırlanır.
         // Başlığa dokununca bölüm açılır pencere olarak açılır; dışına, başlığa veya Esc'e basınca kapanır.
-        try{if(item[1]==='new'&&sessionStorage.getItem('ts-bk-open-new')){sessionStorage.removeItem('ts-bk-open-new');title.setAttribute('data-ts-open','');}}catch(e){}
         if(!pane.querySelector(':scope>.ts-bk-shade')){var sh=document.createElement('div');sh.className='ts-bk-shade';sh.onclick=function(){pane.querySelectorAll(':scope>[data-ts-open]').forEach(function(t){t.removeAttribute('data-ts-open');});};pane.appendChild(sh);}
         if(!title.dataset.tsBkToggle){title.dataset.tsBkToggle='1';title.setAttribute('role','button');title.tabIndex=0;
           var flip=function(){var open=!title.hasAttribute('data-ts-open');pane.querySelectorAll(':scope>[data-ts-open]').forEach(function(t){t.removeAttribute('data-ts-open');});if(open)title.setAttribute('data-ts-open','');};
@@ -5286,8 +5363,6 @@ setInterval(jobMaterialDefaults,850);
       });
     });
   }
-  // Ekle'ye basınca yeni eklenen bankanın görünmesi için Yeni banka bölümü açık gelir.
-  document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#btn_banka_ekle')){try{sessionStorage.setItem('ts-bk-open-new','1');}catch(_){}}},true);
   document.addEventListener('keydown',function(e){if(e.key==='Escape')document.querySelectorAll('#pwBankalar>[data-ts-open]').forEach(function(t){t.removeAttribute('data-ts-open');});});
   function boot(){
     var style=jobStyle();style.id='tdk-bank-cards-v551';style.textContent=css;document.head.appendChild(style);
@@ -6494,8 +6569,6 @@ function installDetailLayout(){
   html body #tdk-top#tdk-top .tdk-ad{background:#252a26!important;border-left:3px solid #8cd5af!important;
     border-radius:9px!important;font:600 14px/1.45 system-ui!important;color:#f7f5ec!important;padding:10px!important}
   html body #tdk-top#tdk-top .tdk-mb a{border-radius:9px!important;min-height:44px!important;font:700 13px system-ui!important;box-shadow:none!important}
-  html body #tdk-top#tdk-top .tdk-phones-v544{background:#343e36!important;border-color:#536358!important;color:#c7f3d8!important}
-  html body #tdk-top#tdk-top .tdk-phones-v544 summary{color:#c7f3d8!important}
   html body #tdk-sla#tdk-sla .sla .slr{grid-template-columns:65px minmax(76px,1fr) auto!important;align-items:center!important}
   html body #tdk-sla#tdk-sla .sla .slr .tm.e{color:var(--sc)!important}
   html body #tdk-sla#tdk-sla .sla .slar{min-width:0!important;overflow-wrap:anywhere}
@@ -6690,11 +6763,10 @@ html body #pwEksikAriza :is(legend,h3,h4,[id*=baslik i]){font:750 14px system-ui
   html body #tdk-hdr#tdk-hdr#tdk-hdr span,html body #tdk-job-summary-v535 .tdk35-chip{
     flex:0 0 auto!important;white-space:nowrap!important;max-width:none!important;overflow-wrap:normal!important
   }
-  html body #tdk-hdr .ts-hk{display:flex!important;flex:1 1 0!important;min-width:0!important;gap:5px!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none;overscroll-behavior-x:contain;
+  html body #tdk-hdr .ts-hk{display:flex!important;flex:1 1 0!important;min-width:0!important;gap:5px!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none;overscroll-behavior-x:contain;border-radius:999px;
     -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 14px),transparent)}
   html body #tdk-hdr .ts-hk::-webkit-scrollbar{display:none}
-  html body #tdk-hdr .ts-hk::after{content:"";flex:0 0 9px}
-  html body #tdk-hdr#tdk-hdr#tdk-hdr span.ts-ad{flex:0 1 auto!important;max-width:60%!important;overflow:hidden!important;text-overflow:ellipsis!important}`;
+  html body #tdk-hdr .ts-hk::after{content:"";flex:0 0 9px}`;
   sheet.textContent+=`
   @media screen{
     html body #pwEksikAriza#pwEksikAriza :is([data-ts-fault-title],.ts-fault-title){
@@ -7079,13 +7151,40 @@ if(detailPopup)(function tsCam(){
       background:var(--job-surface)!important;border:1px solid var(--job-line)!important;border-top:0!important;border-radius:0 0 20px 20px!important;box-shadow:none!important}
     ${B}#pwDurumDetay :is(#tdk-phones-out,#tdk-info-more-v560,#tdk-client-more-v544){width:100%!important;margin:0!important;padding:0!important;box-sizing:border-box!important;
       background:var(--job-surface)!important;border:1px solid var(--job-line)!important;border-radius:0!important;box-shadow:none!important}
-    ${B}#pwDurumDetay #tdk-phones-out{border-bottom:0!important;border-radius:20px 20px 0 0!important}
+    ${B}#pwDurumDetay #tdk-phones-out{border-bottom:0!important;border-radius:20px 20px 0 0!important;padding:8px 8px 7px!important}
+    /* Telefon kutusu: iş listesindeki kartla aynı ölçü ve renk (01 .k-tl) */
+    ${B}.ts-tl{--z:#eaf2ee;--l:#c3d8ce;--t:#15332c;--s:#4a6a62;--w:#d3f3e0;--wt:#0c6b39;background:var(--z)!important;border:0!important;border-radius:15px!important;padding:5px 6px 5px 10px!important;box-sizing:border-box!important}
+    ${K}.ts-tl{--z:#ffffff17;--l:#ffffff21;--t:#eaf5f1;--s:#b3c8c3;--w:#17402b;--wt:#7ff0ae}
+    ${B}.ts-tr{display:flex!important;align-items:center!important;gap:4px!important;margin:0!important;padding:0!important;background:none!important;border:0!important}
+    ${B}.ts-tr+.ts-tr{border-top:1px solid var(--l)!important;margin-top:5px!important;padding-top:5px!important}
+    ${B}.ts-tl:not([data-ac]) .ts-tr+.ts-tr{display:none!important}
+    ${B}.ts-tr :is(button,a){flex:none!important;display:grid!important;place-items:center!important;min-width:0!important;min-height:0!important;width:42px!important;height:44px!important;margin:0!important;padding:0!important;border:0!important;border-radius:13px!important;background:none!important;box-shadow:none!important;
+      color:var(--t)!important;-webkit-text-fill-color:currentColor!important;text-decoration:none!important;letter-spacing:normal!important;cursor:pointer;-webkit-tap-highlight-color:transparent}
+    ${B}.ts-tr .ts-no{flex:1!important;width:auto!important;height:auto!important;min-height:44px!important;display:flex!important;flex-wrap:wrap!important;align-items:center!important;align-content:center!important;justify-content:flex-start!important;gap:1px 5px!important;text-align:left!important}
+    ${B}.ts-no small{color:var(--s)!important;-webkit-text-fill-color:currentColor!important;font:600 11px/1.3 system-ui!important}
+    ${B}.ts-tr .ts-ik{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;color:var(--s)}
+    ${B}.ts-no b{flex:0 0 100%!important;color:var(--t)!important;-webkit-text-fill-color:currentColor!important;font:760 17px/1.25 system-ui!important;letter-spacing:.1px!important;white-space:nowrap!important}
+    ${B}.ts-tr .ts-tt{display:flex!important;align-items:center!important;justify-content:center!important;width:34px!important;color:var(--s)!important;font:720 12.5px/1 system-ui!important}
+    ${B}.ts-tt .ts-ik{width:17px;height:17px;transition:transform .16s}
+    ${B}.ts-tl[data-ac] .ts-tt .ts-ik{transform:rotate(180deg)}
+    ${B}.ts-tr .ts-wa{background:var(--w)!important;color:var(--wt)!important}
+    ${B}.ts-wa svg{width:23px;height:23px}
+    ${B}.ts-tr .ts-ara{width:52px!important;box-shadow:inset 0 0 0 1.5px var(--l)!important;font:760 12.5px/1 system-ui!important;letter-spacing:.4px!important}
+    ${B}.ts-tl .tdk-raw{padding:10px 4px!important;border:0!important;color:var(--t)!important;-webkit-text-fill-color:currentColor!important;font:650 15px/1.4 system-ui!important;overflow-wrap:anywhere}
+    ${B}.ts-tr :is(button,a):focus-visible{outline:2px solid currentColor!important;outline-offset:-2px}
+    @media(max-width:350px){${B}.ts-tr{gap:3px!important}${B}.ts-no b{font-size:14.5px!important}${B}.ts-tr .ts-wa{width:36px!important}${B}.ts-tr .ts-ara{width:44px!important}${B}.ts-tr .ts-tt{width:30px!important}}
+    @media(min-width:390px){${B}.ts-tr{gap:7px!important}${B}.ts-no b{font-size:18px!important}${B}.ts-tr .ts-wa{width:44px!important}${B}.ts-tr .ts-ara{width:62px!important}${B}.ts-tr .ts-tt{width:44px!important}}
+    /* Banka ekleme formunun düğmeleri: yazı kesilmez, sitenin mor rengi kalmaz */
+    ${B}#pwBankalar [data-ts-bf]{width:100%!important;max-width:none!important;min-width:0!important;height:auto!important;min-height:50px!important;margin:0!important;padding:0 6px!important;border:1px solid #b9d3c7!important;border-radius:15px!important;background:#fff!important;color:#15332c!important;-webkit-text-fill-color:currentColor!important;font:750 15px system-ui!important;box-shadow:none!important;box-sizing:border-box!important}
+    ${K}#pwBankalar [data-ts-bf]{border-color:var(--c-c)!important;background:var(--c-k2)!important;color:var(--c-t)!important}
+    ${B}#pwBankalar [data-ts-bf=ekle]{border-color:transparent!important;background:#1f6b50!important;color:#fff!important}
+    ${K}#pwBankalar [data-ts-bf=ekle]{background:var(--c-m)!important;color:var(--c-md)!important}
     ${B}#pwDurumDetay #tdk-info-more-v560:last-child{border-bottom:0!important}
     ${B}#pwDurumDetay #tdk-client-more-v544{width:calc(100% - 8px)!important;margin:0 4px 10px!important;border-radius:0 0 20px 20px!important}
-    ${B}#pwDurumDetay :is(#tdk-phones-out,#tdk-info-more-v560,#tdk-client-more-v544) summary{display:flex!important;align-items:center!important;justify-content:space-between!important;box-sizing:border-box!important;min-height:50px!important;padding:0 14px!important;font:650 15px/1.3 system-ui!important}
+    ${B}#pwDurumDetay :is(#tdk-info-more-v560,#tdk-client-more-v544) summary{display:flex!important;align-items:center!important;justify-content:space-between!important;box-sizing:border-box!important;min-height:50px!important;padding:0 14px!important;font:650 15px/1.3 system-ui!important}
     ${B}#pwDurumDetay #tdk-client-more-v544>summary::after{position:static!important;margin:0 3px 3px 8px!important}
     ${B}#pwDurumDetay #tdk-client-more-v544[open]{padding-bottom:8px!important}
-    ${K}#pwDurumDetay :is(#tdk-phones-out,#tdk-info-more-v560,#tdk-client-more-v544) summary{color:var(--c-t)!important;-webkit-text-fill-color:currentColor!important}
+    ${K}#pwDurumDetay :is(#tdk-info-more-v560,#tdk-client-more-v544) summary{color:var(--c-t)!important;-webkit-text-fill-color:currentColor!important}
     ${B}#sap_incident_screen>#tdk-job-summary-v535{margin:0 4px 10px!important;width:auto!important;border-radius:20px!important;border-style:solid!important;border-width:1px!important;padding:12px 14px!important}
     ${K}#sap_incident_screen>#tdk-job-summary-v535{background:var(--c-k)!important;border-color:var(--c-c)!important}
     ${K}#tdk-job-summary-v535 h2.tdk35-name{color:var(--c-t)!important;-webkit-text-fill-color:currentColor!important}
@@ -7192,6 +7291,13 @@ if(detailPopup)(function tsCam(){
       background:none!important;color:#2c4a40!important;-webkit-text-fill-color:currentColor!important;font:700 16px/1.2 system-ui!important;box-shadow:none!important;cursor:pointer;-webkit-tap-highlight-color:transparent}
     ${B}:is(#ts-yrd-sec,#ts-hrk-sec) button[aria-pressed=true]{background:#1f6b50!important;color:#fff!important}
     ${B}:is(#ts-yrd-sec,#ts-hrk-sec) button[aria-pressed=true]::before{content:"✓";font-weight:900}
+    ${B}:is(#ts-yrd-sec,#ts-hrk-sec) [data-yok][aria-pressed=true]{background:#8a5200!important}
+    ${B}#ts-hrk-sec button{flex-direction:column!important;gap:2px!important;min-height:60px!important;padding:0 4px!important}
+    ${B}#ts-hrk-sec button::before{content:none!important}
+    ${B}#ts-hrk-sec b{font:750 clamp(13px,4vw,15px)/1.2 system-ui!important;white-space:nowrap}
+    ${B}#ts-hrk-sec small{font:600 11.5px/1.2 system-ui!important;opacity:.82;white-space:nowrap}
+    ${B}#ts-hrk-sec :is(b,small){color:inherit!important;-webkit-text-fill-color:currentColor!important;background:none!important}
+    ${B}#ts-hrk-sec button[aria-pressed=true] b::before{content:"✓ ";font-weight:900}
     ${B}:is(#ts-yrd-sec,#ts-hrk-sec)[aria-busy=true]{opacity:.6}
     ${B}:is(#ts-yrd-sec,#ts-hrk-sec) button:focus-visible{outline:2px solid #1f6b50!important;outline-offset:2px}
     ${K}:is(#ts-yrd-sec,#ts-hrk-sec){background:var(--c-k);border-color:var(--c-c)}
@@ -7607,7 +7713,7 @@ startDetailSession();
         font:700 16px/1.4 system-ui!important;font-variant-numeric:tabular-nums!important;margin:2px 0 0!important;
         color:var(--job-text)!important;-webkit-text-fill-color:currentColor!important}
       ${info} .tdk39-notice button,${info} #tdk-top .ts-copy-address,
-      ${info} #tdk-top .tdk-mb a,${info} #tdk-top .tdk-phone-v544 a{
+      ${info} #tdk-top .tdk-mb a{
         display:inline-flex!important;justify-content:center!important;align-items:center!important;
         box-sizing:border-box!important;min-height:44px!important;min-width:0!important;padding:0 10px!important;
         background:var(--job-action)!important;color:var(--job-accent)!important;-webkit-text-fill-color:currentColor!important;
@@ -7619,14 +7725,7 @@ startDetailSession();
         font:550 15px/1.5 system-ui!important;color:var(--job-text)!important;overflow-wrap:anywhere!important}
       ${info} #tdk-top .tdk-mb{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;margin:0!important}
       ${info} #tdk-top .tdk-mb a{width:100%!important;gap:5px!important;padding:0 4px!important}
-      ${info} #tdk-top .tdk-phones-v544{background:transparent!important;border:none!important;border-top:1px solid var(--job-line)!important;border-radius:0!important;margin:12px 0 0!important}
-      ${info} #tdk-top .tdk-phones-v544 summary{color:var(--job-text)!important;line-height:44px!important}
-      ${info} #tdk-top .tdk-phones-v544>summary{display:flex!important;align-items:center!important;gap:8px!important;list-style:none!important;
-        min-height:44px!important;color:var(--job-accent)!important;-webkit-text-fill-color:currentColor!important;font:700 15px/1.3 system-ui!important}
-      ${info} #tdk-top .tdk-phones-v544>summary::-webkit-details-marker{display:none}
-      ${info} #tdk-top .tdk-phones-v544>summary>svg{flex:none}
-      ${info} #tdk-top .tdk-phones-v544>summary::after{content:"";margin-left:auto;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:4px}
-      ${info} #tdk-top .tdk-phones-v544[open]>summary::after{transform:rotate(225deg)}
+      ${info} #tdk-top .ts-tl{margin:12px 0 0!important}
       @media(max-width:768px){
         ${info} #tdk-info-more-v560{display:block!important;box-sizing:border-box!important;width:100%!important;margin:4px 0!important;padding:0!important;
           border:1px solid var(--job-line)!important;border-radius:13px!important;background:var(--job-surface)!important}
@@ -7638,17 +7737,6 @@ startDetailSession();
         ${info} #tdk-top:empty{display:none!important}
         ${info} #tdk-phones-out{display:block!important;box-sizing:border-box!important;width:100%!important;margin:4px 0!important;padding:0!important;
           border:1px solid var(--job-line)!important;border-radius:13px!important;background:var(--job-surface)!important}
-        ${info} #tdk-phones-out summary{display:flex!important;align-items:center!important;gap:8px!important;list-style:none!important;min-height:46px!important;padding:0 14px!important;
-          cursor:pointer;color:var(--job-accent)!important;-webkit-text-fill-color:currentColor!important;font:700 15px/1.3 system-ui!important}
-        ${info} #tdk-phones-out summary::-webkit-details-marker{display:none}
-        ${info} #tdk-phones-out summary>svg{flex:none}
-        ${info} #tdk-phones-out summary::after{content:"";margin:0 3px 3px auto;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
-        ${info} #tdk-phones-out details[open]>summary::after{transform:rotate(225deg);margin-block:4px 0}
-        ${info} #tdk-phones-out :is(.tdk-phone-v544,.tdk-raw){display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:6px 14px!important;
-          border-top:1px solid var(--job-line)!important;color:var(--job-text)!important;-webkit-text-fill-color:currentColor!important;font:650 16px/1.4 system-ui!important}
-        ${info} #tdk-phones-out .tdk-phone-v544 a{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:84px!important;min-height:44px!important;padding:0 12px!important;
-          background:var(--job-action)!important;color:var(--job-accent)!important;-webkit-text-fill-color:currentColor!important;border:1px solid var(--job-edge)!important;border-radius:10px!important;
-          box-sizing:border-box!important;font:700 15px/1.2 system-ui!important;text-decoration:none!important}
         html[data-tdk-detail-v535]:not([data-job-native]):not([data-ts-info-open]) body:has(#tdk-info-more-v560) ${'#pwDurumDetay'.repeat(6)} :is(#tdk-sla,.tdk39-bnrow,#tdk-top,#tdk-job-calls-v535){display:none!important}
       }
       html[data-ts-dock]{
