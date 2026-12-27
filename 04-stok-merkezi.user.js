@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Stok Merkezi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270259
+// @version      5.59.202612270919
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @description  Stok Merkezi için mobil görünüm.
@@ -147,6 +147,7 @@ function installBarcode(session,TDK_SCAN_ICON,owned) {
       '<div class="tdk-np" style="display:flex;gap:10px"><button type="button" id="tdk-bcp" style="flex:1.3 1 0;height:52px;border:0;border-radius:999px;background:linear-gradient(135deg,#8fe0b0,#3dbb78);color:#0f3d24;font:800 16px system-ui,sans-serif;cursor:pointer">Yazdır</button><button type="button" id="tdk-bcx" style="flex:1 1 0;height:52px;border:0;border-radius:999px;background:linear-gradient(135deg,#e58a6a,#c96442);color:#fff;font:800 16px system-ui,sans-serif;cursor:pointer">Kapat</button></div></div>';
     document.body.appendChild(owned(m));
     var si = m.querySelector('#tdk-bcs'), mi = m.querySelector('#tdk-bcm'), cur = '';
+    if (!o.exact && window.tsKamera) window.tsKamera.kutu(si, { hep: true });
     if(o.exact){
       si.readOnly=true;mi.readOnly=true;
       m.querySelector(':scope > div > div:first-child').textContent='SIM barkodu';
@@ -844,7 +845,7 @@ function sfBank(){
   Array.from(type.options).slice(1).forEach(o=>o.value=o.textContent);
   search.oninput=filter;bank.onchange=filter;
   type.onchange=()=>{if(type.value)kind='Cihaz';filter();};
-  $('reset').onclick=()=>{search.value=bank.value=type.value=depot.value='';state=-1;kind='Tümü';filter();};
+  $('reset').onclick=()=>{search.value=bank.value=type.value=depot.value='';state=-1;kind='Tümü';filter();search.__tsBk?.__yer();};
   $('more').onclick=()=>{const start=limit;limit+=12;render(start);};
   document.addEventListener('tk-stock-view',()=>panel.hidden?resume.click():native());
   $('advanced').onclick=()=>{native();window.scrollTo(0,0);};
@@ -1025,6 +1026,8 @@ function initStock(){
     if(/StockReport/i.test(location.pathname)&&/teknisyene gönderilen stok listesi/i.test(document.body.innerText))return;
   }
   if(!/stock|stok|isemridetaypos|SapIsEmriDownloadAndList/i.test(location.pathname)||/SAPStockReportList|StockReportEIrsaliye|StockAssign|StockTurDegistir|StockDeponaCek|StockReportSendList/i.test(location.pathname))return;
+  // Stok seri sorgulamanın kendi sayfası vardır (05 tsSeriSor); sonuç tablosu gelince stok merkezi onun üstüne açılmaz.
+  if(/sadece\s+seri\s+no/i.test(document.querySelector('form')?.textContent||''))return;
   let attempts=0;
   function attach(){
     if(document.querySelector('#tdk-stock,#tk-ops')||sessionStorage.getItem('tdk_tab_mode_557')==='off')return;

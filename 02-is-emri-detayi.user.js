@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270918
+// @version      5.59.202612270919
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -2645,6 +2645,7 @@ function attachClosePrint(manager) {
       '<div class="tdk-np" style="display:flex;gap:10px"><button type="button" id="tdk-bcp" style="flex:1.3 1 0;height:52px;border:0;border-radius:999px;background:linear-gradient(135deg,#8fe0b0,#3dbb78);color:#0f3d24;font:800 16px system-ui,sans-serif;cursor:pointer">🖨️ YAZDIR</button><button type="button" id="tdk-bcx" style="flex:1 1 0;height:52px;border:0;border-radius:999px;background:linear-gradient(135deg,#e58a6a,#c96442);color:#fff;font:800 16px system-ui,sans-serif;cursor:pointer">KAPAT</button></div></div>';
     document.body.appendChild(owned(m));
     var si = m.querySelector('#tdk-bcs'), mi = m.querySelector('#tdk-bcm'), cur = '';
+    if (!o.exact && window.tsKamera) window.tsKamera.kutu(si, { hep: true });
     function draw() {
       cur = o.exact ? si.value.trim() : bcOf(si.value.trim());
       m.querySelector('#tdk-bcv').innerHTML = cur ? svg(cur).replace('height:64px', 'height:110px') : '';
@@ -7957,8 +7958,24 @@ startDetailSession();
   const KUTU='input[onkeydown*="DisplayKeyCode"],input[onkeypress*="DisplayKeyCode"],#pwMalzemeler tr[data-tdk551-material-row] td:is([data-tdk-serial-slot=field],[data-tdk551-material-label*="Seri" i]) input[type=text]';
   // Satırın adı işaretlenmeden önce de tanınır. Adın önünde sitenin gizli bir hücresi olabilir; seçim kutulu hücreler sayılmaz, seçeneklerinde SIM adı geçer.
   const simMi=k=>[...k.closest('tr')?.cells||[]].some(c=>/^\s*s[iıİ]m/i.test(c.textContent)&&!c.querySelector('input,select'));
+  // Sitede adı seri numarası ya da barkod olan öteki kutular (sayım, seri sorgu filtreleri…): yalnız yazılır. Kutunun adı yoksa önündeki yazıya bakılır.
+  const ADI={test:t=>/ser[iı](?:al)?\s*(?:no|num)|barkod|barcode|[iı]me[iı]/.test(String(t||'').toLocaleLowerCase('tr'))},onYazi=k=>{
+    let e=k;for(let n=0;n<4&&e&&e.tagName!=='FORM';n++){for(let y=e.previousSibling;y;y=y.previousSibling){if(y.nodeType===1&&/^(?:SCRIPT|STYLE|INPUT)$/.test(y.tagName))continue;const t=y.textContent.trim();if(t)return t.length<40?t:'';}e=e.parentElement;}
+    return '';
+  };
+  const bakilan=new WeakSet();
+  function genel(){
+    if(/isemridetaypos/i.test(location.pathname))return;
+    for(const k of document.querySelectorAll('form :is(input[type=text],input:not([type]),textarea)')){
+      if(k.__tsBk){k.__tsBk.__yer();continue}
+      if(bakilan.has(k)||k.disabled||k.readOnly||k.offsetWidth<=70||k.closest('.RadGrid,[data-tk-grid],.RadComboBox,.RadPicker,.modal')||k.parentElement.querySelector('.ts-bk-dis'))continue;
+      bakilan.add(k);
+      if(ADI.test([k.id,k.name,k.placeholder,k.getAttribute('aria-label'),k.labels?.[0]?.textContent].join(' ').replace(/_/g,' '))||ADI.test(onYazi(k)))window.tsKamera.kutu(k,{hep:true,verildi:ver});
+    }
+  }
   function dugme(){
     if(!on()||!window.tsKamera?.kutu)return;
+    genel();
     for(const k of document.querySelectorAll(KUTU)){
       const sim=simMi(k);
       if(k.__tsBk?.isConnected){
