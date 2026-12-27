@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270951
+// @version      5.59.202612270954
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -443,7 +443,7 @@ function switchJob(on){
 }
 function installNativeView(){
   const style=document.createElement('style');
-  style.textContent='html[data-job-native] body :is(#ts-files-next,#ts-dl-ac,#ts-durum,#ts-yrd-sec,#tdk-upload-status,#tk-slips,#tdk-ftype,#tk-reset-detail,.ts-bank-picks,#tk-complete,#tk-final-action,[data-tdk-qty-one],#tdk-quick,#tdk-hdr,#tdk-ids,#tdk-topnav,#tdk-sla,#tdk-cihaz,#tdk-top,#tdk-call,#tdk-job-summary-v535,#tdk-job-calls-v535,#tdk-job-pins-v535,#tdk-description,#tdk-client-more-v544,#tdk-status-label-v544,#tdk-phones-out,#tdk-saatgir,.tdk-status-trigger,.ts-rare,.ts-extra-btn,.tdk39-notice,.tdk-phone-v544,[data-job-mirror],#ts-detail-notice,#ts-job-update,.tdk35-summary,.tdk35-head,.tdk35-title,.tdk35-auth){display:none!important}';
+  style.textContent='html[data-job-native] body :is(#ts-files-next,#ts-dl-ac,#ts-durum,#ts-yrd-sec,#tdk-upload-status,#tk-slips,#tdk-ftype,#tk-reset-detail,.ts-bank-picks,.ts-bfo,#tk-complete,#tk-final-action,[data-tdk-qty-one],#tdk-quick,#tdk-hdr,#tdk-ids,#tdk-topnav,#tdk-sla,#tdk-cihaz,#tdk-top,#tdk-call,#tdk-job-summary-v535,#tdk-job-calls-v535,#tdk-job-pins-v535,#tdk-description,#tdk-client-more-v544,#tdk-status-label-v544,#tdk-phones-out,#tdk-saatgir,.tdk-status-trigger,.ts-rare,.ts-extra-btn,.tdk39-notice,.tdk-phone-v544,[data-job-mirror],#ts-detail-notice,#ts-job-update,.tdk35-summary,.tdk35-head,.tdk35-title,.tdk35-auth){display:none!important}';
   document.head.append(style);
 }
 
@@ -1540,7 +1540,7 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
     var scope=problemStep||appointment||direct||finalPane||(!actionAvailable(nx)&&actionAvailable(pv))?document:qs('.Navigations');
     if(!scope)return null;
     var matches=Array.from(scope.querySelectorAll('input[type=image],input[type=submit],input[type=button],button,a[href],a[onclick]')).filter(function(b){
-      if(b===nx||b===pv||b.closest('#tdk-quick,#tk-complete,#tk-final-action,#tdk-topnav,dialog,[role=dialog],[role=alertdialog],.sweet-alert,.swal2-popup,.RadGrid,#pwDosyalar,.RadComboBox,.RadPicker,.RadCalendar,.RadTimeView,.RadTimePicker,.rcTable,.RadToolBar,.ts-bank-picks')||b.matches(':disabled'))return false;
+      if(b===nx||b===pv||b.closest('#tdk-quick,#tk-complete,#tk-final-action,#tdk-topnav,dialog,[role=dialog],[role=alertdialog],.sweet-alert,.swal2-popup,.RadGrid,#pwDosyalar,.RadComboBox,.RadPicker,.RadCalendar,.RadTimeView,.RadTimePicker,.rcTable,.RadToolBar,.ts-bank-picks,.ts-bfo')||b.matches(':disabled'))return false;
       var img=b.querySelector('img');
       var key=authFold([b.id,b.name,b.className,b.title,b.alt,b.value,b.getAttribute('aria-label'),b.textContent,b.getAttribute('src'),img?.alt,img?.getAttribute('src')].join(' '));
       if(/closeincident(?:yes|no)|iptal|cancel|silme|delete|upload|yukle|dosya|logout|cikis|popupclose|prev|next/.test(key))return false;
@@ -5300,7 +5300,7 @@ setInterval(jobMaterialDefaults,850);
           box.append(b);
         });
       }
-      const BKC={GAR:'#00a65a',ISB:'#0b5cad',VAK:'#9c6b00',VKF:'#9c6b00',AKB:'#e31e24',YKB:'#2b3990',YK:'#2b3990',FNS:'#7b2d8b',QNB:'#7b2d8b',DEN:'#00a3e0',ZRT:'#e30613',ZKB:'#c8102e',HALK:'#d71920',HLK:'#d71920',TEB:'#006b63',ING:'#ff6200',KVT:'#00843d',ALB:'#c8102e',SEK:'#00599c',ODE:'#7a1b3e',FIB:'#e00034',VKT:'#b08400',EMK:'#5c2d91',TFK:'#1f6f43'};
+      const BKC={GAR:'#00a65a',ISB:'#0b5cad',VAK:'#9c6b00',VKF:'#9c6b00',AKB:'#e31e24',YKB:'#2b3990',YK:'#0072aa',FNS:'#7b2d8b',QNB:'#7b2d8b',DEN:'#00a3e0',ZRT:'#e30613',ZKB:'#c8102e',HALK:'#d71920',HLK:'#d71920',TEB:'#006b63',ING:'#ff6200',KVT:'#00843d',ALB:'#c8102e',SEK:'#00599c',ODE:'#7a1b3e',FIB:'#e00034',VKT:'#b08400',EMK:'#5c2d91',TFK:'#1f6f43'};
       const NM={GAR:'Garanti BBVA',ISB:'İş Bankası',VAK:'VakıfBank',AKB:'Akbank',YKB:'Yapı Kredi',FNS:'QNB Finansbank',DEN:'DenizBank',ZRT:'Ziraat Bankası',HALK:'Halkbank',TEB:'TEB'};
       const code=t=>String(t||'').trim().toLocaleUpperCase('tr').replace(/İ/g,'I').replace(/Ş/g,'S');
       for(const b of box.querySelectorAll('button')){const c=BKC[code(b.textContent)];if(c&&b.style.getPropertyValue('--bk')!==c)b.style.setProperty('--bk',c);}
@@ -5387,7 +5387,7 @@ setInterval(jobMaterialDefaults,850);
     'html[data-ts-theme=light] body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]::after{background:#ffffffcc!important}',
     'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]:active{transform:scale(.985)}'
   ].join('\n');
-  var TDK_BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#c8102e'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'YK':['Yapı Kredi','#2b3990'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#b08400'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
+  var TDK_BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#c8102e'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'YK':['Yurtiçi Kargo','#0072aa'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#b08400'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
   function bankColor(row){
     var cell=row.querySelector('[data-tdk-bank-cell="Banka"]');if(!cell)return;
     var inp=cell.querySelector('input[type=text],select');
@@ -5407,6 +5407,98 @@ setInterval(jobMaterialDefaults,850);
     }
   }
   function set(el,k,v){if(el.getAttribute(k)!==v)el.setAttribute(k,v);}
+  // Banka ekleme formu kısa karttır (kullanıcı seçimi B, 2026-12-27). Sitenin kutuları yerinde kalır, yalnız dizilişi değişir;
+  // dört alanla iki düğmeden biri tanınmazsa form sitedeki gibi bırakılır.
+  var BF={banka:/^banka( adi)?$/,tip:/^banka tipi$/,isyeri:/^(uye )?is ?yeri no$/,terminal:/^terminal no$/},
+    BF_AD={banka:'Banka',tip:'Banka tipi',isyeri:'İş yeri no',terminal:'Terminal no'},BF_HEP=['banka','tip','isyeri','terminal','ekle','cik'];
+  var sade=function(t){return authFold(t).replace(/[:*\u00a0]/g,' ').replace(/\s+/g,' ').trim();};
+  var bfBos=function(t){return !t||/^(yeni )?banka ekle(me)?$/.test(t)||Object.keys(BF).some(function(a){return BF[a].test(t);});};
+  function bfEtiket(e,pane){
+    for(;e&&e!==pane;e=e.parentElement)for(var y=e.previousSibling;y;y=y.previousSibling){
+      if(y.nodeType!==3&&(y.nodeType!==1||y.matches('script,style,.ts-bfo,.tdk-status-trigger')))continue;
+      var t=sade(y.textContent);if(t)return t;
+    }
+    return '';
+  }
+  function bfRenk(t){
+    var c=String(t||'').replace(/\s+/g,'').toLocaleUpperCase('tr'),r=TDK_BK[c];if(r)return{ad:r[0],renk:r[1],kod:r[0]!==String(t).trim()};
+    var f=sade(t).replace(/ /g,''),en='';
+    Object.keys(TDK_BK).forEach(function(k){var a=authFold(TDK_BK[k][0]).replace(/ /g,''),q=a.replace(/(bankasi|bank|bbva)$/,'');if(q.length<4)q=a;if(q.length>en.length&&f.includes(q)){en=q;r=TDK_BK[k];}});
+    return r?{ad:r[0],renk:r[1]}:null;
+  }
+  function bfYap(yer,ad,etiket,yazi){
+    var o=yer.previousElementSibling;while(o&&!(o.matches('.ts-bfo')&&o.dataset.y===ad))o=o.previousElementSibling;
+    if(!o){o=document.createElement(etiket);o.className='ts-bfo';o.dataset.y=ad;if(yazi)o.textContent=yazi;yer.before(o);}
+    return o;
+  }
+  function bfSil(pane){
+    if(!pane.hasAttribute('data-ts-bfac'))return;
+    pane.removeAttribute('data-ts-bfac');pane.querySelectorAll('.ts-bfo,#ts-bf-banka,#ts-bf-tip').forEach(function(e){e.remove();});
+    pane.querySelectorAll('[data-ts-bfk],[data-ts-bfa]').forEach(function(e){e.removeAttribute('data-ts-bfk');e.removeAttribute('data-ts-bfa');e.classList.remove('tdk-native-status');});
+  }
+  function bankaForm(pane){
+    var kutu={},ok=true,k=null;
+    pane.querySelectorAll('select,input[type=text],.RadComboBox').forEach(function(x){
+      if(x.closest('.RadGrid')||x.matches('.rcbInput'))return;
+      var t=bfEtiket(x,pane);for(var a in BF)if(BF[a].test(t)){if(kutu[a])ok=false;kutu[a]=x;}
+    });
+    pane.querySelectorAll('[data-ts-bf]').forEach(function(b){var a=b.getAttribute('data-ts-bf');if(kutu[a])ok=false;kutu[a]=b;});
+    ok=ok&&BF_HEP.every(function(a){return kutu[a];});
+    if(ok){
+      k=kutu.banka.parentElement;while(k&&k!==pane&&!BF_HEP.every(function(a){return k.contains(kutu[a]);}))k=k.parentElement;
+      var yabanci=function(e){return e===pane||!!e.querySelector('.RadGrid,.header-pos,#btn_banka_ekle');};
+      ok=!!k&&!yabanci(k);while(ok&&!yabanci(k.parentElement))k=k.parentElement;
+    }
+    // Sitenin gizlediği bölüm açılmaz.
+    if(ok&&!k.hasAttribute('data-ts-bfk'))ok=BF_HEP.every(function(a){for(var e=kutu[a];;e=e.parentElement){if(getComputedStyle(e).display==='none')return false;if(e===k)return true;}});
+    if(!ok)return bfSil(pane);
+    set(k,'data-ts-bfk','');set(pane,'data-ts-bfac','');
+    (function isaretle(e){Array.from(e.childNodes).forEach(function(d){
+      if(d.nodeType===3&&/[^ \t\r\n\f]/.test(d.data)){var s=document.createElement('span');d.replaceWith(s);s.append(d);d=s;}
+      if(d.nodeType!==1||d.matches('.ts-bfo,.tdk-status-trigger'))return;
+      var a=BF_HEP.find(function(a){return kutu[a]===d;}),ic=!a&&BF_HEP.some(function(a){return d.contains(kutu[a]);});
+      set(d,'data-ts-bfa',a||(ic?'ic':bfBos(sade(d.textContent))?'gizli':'not'));
+      if(ic)isaretle(d);
+    });})(k);
+    if(!k.querySelector(':scope>.ts-bfo[data-y=bas]')){var h=document.createElement('strong');h.className='ts-bfo';h.dataset.y='bas';h.textContent='Banka ekle';k.prepend(h);}
+    Object.keys(BF).forEach(function(a){var l=bfYap(kutu[a],'l-'+a,'label',BF_AD[a]);if(kutu[a].id&&/^(isyeri|terminal)$/.test(a)&&l.htmlFor!==kutu[a].id)l.htmlFor=kutu[a].id;});
+    if(kutu.banka.tagName==='SELECT'){
+      choicePicker(kutu.banka,'ts-bf-banka','Banka');
+      var tr=document.getElementById('ts-bf-banka'),r=bfRenk(kutu.banka.selectedOptions[0]?.label);
+      if(tr){
+        if(tr.style.getPropertyValue('--bk')!==(r?r.renk:''))r?tr.style.setProperty('--bk',r.renk):tr.style.removeProperty('--bk');
+        if(r&&r.kod)set(tr,'data-ad',r.ad);else tr.removeAttribute('data-ad');
+        if(!tr.__bf){tr.__bf=true;tr.addEventListener('click',function(){
+          var d=document.getElementById('tdk-status-dialog');if(!d)return;set(d,'data-ts-bfl','');
+          Array.from(d.children).slice(0,-1).forEach(function(b){
+            if(/^(seciniz|seciminiz|secim)$/.test(sade(b.textContent))){b.hidden=true;return;}
+            var r=bfRenk(b.textContent);if(r){b.style.setProperty('--bk',r.renk);if(r.kod)set(b,'data-ad',r.ad);}
+          });
+        });}
+      }
+    }
+    if(kutu.tip.tagName==='SELECT'){
+      var tip=kutu.tip,sec=Array.from(tip.options).filter(function(o){return !o.hidden&&o.label.trim()&&!/^sec/.test(sade(o.label));});
+      if(sec.length&&sec.length<4&&sec.every(function(o){return o.label.trim().length<4;})){
+        var g=bfYap(tip,'tip','div'),key=JSON.stringify(sec.map(function(o){return[o.value,o.label];}));
+        var boya=function(){Array.from(g.children).forEach(function(b){var o=tip.options[b.dataset.i];set(b,'aria-pressed',String(!!o&&o.selected));var kapali=tip.disabled||!o||o.disabled;if(b.disabled!==kapali)b.disabled=kapali;});};
+        if(g.__key!==key||g.__tip!==tip){
+          g.__key=key;g.__tip=tip;g.setAttribute('role','group');g.setAttribute('aria-label','Banka tipi');
+          g.replaceChildren.apply(g,sec.map(function(o){
+            var b=document.createElement('button');b.type='button';b.textContent=o.label.trim();b.dataset.i=o.index;
+            b.addEventListener('click',function(e){e.preventDefault();if(tip.disabled||o.disabled||o.selected||!tip.isConnected)return;tip.selectedIndex=o.index;tip.dispatchEvent(new Event('input',{bubbles:true}));tip.dispatchEvent(new Event('change',{bubbles:true}));boya();});
+            return b;
+          }));
+        }
+        boya();
+      }else choicePicker(tip,'ts-bf-tip','Banka tipi');
+    }
+    // Düğme sitenin kendi düğmesine bir kez basar.
+    [['cik','Vazgeç'],['ekle','Bankayı ekle']].forEach(function(x){
+      var b=bfYap(kutu[x[0]],'d-'+x[0],'button',x[1]);if(b.type!=='button')b.type='button';if(b.__k===kutu[x[0]])return;b.__k=kutu[x[0]];
+      b.onclick=function(e){e.preventDefault();var a=b.__k;if(!a.isConnected||a.disabled)return;b.disabled=true;setTimeout(function(){b.disabled=false;},1500);a.click();};
+    });
+  }
   function refresh(){
     var pane=document.getElementById('pwBankalar');if(!pane)return;
     var old=pane.querySelector('[id$="_grdBankalar_eski"]'), fresh=pane.querySelector('[id$="_grdBankalar_yeni"]');
@@ -5416,6 +5508,7 @@ setInterval(jobMaterialDefaults,850);
     pane.querySelectorAll('input[type=button],input[type=submit],button,a').forEach(function(b){
       var ad=authFold(b.value||b.textContent).replace(/\s+/g,' ').trim(),r=ad==='banka ekle'?'ekle':ad==='cikis'?'cik':'';if(r)set(b,'data-ts-bf',r);
     });
+    try{bankaForm(pane);}catch(e){console.warn('[TEKNOSER] banka formu',e);bfSil(pane);}
     [[old,'old',['Banka','Banka tipi','Üye işyeri no','Terminal no']],[fresh,'new',['Sil','Banka','Banka tipi','Üye işyeri no','Terminal no']]].forEach(function(item){
       var root=item[0];if(!root)return;
       var title=root.previousElementSibling;
@@ -7269,6 +7362,51 @@ if(detailPopup)(function tsCam(){
     ${K}#pwBankalar [data-ts-bf]{border-color:var(--c-c)!important;background:var(--c-k2)!important;color:var(--c-t)!important}
     ${B}#pwBankalar [data-ts-bf=ekle]{border-color:transparent!important;background:#1f6b50!important;color:#fff!important}
     ${K}#pwBankalar [data-ts-bf=ekle]{background:var(--c-m)!important;color:var(--c-md)!important}
+    /* Banka ekleme formu: kısa kart (kullanıcı seçimi B, 2026-12-27) */
+    ${B}#pwBankalar [data-ts-bfk]{--z:#fff;--l:#c3d8ce;--t:#15332c;--s:#4a6a62;--i:#f5f9f7;--g:#e3eee8;--m:#1f6b50;--md:#fff;--u:#8f1d15;
+      display:grid!important;grid-template-columns:repeat(12,minmax(0,1fr))!important;gap:0!important;align-items:center!important;float:none!important;position:static!important;
+      width:auto!important;max-width:none!important;min-width:0!important;height:auto!important;margin:0 0 12px!important;padding:14px!important;box-sizing:border-box!important;
+      background:var(--z)!important;border:1px solid var(--l)!important;border-radius:20px!important;box-shadow:none!important;overflow:visible!important}
+    ${K}#pwBankalar [data-ts-bfk]{--z:var(--c-k);--l:var(--c-c);--t:var(--c-t);--s:var(--c-s);--i:var(--c-in);--g:#ffffff14;--m:var(--c-m);--md:var(--c-md);--u:var(--c-kit)}
+    ${B}#pwBankalar [data-ts-bfk][style*="display: none"]{display:none!important}
+    ${B}#pwBankalar[data-ts-bfac] :is(#btn_banka_ekle,#btn_banka_ekle+br){display:none!important}
+    ${B}[data-ts-bfk] [data-ts-bfa=ic]{display:contents!important}
+    ${B}[data-ts-bfk] :is([data-ts-bfa=gizli],[data-ts-bfa=ekle],[data-ts-bfa=cik],select.tdk-native-status){display:none!important}
+    ${B}[data-ts-bfk] .ts-bfo[data-y=tip]~select{display:none!important}
+    ${B}[data-ts-bfk] [data-ts-bfa=not]{grid-column:1/-1!important;margin:10px 2px 0!important;color:var(--u)!important;-webkit-text-fill-color:currentColor!important;font:650 14px/1.4 system-ui!important}
+    ${B}[data-ts-bfk] .ts-bfo{box-sizing:border-box!important;letter-spacing:normal!important;text-transform:none!important}
+    ${B}[data-ts-bfk] strong.ts-bfo{grid-area:1/1/2/-1!important;color:var(--t)!important;font:780 17px/1.3 system-ui!important}
+    ${B}[data-ts-bfk] label.ts-bfo{display:block!important;width:auto!important;margin:11px 0 5px 3px!important;padding:0!important;color:var(--s)!important;-webkit-text-fill-color:currentColor!important;font:650 12.5px/1.25 system-ui!important;white-space:nowrap}
+    ${B}[data-ts-bfk] [data-y=l-banka]{grid-area:2/1/3/9!important}
+    ${B}[data-ts-bfk] [data-y=l-tip]{grid-area:2/9/3/13!important;margin-left:7px!important}
+    ${B}[data-ts-bfk] [data-y=l-isyeri]{grid-area:4/1/5/7!important}
+    ${B}[data-ts-bfk] [data-y=l-terminal]{grid-area:4/7/5/13!important;margin-left:7px!important}
+    ${B}[data-ts-bfk] :is(#ts-bf-banka,#ts-bf-tip,input[data-ts-bfa],.RadComboBox[data-ts-bfa]){width:calc(100% - 4px)!important;max-width:none!important;min-width:0!important;height:50px!important;min-height:50px!important;margin:0!important;box-sizing:border-box!important;
+      background:var(--i)!important;color:var(--t)!important;-webkit-text-fill-color:currentColor!important;border:1px solid var(--l)!important;border-radius:14px!important;box-shadow:none!important;font:700 16px/1.2 system-ui!important}
+    ${B}[data-ts-bfk] :is(#ts-bf-banka,#ts-bf-tip){display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:0 15px 0 13px!important;text-align:left!important;overflow:hidden!important}
+    ${B}[data-ts-bfk] input[data-ts-bfa]{padding:0 13px!important}
+    ${B}[data-ts-bfk] .RadComboBox[data-ts-bfa] :is(table,tbody,tr,td,input){height:48px!important;min-height:0!important;margin:0!important;border:0!important;background:none!important;box-shadow:none!important;color:inherit!important;-webkit-text-fill-color:currentColor!important}
+    ${B}[data-ts-bfk] .RadComboBox[data-ts-bfa] input{padding:0 34px 0 13px!important;font:inherit!important;width:100%!important}
+    ${B}[data-ts-bfk] :is(#ts-bf-banka,[data-ts-bfa=banka]){grid-area:3/1/4/9!important;justify-self:start!important}
+    ${B}[data-ts-bfk] #ts-bf-banka[style*="--bk"]{border-left:5px solid color-mix(in srgb,var(--bk) 78%,#8fb4ff)!important;padding-left:9px!important}
+    ${B}[data-ts-bfk] #ts-bf-banka[data-ad]::before{content:attr(data-ad);order:1;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--s);font-weight:620;font-size:13px}
+    ${B}[data-ts-bfk] :is(#ts-bf-banka,#ts-bf-tip)::after{order:2;flex:none!important;margin:-4px 0 0!important}
+    ${B}[data-ts-bfk] :is(#ts-bf-tip,[data-ts-bfa=tip],[data-y=tip]){grid-area:3/9/4/13!important;justify-self:end!important}
+    ${B}[data-ts-bfk] [data-ts-bfa=isyeri]{grid-area:5/1/6/7!important;justify-self:start!important}
+    ${B}[data-ts-bfk] [data-ts-bfa=terminal]{grid-area:5/7/6/13!important;justify-self:end!important}
+    ${B}[data-ts-bfk] [data-y=tip]{width:calc(100% - 4px)!important;height:50px!important;display:flex!important;gap:3px!important;padding:3px!important;background:var(--g)!important;border:1px solid var(--l)!important;border-radius:15px!important}
+    ${B}[data-ts-bfk] [data-y=tip] button{flex:1 1 0!important;min-width:0!important;width:auto!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:12px!important;background:none!important;color:var(--s)!important;-webkit-text-fill-color:currentColor!important;font:750 15px system-ui!important;box-shadow:none!important}
+    ${B}[data-ts-bfk] [data-y=tip] button[aria-pressed=true]{background:var(--m)!important;color:var(--md)!important}
+    ${B}[data-ts-bfk] [data-y=tip] button[aria-pressed=true]::before{content:"✓ ";font-weight:900}
+    ${B}[data-ts-bfk] button.ts-bfo{width:calc(100% - 4px)!important;height:52px!important;min-height:0!important;margin:14px 0 0!important;padding:0 6px!important;border:1px solid var(--l)!important;border-radius:16px!important;background:var(--g)!important;color:var(--t)!important;-webkit-text-fill-color:currentColor!important;font:750 15.5px system-ui!important;box-shadow:none!important}
+    ${B}[data-ts-bfk] button[data-y=d-cik]{grid-area:6/1/7/6!important;justify-self:start!important}
+    ${B}[data-ts-bfk] button[data-y=d-ekle]{grid-area:6/6/7/13!important;justify-self:end!important;border-color:transparent!important;background:var(--m)!important;color:var(--md)!important}
+    ${B}[data-ts-bfk] button.ts-bfo:disabled{opacity:.6!important}
+    ${B}#tdk-status-dialog[data-ts-bfl][open]{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}
+    ${B}#tdk-status-dialog[data-ts-bfl] button{margin:0!important;padding:6px 9px!important;min-width:0!important;border-left:5px solid var(--bk,#6b7d86)!important;overflow-wrap:anywhere}
+    ${B}#tdk-status-dialog[data-ts-bfl] button[hidden]{display:none!important}
+    ${B}#tdk-status-dialog[data-ts-bfl] button[data-ad]::after{content:attr(data-ad);display:block;font-weight:550;font-size:12px;opacity:.8}
+    ${B}#tdk-status-dialog[data-ts-bfl] button:last-child{grid-column:1/-1;border-left-width:1px!important}
     ${B}#pwDurumDetay #tdk-info-more-v560:last-child{border-bottom:0!important}
     ${B}#pwDurumDetay #tdk-client-more-v544{width:calc(100% - 8px)!important;margin:0 4px 10px!important;border-radius:0 0 20px 20px!important}
     ${B}#pwDurumDetay :is(#tdk-info-more-v560,#tdk-client-more-v544) summary{display:flex!important;align-items:center!important;justify-content:space-between!important;box-sizing:border-box!important;min-height:50px!important;padding:0 14px!important;font:650 15px/1.3 system-ui!important}
@@ -7616,7 +7754,7 @@ function bankEditor(){
         });
         if(!bankTd)return;
         var code=(bankTd.textContent||'').replace(/\s+/g,' ').trim(),key=code.toLocaleUpperCase('tr').replace(/\s/g,'');
-        var BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#c8102e'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'YK':['Yapı Kredi','#2b3990'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#b08400'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
+        var BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#c8102e'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'YK':['Yurtiçi Kargo','#0072aa'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#b08400'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
         var bk=BK[key]||BK[key.slice(0,3)]||null;
         row.dataset.bankCard='1';
         row.style.setProperty('--bk',bk?bk[1]:'#6b7d86');
