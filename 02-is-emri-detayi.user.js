@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612272050
+// @version      5.59.202612272108
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -1007,11 +1007,22 @@ var detailPainters=[], layoutFrame=0;
 function onLayout(paint){
   detailPainters.push(paint);
 }
+// Stiller tek seferde eklenir (ölçüm, 2026-12-28). Her yeni stil tarayıcıya bütün sayfayı yeniden hesaplatır; boyacılar arada sayfayı ölçtüğü için iş emri açılırken bu hesap
+// 20 kereden çok yapılıyordu. onStyle: ilk boyamadan hemen önce; bootStyle: sayfa hazır olunca, ötekilerden önce. Sıra kayıt sırasıdır, eskisiyle aynıdır (stil.test.cjs).
+var layoutStyles=[], bootStyles=null;
+function putStyles(list){list.splice(0).forEach(function(put){try{put();}catch(error){console.warn('[TEKNOSER] Stil',error.message);}});}
+function onStyle(put){layoutStyles.push(put);}
+function bootStyle(put){
+  if(document.readyState!=='loading'){put();return;}
+  if(!bootStyles){bootStyles=[];document.addEventListener('DOMContentLoaded',function(){if(modeOn())putStyles(bootStyles);},{once:true});}
+  bootStyles.push(put);
+}
 function scheduleLayout(){
   if(!modeOn()||layoutFrame || document.hidden)return;
   layoutFrame=requestAnimationFrame(function(){
     layoutFrame=0;
     if(!modeOn())return;
+    if(layoutStyles.length)putStyles(layoutStyles);
     detailPainters.forEach(function(paint){
       try{paint();}catch(error){console.warn('[TEKNOSER] Görünüm',error.message);}
     });
@@ -1826,6 +1837,7 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
       if (dd.getAttribute('data-tdk-st') !== k) dd.setAttribute('data-tdk-st', k);
     }
   }
+  onStyle(durumStil);
   onLayout(function () { tidy(); durumStil(); });
 })();
 
@@ -2779,7 +2791,7 @@ function attachClosePrint(manager) {
     q.oninput=function(){var a=sade(q.value.trim()).replace(/:\d*$/,''),n=0;L.forEach(function(k){k.hidden=!!a&&sade(k.textContent).indexOf(a)<0;if(!k.hidden)n++;});bos.hidden=n>0;};
     show(d);
   }
-  window.__tdkIp={css:css,job:job,card:card,all:all};
+  window.__tdkIp={css:css,job:job,card:card,all:all};onStyle(css);
 })();
 
 /* Bölüm 9 */
@@ -3059,6 +3071,7 @@ function attachClosePrint(manager) {
     if (document.getElementById('tdk-dark-css') || !document.head) return;
     var st = jobStyle(); st.id = 'tdk-dark-css'; st.textContent = css; document.head.appendChild(st);
   }
+  onStyle(put);
   function hdr() {
     var src = document.querySelector('[data-tdk-hdr="1"]'), i, t;
     if (!src) {
@@ -3496,6 +3509,7 @@ function slaSt(o,now){
       if (ro) e.style.setProperty('border', '0', 'important');
     });
   }
+  onStyle(put);
   onLayout(function () { put(); layout(); group(); slaPut(); fixLight(); top(); });
   setInterval(function () { try { if(!document.hidden)slaTickD(); } catch (e) {} }, 1000);
 })();
@@ -3701,10 +3715,12 @@ function slaSt(o,now){
   ['scroll', 'focusin', 'click', 'change'].forEach(function (ev) {
     document.addEventListener(ev, function () { if (cT) return; cT = setTimeout(function () { cT = 0; clampX(); }, 150); }, true);
   });
+  function put() { if (!document.getElementById('tdk-v518-css') && document.head) { var st = jobStyle(); st.id = 'tdk-v518-css'; st.textContent = css; document.head.appendChild(st); } }
+  onStyle(put);
   onLayout(function () {
     try {
       if (!document.body) return;
-      if (!document.getElementById('tdk-v518-css') && document.head) { var st = jobStyle(); st.id = 'tdk-v518-css'; st.textContent = css; document.head.appendChild(st); }
+      put();
       head(); tipPill(); emptyRows(); rnd(); clampX();
     } catch (e) {}
   });
@@ -3760,8 +3776,10 @@ function slaSt(o,now){
     '.tdk-wrap.tdk-wrap .riSingle,.tdk-wrap.tdk-wrap .RadInput{height:54px!important}',
     '.tdk-wrap.tdk-wrap>[data-tdk-rv]{flex:1 1 100%!important;min-width:100%!important;width:100%!important}'
   ].join('\n');
+  function put() { if (!document.getElementById('tdk-v522-css') && document.head) { var st = jobStyle(); st.id = 'tdk-v522-css'; st.textContent = css; document.head.appendChild(st); } }
+  onStyle(put);
   function fix() {
-    if (!document.getElementById('tdk-v522-css') && document.head) { var st = jobStyle(); st.id = 'tdk-v522-css'; st.textContent = css; document.head.appendChild(st); }
+    put();
     [].forEach.call(document.querySelectorAll('.tdk-wrap>.controls-panel'), function (r) {
       if (!r.hasAttribute('data-tdk-rv') && /^randevu veren/.test(fold((r.firstElementChild || {}).textContent))) r.setAttribute('data-tdk-rv', '1');
     });
@@ -4010,6 +4028,7 @@ function slaSt(o,now){
     document.head.appendChild(st);
   }
 
+  onStyle(injectGapFix);
   onLayout(function () {
     try {
       if (document.body) { buildTopNav(); hideOrigMenu(); injectGapFix(); }
@@ -4201,6 +4220,9 @@ function slaSt(o,now){
         jobHide(rr,'important');
       }
     }
+    bigStyle();
+  }
+  function bigStyle() {
     if (!document.getElementById('tdk-bigcheck-css') && document.head) {
       var st = jobStyle(); st.id = 'tdk-bigcheck-css';
       st.textContent = [
@@ -4214,6 +4236,7 @@ function slaSt(o,now){
       document.head.appendChild(st);
     }
   }
+  onStyle(bigStyle);
   onLayout(tick);
 })();
 
@@ -4531,9 +4554,9 @@ setInterval(jobMaterialDefaults,850);
     'input[data-tdk-material-v547]:disabled+label{opacity:.55;cursor:default}',
     '@media(prefers-reduced-motion:reduce){input[data-tdk-material-v547]+label::after{transition:none}}'
   ].join('\n');
+  function materialStyle(){if(document.getElementById('tdk-material-css-v547')||!document.head)return;var st=jobStyle();st.id='tdk-material-css-v547';st.textContent=materialCSS;document.head.appendChild(st);}
   function bigToggle() {
-    var st=document.getElementById('tdk-material-css-v547');
-    if(!st&&document.head){st=jobStyle();st.id='tdk-material-css-v547';st.textContent=materialCSS;document.head.appendChild(st);}
+    materialStyle();
     var end=null;
     materialInputs.forEach(function(spec,i){
       var pane=document.getElementById(spec[0]), cb=document.getElementById(spec[1]);
@@ -4548,6 +4571,7 @@ setInterval(jobMaterialDefaults,850);
   }
 
   put();
+  onStyle(materialStyle);
   onLayout(function () { put(); bigToggle(); });
 })();
 
@@ -5192,6 +5216,7 @@ setInterval(jobMaterialDefaults,850);
 
     renderMore(pane,extras,extraRows);
   }
+  bootStyle(styleOnce);
   function safePaint(){try{paint();}catch(e){if(!detailIsLeaving())off();}}
   function queueDetailPaint(){
     if(queueDetailPaint.queued||layoutFrame)return;queueDetailPaint.queued=true;
@@ -5631,8 +5656,10 @@ setInterval(jobMaterialDefaults,850);
     });
   }
   document.addEventListener('keydown',function(e){if(e.key==='Escape')document.querySelectorAll('#pwBankalar>[data-ts-open]').forEach(function(t){t.removeAttribute('data-ts-open');});});
+  function stil(){if(document.getElementById('tdk-bank-cards-v551'))return;var style=jobStyle();style.id='tdk-bank-cards-v551';style.textContent=css;document.head.appendChild(style);}
+  bootStyle(stil);
   function boot(){
-    var style=jobStyle();style.id='tdk-bank-cards-v551';style.textContent=css;document.head.appendChild(style);
+    stil();
     refresh();
     var queued=false;
     activeObserver(function(changes){
@@ -5847,8 +5874,10 @@ setInterval(jobMaterialDefaults,850);
     window.tsOkut?.dugme();
   }
   function queue() { if(!scheduled){scheduled=true;window.requestAnimationFrame(enhance);} }
+  function stil(){if(document.getElementById('tdk-stage4-v551'))return;var style=jobStyle();style.id='tdk-stage4-v551';style.textContent=css;document.head.appendChild(style);}
+  bootStyle(stil);
   function boot() {
-    var style=jobStyle();style.id='tdk-stage4-v551';style.textContent=css;document.head.appendChild(style);
+    stil();
     observer=activeObserver(function(entries){
       if(entries.some(function(change){
         var target=change.target;
@@ -6163,11 +6192,14 @@ setInterval(jobMaterialDefaults,850);
     var next=function(){scheduled=false;paint();};
     if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(next);else window.setTimeout(next,16);
   }
+  function stil(){
+    if(document.getElementById(cssId))return;
+    var style=jobStyle(); style.id=cssId; style.textContent=css;
+    (document.head||document.documentElement).appendChild(style);
+  }
+  bootStyle(stil);
   function boot(){
-    if(!document.getElementById(cssId)){
-      var style=jobStyle(); style.id=cssId; style.textContent=css;
-      (document.head||document.documentElement).appendChild(style);
-    }
+    stil();
     paint();
     ['input','change','tk-amount'].forEach(function(type){
       document.addEventListener(type,function(e){if(e.target.closest?.('#pwYrdMalzemeler'))queue();});
@@ -6499,7 +6531,8 @@ function tsBankaSec({x,o,key}){
 // Seçimi Bölüm 4 yapar; o çalışmıyorsa burada yapılır.
 onLayout(()=>{if(tsGenelDolar||flowBusy())return;const b=tsBankaPlan();if(b)tsBankaSec(b);});
 // Başlık şeridi geç oluşursa banka seçimi yine denensin.
-for(const ms of [1200,3000,6000])setTimeout(()=>{try{scheduleLayout();}catch(_){}},ms);
+// Yedek denetim: çoğu zaman bir şey değiştirmez, dokunuşu bekletmesin diye tarayıcı boşken çalışır.
+for(const ms of [1200,3000,6000])setTimeout(()=>{const f=()=>{try{scheduleLayout();}catch(_){}};window.requestIdleCallback?requestIdleCallback(f,{timeout:1500}):f();},ms);
 function statusPicker(){
   tsDurumSec(document.querySelector('#pwDurumDetay select#ddlDurumDetay_pwDurumDetay'));
   const reason=document.getElementById('ddl_randevunedeni');
@@ -6667,6 +6700,7 @@ html[data-ts-theme=light] body #tdk-status-dialog#tdk-status-dialog#tdk-status-d
 html[data-ts-theme=light] body #tdk-status-dialog#tdk-status-dialog#tdk-status-dialog#tdk-status-dialog button[aria-pressed=true]{background:#addfc5!important;color:#123326!important;border-color:#408463!important}
 html[data-ts-theme=light] body #tdk-status-dialog#tdk-status-dialog#tdk-status-dialog#tdk-status-dialog button:last-child{background:transparent!important;color:#a3402a!important}
 html[data-ts-theme=light] body #tdk-status-dialog::backdrop{background:#0e1a1466}html[data-tdk-appointment] body :is(#tdk-reason-button,select#ddl_randevunedeni){height:auto!important;min-height:44px!important;line-height:1.25!important;padding:8px 12px!important;font:700 15px/1.25 system-ui!important;box-sizing:border-box!important}html body #pwDosyalar>#sapscreenpanel_container_RMPsapscreen{display:flex!important;flex-direction:column!important;gap:14px!important;margin:8px 5px!important;padding:16px 14px!important;border-radius:16px!important;border:1px solid #33424a!important;background:#1f2a30!important;box-shadow:none!important}html body #pwDosyalar>#sapscreenpanel_container_RMPsapscreen>br{display:none!important}html body #pwDosyalar>#sapscreenpanel_container_RMPsapscreen>.controls-panel:not(:has(button,input:not([type=hidden]),select,textarea,.RadAsyncUpload,#inf:not(:empty),table,.RadGrid,a[href])){display:none!important}html body #pwDosyalar .RadAsyncUpload .ruDropZone{display:none!important}html body #pwDosyalar .RadAsyncUpload .ruSelectWrap>*{margin:0 auto!important}html body #pwDosyalar .controls-panel{margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;width:auto!important}html body #pwDosyalar .controls-panel>.controls-items-panel{display:block!important;width:100%!important;margin:0!important;padding:0!important;background:none!important;border:0!important}html body #pwDosyalar .controls-panel>.controls-items-panel:first-child:not(:has(button,input,select,.RadAsyncUpload,#inf)) :is(span,label){display:block!important;margin:0 0 6px!important;font:700 11px/1.2 system-ui!important;letter-spacing:.05em!important;text-transform:uppercase!important;color:#9fb4be!important}html body #pwDosyalar #tdk-file-button{width:100%!important;min-height:48px!important;border-radius:12px!important;box-sizing:border-box!important}html body #pwDosyalar .RadAsyncUpload,html body #pwDosyalar .RadAsyncUpload .ruInputs,html body #pwDosyalar .RadAsyncUpload li{width:100%!important;margin:0!important;padding:0!important;list-style:none!important;background:none!important;border:0!important}html body #pwDosyalar .RadAsyncUpload .ruSelectWrap{display:flex!important;align-items:center!important;justify-content:center!important;min-height:96px!important;border:2px dashed #4a6a62!important;border-radius:14px!important;background:#18302b!important;box-sizing:border-box!important}html body #pwDosyalar .tk-send,html body #pwDosyalar .tk-send #btnfileupload{width:100%!important;box-sizing:border-box!important}html body #pwDosyalar .tk-send #btnfileupload{min-height:52px!important;border-radius:12px!important;font:800 16px system-ui!important}html[data-tdk-files-view] body #tdk-quick #tdk-term{min-height:42px!important}html[data-ts-theme=light] body #pwDosyalar>#sapscreenpanel_container_RMPsapscreen{background:#1f2a30!important}html[data-ts-theme=light] body{background:#edf3f0!important}html[data-ts-theme=light] body #sap_incident_screen #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos{filter:none!important}html[data-ts-theme=light] body [data-ts-stuck][data-ts-stuck]#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos{background:#e3f1ec!important;box-shadow:0 0 0 100vw #e3f1ec!important}html[data-ts-theme=light] body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos,html[data-ts-theme=light] body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsLevel .rtsUL{background:#edf3f0!important;opacity:1!important}html[data-ts-theme=light] body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsUL .rtsLI .rtsLink{background:#fff!important;color:#1d4a39!important;border:1px solid #b9d8c8!important;opacity:1!important;filter:none!important;-webkit-text-fill-color:currentColor!important}html[data-ts-theme=light] body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsUL .rtsLI:is(.rtsSelected,:has(.rtsSelected)) .rtsLink,html[data-ts-theme=light] body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsUL .rtsLI .rtsLink.rtsSelected{background:#2f8f6a!important;border-color:#2f8f6a!important;color:#fff!important;box-shadow:none!important}html[data-ts-theme=light] body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsLink :is(.rtsOut,.rtsIn,.rtsTxt),html[data-ts-theme=light] body #ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos#ctl00_ContentPlaceHolder1_RadTabPos .rtsLink::after{color:inherit!important;-webkit-text-fill-color:currentColor!important;opacity:1!important}html[data-ts-theme=light] body :is(#tdk-topnav,#sap_incident_screen){filter:invert(1) hue-rotate(180deg) brightness(1.04) contrast(1.08)}/* Açık tema: özet kartı, Açıklama, Diğer bilgiler ve cihaz kutusu doğrudan açık renkte (sonradan boyanmayı beklemez, koyu iz kalmaz). */html[data-ts-theme=light]:not([data-job-native]) body #tdk-job-summary-v535#tdk-job-summary-v535#tdk-job-summary-v535{background:#f7fbf9!important;border-color:#cfe0d9!important;color:#17332b!important;-webkit-text-fill-color:#17332b!important}html[data-ts-theme=light]:not([data-job-native]) body :is(#tdk-description,#tdk-client-more-v544):is(#tdk-description,#tdk-client-more-v544):is(#tdk-description,#tdk-client-more-v544){background:#f7fbf9!important;border-color:#cfe0d9!important;color:#26302c!important;-webkit-text-fill-color:#26302c!important}html[data-ts-theme=light]:not([data-job-native]) body :is(#tdk-description,#tdk-client-more-v544):is(#tdk-description,#tdk-client-more-v544):is(#tdk-description,#tdk-client-more-v544)>summary{background:#f7fbf9!important;color:#1d5e48!important;-webkit-text-fill-color:#1d5e48!important;border-color:#cfe0d9!important}html[data-ts-theme=light]:not([data-job-native]) body :is(#tdk-description,#tdk-client-more-v544):is(#tdk-description,#tdk-client-more-v544):is(#tdk-description,#tdk-client-more-v544)>summary::after{border-color:#2f7d61!important}html[data-ts-theme=light]:not([data-job-native]) body :is(#tdk-description,#tdk-client-more-v544):is(#tdk-description,#tdk-client-more-v544):is(#tdk-description,#tdk-client-more-v544) :is(p,div,span,strong,b,li,dd,dt,td,th,em):not(summary,summary *){color:#26302c!important;-webkit-text-fill-color:#26302c!important}html[data-ts-theme=light]:not([data-job-native]) body #tdk-cihaz#tdk-cihaz#tdk-cihaz{background:#f7fbf9!important;border-color:#cfe0d9!important}html[data-ts-theme=light]:not([data-job-native]) body #tdk-cihaz#tdk-cihaz#tdk-cihaz :is(b,strong,code,span,div):not(:has(*)):not(button,button *,small,label,[class*=lbl],[class*=label]){color:#26302c!important;-webkit-text-fill-color:#26302c!important}html[data-ts-theme=light]:not([data-job-native]) body #sap_incident_screen#sap_incident_screen :is(input:not([type=checkbox],[type=radio],[type=image],[type=button],[type=submit],[type=hidden]),textarea){background-color:#f4f8f6!important;color:#17332b!important;-webkit-text-fill-color:#17332b!important;border-color:#cfe0d9!important}html[data-ts-theme=light]:not([data-job-native]) body #tdk-cihaz#tdk-cihaz#tdk-cihaz :is(div,label,a):not(:has(button)):not(button,button *){background:#fff!important;border-color:#cfe0d9!important}/* Açık tema: üst bar ters çevirme filtresi yerine gerçek renklerle (aynı görünüm, daha hafif). */html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav{filter:none!important;background:#81bfad!important;color:#c6e8dc!important;border-color:#c6e8dc!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav>a,html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav>a *{color:#0b3a28!important;-webkit-text-fill-color:#0b3a28!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav>a svg :is(path,polygon,rect){fill:#0b3a28!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav button{background:#bedfd6!important;color:#000901!important;border-color:#a1c2b8!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav #tk-sim-open svg{stroke:#033c72!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav #tk-stock-open svg{stroke:#003a18!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav button[title^=Gelen] svg{stroke:#572000!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav #ts-transfer-open svg{stroke:#4b2a86!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav [aria-label=Menü] svg{stroke:#0b3a28!important}html[data-ts-theme=light] body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav :is(img,video,canvas,picture,[style*=background-image]){filter:none!important}html[data-ts-theme=light] body #sap_incident_screen:not(#_){background:#edf3f0!important;box-shadow:none!important}html[data-ts-theme=light] body :is(#tdk-topnav,#sap_incident_screen) :is(img,video,canvas,picture,table.RadCalendar,table.RadCalendarTimeView,[style*=background-image],#tdk-file-button){filter:invert(1) hue-rotate(180deg)!important}html body table.RadCalendar,html body table.RadCalendarTimeView{background:#edf8f2!important;border:1px solid #9fcfb7!important;border-radius:14px!important;box-shadow:0 12px 32px #0006!important;border-collapse:separate!important;border-spacing:0!important;overflow:hidden!important;color:#143628!important;font:600 15px system-ui!important}html body table.RadCalendar .rcTitlebar{background:#d3eee0!important;border:0!important;padding:6px 8px!important;height:auto!important}html body table.RadCalendar .rcTitle{font:800 15px system-ui!important;color:#143628!important;text-transform:capitalize}html body table.RadCalendar .rcTitlebar td:has(>:is(.rcFastPrev,.rcFastNext)),html body table.RadCalendar .rcTitlebar :is(.rcFastPrev,.rcFastNext){display:none!important}html body table.RadCalendar .rcTitlebar :is(.rcPrev,.rcNext){display:inline-flex!important;align-items:center!important;justify-content:center!important;width:36px!important;height:36px!important;border-radius:10px!important;background:#bfe3d0!important;font-size:0!important;text-decoration:none!important;color:#143628!important}html body table.RadCalendar .rcTitlebar .rcPrev::before{content:'‹';font:800 22px/1 system-ui}html body table.RadCalendar .rcTitlebar .rcNext::before{content:'›';font:800 22px/1 system-ui}html body table.RadCalendar .rcTitlebar .rcTitle{text-align:center!important;width:100%!important}html body table.RadCalendar .rcTitlebar>table,html body table.RadCalendar .rcTitlebar table{width:100%!important}html body table.RadCalendar caption,html body table.RadCalendar .rcTitlebar span:empty{display:none!important}html body table.RadCalendarTimeView th.rcHeader{font-size:0!important}html body table.RadCalendarTimeView th.rcHeader::after{content:'Saat seç';font:800 13px system-ui}html body table.RadCalendar .rcMain{padding:6px 8px 8px!important;background:none!important}html body table.RadCalendar .rcMainTable{border-collapse:separate!important;border-spacing:3px!important}html body table.RadCalendar .rcMainTable th{background:none!important;border:0!important;color:#3d6b57!important;font:700 12px system-ui!important;padding:4px 0!important}html body table.RadCalendar .rcMainTable :is(th[scope=row],.rcViewSel){display:none!important}html body table.RadCalendar .rcMainTable td{padding:0!important;border:0!important;background:none!important}html body table.RadCalendar .rcMainTable td a{display:flex!important;align-items:center!important;justify-content:center!important;width:40px!important;height:40px!important;margin:0 auto!important;padding:0!important;border-radius:10px!important;color:#143628!important;text-decoration:none!important;font:650 15px system-ui!important;background:#fff!important;border:1px solid #d3e6dc!important;box-sizing:border-box!important}html body table.RadCalendar .rcMainTable td a:hover{background:#c7ead8!important}html body table.RadCalendar .rcMainTable td.rcOtherMonth a{color:#9bb5a9!important;background:transparent!important;border-color:transparent!important}html body table.RadCalendar .rcMainTable td.rcWeekend a{color:#a2452c!important}html body table.RadCalendar .rcMainTable td:is(.rcSelected,.rcToday.rcSelected) a{background:#2f8f6a!important;border-color:#2f8f6a!important;color:#fff!important}html body table.RadCalendar .rcMainTable td.rcToday:not(.rcSelected) a{border:2px solid #2f8f6a!important}html body table.RadCalendarTimeView th.rcHeader{background:#d3eee0!important;border:0!important;padding:9px!important;font:800 0/1.2 system-ui!important;color:#143628!important;letter-spacing:.03em}html body table.RadCalendarTimeView td{padding:3px!important;border:0!important;background:none!important}html body table.RadCalendarTimeView td a{display:block!important;min-width:64px!important;padding:11px 6px!important;border-radius:10px!important;background:#fff!important;border:1px solid #d3e6dc!important;color:#143628!important;text-decoration:none!important;text-align:center!important;font:700 15px system-ui!important;font-variant-numeric:tabular-nums}html body table.RadCalendarTimeView td a:hover{background:#c7ead8!important}html body table.RadCalendarTimeView td.rcSelected a{background:#2f8f6a!important;border-color:#2f8f6a!important;color:#fff!important}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px 10px!important;align-items:start!important}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap>*{grid-column:1/-1!important}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap>.controls-panel:is(:has(#input_randevuveren),:has(#ddl_randevunedeni),:has([id*=date_islemtarihi]),:has([id*=date_randevutarihi]),:has([id*=time_mudahalesaati]),:has([id*=time_randevusaati])){grid-column:auto!important}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap>.controls-panel{min-width:0!important;margin:0!important;padding:0!important;width:auto!important}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap>.controls-panel:has(#input_randevuveren){order:1}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap>.controls-panel:has(#ddl_randevunedeni){order:2}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap>.controls-panel:has([id*=date_islemtarihi]){order:3}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap>.controls-panel:has([id*=date_randevutarihi]){order:4}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap>.controls-panel:has([id*=time_mudahalesaati]){order:5}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap>.controls-panel:has([id*=time_randevusaati]){order:6}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap>.controls-panel:has(textarea){order:7;grid-column:1/-1!important}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap>.controls-panel>.controls-items-panel{display:block!important;width:100%!important;min-width:0!important;margin:0!important;padding:0!important}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap>.controls-panel>.controls-items-panel:first-child :is(span,label){display:block!important;margin:0 0 3px!important;font:700 10.5px/1.2 system-ui!important;letter-spacing:.05em!important;text-transform:uppercase!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap :is(input[type=text]:not(.rdfd_),select,textarea,.RadPicker,.RadPicker table){width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap :is(input[type=text]:not(.rdfd_),select){height:40px!important;min-height:40px!important;font-size:15px!important}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap input.rdfd_{display:none!important}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap textarea{height:52px!important;min-height:52px!important;resize:vertical}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap .RadPicker td.rcInputCell{width:100%!important;padding:0!important}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap .RadPicker td:not(.rcInputCell){width:42px!important}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap #ddl_randevunedeni.tdk-native-status{display:none!important}html[data-tdk-appointment] body #sapscreenpanel_container_RMPsapscreen.tdk-wrap #tdk-reason-button{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:6px!important;width:100%!important;height:40px!important;padding:0 12px!important;border-radius:10px!important;font:650 14px system-ui!important;text-align:left!important;overflow:hidden!important;white-space:nowrap!important;text-overflow:ellipsis!important}html[data-tdk-appointment] body #tk-final-action{margin:8px 5px 10px!important;padding:8px!important}`;(document.head||document.documentElement).append(st);}
+onStyle(appointmentLayoutStyle);
 onLayout(appointmentLayoutStyle);
 /* Hiza ve yazım: kenarlar aynı çizgide, etiketler Türkçe ve sitede yazıldığı gibi, simgeler tek çizgi stilinde. */
 (function duzen(){
