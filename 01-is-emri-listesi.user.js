@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271108
+// @version      5.59.202612271112
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -4787,7 +4787,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   }
   // Haritayı tuvale çizer. w,t: görünen alan; m: her yanda fazladan çizilen pay; busy: iğnelerin kapladığı yerler.
   function paint(cv,h,w,t,m,busy) {
-    const d=Math.min(window.devicePixelRatio||1,2), W=w+2*m, T=t+2*m, c=cv.getContext('2d'), P=PAINT[isLight()?'light':'dark'];
+    const d=Math.min(window.devicePixelRatio||1,/Android/.test(navigator.userAgent)?1.5:2), W=w+2*m, T=t+2*m, c=cv.getContext('2d'), P=PAINT[isLight()?'light':'dark'];
     if (cv.width!==Math.round(W*d) || cv.height!==Math.round(T*d)) { cv.width=Math.round(W*d); cv.height=Math.round(T*d); cv.style.width=W+'px'; cv.style.height=T+'px'; }
     c.setTransform(1,0,0,1,0,0); c.fillStyle=P.bg; c.fillRect(0,0,cv.width,cv.height);
     if (!land) return;
@@ -5112,7 +5112,8 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   function kartHTML(o,now) {
     const p=spot(o), text=where(o), openJob=typeof window.__tdkOpen==='function' && /^\d+$/.test(o.no);
     return '<div class="ks">'+pinSVG(o,'ic')+'<div><b class="n">'+title(o)+'</b><span class="d">'+join([esc(o.tip),sla(o,now)])+'</span>'+(text?'<span class="d soon-t">'+text+'</span>':'')+'</div><button type="button" class="kx" data-kapa aria-label="Seçimi kaldır">×</button></div><div class="kd">'+
-      (openJob?'<button type="button" data-open>İş emrini aç</button>':'')+(p && typeof window.tsGit==='function'?'<button type="button" class="ok" data-git="'+esc(o.no)+'"><span>Git</span></button>':'')+
+      (openJob?'<button type="button" data-open>İş emrini aç</button>':'')+(p && typeof window.tsGit==='function'?'<button type="button" class="ok" data-git="'+esc(o.no)+'" aria-label="Navigasyonu iPhone\'da aç"><span>Git</span></button>':'')+
+      (p && typeof window.tsBurada==='function'?'<button type="button" data-burada="'+esc(o.no)+'" aria-label="Navigasyonu bu telefonda aç">Burada</button>':'')+
       (p?'<a href="'+esc(goLink([{pos:p}]))+'" target="_blank" rel="noopener noreferrer">'+(p.near?'Yaklaşık yere':'Yandex')+' ➤</a>':o.mapSearch?'<a href="'+esc(MAPS+searchFor(o))+'" target="_blank" rel="noopener noreferrer">Adresi ara ↗</a>':'')+'</div>';
   }
   function sheet(open) { root.classList.toggle('acik',open); root.querySelector('.tut').setAttribute('aria-expanded',String(open)); }
@@ -5578,6 +5579,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       if (e.detail && b.closest('.pins')) return;
       if (d.hit) takeHit(d.hit);
       else if (d.git) window.tsGit(d.git,b);
+      else if (d.burada) window.tsBurada(d.burada);
       else if (d.kapa!=null) select(view.sel);
       else if (d.filter) { view.filter=d.filter; reset(); view.sel=null; view.touched=false; view.aim='all'; render(); }
       else if (d.sort) { view.sort=d.sort; try { localStorage.setItem('ts_map_sort',d.sort); } catch(e) {} view.route=null; render(); }
