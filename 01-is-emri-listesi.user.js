@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271142
+// @version      5.59.202612271143
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1394,7 +1394,7 @@ function tkKutular(h){
   const n=Math.min(9,Math.max(1,Math.ceil((h-(serit?155:111))/95)));
   return `<div class="tk-r">${k(0,'tk-ara','<b>TEKNO<u>SER</u></b>')+k(0,'tk-kare')}</div><div class="tk-g"><div class="tk-r">${k(8,'tk-say',say)}</div>`+
     (serit?`<div class="tk-r tk-rs">${k(26,'tk-se')+k(29,'tk-se')}</div>`:'')+
-    Array.from({length:n},(_,i)=>k([34,42,50,58,66,74,80,85,88][i],'tk-is',c(['52%','60%','44%','56%','48%','58%','46%','54%','50%'][i],12,2,'46px')+c('40%',9,7,'46px')+c('56%',9,6,'46px')+c('32%',9,6,'46px')+'<u></u>')).join('')+'</div>';
+    Array.from({length:n},(_,i)=>k([34,42,50,58,66,74,80,85,88][i],'tk-is',c(['52%','60%','44%','56%','48%','58%','46%','54%','50%'][i],12,2,'46px')+c('40%',9,7,'46px')+c('56%',9,6,'46px')+c('32%',9,6)+'<u></u>')).join('')+'</div>';
 }
 function tkStart(doc,caption,percent){
   let layer=doc.getElementById('tk-progress');
@@ -1427,7 +1427,7 @@ function tkStart(doc,caption,percent){
       #tk-progress .tk-kare{flex:none;width:42px;height:42px;border-radius:14px}
       #tk-progress .tk-say{flex:1;height:40px;display:flex;align-items:center;justify-content:space-around;border-radius:13px}#tk-progress .tk-say i{width:15%;height:10px}
       #tk-progress .tk-se{width:114px;height:36px;border-radius:18px}
-      #tk-progress .tk-is{height:88px;margin-bottom:7px;padding:9px 9px 0;border-radius:16px}#tk-progress .tk-is u{position:absolute;left:9px;top:22px;width:36px;height:36px;border-radius:50%;background:var(--i)}
+      #tk-progress .tk-is{height:88px;margin-bottom:7px;padding:9px 9px 0;border-radius:16px}#tk-progress .tk-is u{position:absolute;left:9px;top:14px;width:36px;height:36px;border-radius:50%;background:var(--i)}
       #tk-progress .tk-alt{position:absolute;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-width:470px;margin:0 auto;padding:13px 16px 16px;border:1px solid var(--c);border-radius:20px;background:var(--a);box-shadow:0 10px 28px #0004}
       #tk-progress .tk-ust{display:flex;align-items:flex-start;gap:12px}
       #tk-progress .tk-a{flex:1;font:600 15px/20px system-ui;overflow-wrap:anywhere;color:var(--t)}
@@ -2391,13 +2391,14 @@ html.ts-jump #list .k-kart{content-visibility:visible}
 html[data-ts-theme=light] #list .k-ac{background:#fff}
 #list .k-sonis{border-color:#a78bfa;box-shadow:0 0 0 1px #a78bfa}
 .k-bas{display:flex;gap:10px;min-height:70px;box-sizing:border-box;padding:9px;cursor:pointer}
-.k-im{flex:none;width:36px;height:36px;margin-top:13px}
+.k-im{flex:none;width:36px;height:36px;margin-top:5px}
 .k-sol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
 #list .k-ad{display:block;width:100%;font-size:13px;font-weight:690;line-height:16px;overflow-wrap:anywhere}
 .k-bi{margin:2px 0 0;width:100%;font-size:var(--f1);line-height:15px;color:var(--k-s);overflow-wrap:anywhere}.k-bi b,.k-bi .ts-yakin{font-weight:650;white-space:nowrap}
 .k-bm,.k-bi .ts-yakin{color:var(--k-m)}.k-bo{color:var(--r2t)}.k-by{color:var(--r5t)}.k-bs{color:var(--r4t)}
 .k-on{margin:2px 0 0;width:100%;font-size:var(--f1);line-height:15px;color:var(--k-s);opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.k-al{margin:3px 0 0;font-size:var(--f1);line-height:15px;color:var(--k-s)}
+/* Geliş günü simgenin altında, kartın sol kenarında (kullanıcı isteği, 2026-12-27); açıklama yoksa simgeye binmesin diye boşluk artar. */
+.k-al{margin:3px 0 0 -46px;font-size:var(--f1);line-height:15px;color:var(--k-s)}.k-bi+.k-al{margin-top:13px}
 .k-ac :is(.k-on,.k-al){display:none}
 .k-gl{margin:0 2px;font-size:var(--f1);color:var(--k-s)}.k-ge{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.k-g1{color:var(--k-o)}.k-g2{color:var(--k-q)}
 .k-sl{border-radius:8px;padding:2px 8px;font-size:var(--f1);line-height:16px;font-weight:550;white-space:nowrap;font-variant-numeric:tabular-nums}.k-sl b{font-weight:760}
