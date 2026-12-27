@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270217
+// @version      5.59.202612270233
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -2853,7 +2853,7 @@ function attachClosePrint(manager) {
     var els = document.body.querySelectorAll('div,table,td,tr,th,form,section,header,nav,ul,li,span,p,center');
     for (var i = 0; i < els.length; i++) {
       var e = els[i]; if (e.getAttribute('data-tdk-c')) continue; e.setAttribute('data-tdk-c', '1');
-      if (e.closest('#tdk-bcmodal,.controls-panel,[id^="tdk-"],.tdk-info-panel,.sweet-alert,.swal2-popup,.modal-content,.rwDialog,[role="alertdialog"],.RadComboBoxDropDown')) continue;
+      if (e.closest('#tdk-bcmodal,.controls-panel,[id^="tdk-"],.tdk-info-panel,.sweet-alert,.swal2-popup,.modal-content,.rwDialog,[role="alertdialog"],.RadComboBoxDropDown,#ts-map')) continue; // haritanın kendi koyu ve açık rengi var
       var m = getComputedStyle(e).backgroundColor.match(/\d+/g);
       if (m && m.length >= 3 && (m[3] === undefined || +m[3] > 0) && +m[0] > 225 && +m[1] > 225 && +m[2] > 225) e.setAttribute('data-tdk-c', 'beyaz');
     }

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270215
+// @version      5.59.202612270233
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -4536,102 +4536,227 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     var h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000);
     return (neg ? '+' : '') + (h ? h + ' sa ' : '') + m + ' dk';
   }
-  // Haritayı yalnız Yandex çizer. İğneler bizimdir: 07 Yandex çerçevesinde de çalışıyorsa orada, noktalarına bağlı durur (canlı harita).
-  // Çalışmıyorsa, bilinen merkez ve yakınlığa göre sabit haritanın üstüne konur.
-  // Konumum veya Rota seçilmeden cihazın noktası widget'a gitmez; mavi nokta yalnız bu sayfada çizilir.
+  // Harita, TEKNOSER Paneli'ndekinin aynısıdır (kullanıcı isteği, 2026-12-27): kendi çizimimiz, sokak adları, iki parmakla döndürme.
+  // Yandex çerçevesi yalnız trafikli rotada, adres aramasında ve haritanın dışında kalan uzak işte açılır.
   const WIDGET='https://yandex.com.tr/map-widget/v1/?', MAPS='https://yandex.com.tr/maps/?';
   const ROUTE_MAX=5, STAY=15*60000, BASE={lat:41.1844,lon:28.7405};
   const at=p=>p.lat.toFixed(6)+','+p.lon.toFixed(6);
   // Boş başlangıç, Yandex'te "bulunduğum yer" demektir.
   const goLink=stops=>MAPS+new URLSearchParams({rtext:['',...stops.map(s=>at(s.pos))].join('~'),rtt:'auto'});
   function setFrame(src) {
+    const pane=root.querySelector('.ya-frame');
     // İşaret, 07'ye haritayı hafif çizdirmesini söyler (07 mapFrame).
-    if (!src.includes('#')) src+='#ts-map';
-    const pane=root.querySelector('.ya-frame'), again=view.again&&away();
-    view.again=false;
-    if (!again && pane.querySelector('iframe')?.src===src) return;
+    if (src && !src.includes('#')) src+='#ts-map';
+    if (!src) { if (pane.querySelector('iframe')) pane.replaceChildren(); return; }
+    if (pane.querySelector('iframe')?.src===src) return;
     const frame=document.createElement('iframe');
-    frame.title='Yandex Haritalar'; frame.referrerPolicy='no-referrer';
-    frame.allow="geolocation 'none'";
-    view.xy=view.fit=view.over=null; view.on=false; view.sent=view.looks='';
-    // 07 yanıt vermiyorsa ya da Yandex'in iğneleri bulunamıyorsa sabit haritaya dön; Yandex'in düz iğneleri bizimkilerin altında kalmasın.
-    frame.onload=()=>{
-      const check=(ms,ok,n)=>setTimeout(()=>{ if (live && root && frame.isConnected && /#ts-live$/.test(src) && document.visibilityState==='visible' && !ok()) setLive(false,n); },ms);
-      check(2000,()=>frame.heard,1); check(15000,()=>view.on,2);
-    };
+    frame.title='Yandex Haritalar'; frame.referrerPolicy='no-referrer'; frame.allow="geolocation 'none'";
     frame.src=src;
     pane.replaceChildren(frame);
   }
-  let live=false, fails=0;
-  function setLive(on,n) {
-    if (live===on || fails>1) return;
-    live=on; fails+=n||0;
-    try { localStorage.setItem('ts_map_live',on?'1':''); } catch(e) {}
-    showYandex();
-  }
-  // Harita elle oynatıldı mı?
-  function away() {
-    const f=view.fit, {clientWidth:w,clientHeight:h}=root.querySelector('.yandex');
-    return !!f && (Math.abs(f.k-1)>.03 || Math.hypot(f.k*w/2+f.x-w/2,f.k*h/2+f.y-h/2)>24);
-  }
-  // 07'nin çerçeveden gönderdikleri: {} hazırım, xy noktaların yeri, ready iğneler çizildi, tap ve over dokunulan ve üstüne gelinen iş, esc.
-  function onFrame(e) {
-    const frame=root?.querySelector('.ya-frame iframe');
-    if (!frame || e.source!==frame.contentWindow || e.origin!=='https://yandex.com.tr' || typeof e.data!=='string' || !e.data.startsWith('ts-map:')) return;
-    const d=JSON.parse(e.data.slice(7));
-    frame.heard=true; setLive(true);
-    if (d.xy) follow(d.xy);
-    else if (d.ready) { view.on=true; drawPins(); }
-    else if (d.tap!=null) tapJob(view.jobs[Math.floor(d.tap)]);
-    else if (d.over!==undefined) { view.over=d.over==null?null:view.jobs[Math.floor(d.over)]?.no||null; drawPins(); }
-    else if (d.esc) close();
-  }
-  // İlk bildirim beklenen görünümü tutmalı; tutmazsa sıra değişmiştir, kendi hesabımız geçerli kalır.
-  function follow(xy) {
-    const pane=root.querySelector('.yandex'), own=view.pts?.map(p=>px(p,view.frame,pane.clientWidth,pane.clientHeight));
-    if (!own || xy.length!==2*own.length || !view.xy && own.some((q,i)=>Math.hypot(q.x-xy[i][0],q.y-xy[i][1])>14)) return;
-    const [a,b]=view.far, k=Math.hypot(xy[a][0]-xy[b][0],xy[a][1]-xy[b][1])/Math.hypot(own[a].x-own[b].x,own[a].y-own[b].y);
-    view.xy=xy; view.fit={k,x:xy[a][0]-k*own[a].x,y:xy[a][1]-k*own[a].y};
-    drawPins();
-  }
-  // Gömülü harita, ll noktasını tam ortaya koymaz: sağdaki ve alttaki 21 pikseli dışarıda bırakır (Yandex kart noktalarıyla ölçüldü, 2026-12-24).
-  const SHIFT=10.5;
-  function px(p,frame,w,h) { return {x:w/2-SHIFT+wx(p.lon,frame.z)-wx(frame.lon,frame.z), y:h/2-SHIFT+wy(p.lat,frame.z)-wy(frame.lat,frame.z)}; }
-  const spot=o=>o.pos||o.rough;
-  // Noktanın şu anki yeri: harita elle oynatıldıysa çerçeveden gelen yere göre.
-  function here(p,w,h) {
-    const i=view.xy?view.pts.findIndex(q=>q.lat===p.lat&&q.lon===p.lon):-1;
-    if (i>=0) return {x:view.xy[i][0],y:view.xy[i][1]};
-    const q=px(p,view.frame,w,h), f=view.fit;
-    return f?{x:f.k*q.x+f.x,y:f.k*q.y+f.y}:q;
-  }
-  // Haritaya verilecek noktalar. Ölçek en uzak iki noktadan okunur; hepsi aynı yerdeyse iki yardımcı nokta eklenir.
-  function anchors(points,w,h) {
-    const pts=[...new Map(points.map(p=>[p.lon+','+p.lat,{lat:p.lat,lon:p.lon}])).values()], f=view.frame;
-    const q=pts.map(p=>px(p,f,w,h));
-    let far=[0,0], most=0;
-    q.forEach((a,i)=>q.forEach((b,j)=>{ const d=Math.hypot(a.x-b.x,a.y-b.y); if (d>most) { most=d; far=[i,j]; } }));
-    if (most<60) { const d=560/Math.pow(2,f.z); far=[pts.length,pts.length+1]; pts.push({lat:f.lat,lon:f.lon-d},{lat:f.lat,lon:f.lon+d}); }
-    view.far=far;
-    return pts;
-  }
-  // Hepsi okunaklı ölçekte sığıyorsa tüm işler. Sığmıyorsa merkezdekilerin en az %90'ını tutan en yakın görünüm; kalanlar haritanın kenarında durur.
-  function core(points,w,h) {
-    if (bounds(points,w,h,16).z>=12) return points;
-    const most=z=>{
-      let best=[];
-      for (const a of points) for (const b of points) {
-        const x=wx(a.lon,z), y=wy(b.lat,z);
-        const hit=points.filter(p=>{const dx=wx(p.lon,z)-x, dy=wy(p.lat,z)-y;return dx>=0&&dy>=0&&dx<=w-90&&dy<=h-90;});
-        if (hit.length>best.length) best=hit;
-      }
-      return best;
+  // Zemin (harita.js) ve sokaklar (sokak.json) panelin açık dosyalarıdır; bir kez iner, tarayıcıda saklanır, haftada bir arkada tazelenir. İstekte iş, adres ya da konum yoktur.
+  const DATA='https://emrekizilkaya.github.io/teknokokpit-betikler/panel/', WEEK=7*86400000;
+  let land=null, city=null, hoods=[], loading=null, failed=0;
+  const age=name=>{ try { return Date.now()-(+localStorage.getItem('ts_harita_'+name)||0); } catch(e) { return Infinity; } };
+  async function file(name) {
+    const url=DATA+name; let box=null, hit=null;
+    try { box=await caches.open('ts-harita'); hit=await box.match(url); } catch(e) {}
+    const load=async()=>{
+      const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache'});
+      if (!r.ok) throw Error(r.status);
+      const t=await r.text();
+      try { await box.put(url,new Response(t)); localStorage.setItem('ts_harita_'+name,Date.now()); } catch(e) {}
+      return t;
     };
-    const base=most(12);
-    if (base.length<points.length*.4) return points;
-    for (let z=14;z>12;z--) { const c=most(z); if (c.length>=base.length*.9) return c; }
-    return base;
+    if (!hit) return load();
+    if (age(name)>WEEK) load().catch(()=>{});
+    return hit.text();
   }
+  function readLand(t) { // yalnız veri okunur, dosya çalıştırılmaz
+    const v=n=>JSON.parse(new RegExp('^const '+n+'=(.+?);?\\s*$','m').exec(t)[1]), roads=v('YOL');
+    land={S:new Path2D(v('SU'))}; for (const k in roads) land[k]=new Path2D(roads[k]);
+    hoods=v('MAH').sort((a,b)=>b[5]-a[5]).map(m=>({name:m[0].replace('Arnavutköy ',''),x:m[1],y:m[2]}));
+  }
+  function loadMap() {
+    if (!loading) loading=Promise.all([file('harita.js').then(t=>{ readLand(t); redraw(); }),
+      file('sokak.json').then(t=>{ const d=JSON.parse(t); city={names:d.ad.split('|'),raw:d.k,tiles:new Map()}; redraw(); })])
+      .then(()=>{ failed=0; },()=>{ loading=null; failed=Date.now(); if (root) render(); });
+    return loading;
+  }
+  // İlk açılış da beklemesin: iş listesi ekrandayken dosyalar bir kez önceden iner.
+  if (/SapIsEmriDownloadAndList\.aspx/i.test(location.pathname)) setTimeout(()=>{ if (preferredModeOn() && ['harita.js','sokak.json'].some(n=>age(n)>WEEK)) for (const n of ['harita.js','sokak.json']) file(n).catch(()=>{}); },8000);
+  // Harita birimi: yaklaşık 27 metre, y aşağı doğru (11 index.html duz). Görünüm h: haritanın p noktası ekranda (h.x,h.y)+h.k·döndürülmüş p; h.r saat yönünde radyan.
+  const flat=p=>({x:3117.6467*p.lon-88753.2279,y:-3124.3751*180/Math.PI*Math.log(Math.tan(Math.PI/4+p.lat*Math.PI/360))+142442.287});
+  const scr=(h,q)=>{ const c=Math.cos(h.r), s=Math.sin(h.r); return {x:h.x+(q.x*c-q.y*s)*h.k,y:h.y+(q.x*s+q.y*c)*h.k}; };
+  const center=(h,q,x,y)=>{ h.x=h.y=0; const e=scr(h,q); h.x=x-e.x; h.y=y-e.y; };
+  const inMap=p=>{ const q=flat(p); return q.x>-380&&q.x<1500&&q.y>180&&q.y<1660; };
+  // Seçilen işin ölçeği: kesin yer bina çevresi, sokak tahmini sokak, mahalle ya da ilçe ortası daha geniş. near: rough'un Yandex ölçeği.
+  const scaleOf=p=>p.near?Math.pow(2,p.near)*.000228:p.route?17:12;
+  const PAINT={
+    dark:{bg:'#212c31',wood:'#243a39',water:'#1b3a4a',B:'#33464d',A:'#4c646c',O:'#587079',edge:'#1a2327',s:['#6d6a4f','#5c737c','#4a6069','#3a4d55'],t:'#d3e0dc',big:'#f2f7f5',hood:'#93aaa4'},
+    light:{bg:'#f1f5f0',wood:'#d3ead2',water:'#a8d6ee',B:'#cfd8d3',A:'#b4c2bc',O:'#e3bb62',edge:'#c3cfc9',s:['#fbdc8f','#fff2cc','#ffffff','#ffffff'],t:'#3b544c','big':'#17332b',hood:'#5f7a71'}};
+  const isLight=()=>document.documentElement.dataset?.tsTheme==='light';
+  function tile(key) { // 40 birimlik kare: sınıfa göre yollar (0 otoyol … 3 sokak) ve adları; noktalar 1/20 birim
+    let r=city.tiles.get(key); if (r) return r;
+    const d=['','','',''], list=[];
+    for (const part of (city.raw[key]||'').split(';')) {
+      if (!part) continue;
+      const i=part.indexOf(':'), line=part.slice(i+1).replace(/[^\dl -]/g,''), n=line.match(/-?\d+/g).map(Number), p=[[n[0],n[1]]];
+      for (let q=2;q+1<n.length;q+=2) p.push([p.at(-1)[0]+n[q],p.at(-1)[1]+n[q+1]]);
+      let len=0; for (let q=1;q<p.length;q++) len+=Math.hypot(p[q][0]-p[q-1][0],p[q][1]-p[q-1][1]);
+      d[+part[0]]+='M'+line; list.push({c:+part[0],name:city.names[+part.slice(1,i)||0]||'',p,len:len/20});
+    }
+    r={roads:d.map(s=>s&&new Path2D(s)),list};
+    if (city.tiles.size>400) city.tiles.clear();
+    city.tiles.set(key,r); return r;
+  }
+  // Sokak adları çizginin üstüne, eğimiyle yazılır; uzaktan yalnız ana yollar. busy: yazı konmayacak kutular (11 adlar ile aynı kural).
+  function streetNames(list,h,w,t,m,busy) {
+    const z=h.k, co=Math.cos(h.r)*z/20, si=Math.sin(h.r)*z/20, f=z<12?11:z<22?12:13.5, seen=new Map(), out=[];
+    const hit=(x,y,b)=>busy.some(d=>x-b<d[2]&&x+b>d[0]&&y-b<d[3]&&y+b>d[1]);
+    for (const e of list.filter(e=>e.name&&(z>=9||e.c<2||e.c<3&&z>=5.5||e.len*z>150)).sort((a,b)=>a.c-b.c||b.len-a.len)) {
+      if (out.length>90) break;
+      const wide=e.name.length*f*.54, half=wide/z/2; if (e.len*z<wide*.95) continue;
+      const on=v=>{ let s=0; for (let i=1;i<e.p.length;i++) { const a=e.p[i-1], b=e.p[i], d=Math.hypot(b[0]-a[0],b[1]-a[1])/20;
+        if (s+d>=v||i===e.p.length-1) { const q=d?Math.min(1,Math.max(0,(v-s)/d)):0, x=a[0]+(b[0]-a[0])*q, y=a[1]+(b[1]-a[1])*q; return [x*co-y*si+h.x,x*si+y*co+h.y]; } s+=d; } };
+      for (const part of e.len*z>600?[.5,.35,.65,.2,.8,.08,.92]:[.5]) {
+        const o=Math.min(e.len-half,Math.max(half,e.len*part)), A=on(o-half), B=on(o+half), M=on(o), x=(A[0]+B[0]+2*M[0])/4, y=(A[1]+B[1]+2*M[1])/4;
+        if (x<-m||y<-m||x>w+m||y>t+m||Math.hypot(B[0]-A[0],B[1]-A[1])<wide*.86||(seen.get(e.name)||[]).some(p=>Math.hypot(p[0]-x,p[1]-y)<260)) continue;
+        let a=Math.atan2(B[1]-A[1],B[0]-A[0]); if (a>Math.PI/2) a-=Math.PI; if (a<-Math.PI/2) a+=Math.PI;
+        const n=Math.max(1,Math.round(wide/16)), dots=Array.from({length:n+1},(_,i)=>{ const v=(i/n-.5)*wide; return [x+v*Math.cos(a),y+v*Math.sin(a)]; }), r=f*.62;
+        if (dots.some(p=>hit(p[0],p[1],r))) continue;
+        for (const p of dots) busy.push([p[0]-r,p[1]-r,p[0]+r,p[1]+r]);
+        seen.set(e.name,[...(seen.get(e.name)||[]),[x,y]]); out.push({x,y,a,f,big:e.c<2,name:e.name});
+      }
+    }
+    return out;
+  }
+  // Haritayı tuvale çizer. w,t: görünen alan; m: her yanda fazladan çizilen pay; busy: iğnelerin kapladığı yerler.
+  function paint(cv,h,w,t,m,busy) {
+    const d=Math.min(window.devicePixelRatio||1,2), W=w+2*m, T=t+2*m, c=cv.getContext('2d'), P=PAINT[isLight()?'light':'dark'];
+    if (cv.width!==Math.round(W*d) || cv.height!==Math.round(T*d)) { cv.width=Math.round(W*d); cv.height=Math.round(T*d); cv.style.width=W+'px'; cv.style.height=T+'px'; }
+    c.setTransform(1,0,0,1,0,0); c.fillStyle=P.bg; c.fillRect(0,0,cv.width,cv.height);
+    if (!land) return;
+    const co=Math.cos(h.r), si=Math.sin(h.r), unit=s=>c.setTransform(d*h.k*s*co,d*h.k*s*si,-d*h.k*s*si,d*h.k*s*co,d*(h.x+m),d*(h.y+m));
+    const line=(p,color,px,s)=>{ if (p) { c.strokeStyle=color; c.lineWidth=px/(h.k*s); c.stroke(p); } };
+    c.lineCap=c.lineJoin='round'; unit(1);
+    c.fillStyle=P.wood; c.fill(land.Y); c.fillStyle=P.water; c.fill(land.S);
+    let names=[];
+    if (h.k<3.4 || !city) {
+      const y=Math.min(2,.6+h.k*.35);
+      line(land.P,P.B,y*2.4,1); c.globalAlpha=Math.min(1,Math.max(.3,h.k*.5)); line(land.B,P.B,y*2.4,1); c.globalAlpha=1;
+      line(land.A,P.A,y*4.4,1); line(land.O,P.O,y*5.4,1);
+    } else {
+      const q=[[-m,-m],[w+m,-m],[-m,t+m],[w+m,t+m]].map(([x,y])=>[((x-h.x)*co+(y-h.y)*si)/h.k,((y-h.y)*co-(x-h.x)*si)/h.k]), X=q.map(p=>p[0]), Y=q.map(p=>p[1]), pad=21, tiles=[];
+      for (let a=Math.floor((Math.min(...X)-pad)/40);a<=(Math.max(...X)+pad)/40;a++) for (let b=Math.floor((Math.min(...Y)-pad)/40);b<=(Math.max(...Y)+pad)/40;b++) tiles.push(tile(a+','+b));
+      const g=Math.min(15,Math.max(1.2,h.k*.3)), wide=[1.7,1.5,1.25,1]; unit(1/20);
+      // Önce kenar, sonra dolgu: yollar birleşince kavşaklar temiz görünür.
+      for (const edge of [2,0]) for (const n of [3,2,1,0]) for (const k of tiles) line(k.roads[n],edge?P.edge:P.s[n],g*wide[n]+edge,1/20);
+      if (h.k>=4) names=tiles.flatMap(k=>k.list);
+    }
+    c.setTransform(d,0,0,d,d*m,d*m); c.textAlign='center'; c.textBaseline='middle'; c.strokeStyle=P.bg; c.lineWidth=3;
+    c.font='600 12px system-ui,sans-serif'; c.fillStyle=P.hood;
+    for (const n of hoods) {
+      const p=scr(h,n), v=n.name.length*3.6+5, k=[p.x-v,p.y-13,p.x+v,p.y+5];
+      if (p.x<-m||p.y<-m||p.x>w+m||p.y>t+m||busy.some(b=>k[0]<b[2]&&k[2]>b[0]&&k[1]<b[3]&&k[3]>b[1])) continue;
+      busy.push(k); c.strokeText(n.name,p.x,p.y-4); c.fillText(n.name,p.x,p.y-4);
+    }
+    for (const n of streetNames(names,h,w,t,m,busy)) {
+      c.save(); c.translate(n.x,n.y); c.rotate(n.a); c.font=(n.big?680:560)+' '+n.f+'px system-ui,sans-serif'; c.fillStyle=n.big?P.big:P.t;
+      c.strokeText(n.name,0,0); c.fillText(n.name,0,0); c.restore();
+    }
+  }
+  const paneSize=()=>{ const e=root.querySelector('.pane'); return [e.clientWidth,e.clientHeight]; };
+  function redraw() {
+    if (!root || !view.h) return;
+    clearTimeout(view.rest);
+    const [w,t]=paneSize(), cv=root.querySelector('.land'), m=Math.round(Math.min(220,Math.max(w,t)*.22));
+    if (!w || !t) return;
+    paint(cv,view.h,w,t,m,layout().map(p=>[p.tx-17,p.ty-40,p.tx+17,p.ty+4]));
+    cv.style.left=cv.style.top=-m+'px'; cv.style.transform='none'; view.drawn={...view.h,m,w,t};
+  }
+  // Çizilmiş resmi yeni görünüme taşır. Resmin dışı görünecekse ya da çok büyüdüyse hemen, yoksa hareket durunca yeniden çizilir.
+  function slide() {
+    const h=view.h, z=view.drawn, [w,t]=paneSize();
+    if (!z || z.w!==w || z.t!==t) { redraw(); return; }
+    const s=h.k/z.k, c=s*Math.cos(h.r-z.r), n=s*Math.sin(h.r-z.r), m=z.m, ox=z.x+m, oy=z.y+m, x=h.x+m-(c*ox-n*oy), y=h.y+m-(n*ox+c*oy);
+    const out=[[0,0],[w,0],[0,t],[w,t]].some(([a,b])=>{ const u=a+m-x, v=b+m-y, p=(u*c+v*n)/(s*s), q=(v*c-u*n)/(s*s); return p<0||q<0||p>w+2*m||q>t+2*m; });
+    if (out || s>2.2 || s<.5) { redraw(); return; }
+    root.querySelector('.land').style.transform='matrix('+[c,n,-n,c,x,y].join()+')';
+    clearTimeout(view.rest); view.rest=setTimeout(redraw,120);
+  }
+  function moved() { view.touched=true; if (!view.raf) view.raf=requestAnimationFrame(()=>{ view.raf=0; if (root) { slide(); place(); } }); }
+  function zoomBy(f,x,y) { const h=view.h, k=Math.min(48,Math.max(.12,h.k*f)); f=k/h.k; h.x=x-(x-h.x)*f; h.y=y-(y-h.y)*f; h.k=k; }
+  function turn(a,x,y) { const h=view.h, c=Math.cos(a), s=Math.sin(a), u=h.x-x, v=h.y-y; h.x=x+u*c-v*s; h.y=y+u*s+v*c; h.r=Math.atan2(Math.sin(h.r+a),Math.cos(h.r+a)); }
+  // Arama çubuğu, düğmeler ve alttaki kartın dışında kalan alan.
+  function room() {
+    const [w,t]=paneSize(), top=(root.querySelector('.ust').offsetHeight||0)+48, low=wide()?26:(root.querySelector('.alt').offsetHeight||0)+(root.querySelector('.kart').offsetHeight||0)+26;
+    return {x:34,y:top,w:Math.max(60,w-68),h:Math.max(60,t-top-low)};
+  }
+  const wide=()=>window.innerWidth>=760;
+  function fit(points) {
+    if (!points.length) points=[BASE];
+    const q=points.map(flat), X=q.map(p=>p.x), Y=q.map(p=>p.y), x0=Math.min(...X), x1=Math.max(...X), y0=Math.min(...Y), y1=Math.max(...Y), g=room(), [w]=paneSize(), end=g.y+g.h, top=g.y-22, bar=g.y+72;
+    // Yan yana iğneler ve etiketler ayrılınca yer kaplar: taşan ya da yandaki düğmelerin altında kalan olursa pay artar.
+    for (let n=0;n<4;n++) {
+      view.h={k:Math.min(6,g.w/Math.max(1,x1-x0),g.h/Math.max(1,y1-y0)),r:0,x:0,y:0};
+      center(view.h,{x:(x0+x1)/2,y:(y0+y1)/2},g.x+g.w/2,g.y+g.h/2);
+      let l=0, r=0, t=0, b=0; view.laid=null;
+      for (const p of layout()) {
+        const e=[headBox(p),p.b&&badgeBox(p)].filter(Boolean), a=Math.min(...e.map(c=>c.x)), z=Math.max(...e.map(c=>c.x+c.w));
+        l=Math.max(l,6-a); r=Math.max(r,z-(p.y-20<bar?w-64:w-6)); t=Math.max(t,top-p.y); b=Math.max(b,p.y+20-end-14);
+      }
+      if (n===3 || l+r+t+b<2) break;
+      const W=Math.max(60,g.w-l-r), H=Math.max(60,g.h-t-b); g.x+=l; g.y+=t; g.w=W; g.h=H;
+    }
+  }
+  function focus(p,k) { const g=room(); view.h={k:Math.max(k,p.near?0:Math.min(view.h?.k||0,48)),r:view.h?.r||0,x:0,y:0}; center(view.h,flat(p),g.x+g.w/2,g.y+g.h/2+12); }
+  function north() {
+    const [w,t]=paneSize(), from=view.h.r, ms=matchMedia('(prefers-reduced-motion:reduce)').matches?0:220, id=view.spin={}; let t0=0;
+    const step=now=>{ if (!root || view.spin!==id) return; t0=t0||now; const p=ms?Math.min(1,(now-t0)/ms):1; turn(from*(1-p)*(1-p)-view.h.r,w/2,t/2); if (p===1) view.h.r=0; else requestAnimationFrame(step); slide(); place(); };
+    requestAnimationFrame(step);
+  }
+  // Sürükleme, iki parmakla yakınlaştırma ve döndürme, fare tekerleği. Yakınlaştırırken harita kendiliğinden dönmesin diye çevirme 8 dereceden sonra başlar.
+  function listen(pane) {
+    const p=new Map(); let gone=0, old=null, bend=0, spin=false, hit=null;
+    const pt=e=>{ const r=pane.getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top]; };
+    pane.addEventListener('pointerdown',e=>{
+      if (e.button>0 || e.target.closest('.ya-frame,.yan')) return;
+      p.set(e.pointerId,pt(e)); old=null; bend=0; spin=false; view.spin=null;
+      if (p.size===1) { gone=0; hit=e.target.closest('.pin')?.dataset.job||null; }
+      try { pane.setPointerCapture(e.pointerId); } catch(x) {}
+    });
+    pane.addEventListener('pointermove',e=>{
+      if (!p.has(e.pointerId)) { hover(e.pointerType==='mouse'&&e.target.closest('.pin')?.dataset.job||null); return; }
+      const o=p.get(e.pointerId), n=pt(e), h=view.h; p.set(e.pointerId,n);
+      if (p.size===1) { gone+=Math.hypot(n[0]-o[0],n[1]-o[1]); if (gone>6) { h.x+=n[0]-o[0]; h.y+=n[1]-o[1]; moved(); } }
+      else if (p.size===2) {
+        gone=99; const [a,b]=[...p.values()], q={d:Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1])),a:Math.atan2(b[1]-a[1],b[0]-a[0]),x:(a[0]+b[0])/2,y:(a[1]+b[1])/2};
+        if (old) {
+          const f=Math.atan2(Math.sin(q.a-old.a),Math.cos(q.a-old.a)); bend+=f; h.x+=q.x-old.x; h.y+=q.y-old.y;
+          if (spin) turn(f,q.x,q.y); else if (Math.abs(bend)>.14) spin=true;
+          zoomBy(q.d/old.d,q.x,q.y); moved();
+        }
+        old=q;
+      }
+    });
+    pane.addEventListener('pointerup',e=>{
+      if (!p.has(e.pointerId)) return;
+      const n=pt(e), tap=p.size===1&&gone<=6; p.delete(e.pointerId); old=null;
+      if (spin) { spin=false; if (Math.abs(view.h.r)<.1) north(); }
+      if (!tap) return;
+      // Parmakla rahat seçilsin: iğnenin dışına dokunulduysa en yakın iğneye 26 piksele kadar bakılır. Boş yere dokunmak yalnız seçimi kaldırır.
+      let near=26, no=hit;
+      if (!no) for (const q of view.pins||[]) { const d=Math.hypot(q.x-n[0],q.y+3-n[1]); if (d<near) { near=d; no=q.o.no; } }
+      showHits(false);
+      if (no) tapJob(view.jobs.find(o=>o.no===no)); else if (view.sel) select(view.sel); else sheet(false);
+    });
+    pane.addEventListener('pointercancel',e=>{ p.delete(e.pointerId); old=null; spin=false; });
+    pane.addEventListener('pointerleave',()=>hover(null));
+    pane.addEventListener('wheel',e=>{ if (e.target.closest('.ya-frame')) return; e.preventDefault(); const n=pt(e); zoomBy(Math.exp(-e.deltaY/(e.ctrlKey?90:350)),n[0],n[1]); moved(); },{passive:false});
+  }
+  function hover(no) { if (view && view.over!==no) { view.over=no; place(); } }
+  const spot=o=>o.pos||o.rough;
   // İğne, işin Yandex listesindeki simge ve renkle çizilir. 07 kapalıysa aynı kuralla (07 listFor) iş türü ve bankadan seçilir.
   const GLYPH={'mobile-phones':'<path fill-rule="evenodd" d="M9.2 5.4h1.6v1.7h5a1.2 1.2 0 0 1 1.2 1.2v9.9a1.4 1.4 0 0 1-1.4 1.4h-5a1.4 1.4 0 0 1-1.4-1.4zM10.7 8.7v3.4h4.8V8.7zM10.7 13.4v1.2h1.2v-1.2zM12.5 13.4v1.2h1.2v-1.2zM14.3 13.4v1.2h1.2v-1.2zM10.7 15.7v1.2h1.2v-1.2zM12.5 15.7v1.2h1.2v-1.2zM14.3 15.7v1.2h1.2v-1.2z"/>',
     'construction-tool':'<path d="M7.8 8.3c2.4-1.4 5-1.5 7.3-.8l3.1.9v2.5h-2.6l-1.1-.6v1h-3.3V9.7c-1.2-.4-2.2-.3-3.4.2z"/><path d="M11.5 12.1h2.7l.5 6.7h-3.7z"/>',
@@ -4713,7 +4838,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   }
   const headBox=p=>p.sel?{x:p.x-20,y:p.y-24,w:40,h:46}:{x:p.x-13,y:p.y-13,w:26,h:30};
   const cross=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
-  // Canlı haritada <img> olarak da kullanılır; biçimi bu yüzden kendi içindedir. cls: ic liste simgesi, map canlı harita, boş sabit harita.
+  // cls: ic liste simgesi, map karttaki küçük harita, boş iş haritası.
   // Yeri kesin olmayan iş de liste simgesini taşır; kesik çizgi yaklaşık olduğunu gösterir (kullanıcı isteği, 2026-12-24).
   function pinSVG(o,cls,on,tagged) {
     const [icon,color]=iconOf(o);
@@ -4724,15 +4849,13 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       (cls==='ic'||o.pos?.route?'':' stroke-dasharray="3.2 2.2" fill-opacity=".82"')+'/><g fill="#fff">'+glyph(icon)+'</g>'+
       (level?'<circle cx="22.5" cy="4" r="4.2" fill="'+(level==='over'?'#d32020':'#f08a00')+'" stroke="#fff" stroke-width="1.6"/>':'')+'</svg>';
   }
-  // Her iş ayrı iğnedir. x,y yuvarlağın ortası; ucu 19,5 piksel aşağıdaki gerçek yeri (tx,ty) gösterir.
-  // Üst üste binenler ayrılır, fix olan yerinde kalır. keep: görünümde ve haritanın düğmelerinin dışında tut.
-  // Yandex sağ üstteki düğmeyi 400, sol alttakini yaklaşık 470 pikselden dar haritada kısaltır (ölçüldü, 2026-12-24).
-  function spread(pins,w,h) {
-    const W=25, H=28, top=x=>x<150||x>w-(w<400?95:200)?62:16, low=x=>h-(x<(w<457?56:185)?66:42), right=y=>w-(Math.abs(y-h/2)<70?56:16);
+  // Her iş ayrı iğnedir. x,y yuvarlağın ortası; ucu 19,5 piksel aşağıdaki gerçek yeri (tx,ty) gösterir. Üst üste binenler ayrılır, fix olan yerinde kalır.
+  function spread(pins) {
+    const W=25, H=28;
     const push=(a,b,k,o,d,j)=>{ const m=(o/2+.1)*(d<0||!d&&j%2?-1:1); a[k]-=a.fix?0:b.fix?2*m:m; b[k]+=b.fix?0:a.fix?2*m:m; };
-    // Etiket sağda durur; solda daha az iğneyi örtüyorsa, sağda haritadan taşıyor ya da kenardaki iğnelerin yerine giriyorsa sola geçer.
+    // Etiket sağda durur; solda daha az iğneyi örtüyorsa sola geçer.
     for (const p of pins) if (p.b && !p.side) {
-      const cost=s=>{ const r=badgeBox(p,s); return pins.filter(q=>q!==p&&cross(r,headBox(q))).length+(r.x<4||r.x+r.w>right(p.y)+12?9:r.x<30||r.x+r.w>w-30?1:0); };
+      const cost=s=>pins.filter(q=>q!==p&&cross(badgeBox(p,s),headBox(q))).length;
       p.side=cost(-1)<cost(1)?-1:1;
     }
     for (let n=0;n<90;n++) {
@@ -4745,109 +4868,53 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
         for (const f of [()=>a.b&&[badgeBox(a),headBox(b)],()=>b.b&&[headBox(a),badgeBox(b)],()=>a.b&&b.b&&[badgeBox(a),badgeBox(b)]]) {
           const r=f(); if (!r || !cross(...r)) continue;
           const [p,q]=r, ex=q.x+q.w/2-p.x-p.w/2, ey=q.y+q.h/2-p.y-p.h/2, sx=(p.w+q.w)/2-Math.abs(ex), sy=(p.h+q.h)/2-Math.abs(ey);
-          // Kısa yön kenara dayanıp çözülmüyorsa öteki yöne itilir.
           hit=true; sx<sy===n<45?push(a,b,'x',sx,ex,j):push(a,b,'y',sy,ey,j);
         }
       }
-      for (const p of pins) if (p.keep) {
-        p.x=Math.max(16,Math.min(right(p.y),p.x)); p.y=Math.max(top(p.x),Math.min(low(p.x),p.y));
-        if (!p.b) continue;
-        const r=badgeBox(p), end=p.side<0?r.x:r.x+r.w;
-        p.x+=p.side<0?Math.max(0,4-end):Math.min(0,right(p.y)+12-end); p.y=Math.max(top(end),Math.min(low(end),p.y));
-      }
-      if (!hit && n) break;
+      if (!hit) break;
     }
   }
-  const off=(p,w,h)=>p.x<8||p.y<16||p.x>w-8||p.y>h-24;
-  // Kaydırma iğnelerin birbirine göre yerini değiştirmez: yakınlık aynı kaldıkça yerleşim ilk görünüme göre yapılır.
-  const laid=(p,w,h)=>Math.abs((view.fit?.k??1)-1)>.03?here(p,w,h):px(p,view.frame,w,h);
-  function layout(w,h) {
-    const free=Math.abs((view.fit?.k??1)-1)>.03||view.list.some(o=>o.no===view.sel&&spot(o));
-    const pins=view.list.filter(spot).map(o=>{
-      const p=laid(spot(o),w,h), sel=o.no===view.sel;
-      return {o,sel,b:badge(o),fix:sel,keep:!free&&!off(p,w,h),tx:p.x,ty:p.y,x:p.x,y:p.y-(sel?25:19.5)};
-    });
-    spread(pins,w,h);
-    // Buradan sonrası şu anki görünüme göre.
-    for (const p of pins) { const q=here(spot(p.o),w,h); p.x+=q.x-p.tx; p.y+=q.y-p.ty; p.tx=q.x; p.ty=q.y; }
-    return pins;
+  // İğnelerin şu anki yeri. Ayrılma payı yalnız ölçek, açı, seçim veya liste değişince hesaplanır; kaydırmak iğneleri birbirine göre oynatmaz.
+  function layout() {
+    const h=view.h, key=[h.k,h.r,view.sel].join();
+    const pins=view.list.filter(spot).map(o=>{ const q=scr(h,flat(spot(o))), sel=o.no===view.sel; return {o,sel,fix:sel,b:badge(o),tx:q.x,ty:q.y,x:q.x,y:q.y-(sel?25:19.5)}; });
+    if (view.laid?.key!==key) { spread(pins); view.laid={key,off:pins.map(p=>[p.x-p.tx,p.y-p.ty,p.side])}; }
+    else pins.forEach((p,i)=>{ const o=view.laid.off[i]; p.x=p.tx+o[0]; p.y=p.ty+o[1]; p.side=o[2]; });
+    return view.pins=pins;
   }
-  // İlk görünüme sığmayan iş kenarda durur, ucu gideceği yönü gösterir. Bir işe ya da konuma bakılırken ve elle yakınlaşınca gösterilmez.
-  function edges(pins,w,h) {
-    if (view.here || view.fit?.k>1.6 || pins.some(p=>p.sel)) return [];
-    const cx=w/2, cy=h/2, out=p=>off({x:p.tx,y:p.ty},w,h);
-    const list=pins.filter(p=>out(p)&&off(px(spot(p.o),view.frame,w,h),w,h)).map(p=>{
-      const dx=p.tx-cx, dy=p.ty-cy, t=Math.min((cx-16)/Math.max(1,Math.abs(dx)),(cy-(dy<0?16:42))/Math.max(1,Math.abs(dy)));
-      return {...p,edge:true,keep:true,side:0,turn:Math.round(Math.atan2(dy,dx)*180/Math.PI-90),x:cx+dx*t,y:cy+dy*t};
-    });
-    // Harita elle oynatılmadıysa içerideki iğnelerin de üstüne binmez.
-    const all=[...(away()?[]:pins.filter(p=>!out(p)).map(p=>({...p,fix:true,keep:false}))),...list];
-    spread(all,w,h);
-    // Yer kalmadıysa kenardaki iğne etiketsiz durur; altın çerçevesi ve acil noktası yeter.
-    for (const p of list) if (p.b && all.some(q=>q!==p&&(cross(badgeBox(p),headBox(q))||q.b&&cross(badgeBox(p),badgeBox(q))))) p.b=null;
-    return list;
-  }
-  const moved=p=>!p.edge&&!p.sel&&Math.hypot(p.x-p.tx,p.y+19.5-p.ty)>5;
+  const shifted=p=>!p.sel&&Math.hypot(p.x-p.tx,p.y+19.5-p.ty)>5;
   // Yerinden kayan iğneyi gerçek yerine bağlayan çizgi ve nokta.
-  const tether=p=>moved(p)?'<path d="M'+p.tx.toFixed(1)+' '+p.ty.toFixed(1)+'L'+p.x.toFixed(1)+' '+(p.y+14).toFixed(1)+'"/><circle cx="'+p.tx.toFixed(1)+'" cy="'+p.ty.toFixed(1)+'" r="2.6"/>':'';
-  // İğneleri çerçeveye gönderir: resim ve bağlı olduğu noktaya göre yer. İş adı, numarası ve kendi konumun gitmez.
-  // Her nokta haritaya iki kez verilir: ilk takım altta kalan çizgileri, ikincisi iğneleri taşır.
-  function sendPins(pins,w,h) {
-    const looks=[], list=[], n=view.pts.length, r=v=>+v.toFixed(1);
-    for (const p of pins) {
-      const at=spot(p.o), s=p.sel?1.5:1, svg=pinSVG(p.o,'map',view.picking&&view.picked.has(p.o.stop),!!p.b);
-      let i=view.pts.findIndex(q=>q.lat===at.lat&&q.lon===at.lon), x=0, y=0;
-      if (i<0) {
-        // Harita açıldıktan sonra yeri bulunan iş en yakındaki noktaya bağlanır.
-        const q=laid(at,w,h), all=view.pts.map(v=>laid(v,w,h)), d=all.map(v=>Math.hypot(v.x-q.x,v.y-q.y));
-        i=d.indexOf(Math.min(...d)); x=q.x-all[i].x; y=q.y-all[i].y;
-      }
-      const ex=x+(p.sel?0:p.x-p.tx), ey=y+(p.sel?0:p.y+19.5-p.ty);
-      const look=v=>{ if (!looks.includes(v)) looks.push(v); return looks.indexOf(v); }, z=p.sel?3:p.b?2:1, job=view.jobs.indexOf(p.o);
-      // Etiketin kimliği iş sırası + 0,5'tir: ona dokunmak da işi seçer. Önce gelir ki iğnenin altında kalsın.
-      if (p.b) { const b=badgeBox(p); list.push([job+.5,i+n,r(ex+b.x-p.x),r(ey+b.y-(p.sel?p.ty:p.y+19.5)),b.w,b.h,look(badgeSVG(p)),z]); }
-      list.push([job,i+n,r(ex-16*s),r(ey-35.5*s),32*s,38*s,look(svg),z,...(moved(p)?[i,r(x),r(y),r(ex),r(ey-5.5)]:[])]);
+  const tether=p=>shifted(p)?'M'+p.tx.toFixed(1)+' '+p.ty.toFixed(1)+'L'+p.x.toFixed(1)+' '+(p.y+14).toFixed(1)+'M'+(p.tx-2.6).toFixed(1)+' '+p.ty.toFixed(1)+'a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0':'';
+  const nameOf=o=>o.bank?'Banka · '+(o.branch||o.isy||o.no):o.isy||o.no;
+  // Seçili ya da üstüne gelinen işin adı, öteki iğneleri örtmeyen yana yazılır. Kaydırırken yanı değişmez.
+  function tagHTML(p,pins,w) {
+    const name=nameOf(p.o), s=p.sel?1.5:1, W=Math.min(260,w*.72,name.length*7.8+20), y=p.sel?p.ty-19.5:p.y, tx=p.sel?p.tx:p.x, side=16*s+W/2, up=19.5*(1-s);
+    const spots=[[side,up],[-side,up],[0,19.5-43*s],[0,36.5]], key=[p.o.no,view.h.k,view.h.r,p.sel].join();
+    if (view.tag?.key!==key) {
+      const cost=([a,b])=>{ const x=tx+a, v=y+b; return (x-W/2<4||x+W/2>w-4?9:0)+9*pins.filter(q=>q.b&&cross(badgeBox(q),{x:x-W/2,y:v-12,w:W,h:24})).length+pins.filter(q=>q!==p&&Math.abs(q.x-x)<W/2+14&&Math.abs(q.y+3-v)<30).length; };
+      view.tag={key,i:spots.reduce((a,b,i)=>cost(b)<cost(spots[a])?i:a,0)};
     }
-    const all=JSON.stringify(looks), msg=JSON.stringify(list);
-    if (msg===view.sent && all===view.looks) return;
-    root.querySelector('.ya-frame iframe').contentWindow.postMessage('ts-map:{'+(all===view.looks?'':'"looks":'+all+',')+'"pins":'+msg+'}','https://yandex.com.tr');
-    view.sent=msg; view.looks=all;
+    const [a,b]=spots[view.tag.i];
+    return '<span class="tag" style="left:'+(a+13).toFixed(1)+'px;top:'+(b+13).toFixed(1)+'px">'+esc(name)+'</span>';
   }
-  function drawPins() {
-    const pane=root.querySelector('.yandex'), w=pane.clientWidth, h=pane.clientHeight, layer=root.querySelector('.pins'), dot=root.querySelector('.me');
-    dot.hidden=true;
-    if (layer.hidden || !view.frame) return;
-    const pins=layout(w,h), side=edges(pins,w,h), inside=pins.filter(p=>!side.some(q=>q.o===p.o)), m=me&&here(me,w,h);
-    if (view.xy) sendPins(inside,w,h);
-    layer.classList.toggle('live',view.on);
-    update('.pins',pinHTML(inside,side,w,h));
-    if (m && m.x>0 && m.y>0 && m.x<w && m.y<h) { dot.hidden=false; dot.style.left=Math.round(m.x)+'px'; dot.style.top=Math.round(m.y)+'px'; }
-    // Harita elle oynatıldıysa başa dönme düğmesi çıkar.
-    const one=!!view.here||pins.some(p=>p.sel);
-    root.querySelector('.ya-back').hidden=!one&&!away();
-    root.querySelector('.ya-wide').hidden=one||away()||!side.length&&!view.wide;
-  }
-  // Seçili ya da üstüne gelinen işin adı, öteki iğneleri örtmeyen yana yazılır.
-  function tagHTML(p,pins,w,name) {
-    const s=p.sel?1.5:1, tx=p.sel?p.tx:p.x, ty=p.sel?p.ty:p.y+19.5, W=Math.min(260,w*.72,name.length*7.8+20), side=tx+16*s+W/2, y=ty-19.5*s;
-    const cost=([x,y])=>(x-W/2<4||x+W/2>w-4?9:0)+(y<50&&x-W/2<130?9:0)+9*pins.filter(q=>q.b&&cross(badgeBox(q),{x:x-W/2,y:y-12,w:W,h:24})).length+pins.filter(q=>q!==p&&Math.abs(q.x-x)<W/2+14&&Math.abs(q.y+3-y)<30).length;
-    const at=[[side,y],[2*tx-side,y],[tx,ty-43*s],[tx,ty+17]].reduce((a,b)=>cost(b)<cost(a)?b:a);
-    return '<span class="tag" style="left:'+at.map(v=>v.toFixed(1)).join('px;top:')+'px">'+esc(name)+'</span>';
-  }
-  // Canlı haritada içerideki iğneler çerçevededir; burada yalnız kenardakiler ve iş adı kalır.
-  function pinHTML(inside,side,w,h) {
-    let lines='', tags='';
-    const name=o=>o.bank?'Banka · '+(o.branch||o.isy||o.no):o.isy||o.no;
-    const tail=(p,y)=>{ const b=badgeBox(p); return '<span class="bdg" style="left:'+(b.x-p.x+13).toFixed(1)+'px;top:'+(b.y-y+13).toFixed(1)+'px">'+badgeSVG(p)+'</span>'; };
-    for (const p of inside) if (p.sel || view.on&&p.o.no===view.over) tags+=tagHTML(p,inside,w,name(p.o));
-    const html=[...(view.on?[]:inside.filter(p=>p.tx>-24&&p.ty>-4&&p.tx<w+24&&p.ty<h+50)),...side].map(p=>{
-      const {o,sel,edge}=p, y=sel?p.ty-19.5:p.y;
-      lines+=tether(p);
-      const pick=view.picking&&o.stop?' data-pick="'+esc(o.stop)+'" aria-pressed="'+view.picked.has(o.stop)+'"':'';
-      return '<button type="button" class="pin'+(sel?' sel':'')+(edge?' edge':'')+(pick&&view.picked.has(o.stop)?' on':'')+
-        '" style="left:'+p.x.toFixed(1)+'px;top:'+y.toFixed(1)+'px'+(edge?';--turn:'+p.turn+'deg':'')+'" data-job="'+esc(o.no)+'"'+pick+' title="'+esc(name(o))+'" aria-label="'+esc(name(o)+', '+(o.tip||'iş')+(p.b?', '+(prior(o)?'öncelikli, ':'')+slaText(o,Date.now()):'')+(edge?', harita dışında':'')+(o.pos?.route?'':', yaklaşık yer'))+'">'+pinSVG(o,'',pick&&view.picked.has(o.stop),!!p.b)+(p.b?tail(p,y):'')+'</button>';
+  function pinHTML(pins) {
+    const w=paneSize()[0], now=Date.now();
+    return '<svg class="lines" aria-hidden="true"><path/></svg>'+pins.map(p=>{
+      const {o,sel}=p, y=sel?p.ty-19.5:p.y, b=p.b&&badgeBox(p), on=view.picking&&view.picked.has(o.stop), over=o.no===view.over;
+      const pick=view.picking&&o.stop?' data-pick="'+esc(o.stop)+'" aria-pressed="'+on+'"':'';
+      return '<button type="button" class="pin'+(sel?' sel':'')+(over?' over':'')+'" data-job="'+esc(o.no)+'"'+pick+' aria-label="'+esc(nameOf(o)+', '+(o.tip||'iş')+(b?', '+(prior(o)?'öncelikli, ':'')+slaText(o,now):'')+(o.pos?.route?'':', yaklaşık yer'))+'">'+pinSVG(o,'',on,!!b)+
+        (b?'<span class="bdg" style="left:'+(b.x-p.x+13).toFixed(1)+'px;top:'+(b.y-y+13).toFixed(1)+'px">'+badgeSVG(p)+'</span>':'')+(sel||over?tagHTML(p,pins,w):'')+'</button>';
     }).join('');
-    return (lines?'<svg class="lines" aria-hidden="true">'+lines+'</svg>':'')+html+tags;
+  }
+  // İğneleri, konumu ve pusulayı haritanın şu anki görünümüne koyar. Yazı ve simge değişmediyse yalnız yerleri değişir.
+  function place() {
+    const layer=root.querySelector('.pins'), pins=layout(), put=(e,p,r='')=>{ e.style.transform='translate('+p.x.toFixed(1)+'px,'+p.y.toFixed(1)+'px)'+r; };
+    update('.pins',pinHTML(pins));
+    const el=layer.querySelectorAll('.pin');
+    pins.forEach((p,i)=>{ if (el[i]) put(el[i],{x:p.x,y:p.sel?p.ty-19.5:p.y}); });
+    layer.querySelector('.lines path')?.setAttribute('d',pins.map(tether).join(''));
+    for (const [c,p] of [['.me',me&&flat(me)],['.yer',view.mark]]) { const e=root.querySelector(c); e.hidden=!p; if (p) put(e,scr(view.h,p)); }
+    const k=root.querySelector('.kuzey'); k.hidden=!view.h.r; k.style.setProperty('--r',view.h.r+'rad');
   }
   // Yandex'te adres araması: 07 ile aynı arama alanı. İlçe merkezine işaret koyma.
   function searchFor(o) {
@@ -4857,153 +4924,173 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     params.set('text',o.mapSearch);
     return params;
   }
-  function showYandex() {
-    const o=view.list.find(j=>j.no===view.sel), pos=o&&spot(o);
-    const search=!!o?.mapSearch && (view.searchAddress || !pos);
-    const pane=root.querySelector('.yandex'), info=root.querySelector('.ya-info'), marks=view.list.filter(spot);
-    const route=view.route, free=route||search||view.roam;
-    pane.hidden=info.hidden=!marks.length && !search && !view.here && !route;
-    if (pane.hidden) { root.querySelector('.ya-frame').replaceChildren(); view.frame=null; return; }
-    pane.classList.toggle('route',!!route);
-    const w=pane.clientWidth, h=pane.clientHeight;
-    let caption, link, linkText='Yandex’te aç ↗', src;
+  function show() {
+    const o=view.list.find(j=>j.no===view.sel), pos=o&&spot(o), marks=view.list.filter(spot), route=view.route;
+    const search=!route && !!o?.mapSearch && (view.searchAddress || !pos), far=!route && !search && pos && !inMap(pos);
+    let src='', caption='', link='', linkText='Yandex’te aç ↗';
     if (route) {
       src=WIDGET+new URLSearchParams({lang:'tr_TR',mode:'routes',rtext:route.points.map(at).join('~'),rtt:'auto'});
       caption='Rota · '+route.stops.length+' durak'+(route.mine?' · konumundan':'')+' · trafiğe göre';
       link=goLink(route.stops); linkText='Yandex’te başlat ↗';
     } else if (search) {
-      const params=searchFor(o); link=MAPS+params;
-      src=WIDGET+'lang=tr_TR&'+params;
+      const params=searchFor(o); link=MAPS+params; src=WIDGET+'lang=tr_TR&'+params;
       caption='Adres araması · Sonucu kontrol edin';
-    } else {
-      const all=marks.map(spot);
-      const points=view.here?[view.here,...[...all].sort((a,b)=>km(view.here,a)-km(view.here,b)).slice(0,3)]:pos?[pos]:view.wide?all:core(all,w,h);
-      // Aynı görünümde yeni konum gelince haritayı yeniden yükleme; noktalar sığıyorsa ya da harita elle oynatıldıysa yalnız iğneleri yenile.
-      const key=[view.filter,root.querySelector('.find').value,view.here?'here':'',pos?view.sel+at(pos):'',view.wide?1:0].join('|');
-      const fits=view.frame && view.frameKey===key && (!view.again&&away() || points.every(p=>{const q=px(p,view.frame,w,h);return q.x>12&&q.y>26&&q.x<w-12&&q.y<h-8;}));
-      if (!fits) { view.frame=bounds(points,w,h,view.here?14:pos?pos.near||(pos.route?18:17):16); view.frameKey=key; view.pts=anchors(all,w,h); }
-      const params=new URLSearchParams({lang:'tr_TR',ll:view.frame.lon.toFixed(6)+','+view.frame.lat.toFixed(6),z:view.frame.z});
-      const pins=[...new Set((view.here?[view.here]:all).map(p=>p.lon+','+p.lat))].join('~');
-      const org=pos && o.org?.match(/\/org\/[^/]+\/(\d+)$/);
-      src=WIDGET+params;
-      params.set('pt',pins);
-      if (view.roam) src=WIDGET+params;
-      else src+=(live?'&'+new URLSearchParams({pt:[...view.pts,...view.pts].map(p=>p.lon+','+p.lat).join('~')}):'')+'#ts-live';
-      link=org?o.org:MAPS+params;
-      const about=marks.filter(j=>!j.pos?.route).length;
-      caption=view.roam?'Harita serbest':view.here?'Konumum ve en yakın işler':pos?(o.pos?o.branch||pos.label||'Sokak tahmini':where(o)):marks.length+' iş haritada'+(about?' · '+about+' yaklaşık':'');
+    } else if (far) {
+      const params=new URLSearchParams({lang:'tr_TR',ll:pos.lon+','+pos.lat,z:pos.near||17,pt:pos.lon+','+pos.lat}); link=MAPS+params; src=WIDGET+params;
+      caption='Kendi haritamızın dışında';
     }
+    root.classList.toggle('cerceve',!!src); root.classList.toggle('rota',!!route);
     setFrame(src);
-    const layer=root.querySelector('.pins');
-    layer.hidden=!!free;
-    const back=root.querySelector('.ya-back'), wide=root.querySelector('.ya-wide');
-    back.hidden=!free; wide.hidden=true;
-    back.textContent=route?'× Rotayı kapat':view.roam||view.searchAddress?'↩ İğneler':'↩ Tüm işler';
-    wide.textContent=view.wide?'Yakınlaştır':'Hepsini sığdır';
-    root.querySelector('.ya-free').hidden=!!free||live;
-    drawPins();
+    root.querySelector('.ya-info').hidden=!src;
     root.querySelector('.ya-caption').textContent=caption;
     const a=root.querySelector('.ya-link'); a.href=link; a.textContent=linkText;
+    if (!loading && Date.now()-failed>8000) loadMap();
+    // Harita yalnız seçim, süzgeç veya düğmeyle yer değiştirir; tazelenen bilgi onu oynatmaz. Hiç dokunulmadıysa yeni bulunan işler de sığdırılır.
+    const aim=view.aim, [w,t]=paneSize(); view.aim=''; view.laid=null;
+    const near=()=>[me,...marks.map(spot).sort((a,b)=>km(me,a)-km(me,b)).slice(0,3)];
+    if (!view.h || aim==='all') fit(marks.map(spot));
+    else if (aim==='sel' && pos && !far) { focus(pos,scaleOf(pos)); view.touched=true; } // seçim kalkınca harita yerinde kalır
+    else if (aim==='me' && me) fit(near());
+    else if (!view.touched && !view.sel && !aim && marks.some(j=>{ const q=scr(view.h,flat(spot(j))); return q.x<12||q.y<30||q.x>w-12||q.y>t-8; })) fit(marks.map(spot));
+    slide(); place();
+  }
+  // Haritada seçilen işin kartı (dar ekran). Geniş ekranda iş, yandaki listede açılır.
+  function kartHTML(o,now) {
+    const p=spot(o), text=where(o), openJob=typeof window.__tdkOpen==='function' && /^\d+$/.test(o.no);
+    return '<div class="ks">'+pinSVG(o,'ic')+'<div><b class="n">'+title(o)+'</b><span class="d">'+join([esc(o.tip),sla(o,now)])+'</span>'+(text?'<span class="d soon-t">'+text+'</span>':'')+'</div><button type="button" class="kx" data-kapa aria-label="Seçimi kaldır">×</button></div><div class="kd">'+
+      (openJob?'<button type="button" data-open>İş emrini aç</button>':'')+(p && typeof window.tsGit==='function'?'<button type="button" class="ok" data-git="'+esc(o.no)+'"><span>Git</span></button>':'')+
+      (p?'<a href="'+esc(goLink([{pos:p}]))+'" target="_blank" rel="noopener noreferrer">'+(p.near?'Yaklaşık yere':'Yandex')+' ➤</a>':o.mapSearch?'<a href="'+esc(MAPS+searchFor(o))+'" target="_blank" rel="noopener noreferrer">Adresi ara ↗</a>':'')+'</div>';
+  }
+  function sheet(open) { root.classList.toggle('acik',open); root.querySelector('.tut').setAttribute('aria-expanded',String(open)); }
+  // Haritada arama: işler, mahalleler ve sokaklar. Sokak adları haritanın kendi dosyasındandır, dışarıya soru gitmez.
+  function streets(q) {
+    if (!city) return [];
+    if (!city.at) { // her sokağın geçtiği yerler; aynı ad birkaç mahallede olabilir
+      city.at=new Map(); city.key=city.names.map(fold);
+      for (const k in city.raw) for (const x of city.raw[k].split(';')) { const m=/^\d(\d+):(-?\d+)\D+?(-?\d+)/.exec(x.replace(/([^\s-])-/g,'$1 -')); if (m) { const a=+m[1]; city.at.has(a)||city.at.set(a,[]); city.at.get(a).push([m[2]/20,m[3]/20]); } }
+    }
+    const terms=q.split(' '), found=[], seen=new Set();
+    city.key.forEach((n,i)=>{ if (n && city.at.has(i) && terms.every(t=>(' '+n).includes(' '+t))) found.push([n===q?0:n.startsWith(terms[0])?1:2,n.length,i]); });
+    return found.sort((a,b)=>a[0]-b[0]||a[1]-b[1]).slice(0,10).flatMap(([,,i])=>{
+      const spots=[]; // 800 metreden uzak parçalar ayrı satırdır
+      for (const p of city.at.get(i)) { const k=spots.find(k=>Math.hypot(k.x-p[0],k.y-p[1])<30); if (k) { k.x+=(p[0]-k.x)/++k.n; k.y+=(p[1]-k.y)/k.n; } else spots.push({x:p[0],y:p[1],n:1}); }
+      return spots.slice(0,4).map(k=>({name:city.names[i],x:k.x,y:k.y,hood:hoods.reduce((a,b)=>Math.hypot(b.x-k.x,b.y-k.y)<Math.hypot(a.x-k.x,a.y-k.y)?b:a).name}));
+    }).filter(s=>!seen.has(s.name+s.hood)&&seen.add(s.name+s.hood)).slice(0,12);
+  }
+  function showHits(on) {
+    const box=root.querySelector('.hits'), q=fold(root.querySelector('.find').value).trim();
+    box.hidden=!on||!q; if (box.hidden) return;
+    const row=(v,a,b,i='')=>'<button type="button" data-hit="'+esc(v)+'">'+i+'<span><b>'+esc(a)+'</b><small>'+esc(b)+'</small></span></button>', terms=q.split(' ');
+    box.innerHTML=view.jobs.filter(o=>terms.every(t=>o.search.includes(t))).slice(0,8).map(o=>row('i|'+o.no,nameOf(o),[o.tip,street(o)].filter(Boolean).join(' · '),pinSVG(o,'ic'))).join('')+
+      hoods.filter(m=>(' '+fold(m.name)).includes(' '+q)).slice(0,4).map(m=>row('m|'+m.x+'|'+m.y,m.name,'Mahalle')).join('')+
+      (q.length>2?streets(q):[]).map(s=>row('s|'+s.x.toFixed(2)+'|'+s.y.toFixed(2),s.name,s.hood)).join('')||'<p>'+(q.length<3?'En az üç harf yazın.':city?'Bulunamadı.':'Sokaklar yükleniyor…')+'</p>';
+    box.scrollTop=0;
+  }
+  function takeHit(v) {
+    const [kind,a,b]=v.split('|'); showHits(false); root.querySelector('.find').blur(); sheet(false);
+    if (kind==='i') { view.filter='all'; view.sel=null; view.mark=null; select(a); return; }
+    reset(); view.sel=null; view.touched=true; view.mark=kind==='s'?{x:+a,y:+b}:null;
+    const g=room(); view.h.k=kind==='s'?15:4.5; center(view.h,{x:+a,y:+b},g.x+g.w/2,g.y+g.h/2); render();
   }
   function css() {
     if (document.getElementById('ts-map-css')) return;
     const st = document.createElement('style'); st.id = 'ts-map-css';
     st.textContent = `
-      #ts-map{--b:#141c20;--p:#202c31;--t:#edf6f1;--m:#acc0c4;--l:#38494f;--a:#93e9c6;--danger:#ff9d99;--soon:#ffcc80;
-        position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;background:var(--b);color:var(--t);
-        font:14px/1.35 system-ui,sans-serif;overscroll-behavior:contain;padding-top:env(safe-area-inset-top)}
-      html[data-ts-theme=light] #ts-map{--b:#edf3f0;--p:#fff;--t:#17332b;--m:#48675e;--l:#cfdfd8;--a:#09664c;--danger:#ac2827;--soon:#8c5100}
+      #ts-map{--b:var(--c-bg,#0f1619);--p:#1d282d;--p2:#2a373d;--t:var(--c-t,#eaf5f1);--m:var(--c-s,#b3c8c3);--l:#ffffff1f;--a:var(--c-m,#98e4c5);--ad:var(--c-md,#112b24);--danger:#ff9d99;--soon:#ffcc80;--z:#212c31;--bag:#dfeee9;--gol:0 4px 16px #0007;
+        position:fixed;inset:0;z-index:2147483646;background:var(--z);color:var(--t);font:14px/1.35 system-ui,sans-serif;overflow:hidden;overscroll-behavior:contain;--ust:calc(env(safe-area-inset-top) + 10px)}
+      html[data-ts-theme=light] #ts-map{--b:var(--c-bg,#e9f1ed);--t:var(--c-t,#17332b);--m:var(--c-s,#4b685f);--a:var(--c-m,#1f6b50);--ad:var(--c-md,#fff);--p:#fff;--p2:#eaf2ee;--l:#c3d8ce;--danger:#ac2827;--soon:#8c5100;--z:#f1f5f0;--bag:#17332b;--gol:0 3px 12px #17332b33}
       #ts-map *{box-sizing:border-box}
       #ts-map [hidden]{display:none!important}
       #ts-map :is(button,input,a){font:inherit;color:inherit;-webkit-text-fill-color:currentColor}
-      #ts-map button,#ts-map .find{margin:0;cursor:pointer;min-height:44px;padding:0 10px;border:1px solid var(--l);border-radius:12px;background:var(--p);font:700 13px system-ui}
+      #ts-map button{margin:0;cursor:pointer;min-height:44px;padding:0 12px;border:0;border-radius:13px;background:var(--p);font-weight:700;font-size:13px;text-shadow:none;box-shadow:none}
+      #ts-map a{text-decoration:none}
       #ts-map :focus-visible{outline:3px solid var(--a);outline-offset:-3px}
-      #ts-map .h,#ts-map .tools{display:flex;align-items:center;gap:8px}
-      #ts-map .h{padding:8px 12px;background:var(--p);border-bottom:1px solid var(--l)}
-      #ts-map .h div{flex:1;min-width:0}
-      #ts-map .h b{font-size:17px}
-      #ts-map .h small,#ts-map .d,#ts-map .notice{color:var(--m);font-size:12px;display:block}
-      #ts-map .h button{color:var(--a)}
-      #ts-map .h .x{min-width:42px;font-size:20px}
-      #ts-map .h button{flex:none}
-      #ts-map .body{width:100%;max-width:1000px;margin:0 auto;flex:1;overflow:hidden auto;overscroll-behavior:contain;padding:10px 10px calc(16px + env(safe-area-inset-bottom))}
-      #ts-map .find{flex:1;width:0;min-width:0;cursor:text;font-size:16px;font-weight:500}
-      #ts-map .find::placeholder{color:var(--m);opacity:1;font-size:14px}
-      #ts-map .loc{color:var(--a)}
-      #ts-map .filters{display:grid;margin:8px 0 4px}
-      #ts-map .filters{grid-template-columns:1fr 1fr 1fr 1.4fr;gap:4px}
-      #ts-map .filters button{padding:0 2px;font-size:12px}
-      #ts-map .filters button[aria-pressed=true]{background:#98e9c7;border-color:#98e9c7;color:#103428}
-      #ts-map .notice{padding:3px 2px 8px}
-      #ts-map .notice:empty{display:none}
-      #ts-map .canvas{position:sticky;top:-10px;z-index:3;background:var(--b);padding:6px 0 2px}
-      #ts-map .yandex{position:relative;height:clamp(240px,38vh,460px);overflow:hidden;border-radius:16px;border:1px solid var(--l);background:#e9efe9}
-      #ts-map .yandex.route{height:clamp(320px,54vh,600px)}
-      /* Yandex'in süre kutusu dar haritada kesiliyor; rota biraz küçük ölçekle çizilir. */
-      #ts-map .yandex.route .ya-frame{width:145%;height:145%;transform:scale(.69);transform-origin:0 0}
-      #ts-map .yandex.route .ya-tools{top:auto;bottom:66px}
-      #ts-map .yandex::before{content:"Harita yükleniyor…";position:absolute;inset:auto 0 34px;text-align:center;color:#48675e;font-size:12px}
-      #ts-map .ya-frame{position:relative}
-      #ts-map .ya-frame,#ts-map .ya-frame iframe{display:block;border:0;width:100%;height:100%}
-      /* Alt şerit açık kalır: Yandex'in kullanım koşulları bağlantıları çalışsın. */
-      #ts-map .pins{position:absolute;inset:0 0 22px}
-      #ts-map .pin{position:absolute;width:26px;height:33px;min-height:0;margin:-13px 0 0 -13px;padding:0;border:0;border-radius:0;background:none;overflow:visible;filter:drop-shadow(0 1px 2px #0007)}
-      #ts-map .pin::before{content:"";position:absolute;inset:-6px -7px -3px}
-      #ts-map .pin svg{position:relative;display:block;width:26px;height:33px;overflow:visible;transform-origin:13px 13px}
-      #ts-map .pins.live{pointer-events:none}#ts-map .pins.live .pin{pointer-events:auto}
-      #ts-map .pin.edge svg{transform:rotate(var(--turn))}
-      #ts-map .pin.edge svg>:not(.body-p){transform:rotate(calc(-1*var(--turn)));transform-origin:13px 13px}
-      #ts-map .pin.sel{z-index:3}
-      #ts-map .pin.sel svg{transform:scale(1.5);transform-origin:13px 32.5px}
+      #ts-map .pane{position:absolute;z-index:0;inset:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+      #ts-map .pane:active{cursor:grabbing}
+      #ts-map .land{position:absolute;display:block;max-width:none;transform-origin:0 0;will-change:transform}
+      #ts-map .pins{position:absolute;inset:0;overflow:visible}
+      #ts-map .pin{position:absolute;left:0;top:0;width:26px;height:33px;min-height:0;margin:-13px 0 0 -13px;padding:0;border-radius:0;background:none;overflow:visible}
+      #ts-map .pin svg{position:relative;display:block;width:26px;height:33px;overflow:visible;transform-origin:13px 32.5px}
+      #ts-map .pin.sel{z-index:3}#ts-map .pin.over{z-index:4}
+      #ts-map .pin.sel>svg{transform:scale(1.5)}
       #ts-map .pin .bdg{position:absolute;z-index:-1}
       #ts-map .pin .bdg svg{width:auto;height:auto}
-      #ts-map .pin .bdg svg,#ts-map .pin .bdg svg>:not(.body-p){transform:none}
-      #ts-map .lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:#17332b;stroke:#17332b;stroke-width:1.4}
-      #ts-map .tag{position:absolute;z-index:3;max-width:min(260px,72%);transform:translate(-50%,-50%);padding:3px 9px;border-radius:9px;background:#fff;color:#17332b;font:700 12px/18px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 5px #0006;pointer-events:none;animation:ts-map-tag .1s .08s both}
-      @keyframes ts-map-tag{from{opacity:0}}
-      #ts-map .ic{width:16px;height:20px;margin-right:6px;vertical-align:-5px;overflow:visible}
-      #ts-map .me{position:absolute;pointer-events:none;width:16px;height:16px;margin:-8px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 6px #1a73e833}
-      #ts-map .ya-tools{position:absolute;left:8px;top:8px;display:flex;gap:6px;max-width:calc(100% - 110px);flex-wrap:wrap}
-      #ts-map .ya-tools button{min-height:36px;background:#fff;color:#17332b;border-color:#cfdfd8;box-shadow:0 1px 5px #0004;font-size:12px}
-      #ts-map .ya-info{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--m);overflow-wrap:anywhere}
+      #ts-map .lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;fill:var(--bag);stroke:var(--bag);stroke-width:1.4}
+      #ts-map .tag{position:absolute;z-index:3;max-width:min(260px,72vw);transform:translate(-50%,-50%);padding:3px 9px;border-radius:9px;background:#fff;color:#17332b;font:700 12px/18px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 5px #0006;pointer-events:none}
+      #ts-map .me,#ts-map .yer{position:absolute;left:0;top:0;pointer-events:none;width:18px;height:18px;margin:-9px;border-radius:50%;background:#3d8af5;border:3px solid #fff;box-shadow:0 0 0 7px #3d8af533}
+      #ts-map .yer{width:28px;height:28px;margin:-14px;background:#98e4c533;border-color:var(--a);box-shadow:none}
+      #ts-map .ic{flex:none;width:16px;height:20px;margin-right:6px;vertical-align:-5px;overflow:visible}
+      #ts-map .ya-frame{position:absolute;inset:112px 0 62px;pointer-events:none}
+      #ts-map .ya-frame iframe{display:block;border:0;width:100%;height:100%;background:#e9efe9}
+      #ts-map.cerceve .ya-frame{pointer-events:auto}#ts-map.cerceve :is(.yan,.kaynak,.pins,.me,.yer){display:none}
+      #ts-map.rota .ya-frame{overflow:hidden}#ts-map.rota .ya-frame iframe{width:145%;height:145%;transform:scale(.69);transform-origin:0 0}
+      #ts-map .ust{position:absolute;z-index:2;top:var(--ust);left:12px;right:12px;pointer-events:none}#ts-map .ust>*{pointer-events:auto}
+      #ts-map .tools{display:flex;gap:8px}
+      #ts-map .find{flex:1;width:0;min-width:0;height:46px;margin:0;padding:0 17px;border:0;border-radius:23px;background:var(--p);box-shadow:var(--gol);font-size:16px;font-weight:500;-webkit-appearance:none;appearance:none}
+      #ts-map .find::placeholder{color:var(--m);opacity:1;font-size:15px}
+      #ts-map .x{flex:none;width:46px;height:46px;padding:0;border-radius:50%;box-shadow:var(--gol);font-size:22px;font-weight:500}
+      #ts-map .ust .filters{display:flex;gap:6px;margin:0 -12px -18px;padding:8px 12px 18px;overflow-x:auto;scrollbar-width:none;pointer-events:none}#ts-map .filters button{pointer-events:auto}#ts-map .filters::-webkit-scrollbar{display:none}
+      #ts-map .filters button{flex:1 0 auto;min-height:38px;padding:0 11px;border-radius:19px;box-shadow:var(--gol);white-space:nowrap}
+      #ts-map .filters button[aria-pressed=true]{background:var(--a);color:var(--ad)}#ts-map.cerceve .filters{display:none}
+      #ts-map .hits{margin-top:8px;max-height:min(50vh,400px);overflow:hidden auto;overscroll-behavior:contain;border-radius:18px;background:var(--p);box-shadow:var(--gol);padding:4px 6px}
+      #ts-map .hits button{display:flex;align-items:center;gap:6px;width:100%;min-height:50px;padding:6px 8px;border-radius:12px;background:none;text-align:left}
+      #ts-map .hits button+button{border-top:1px solid var(--l);border-radius:0}
+      #ts-map .hits span{flex:1;min-width:0}#ts-map .hits :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ts-map .hits b{font-size:15px}
+      #ts-map .hits small,#ts-map .d,#ts-map .notice{color:var(--m)!important;font-size:12.5px;font-weight:500!important;display:block}#ts-map .hits p{margin:0;padding:14px 10px;color:var(--m)}
+      #ts-map .ya-info{display:flex;align-items:center;gap:8px;margin-top:8px;padding:0 6px 0 14px;min-height:42px;border-radius:21px;background:var(--p);box-shadow:var(--gol);font-size:12.5px;color:var(--m)}
+      #ts-map .ya-caption{flex:1;min-width:0}#ts-map .ya-link{flex:none;color:var(--a);padding:11px 0;font-weight:700}
+      #ts-map .ya-back{flex:none;min-height:36px;border-radius:18px;background:var(--p2)}
+      #ts-map .yan{position:absolute;right:12px;top:calc(var(--ust) + 104px);display:flex;flex-direction:column;gap:9px}
+      #ts-map .yan button{display:grid;place-items:center;width:46px;height:46px;padding:0;border-radius:50%;box-shadow:var(--gol)}
+      #ts-map .yan svg{display:block;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#ts-map .kuzey svg{transform:rotate(var(--r,0))}
+      #ts-map .kaynak{position:absolute;left:12px;bottom:calc(env(safe-area-inset-bottom) + 68px);font-size:11px;color:var(--m);opacity:.85}#ts-map.secili .kaynak{bottom:calc(env(safe-area-inset-bottom) + 204px)}
+      #ts-map .kart{position:absolute;z-index:1;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 70px)}#ts-map .kart:empty,#ts-map.acik .kart{display:none}
+      #ts-map .kart>*{background:var(--p)}#ts-map .ks{display:flex;align-items:center;gap:10px;padding:12px 6px 8px 14px;border-radius:20px 20px 0 0;box-shadow:var(--gol)}
+      #ts-map .ks .ic{width:28px;height:36px;margin:0}#ts-map .ks>div{flex:1;min-width:0}#ts-map .ks .n{font-size:16px}
+      #ts-map .kx{flex:none;width:44px;padding:0;background:none;font-size:20px;font-weight:500;color:var(--m)}
+      #ts-map .kd{display:flex;gap:7px;padding:2px 12px 12px;border-radius:0 0 20px 20px}
+      #ts-map .kd>*{flex:1 1 0;display:grid;place-items:center;min-height:46px;padding:0 6px;border-radius:14px;background:var(--p2);font-weight:750;font-size:14px;text-align:center}#ts-map .kd .ok{background:var(--a);color:var(--ad)}
+      #ts-map .alt{position:absolute;z-index:2;left:0;right:0;bottom:0;display:flex;flex-direction:column;max-height:66%;padding-bottom:env(safe-area-inset-bottom);border-radius:20px 20px 0 0;background:var(--b);box-shadow:0 -4px 18px #0005}
+      #ts-map .tut{flex:none;display:flex;align-items:center;gap:10px;width:100%;min-height:60px;padding:0 16px;border-radius:20px 20px 0 0;background:none;text-align:left;touch-action:none}
+      #ts-map .tut span{flex:1;min-width:0}#ts-map .tut b{display:block;font-size:16px}#ts-map .tut svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .16s}#ts-map.acik .tut svg{transform:rotate(180deg)}
+      #ts-map .govde{display:none;flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;padding:0 12px 14px}#ts-map.acik .govde{display:block}
+      #ts-map .notice{padding:3px 2px 8px}
+      #ts-map .notice:empty{display:none}
       #ts-map .ya-resolve{width:100%;margin-bottom:7px;background:#ffe29a;color:#342708}
       #ts-map .ya-resolve[data-busy]{background:var(--p);color:var(--a)}
-      #ts-map .ya-link{flex:none;color:var(--a);padding:12px 0;font-weight:700;text-decoration:none}
-      #ts-map .acts{display:flex;gap:6px;margin:4px 0 8px}
-      #ts-map .acts .draw{flex:1;background:#98e9c7;border-color:#98e9c7;color:#103428}
-      #ts-map .acts .choose[aria-pressed=true]{border-color:var(--a);color:var(--a)}
-      #ts-map .sort{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--m);margin-bottom:6px}
-      #ts-map .sort button{flex:1;min-height:38px;font-size:12px;padding:0 4px;background:none}
-      #ts-map .sort button[aria-pressed=true]{background:var(--p);border-color:var(--a);color:var(--a)}
+      #ts-map .acts{display:flex;gap:6px;margin:0 0 8px}
+      #ts-map .acts .draw{flex:1;background:var(--a);color:var(--ad)}
+      #ts-map .acts .choose[aria-pressed=true]{color:var(--a)}
+      #ts-map .sort{display:flex;gap:4px;margin-bottom:8px;padding:3px;border-radius:14px;background:var(--p)}
+      #ts-map .sort button{flex:1;min-height:38px;padding:0 4px;border-radius:11px;background:none;font-size:12.5px;color:var(--m)}
+      #ts-map .sort button[aria-pressed=true]{background:var(--p2);color:var(--a)}
       /* Sitenin .row kuralı kartları yana taşırıyor. */
       #ts-map .row{margin-left:0;margin-right:0}#ts-map .row::before,#ts-map .row::after{content:none}
-      #ts-map .stop{border:1px solid var(--l);border-radius:14px;background:var(--p);margin-bottom:8px;padding:8px 8px 8px 10px}
-      #ts-map .stop.sel{border-color:var(--a);box-shadow:0 0 0 1px var(--a)}
-      #ts-map .stop.on{background:color-mix(in srgb,var(--a) 14%,var(--p))}
+      #ts-map .stop{border-radius:16px;background:var(--p);margin-bottom:8px;padding:9px 9px 9px 11px}
+      #ts-map .stop.sel{box-shadow:inset 0 0 0 2px var(--a)}
+      #ts-map .stop.on{background:color-mix(in srgb,var(--a) 16%,var(--p))}
       #ts-map .head{display:flex;align-items:flex-start;gap:10px}
       #ts-map .num{flex:none;width:32px;height:32px;margin-top:2px;border-radius:50%;background:#0b6b50;color:#fff;text-align:center;font:800 14px/32px system-ui}
       #ts-map .num.over{background:#c62828}#ts-map .num.soon{background:#a85b00}#ts-map .num.bank{border-radius:9px}
-      #ts-map .num.none{background:var(--l);color:var(--t)}
-      #ts-map .head>[data-job],#ts-map .sub{flex:1;min-width:0;border:0;border-radius:8px;background:none;padding:0;text-align:left;min-height:44px}
+      #ts-map .num.none{background:var(--p2);color:var(--t)}
+      #ts-map .head>[data-job],#ts-map .sub{flex:1;min-width:0;border-radius:8px;background:none;padding:0;text-align:left;min-height:44px}
       #ts-map .sub{display:block;width:100%;border-top:1px solid var(--l);border-radius:0;padding:6px 0;margin-top:6px}
-      #ts-map .n{display:block;font-weight:750;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      #ts-map .n{display:block;font-weight:750;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       #ts-map .street{display:block;color:var(--a);font-weight:650;overflow-wrap:anywhere;margin:2px 0}
-      #ts-map .d{font-weight:500}
       #ts-map .next{color:var(--a);font-weight:800;font-size:11px}
-      #ts-map .go{flex:none;display:grid;place-items:center;min-width:52px;min-height:44px;border-radius:12px;background:#98e9c7;color:#103428;font-weight:800;font-size:13px;text-decoration:none}
+      #ts-map .go{flex:none;display:grid;place-items:center;min-width:54px;min-height:44px;border-radius:13px;background:var(--a);color:var(--ad);font-weight:800;font-size:13px}
       #ts-map .tick{flex:none;width:44px;height:44px;display:grid;place-items:center;border:2px solid var(--l);border-radius:12px;font-weight:900;font-size:18px;color:var(--a)}
       #ts-map .stop.on .tick{border-color:var(--a)}
       #ts-map .more{border-top:1px solid var(--l);margin-top:8px;padding-top:8px;overflow-wrap:anywhere}
       #ts-map .more div{display:flex;gap:6px;margin-top:8px}
-      #ts-map .more button{flex:1;color:var(--a)}
+      #ts-map .more button{flex:1;background:var(--p2)}
       #ts-map .part{font-weight:750;font-size:13px;color:var(--m);margin:14px 2px 8px}
       #ts-map .over-t{color:var(--danger)}#ts-map .soon-t{color:var(--soon)}
-      #ts-map .credit{display:block;text-align:center;color:var(--m);font-size:11px;padding:10px}
-      #ts-map .over-t{color:var(--danger)}#ts-map .soon-t{color:var(--soon)}
       #ts-map .empty{padding:14px 8px;text-align:center;color:var(--m)}
-      @media(min-width:760px){#ts-map .workspace{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr);gap:14px;align-items:start}
-        #ts-map .canvas{top:0;padding-top:0}#ts-map .yandex{height:clamp(260px,64vh,640px)}#ts-map .yandex.route{height:clamp(320px,64vh,640px)}}
-      @media(max-height:560px) and (max-width:759px){#ts-map .canvas{position:static}}
+      @media(min-width:760px){
+        #ts-map .pane,#ts-map .ust{right:360px}#ts-map .ust{right:372px;max-width:560px}
+        #ts-map .ya-frame{inset:112px 0 0}#ts-map .kaynak,#ts-map.secili .kaynak{bottom:10px}#ts-map .kart,#ts-map .tut svg{display:none}
+        #ts-map .alt{left:auto;top:0;width:360px;max-height:none;border-radius:0;box-shadow:none;padding-top:env(safe-area-inset-top)}#ts-map .govde{display:block}#ts-map .tut{cursor:default}}
     `;
     document.head.appendChild(st);
   }
@@ -5105,9 +5192,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     if (!root) return;
     const now = Date.now(), all = view.jobs;
     all.forEach(o=>{ o.pos = cached(o); o.rough = o.pos ? null : rough(o); o.stop = ''; });
-    const terms = fold(root.querySelector('.find').value).split(' ');
-    const matches = all.filter(o=>terms.every(t=>o.search.includes(t)));
-    const sets = {all:matches, bank:matches.filter(o=>o.bank), urgent:matches.filter(o=>urgency(o,now)), missing:matches.filter(o=>!o.pos)};
+    const sets = {all, bank:all.filter(o=>o.bank), urgent:all.filter(o=>urgency(o,now)), missing:all.filter(o=>!o.pos)};
     root.querySelectorAll('[data-filter]').forEach(b=>{
       b.setAttribute('aria-pressed', String(view.filter===b.dataset.filter));
       b.querySelector('span').textContent = sets[b.dataset.filter].length;
@@ -5131,54 +5216,27 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     const pick=root.querySelector('.choose');
     pick.setAttribute('aria-pressed',String(view.picking)); pick.textContent=view.picking?'Bitti':'Durak seç';
     root.querySelector('.estimate').hidden=!stops.some(s=>s.leg!=null);
-    root.querySelector('.loc').textContent=view.here?'Tüm işler':'◎ Konumum';
     const gps=me ? (me.accuracy?'Konum ±'+Math.ceil(me.accuracy)+' m':'Konum alındı') : meErr || 'Konum bekleniyor';
-    root.querySelector('.status').textContent=gps+' · '+matches.filter(spot).length+'/'+matches.length+' iş haritada';
+    root.querySelector('.status').textContent=gps+' · '+all.filter(spot).length+'/'+all.length+' iş haritada';
+    root.querySelector('.sayi').textContent=stops.length?({route:'Gidiş sırası',near:'En yakın',sla:'SLA sırası'})[view.sort]+' · '+list.length+' iş':list.length+' iş';
+    const chosen=list.find(o=>o.no===view.sel); update('.kart',chosen&&!view.route?kartHTML(chosen,now):''); root.classList.toggle('secili',!!chosen);
     const todo = all.filter(o=>o.pos===null).length;
-    root.querySelector('.ya-wait').textContent=view.issue || (todo ? todo+(view.lookup?' sokak aranıyor…':' adres arama sınırı nedeniyle bekliyor.') :
-      !stops.length && !view.sel && !view.here && list.some(o=>o.mapSearch)?'Yandex’te adres aramak için bir iş seçin.':'');
-    showYandex();
+    root.querySelector('.ya-wait').textContent=view.issue || (failed?'Harita çizimi indirilemedi, yeniden denenecek. İğneler ve liste çalışır.':todo ? todo+(view.lookup?' sokak aranıyor…':' adres arama sınırı nedeniyle bekliyor.') :
+      !stops.length && !view.sel && list.some(o=>o.mapSearch)?'Yandex’te adres aramak için bir iş seçin.':'');
+    show();
   }
-  function wx(lon, z) { return (lon + 180) / 360 * 256 * Math.pow(2, z); }
-  // Yandex elipsoit Mercator kullanır (EPSG:3395); küresel formül uzak noktalarda %0,4 sapar.
-  function wy(lat, z) { var s = Math.sin(lat * Math.PI / 180), e = .0818191908426; return (0.5 - (Math.atanh(s) - e * Math.atanh(e * s)) / (2 * Math.PI)) * 256 * Math.pow(2, z); }
-  function bounds(points,w,h,maxZoom) {
-    let west=180,east=-180,south=90,north=-90;
-    for (const p of points) {
-      west=Math.min(west,p.lon); east=Math.max(east,p.lon);
-      south=Math.min(south,p.lat); north=Math.max(north,p.lat);
-    }
-    let z=maxZoom;
-    while (z>4 && (wx(east,z)-wx(west,z)>Math.max(40,w-90) || wy(south,z)-wy(north,z)>h-90)) z--;
-    // İğneler noktanın üstünde durur; birden çok işte görünümü 14 piksel aşağı al ki üsttekiler düğmelerin altına girmesin.
-    const lat=(north+south)/2, lift=points.length>1?14*360/(256*Math.pow(2,z))*Math.cos(lat*Math.PI/180):0;
-    return {lon:(west+east)/2,lat:lat+lift,z};
-  }
-  function reset() { view.route=null; view.roam=false; view.here=null; view.waitForMe=false; view.searchAddress=false; }
-  // Harita üstte sabit kalır; kartı onun altına getir.
-  function reveal(card) {
-    const body=root.querySelector('.body'), canvas=root.querySelector('.canvas');
-    if (!card) return;
-    const sticky=getComputedStyle(canvas).position==='sticky', view=body.getBoundingClientRect();
-    // Kaydırınca harita yukarı yapışır; ikinci tur yeni alt kenarına göre hizalar.
-    for (let n=0, moved=false; n<2; n++) {
-      const box=card.getBoundingClientRect(), map=canvas.getBoundingClientRect();
-      const top=sticky && map.right>box.left?Math.max(view.top,map.bottom):view.top;
-      if (!moved && box.top>=top && box.bottom<=view.bottom) return;
-      body.scrollTop+=box.top-top-8; moved=true;
-    }
-  }
+  function reset() { view.route=null; view.waitForMe=false; view.searchAddress=false; }
   function tapJob(o) {
     if (!o) return;
-    if (!view.picking || !o.stop) { select(o.no); return; }
-    if (!view.picked.delete(o.stop)) view.picked.add(o.stop);
-    render();
+    if (view.picking && o.stop) { if (!view.picked.delete(o.stop)) view.picked.add(o.stop); render(); }
+    else if (o.no!==view.sel) select(o.no);
   }
   function select(no) {
     reset();
-    view.sel=view.sel===no?null:no;
+    view.sel=view.sel===no?null:no; view.mark=null;
+    if (view.sel) { view.aim='sel'; if (!wide()) sheet(false); }
     render();
-    reveal(root.querySelector('.stop.sel'));
+    root.querySelector('.stop.sel')?.scrollIntoView({block:'nearest'});
   }
   // Başlangıç noktası çizim anında sabitlenir; konum değiştikçe rota yeniden yüklenmez.
   function drawRoute() {
@@ -5187,8 +5245,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     if (points.length<2) { view.issue='Rota için konum izni gerekli.'; render(); return; }
     reset(); view.sel=null; view.picking=false;
     view.route={stops,points,mine:!!me};
-    render();
-    reveal(root.querySelector('.stop'));
+    sheet(false); render();
   }
   function locate() {
     if (!navigator.geolocation) { meErr='Konum desteklenmiyor'; render(); return; }
@@ -5198,7 +5255,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     const failed=e=>{
       if (active!==view || !root) return;
       if (watchId!=null) navigator.geolocation.clearWatch(watchId);
-      watchId=null; me=null; view.waitForMe=false; view.here=null;
+      watchId=null; me=null; view.waitForMe=false;
       meErr=e.code===1?'Konum izni kapalı':'Konum alınamadı';
       render();
     };
@@ -5206,7 +5263,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       watchId=navigator.geolocation.watchPosition(p=>{
         if (active!==view || !root) return;
         me={lat:p.coords.latitude,lon:p.coords.longitude,accuracy:p.coords.accuracy};
-        if (view.waitForMe) { view.here=me; view.waitForMe=false; }
+        if (view.waitForMe) { view.aim='me'; view.waitForMe=false; }
         render();
       },failed,{enableHighAccuracy:true,timeout:15000,maximumAge:10000});
     } catch(e) { failed(e); }
@@ -5236,20 +5293,20 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       await new Promise(done=>setTimeout(done,1100));
     }
   }
-  function onResize() { if (root) requestAnimationFrame(()=>{ if (root) showYandex(); }); }
+  function onResize() { if (root) requestAnimationFrame(()=>{ if (root) { if (!view.touched && !view.sel) view.aim='all'; show(); } }); }
   function close() {
     if (watchId != null) navigator.geolocation.clearWatch(watchId);
     if (me) document.dispatchEvent(new CustomEvent('ts-yakin',{detail:me}));
     watchId=null; me=null; meErr='';
     aborter?.abort(); aborter=null;
-    clearInterval(view.timer);
+    clearInterval(view.timer); clearTimeout(view.rest);
     root.remove(); root=null;
     view.trigger?.focus({preventScroll:true}); view=null;
     document.removeEventListener('keydown',onKey);
-    window.removeEventListener('resize',onResize); window.removeEventListener('message',onFrame);
+    window.removeEventListener('resize',onResize);
   }
   function onKey(e) {
-    if (e.key==='Escape') { e.preventDefault(); close(); return; }
+    if (e.key==='Escape') { e.preventDefault(); if (root.querySelector('.hits').hidden) close(); else showHits(false); return; }
     if (e.key!=='Tab') return;
     const nodes=[...root.querySelectorAll('input,button,a[href],iframe')].filter(b=>b.getClientRects().length);
     const first=nodes[0], last=nodes[nodes.length-1];
@@ -5263,8 +5320,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   }
   // İş kartında adres açılınca Google ve Yandex düğmelerinin üstünde çıkan küçük harita: bu iş ortada ve büyük, yakındaki açık işler çevresinde.
   // Kendisi kaymaz (liste kaydırılırken parmak takılmasın); dokununca İş haritası aynı işte açılır.
-  // Yandex'in üstteki ve sağdaki düğmeleri görünmesin diye çerçeve o yönlerde CUT kadar taşar. Yandex'in alttaki şeridi (FOOT) açık kalır.
-  const MINI=220, CUT=50, FOOT=22;
+  const MINI=220;
   function mini(box,no) {
     box.querySelector('.ts-mini')?.remove();
     if (!box.classList.contains('ts-mapopen') || !preferredModeOn()) return;
@@ -5273,26 +5329,25 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     const p=o&&spot(o);
     if (!p) return;
     const el=box.ownerDocument.createElement('div'); el.className='ts-mini';
-    el.style.cssText='position:relative;overflow:hidden;height:'+MINI+'px;margin:8px 0 0;border-radius:12px;background:#e9efec';
+    el.style.cssText='position:relative;overflow:hidden;height:'+MINI+'px;margin:8px 0 0;border-radius:12px;background:'+PAINT[isLight()?'light':'dark'].bg;
     box.querySelector('.arow').before(el);
-    const w=el.clientWidth, z=p.near||16, unit=360/(256*Math.pow(2,z));
-    // İğnenin gövdesi, alttaki şeridin üstünde kalan alanın ortasına gelsin.
-    const frame={z,lon:p.lon+(CUT/2-SHIFT)*unit,lat:p.lat+(CUT/2+SHIFT+14)*unit*Math.cos(p.lat*Math.PI/180)};
-    // Yakın işler İş haritasındaki kuralla ayrılır, bu işin iğnesi yerinde kalır.
-    const pins=all.filter(spot).map(j=>{
-      const q=px(spot(j),frame,w+CUT,MINI+CUT), sel=j===o, y=q.y-CUT;
-      return {o:j,sel,fix:sel,tx:q.x,ty:y,x:q.x,y:y-(sel?29.25:19.5)};
-    }).filter(q=>q.tx>-12&&q.tx<w+12&&q.ty>0&&q.ty<MINI+12).sort((a,b)=>a.sel-b.sel);
-    spread(pins,w,MINI);
-    const draw=()=>'<svg aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;fill:#17332b;stroke:#17332b;stroke-width:1.4">'+pins.map(tether).join('')+'</svg>'+
-      pins.map(q=>{ const s=q.sel?1.5:1; return '<span style="position:absolute;left:'+(q.x-16*s).toFixed(1)+'px;top:'+(q.y-16*s).toFixed(1)+'px;width:'+32*s+'px;height:'+38*s+'px;filter:drop-shadow(0 1px 2px #0007)">'+pinSVG(q.o,'map').replace('<svg ','<svg width="100%" height="100%" ')+'</span>'; }).join('');
-    const src=WIDGET+new URLSearchParams({lang:'tr_TR',ll:frame.lon.toFixed(6)+','+frame.lat.toFixed(6),z})+'#ts-map';
-    el.innerHTML='<iframe title="Yandex Haritalar" referrerpolicy="no-referrer" allow="geolocation \'none\'" tabindex="-1" src="'+esc(src)+'" style="position:absolute;left:0;top:-'+CUT+'px;width:calc(100% + '+CUT+'px);height:'+(MINI+CUT)+'px;border:0"></iframe>'+
-      '<button type="button" aria-label="İş haritasında aç" title="İş haritasında aç" style="position:absolute;inset:0 0 '+FOOT+'px;width:100%;height:auto;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;overflow:hidden;cursor:pointer">'+draw()+'</button>'+
-      (o.pos?.route?'':'<small style="position:absolute;left:8px;top:8px;padding:3px 8px;border-radius:8px;background:#fff;color:#17332b;font:700 11px/16px system-ui;pointer-events:none">'+esc(o.pos?o.pos.label||'Yaklaşık yer':'Yaklaşık · '+p.label.replace(' gösteriliyor',''))+'</small>');
+    // İğnenin gövdesi kutunun ortasına gelir. Yakın işler İş haritasındaki kuralla ayrılır, bu işin iğnesi yerinde kalır.
+    const w=el.clientWidth, h={k:p.near?scaleOf(p):15,r:0,x:0,y:0}, far=!inMap(p); center(h,flat(p),w/2,MINI/2+16);
+    const pins=all.filter(spot).map(j=>{ const q=scr(h,flat(spot(j))), sel=j===o; return {o:j,sel,fix:sel,tx:q.x,ty:q.y,x:q.x,y:q.y-(sel?29.25:19.5)}; })
+      .filter(q=>q.tx>-12&&q.tx<w+12&&q.ty>0&&q.ty<MINI+12&&(!far||q.sel)).sort((a,b)=>a.sel-b.sel);
+    spread(pins);
+    const bag=isLight()?'#17332b':'#dfeee9', draw=()=>'<svg aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;fill:'+bag+';stroke:'+bag+';stroke-width:1.4"><path d="'+pins.map(tether).join('')+'"/></svg>'+
+      pins.map(q=>{ const s=q.sel?1.5:1; return '<span style="position:absolute;left:'+(q.x-16*s).toFixed(1)+'px;top:'+(q.y-16*s).toFixed(1)+'px;width:'+32*s+'px;height:'+38*s+'px">'+pinSVG(q.o,'map').replace('<svg ','<svg width="100%" height="100%" ')+'</span>'; }).join('');
+    // Haritamızın dışındaki uzak işte Yandex'in resmi durur.
+    el.innerHTML=(far?'<iframe title="Yandex Haritalar" referrerpolicy="no-referrer" allow="geolocation \'none\'" tabindex="-1" src="'+esc(WIDGET+new URLSearchParams({lang:'tr_TR',ll:p.lon+','+p.lat,z:p.near||16,pt:p.lon+','+p.lat})+'#ts-map')+'" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>':'<canvas style="position:absolute;left:0;top:0;max-width:none"></canvas>')+
+      '<button type="button" aria-label="İş haritasında aç" title="İş haritasında aç" style="position:absolute;inset:0;width:100%;height:auto;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;overflow:hidden;cursor:pointer">'+(far?'':draw())+'</button>'+
+      (o.pos?.route?'':'<small style="position:absolute;left:8px;top:8px;padding:3px 8px;border-radius:8px;background:#fff;color:#17332b!important;font:700 11px/16px system-ui;pointer-events:none">'+esc(o.pos?o.pos.label||'Yaklaşık yer':'Yaklaşık · '+p.label.replace(' gösteriliyor',''))+'</small>')+
+      (far?'':'<small style="position:absolute;right:7px;bottom:4px;color:'+PAINT[isLight()?'light':'dark'].hood+'!important;font:10px/14px system-ui;pointer-events:none">© OpenStreetMap</small>');
+    const cv=el.querySelector('canvas'), land0=()=>{ if (cv?.isConnected) paint(cv,h,w,MINI,0,pins.map(q=>[q.tx-17,q.ty-(q.sel?58:40),q.tx+17,q.ty+4])); };
+    if (cv) { land0(); if (!city) loadMap().then(land0); }
     const button=el.querySelector('button');
     button.onclick=e=>{ e.stopPropagation(); open(); if (view?.jobs.some(j=>j.no===no) && view.sel!==no) select(no); };
-    loadShapes(all,()=>{ button.innerHTML=draw(); });
+    if (!far) loadShapes(all,()=>{ button.innerHTML=draw(); });
   }
   window.tsMiniMap=mini;
   // Bulunulan yere en yakın açık iş, uzaklığı ne olursa olsun. Uzaklık haritadakiyle aynı hesaptır (yol için kuş uçuşu × 1,3).
@@ -5318,69 +5373,70 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   function open() {
     if (root || !preferredModeOn()) return;
     css();
-    view={list:[],stops:[],picked:new Set(),sel:null,jobs:jobs(),filter:'all',lookup:true,trigger:document.activeElement,
+    view={list:[],stops:[],picked:new Set(),sel:null,jobs:jobs(),filter:'all',lookup:true,aim:'all',trigger:document.activeElement,
       sort:['route','near','sla'].find(s=>s===localStorage.getItem('ts_map_sort'))||'route'};
-    live=fails<2 && localStorage.getItem('ts_map_live')==='1';
     const hints=mapHints();
     view.jobs.forEach(o=>{
       prepare(o,hints);
       o.search=fold([o.no,o.isy,o.adr,o.street,o.ilce,o.branch,o.tip].join(' '));
     });
-    root=document.createElement('div'); root.id='ts-map'; root.setAttribute('role','dialog');
+    root=document.createElement('div'); root.id='ts-map'; root.dataset.tsRdSkip=''; root.setAttribute('role','dialog');
     root.setAttribute('aria-modal','true'); root.setAttribute('aria-label','İş haritası');
     root.innerHTML=`
-      <div class="h"><div><b>Yandex · İş haritası</b><small class="status"></small></div><button type="button" class="x" aria-label="Kapat">×</button></div>
-      <div class="body">
-        <div class="tools"><input type="search" class="find" autocomplete="off" aria-label="İş, adres veya ilçe ara" placeholder="İş, adres veya ilçe ara"><button type="button" class="loc">◎ Konumum</button></div>
+      <div class="pane"><canvas class="land"></canvas><div class="pins"></div><span class="yer" hidden></span><span class="me" hidden></span><div class="ya-frame"></div>
+        <div class="yan"><button type="button" class="sig" aria-label="Tüm işleri sığdır"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button type="button" class="loc" aria-label="Konumum"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.500"/><circle cx="12" cy="12" r="1.500" fill="currentColor"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3"/></svg></button><button type="button" class="kuzey" aria-label="Kuzeyi yukarı al" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500 15.800 12H8.200z" fill="#f56151" stroke="none"/><path d="M12 21.500 8.200 12h7.600z" fill="currentColor" stroke="none"/></svg></button></div>
+        <a class="kaynak" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap, atlasbig.com.tr</a></div>
+      <div class="ust"><div class="tools"><input type="search" class="find" autocomplete="off" enterkeyhint="search" spellcheck="false" aria-label="Haritada iş, sokak ya da mahalle ara" placeholder="İş, sokak, mahalle ara"><button type="button" class="x" aria-label="Kapat">×</button></div>
         <div class="filters"><button type="button" data-filter="all">Tümü <span></span></button><button type="button" data-filter="urgent" title="SLA aşılmış veya 2 saatten az kalmış">Acil <span></span></button><button type="button" data-filter="bank">Banka <span></span></button><button type="button" data-filter="missing">Yeri belirsiz <span></span></button></div>
-        <button type="button" class="ya-resolve" hidden>Yandex ile eşleştir</button>
-        <div class="notice ya-status" role="status"></div>
-        <div class="notice ya-wait" role="status"></div>
-        <div class="workspace"><div class="canvas">
-          <div class="yandex" hidden><div class="ya-frame"></div><span class="me" hidden></span><div class="pins"></div><div class="ya-tools"><button type="button" class="ya-back" hidden></button><button type="button" class="ya-wide" hidden></button><button type="button" class="ya-free" hidden>Haritayı oynat</button></div></div>
-          <div class="ya-info" hidden><span class="ya-caption" role="status"></span><a class="ya-link" target="_blank" rel="noopener noreferrer"></a></div>
+        <div class="ya-info" hidden><span class="ya-caption" role="status"></span><a class="ya-link" target="_blank" rel="noopener noreferrer"></a><button type="button" class="ya-back">Kapat</button></div>
+        <div class="hits" hidden></div></div>
+      <div class="kart"></div>
+      <div class="alt"><button type="button" class="tut" aria-expanded="false"><span><b class="sayi"></b><small class="d status"></small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+        <div class="govde">
+          <button type="button" class="ya-resolve" hidden>Yandex ile eşleştir</button>
+          <div class="notice ya-status" role="status"></div>
+          <div class="notice ya-wait" role="status"></div>
           <div class="acts" hidden><button type="button" class="draw"></button><button type="button" class="choose" aria-pressed="false">Durak seç</button></div>
-        </div><div>
           <div class="sort" role="group" aria-label="Sıralama"><button type="button" data-sort="route">Gidiş sırası</button><button type="button" data-sort="near">En yakın</button><button type="button" data-sort="sla">SLA</button></div>
           <div class="rows"></div>
           <div class="notice estimate">Listedeki yol ve süre tahminidir (30 km/sa). Rotayı çizince Yandex trafiğe göre hesaplar.</div>
-          <a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Sokak verileri © OpenStreetMap katkıcıları</a>
-        </div></div>
-      </div>`;
+        </div></div>`;
     document.body.appendChild(root);
     root.querySelector('.x').onclick=close;
     root.querySelector('.x').focus({preventScroll:true});
-    function filter() { reset(); view.sel=null; render(); }
-    root.querySelector('.loc').onclick=()=>{
-      if (view.here) { filter(); return; }
-      reset(); view.sel=null; view.here=me; view.waitForMe=!me;
-      locate(); render();
-    };
-    root.querySelector('.find').oninput=filter;
+    listen(root.querySelector('.pane'));
+    root.querySelector('.sig').onclick=()=>{ view.touched=false; view.mark=null; view.sel=null; view.aim='all'; reset(); render(); };
+    root.querySelector('.loc').onclick=()=>{ reset(); view.sel=null; view.touched=true; if (me) view.aim='me'; else view.waitForMe=true; locate(); render(); };
+    root.querySelector('.kuzey').onclick=north;
+    root.querySelector('.find').oninput=root.querySelector('.find').onfocus=()=>showHits(true);
     root.querySelector('.draw').onclick=drawRoute;
     root.querySelector('.choose').onclick=()=>{ view.picking=!view.picking; view.route=null; if (view.picking) view.sel=null; render(); };
-    root.querySelector('.ya-back').onclick=()=>{
-      const keep=view.roam||view.searchAddress?view.sel:null;
-      reset(); view.sel=keep; view.again=true; render();
-    };
-    root.querySelector('.ya-wide').onclick=()=>{ view.wide=!view.wide; render(); };
-    // Yalnız canlı harita yokken: Yandex'in kendi haritası ve düz iğneleri.
-    root.querySelector('.ya-free').onclick=()=>{ view.roam=true; render(); };
+    root.querySelector('.ya-back').onclick=()=>{ const o=view.sel&&view.jobs.find(j=>j.no===view.sel), keep=view.searchAddress&&o&&spot(o)?view.sel:null; reset(); view.sel=keep; render(); };
+    // Alttaki liste dokununca ya da yukarı çekince açılır.
+    const grip=root.querySelector('.tut'); let y0=null, pulled=false;
+    grip.addEventListener('pointerdown',e=>{ y0=e.clientY; pulled=false; });
+    grip.addEventListener('pointermove',e=>{ if (y0!=null && Math.abs(e.clientY-y0)>18) { pulled=true; sheet(e.clientY<y0); y0=null; } });
+    grip.onclick=()=>{ if (pulled) pulled=false; else sheet(!root.classList.contains('acik')); };
     root.addEventListener('click',e=>{
       const b=e.target.closest('button'); if (!b || !root) return;
       const d=b.dataset;
-      if (d.filter) { view.filter=d.filter; view.wide=false; view.again=true; filter(); }
+      // Haritadaki iğneye dokunuşu listen() karşılar; buraya yalnız klavyeyle basış gelir.
+      if (e.detail && b.closest('.pins')) return;
+      if (d.hit) takeHit(d.hit);
+      else if (d.git) window.tsGit(d.git,b);
+      else if (d.kapa!=null) select(view.sel);
+      else if (d.filter) { view.filter=d.filter; reset(); view.sel=null; view.touched=false; view.aim='all'; render(); }
       else if (d.sort) { view.sort=d.sort; try { localStorage.setItem('ts_map_sort',d.sort); } catch(e) {} view.route=null; render(); }
       else if (d.pick) { if (!view.picked.delete(d.pick)) view.picked.add(d.pick); render(); }
       else if (d.job) select(d.job);
-      else if (d.search!=null) { const on=!view.searchAddress; reset(); view.searchAddress=on; render(); }
+      else if (d.search!=null) { const on=!view.searchAddress; reset(); view.searchAddress=on; if (on) sheet(false); render(); }
       else if (d.open!=null && /^\d+$/.test(view.sel) && typeof window.__tdkOpen==='function') {
         const no=view.sel;
         close();
         window.__tdkOpen(no);
       }
     });
-    document.addEventListener('keydown',onKey); window.addEventListener('resize',onResize); window.addEventListener('message',onFrame);
+    document.addEventListener('keydown',onKey); window.addEventListener('resize',onResize);
     render(); locate(); loadShapes();
     view.timer=setInterval(render,30000);
     aborter=new AbortController();
