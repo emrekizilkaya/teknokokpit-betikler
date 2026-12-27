@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271112
+// @version      5.59.202612271142
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1387,14 +1387,14 @@ function showJobLoading(doc){
   return close;
 }
 // Açılış ekranı "Liste kuruluyor" (kullanıcı seçimi B, 2026-12-27: "pos animasyonu donuyor çok"): listenin kutuları gerçek yerlerinde sırayla belirir.
-// data-y: kutunun belirdiği yüzde. Ölçüler listenin kendisiyle aynıdır (arama 48, sayaçlar 58, kart 129), iş gelince yerinden oynamaz.
+// data-y: kutunun belirdiği yüzde. Ölçüler listenin kendisiyle aynıdır (arama 42, sayaç çubuğu 40, kart 88), iş gelince yerinden oynamaz.
 function tkKutular(h){
-  const k=(y,c,ic='')=>`<div class="tk-k ${c}" data-y="${y}">${ic}</div>`,c=(w,b,t=0,l=0)=>`<i style="width:${w};height:${b}px;margin:${t}px 0 0 ${l}"></i>`,say=c('26px',17)+c('52%',10,8);
+  const k=(y,c,ic='')=>`<div class="tk-k ${c}" data-y="${y}">${ic}</div>`,c=(w,b,t=0,l=0)=>`<i style="width:${w};height:${b}px;margin:${t}px 0 0 ${l}"></i>`,say='<i></i><i></i><i></i><i></i>';
   let serit=false;try{serit=localStorage.getItem('ts-acilis-serit')==='1';}catch(_){}
-  const n=Math.min(6,Math.max(1,Math.ceil((h-(serit?190:137))/139)));
-  return `<div class="tk-r">${k(0,'tk-ara','<b>TEKNO<u>SER</u></b>')+k(0,'tk-kare')}</div><div class="tk-g"><div class="tk-r">${k(6,'tk-say',say)+k(11,'tk-say',say)+k(16,'tk-say',say)+k(21,'tk-kare tk-uz')}</div>`+
+  const n=Math.min(9,Math.max(1,Math.ceil((h-(serit?155:111))/95)));
+  return `<div class="tk-r">${k(0,'tk-ara','<b>TEKNO<u>SER</u></b>')+k(0,'tk-kare')}</div><div class="tk-g"><div class="tk-r">${k(8,'tk-say',say)}</div>`+
     (serit?`<div class="tk-r tk-rs">${k(26,'tk-se')+k(29,'tk-se')}</div>`:'')+
-    Array.from({length:n},(_,i)=>k([34,48,64,78,84,88][i],'tk-is',c(['62%','74%','56%','68%','60%','70%'][i],18)+c('46%',20,12)+c('26%',14,17))).join('')+'</div>';
+    Array.from({length:n},(_,i)=>k([34,42,50,58,66,74,80,85,88][i],'tk-is',c(['52%','60%','44%','56%','48%','58%','46%','54%','50%'][i],12,2,'46px')+c('40%',9,7,'46px')+c('56%',9,6,'46px')+c('32%',9,6,'46px')+'<u></u>')).join('')+'</div>';
 }
 function tkStart(doc,caption,percent){
   let layer=doc.getElementById('tk-progress');
@@ -1417,17 +1417,17 @@ function tkStart(doc,caption,percent){
       #tk-progress[hidden],#tk-progress [hidden]{display:none!important}
       #tk-progress .tk-liste{position:absolute;inset:calc(9px + env(safe-area-inset-top,0px)) 12px 0}
       #tk-progress .tk-g{width:min(100%,616px);margin:0 auto}
-      #tk-progress .tk-r{display:flex;gap:7px;margin-bottom:9px}#tk-progress .tk-liste>.tk-r{gap:8px;margin-bottom:11px}#tk-progress .tk-rs{margin-bottom:10px}
+      #tk-progress .tk-r{display:flex;gap:6px;margin-bottom:8px}#tk-progress .tk-liste>.tk-r{gap:8px}
       #tk-progress .tk-k{position:relative;overflow:hidden;opacity:0;border:1px solid var(--c);border-radius:16px;background:var(--k)}
       /* Işık yalnız iş kartlarında geçer; eski telefonu yormamak için küçük kutulara konmaz. */
       #tk-progress .tk-is::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 28%,var(--p) 50%,transparent 72%);transform:translateX(-100%);animation:tkIsil 1.7s linear infinite}
       @keyframes tkIsil{to{transform:translateX(100%)}}
       #tk-progress .tk-k i{display:block;border-radius:7px;background:var(--i)}
-      #tk-progress .tk-ara{flex:1;height:48px;padding:0 15px}#tk-progress .tk-ara b{font:800 15px/46px system-ui;letter-spacing:2px;color:var(--t)}#tk-progress .tk-ara u{text-decoration:none;color:var(--m)}
-      #tk-progress .tk-kare{flex:none;width:48px;height:48px}#tk-progress .tk-kare.tk-uz{height:58px}
-      #tk-progress .tk-say{flex:1;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center}
-      #tk-progress .tk-se{width:114px;height:44px;border-radius:13px}
-      #tk-progress .tk-is{height:129px;margin-bottom:10px;padding:16px 15px 0;border-radius:20px}
+      #tk-progress .tk-ara{flex:1;height:42px;padding:0 15px;border-radius:14px}#tk-progress .tk-ara b{font:800 14px/40px system-ui;letter-spacing:2px;color:var(--t)}#tk-progress .tk-ara u{text-decoration:none;color:var(--m)}
+      #tk-progress .tk-kare{flex:none;width:42px;height:42px;border-radius:14px}
+      #tk-progress .tk-say{flex:1;height:40px;display:flex;align-items:center;justify-content:space-around;border-radius:13px}#tk-progress .tk-say i{width:15%;height:10px}
+      #tk-progress .tk-se{width:114px;height:36px;border-radius:18px}
+      #tk-progress .tk-is{height:88px;margin-bottom:7px;padding:9px 9px 0;border-radius:16px}#tk-progress .tk-is u{position:absolute;left:9px;top:22px;width:36px;height:36px;border-radius:50%;background:var(--i)}
       #tk-progress .tk-alt{position:absolute;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-width:470px;margin:0 auto;padding:13px 16px 16px;border:1px solid var(--c);border-radius:20px;background:var(--a);box-shadow:0 10px 28px #0004}
       #tk-progress .tk-ust{display:flex;align-items:flex-start;gap:12px}
       #tk-progress .tk-a{flex:1;font:600 15px/20px system-ui;overflow-wrap:anywhere;color:var(--t)}
@@ -2225,7 +2225,7 @@ function openCardJob(no) {
       return {c:earlyEnd(o,now)?'tur':'iyi',a:'Bitiş',b:bug?s||'Bugün':g,s:bug?'':s,l:'SLA bitişi'};
     }
     function kVeri(o){return ' data-sla="'+[o.ss||0,o.se||0,o.he?1:0,o.hs?1:0].join('|')+'"'}
-    function kHap(o,now){var x=kSla(o,now);return '<span class="k-sl k-'+x.c+'"'+(o.se?kVeri(o):'')+(x.say?' data-say="1"':'')+'>'+(x.a?x.a+' ':'')+'<b>'+x.b+'</b>'+(x.s?' '+x.s:'')+'</span>'}
+    function kHap(o,now){var x=kSla(o,now);return '<span class="k-sl k-'+x.c+'"'+(o.se?kVeri(o):'')+(x.say?' data-say="1"':'')+'>'+(x.say?'Kalan ':x.a&&!x.s&&/:/.test(x.b)?'Bugün ':'')+(x.s?x.b+' <b>'+x.s:'<b>'+x.b)+'</b></span>'}
     function kKutu(o,now){
       if(!o.se&&!o.ss)return '<div class="k-sk k-yok"><b class="k-bos">SLA yok</b></div>';
       var x=o.se?kSla(o,now):{c:'yok',b:'SLA yok',l:''},son=o.he?o.se:o.se+86399000,t=function(v,s){var d=new Date(v);return tsDf('short').format(d)+(s?' '+p2(d.getHours())+':'+p2(d.getMinutes()):'')};
@@ -2243,29 +2243,33 @@ function openCardJob(no) {
         var y=kutu?kKutu(o,n):kHap(o,n);if(e.kH!==y){e.insertAdjacentHTML('afterend',y);e.nextElementSibling.kH=y;e.remove()}
       });
     }
-    // Banka rozeti. YK kodu Yurtiçi Kargo'dur: beyaz zeminde "Yurtiçi" mavi, "Kargo" turuncu.
-    function kBanka(m){
-      if(!m)return '';if(ccode({mus:m})==='YK')return '<span class="k-r k-yik">Yurtiçi <i>Kargo</i></span>';
-      var b=tsBank(m),k=ccode({mus:m}),c=b?b[2]:/okc/.test(fold(m))?'#5f6b73':BKC[k]||'#4d6470';
-      return '<span class="k-r" style="background:'+c+';color:'+(c==='#ffcb29'?'#102744':'#fff')+'">'+esc(b?b[1]:bankaAdi(m))+'</span>';
+    // Kapalı kart (kullanıcı seçimi 4, 2026-12-27): solda işin haritadaki ve Yandex'teki simgesi, ortada ad ile tek satır bilgi, sağda SLA ile düğmeler. Renkli etiket yoktur, yalnız dikkat isteyen söz renklidir.
+    // QNB ve Yapı Kredi'nin kurulum ve arızasında bankanın logosu durur; gerialımda herkesinki gibi gerialım simgesi (kullanıcı isteği, 2026-12-27). Aynı çizim 11'deki KART_LOGO'dadır.
+    var KART_LOGO={banks:'<circle cx="13" cy="13" r="13" fill="#fff"/><g transform="translate(3.6 3.6) scale(.0415)"><path fill="#00569a" d="m9.2 226.1c0-7.3 0.6-14.5 1.9-22.1h103.1l-79.2-79.3c6.4-13.2 15.4-26.3 26.2-39.5l120.4 120.4c5.6 5.6 8.4 13.1 8.4 20.5 0 7.3-2.8 14.7-8.4 20.3l-120.4 120.5c-10.8-13.2-19.8-26.4-26.2-39.5l79.2-79.3h-103.1c-1.3-7.6-1.9-14.9-1.9-22z"/><path fill="#9c1a48" d="m226.4 8.7c7.2 0 14.5 0.6 22 1.9v103.2l79.3-79.4c13.2 6.4 26.3 15.5 39.5 26.4l-120.4 120.4c-5.6 5.6-13 8.4-20.4 8.4-7.4 0-14.8-2.8-20.3-8.4l-120.4-120.4c13.1-10.9 26.3-20 39.5-26.4l79.2 79.4v-103.2c7.5-1.3 14.9-1.9 22-1.9z"/><path fill="#00569a" d="m443.6 226.1c0 7.1-0.6 14.4-1.8 22h-103.1l79.2 79.3c-6.4 13.1-15.5 26.3-26.3 39.5l-120.4-120.5c-5.5-5.6-8.4-13-8.4-20.3 0-7.4 2.9-14.9 8.4-20.5l120.4-120.4c10.8 13.2 19.9 26.3 26.3 39.5l-79.2 79.3h103.1c1.2 7.6 1.8 14.8 1.8 22.1z"/><path fill="#006cbc" d="m226.4 443.3c-7.1 0.1-14.5-0.5-22-1.8v-103.2l-79.2 79.3c-13.2-6.4-26.4-15.4-39.5-26.3l120.4-120.4c5.5-5.7 12.9-8.4 20.3-8.4 7.4 0 14.8 2.7 20.4 8.4l120.4 120.4c-13.2 10.9-26.3 19.9-39.5 26.3l-79.3-79.3v103.2c-7.5 1.3-14.8 1.9-22 1.8z"/></g>',school:'<circle cx="13" cy="13" r="13" fill="#004587"/><path fill="#fff" transform="translate(3 7.900) scale(.302)" d="M65.46 10.928C61.861.6 51.571.029 50.515 0a18.918 18.918 0 0 0-13.557 5.295 24.157 24.157 0 0 0-3.843 4.773 24.089 24.089 0 0 0-3.834-4.773A18.936 18.936 0 0 0 15.715 0C14.662.029 4.371.6.782 10.928a15.679 15.679 0 0 0 .919 12c1.9 4.059 6.426 7.369 11.2 7.034a9.8 9.8 0 0 0 8.657-5.838 8.442 8.442 0 0 0-1.9-9.3 3.388 3.388 0 0 1-.587 2.545 3.763 3.763 0 0 1-4.6 1.24 3.057 3.057 0 0 1-2-3.356 3.574 3.574 0 0 1 2.21-2.748c2.093-.906 4.02-.446 5.908 1.351 3.08 3.448 3.442 8.673 4.909 12.639 1.038 3.264 2.682 6.1 6.279 6.915a5.88 5.88 0 0 0 1.341.145 5.785 5.785 0 0 0 1.339-.145c3.6-.812 5.243-3.651 6.281-6.915 1.466-3.966 1.828-9.191 4.919-12.639 1.878-1.8 3.805-2.257 5.9-1.351a3.571 3.571 0 0 1 2.21 2.748 3.045 3.045 0 0 1-2.006 3.356 3.768 3.768 0 0 1-4.6-1.24 3.382 3.382 0 0 1-.587-2.545 8.476 8.476 0 0 0-1.9 9.3 9.8 9.8 0 0 0 8.656 5.838c4.774.335 9.3-2.975 11.2-7.034a15.685 15.685 0 0 0 .931-12m-7.268 12.321a7.027 7.027 0 0 1-7.453 1.419 5.064 5.064 0 0 1-2.769-3.2c1.986 1.974 5.565 2.982 8.853-.479 0 0 3.072-2.848 1.33-8.214-.87-2.655-4.118-4.863-6.828-5.137a10.327 10.327 0 0 0-10.474 4.416c-3.11 4.8-3.5 10.14-5.752 15.478a2.222 2.222 0 0 1-3.969 0c-2.249-5.338-2.641-10.681-5.75-15.478A10.322 10.322 0 0 0 14.9 7.637c-2.7.274-5.955 2.482-6.828 5.137-1.74 5.366 1.331 8.214 1.331 8.214 3.287 3.462 6.866 2.453 8.862.479a5.1 5.1 0 0 1-2.779 3.2 7.026 7.026 0 0 1-7.452-1.419A10.342 10.342 0 0 1 5.6 12.165c1.55-4.591 6.194-6.895 9.891-7.185 4.372-.385 10.407 2.3 12.823 6.872.558 1.057 1.741 3.785 1.741 3.785h6.132s1.174-2.728 1.74-3.785C40.332 7.278 46.367 4.6 50.74 4.98c3.7.29 8.342 2.594 9.885 7.185a10.322 10.322 0 0 1-2.433 11.084"/>'};
+    function kSimge(o){
+      var s={ad:'',svg:''};try{s=parent.tsListeSimge(o)||s}catch(e){}
+      return '<svg class="k-im" viewBox="0 0 26 26" aria-hidden="true">'+(KART_LOGO[s.ad]||s.svg)+'</svg>';
     }
-    function kRozet(o){
-      var y=kYer(o),r=nearTag(o)+(isLast(o)?'<span class="k-r k-son">Son açılan iş</span>':'')+kBanka(o.mus)+'<span class="k-r k-tip">'+esc(etip(o))+'</span>';
-      if(isOrtak(o)&&!/ortak/.test(fold(etip(o))))r+='<span class="k-r k-op">Ortak POS</span>';
-      if(nw(o))r+='<span class="k-r k-yeni">Yeni iş</span>';
-      if(pri(o)||installJob(o))r+='<span class="k-r k-onc">Öncelikli</span>';
-      if(y.not||y.ipucu)r+='<span class="k-r k-adr">Farklı adres</span>';
-      if(y.banka)r+='<span class="k-r k-adr">Bankadan alınacak</span>';
-      if(malOf(o))r+='<span class="k-r k-mal">Malzemeli</span>';
-      return r+(o.pr?'<span class="k-r k-mal">'+esc(o.pr)+'</span>':'');
+    // YK kodu Yurtiçi Kargo'dur.
+    function kBanka(m){if(!m)return '';if(ccode({mus:m})==='YK')return 'Yurtiçi Kargo';var b=tsBank(m);return b?b[1]:bankaAdi(m)}
+    function kBilgi(o){
+      var y=kYer(o),r=[nearTag(o),esc(kBanka(o.mus)),esc(etip(o))],ek=function(c,t){r.push('<b class="'+c+'">'+t+'</b>')};
+      if(isOrtak(o)&&!/ortak/.test(fold(etip(o))))r.push('Ortak POS');
+      if(nw(o))ek('k-bm','Yeni iş');
+      if(pri(o)||installJob(o))ek('k-bo','Öncelikli');
+      if(y.not||y.ipucu)ek('k-by','Farklı adres');
+      if(y.banka)ek('k-bs','Bankadan alınacak');
+      if(malOf(o))ek('k-by','Malzemeli');
+      if(o.pr)r.push(esc(o.pr));
+      return r.filter(Boolean).join(', ');
     }
     function kGeldi(o){var t=kGel(o);if(!t)return '<span class="k-ge"></span>';var a=openedAge(t);return '<span class="k-ge'+(a>1?' k-g2':a?' k-g1':'')+'">'+tsDf('long').format(new Date(t))+(a>1?', '+a+' gün önce':'')+'</span>'}
     function kEv(o){return !S.cmp||!!EXP[o.no||ky(o)]}
     function card(o){
       var a=kEv(o),son=isLast(o),ad=esc(o.isy||o.no||'İş ayrıntıları'),no=esc(son?lastNo():o.no||'');
-      return '<div class="k-kart'+(a?' k-ac':'')+(son?' k-sonis':'')+'" data-k="'+esc(o.no||ky(o))+'"><div class="k-bas"><div class="k-sol"><button type="button" class="k-ad" aria-expanded="'+a+'">'+ad+'</button><div class="k-rz">'+kRozet(o)+'</div>'+
-        (o.ac?'<p class="k-on">'+esc(o.ac.slice(0,110))+'</p>':'')+'<div class="k-al">'+kGeldi(o)+kHap(o,Date.now())+'</div></div>'+
-        (CAN_GO&&o.no?'<div class="k-sag"><button type="button" class="k-git" data-act="goto" data-no="'+no+'" aria-label="'+ad+(son?', işe devam et':', iş emrine gir')+'">'+ki(son?'devam':'arti')+'</button><button type="button" class="k-gi" data-git="'+esc(o.no)+'" aria-label="'+ad+', iPhone\'da navigasyonu aç">'+ki('git')+'<span aria-live="polite">Git</span></button></div>':'')+'</div>'+(a?kIc(o):'')+'</div>';
+      return '<div class="k-kart'+(a?' k-ac':'')+(son?' k-sonis':'')+'" data-k="'+esc(o.no||ky(o))+'"><div class="k-bas">'+kSimge(o)+'<div class="k-sol"><button type="button" class="k-ad" aria-expanded="'+a+'">'+ad+'</button><p class="k-bi">'+kBilgi(o)+'</p>'+
+        (o.ac?'<p class="k-on">'+esc(o.ac.slice(0,110))+'</p>':'')+(kGel(o)?'<p class="k-al">Geldi '+kGeldi(o)+'</p>':'')+'</div><div class="k-sag">'+kHap(o,Date.now())+
+        (CAN_GO&&o.no?'<div class="k-dg"><button type="button" class="k-gi" data-git="'+esc(o.no)+'" aria-label="'+ad+', iPhone\'da navigasyonu aç">'+ki('git')+'<span aria-live="polite">Git</span></button><button type="button" class="k-git" data-act="goto" data-no="'+no+'" aria-label="'+ad+(son?', işe devam et':', iş emrine gir')+'">'+ki(son?'devam':'arti')+'</button></div>':'')+'</div></div>'+(a?kIc(o):'')+'</div>';
     }
     // Telefon satırı: solda numara (dokununca kopyalanır), sağda WhatsApp ve Git ile aynı boyda, dolu renkli, telefon simgeli Ara (kullanıcı isteği, 2026-12-27: "buton şeklinde bile değil"). Sabit hatta WhatsApp çıkmaz.
     // Kapalıyken yalnız ilk numara durur; başkası varsa yanındaki +1 düğmesi ötekileri açar (kullanıcı isteği, 2026-12-27).
@@ -2286,7 +2290,7 @@ function openCardJob(no) {
     }
     // Açılan bölüm: numaralar, cihaz ile IP, SLA, açıklama ile Ara, adres ile yol düğmeleri. Açıklamanın başı, adresin kısası görünür; dokununca tamamı, küçük harita ve yol düğmeleri açılır. Git hep sağda durur.
     function kIc(o0){
-      var y=kYer(o0),o=y.sube?Object.assign({},o0,{adr:y.sube[2],ilce:y.sube[3]}):o0,K=ky(o0),h='',ml=malOf(o0);
+      var y=kYer(o0),o=y.sube?Object.assign({},o0,{adr:y.sube[2],ilce:y.sube[3]}):o0,K=ky(o0),h=kGel(o0)?'<p class="k-gl">Geldiği gün: '+kGeldi(o0)+'</p>':'',ml=malOf(o0);
       function kut(ad,v){return v?'<button type="button" data-act="copy" data-c="'+esc(v)+'" aria-label="'+ad+' numarasını kopyala"><small>'+ad+'</small>'+ki('kopya')+'<b>'+esc(String(v).replace(/^0+(?=\d)/,''))+'</b></button>':''}
       var u=kut('İş emri',o.no)+kut('Üye',o.uno)+kut('Terminal',o.trm);if(u)h+='<div class="k-n3">'+u+'</div>';
       var kod=o.mc||'',ad=[o.mk,o.md].filter(Boolean).join(' '),sn=String(o.sn||o.rs||'').trim();try{ad=parent.tsCihaz&&parent.tsCihaz(kod||ad)||ad}catch(e){}
@@ -2381,29 +2385,31 @@ html,html body.k-g.k-g{background:none!important}html:root body.k-g{background:n
 .k-i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #list button,#k-serit button{appearance:none;border:0;margin:0;padding:0;background:none;box-shadow:none;color:inherit;font:inherit;text-align:left;transition:opacity .12s;transform:none;-webkit-tap-highlight-color:transparent}
 #list :is(button,a):active,#k-serit button:active{opacity:.75}
-#list .k-kart{position:relative;margin:0 0 10px;border-radius:20px;background:var(--k-k);border:1px solid var(--k-c);color:var(--k-t);font-size:var(--f3);line-height:1.3;content-visibility:auto;contain-intrinsic-size:auto 127px}
+#list .k-kart{position:relative;margin:0 0 7px;border-radius:16px;background:var(--k-k);border:1px solid var(--k-c);color:var(--k-t);font-size:var(--f3);line-height:1.3;content-visibility:auto;contain-intrinsic-size:auto 88px}
 html.ts-jump #list .k-kart{content-visibility:visible}
 #list .k-ac{background:var(--k-c);contain-intrinsic-size:auto 640px}
 html[data-ts-theme=light] #list .k-ac{background:#fff}
 #list .k-sonis{border-color:#a78bfa;box-shadow:0 0 0 1px #a78bfa}
-.k-bas{display:flex;gap:10px;padding:13px 12px 13px 14px;cursor:pointer}
+.k-bas{display:flex;gap:10px;min-height:70px;box-sizing:border-box;padding:9px;cursor:pointer}
+.k-im{flex:none;width:36px;height:36px;margin-top:13px}
 .k-sol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
-#list .k-ad{display:block;width:100%;font-size:var(--f4);font-weight:720;line-height:1.25;overflow-wrap:anywhere}
-.k-rz{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
-.k-r{border-radius:7px;padding:3px 8px;font-size:var(--f0);font-weight:700;line-height:1.25;background:var(--r1);color:var(--r1t)}
-.k-yik{background:#fff;color:#0072aa}.k-yik i{font-style:normal;color:#c25600}
-.k-op{background:var(--r2);color:var(--r2t)}.k-yeni{background:var(--r3);color:var(--r3t)}.k-onc,.k-adr{background:var(--r4);color:var(--r4t)}.k-mal{background:var(--r5);color:var(--r5t)}.k-son{background:#5b3fa8;color:#fff}.ts-yakin{background:#1f6b50;color:#fff}
-.k-on{margin:7px 0 0;width:100%;font-size:var(--f2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.k-ac .k-on{display:none}
-.k-al{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:auto;padding-top:8px}
-.k-ge{font-size:var(--f1);font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.k-g1{color:var(--k-o)}.k-g2{color:var(--k-q)}
-.k-sl{flex:none;border-radius:10px;padding:4px 10px;font-size:var(--f1);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}.k-sl b{font-size:var(--f3);font-weight:750}
+#list .k-ad{display:block;width:100%;font-size:13px;font-weight:690;line-height:16px;overflow-wrap:anywhere}
+.k-bi{margin:2px 0 0;width:100%;font-size:var(--f1);line-height:15px;color:var(--k-s);overflow-wrap:anywhere}.k-bi b,.k-bi .ts-yakin{font-weight:650;white-space:nowrap}
+.k-bm,.k-bi .ts-yakin{color:var(--k-m)}.k-bo{color:var(--r2t)}.k-by{color:var(--r5t)}.k-bs{color:var(--r4t)}
+.k-on{margin:2px 0 0;width:100%;font-size:var(--f1);line-height:15px;color:var(--k-s);opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k-al{margin:3px 0 0;font-size:var(--f1);line-height:15px;color:var(--k-s)}
+.k-ac :is(.k-on,.k-al){display:none}
+.k-gl{margin:0 2px;font-size:var(--f1);color:var(--k-s)}.k-ge{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.k-g1{color:var(--k-o)}.k-g2{color:var(--k-q)}
+.k-sl{border-radius:8px;padding:2px 8px;font-size:var(--f1);line-height:16px;font-weight:550;white-space:nowrap;font-variant-numeric:tabular-nums}.k-sl b{font-weight:760}
 .k-iyi{background:var(--k-iy);color:var(--k-iyt)}.k-tur{background:var(--k-tu);color:var(--k-tut)}.k-kir{background:var(--k-ki);color:var(--k-kit)}.k-yok{background:var(--k-k2);color:var(--k-s)}
-.k-sag{flex:none;display:flex;flex-direction:column;gap:8px}
-#list .k-git,#list .k-gi{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--k-m);color:var(--k-md)}
-#list .k-git .k-i{width:24px;height:24px;stroke-width:2.6}
-#list .k-gi{align-content:center;gap:2px;background:var(--k-k2);color:var(--k-m);font-size:var(--f1);font-weight:760;line-height:1.1}.k-gi .k-i{width:19px;height:19px}
-#list .k-gi:disabled{display:flex;align-items:center;justify-content:center;gap:7px;width:118px;margin-left:-70px;position:relative;background:var(--k-m);color:var(--k-md);opacity:1;font-size:var(--f2);white-space:nowrap}
+/* Bitiş kutusu iki düğmenin üstünde, onlarla aynı genişlikte (kullanıcı isteği, 2026-12-27). */
+.k-sag{flex:none;width:92px}.k-sag .k-sl{display:block;padding:2px 0;text-align:center}.k-dg{display:flex;gap:4px;margin-top:5px}
+#list .k-git,#list .k-gi{position:relative;width:44px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--k-m);color:var(--k-md)}
+/* Dokunma alanı görünen düğmeden büyüktür; iki düğmenin alanı birbirine binmez. */
+#list .k-dg button::before{content:"";position:absolute;inset:-4px -2px -9px}#list .k-dg .k-git::before{right:-9px}
+#list .k-git .k-i{width:20px;height:20px;stroke-width:2.5}
+#list .k-gi{background:var(--k-k2);color:var(--k-m)}.k-gi .k-i{width:19px;height:19px}.k-gi:not(:disabled) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#list .k-gi:disabled{display:flex;align-items:center;justify-content:center;gap:7px;width:112px;margin-left:-68px;background:var(--k-m);color:var(--k-md);opacity:1;font-size:var(--f1);font-weight:720;white-space:nowrap}
 #list .k-sonis .k-bas .k-git{background:#7c4fe0;color:#fff}
 .k-ic{display:flex;flex-direction:column;gap:8px;padding:0 12px 13px}
 @media(prefers-reduced-motion:no-preference){.k-ic{animation:k-gel .16s ease-out}@keyframes k-gel{from{opacity:0}}}
@@ -2436,27 +2442,30 @@ html[data-ts-theme=light] #list .k-ac{background:#fff}
 #list .k-tr a,#list .k-tt{flex:none;display:grid;place-items:center;width:46px;height:48px;border-radius:14px}#list .k-tr .k-wa{background:var(--k-wa);color:var(--k-wat)}.k-tr a svg{width:23px;height:23px}#list .k-tr .k-ara{display:flex;align-items:center;justify-content:center;gap:7px;width:82px;background:var(--k-m);color:var(--k-md);font-size:15px;font-weight:760;text-decoration:none}#list .k-tr .k-ara svg{width:21px;height:21px}#list .k-tr .k-ara:active{opacity:.7}#list .k-tt{display:flex;align-items:center;justify-content:center;width:34px;padding:0;background:none;color:var(--k-s);font-size:var(--f2);font-weight:720}.k-tt .k-i{width:17px;height:17px;transition:transform .16s}.k-tx .k-tt .k-i{transform:rotate(180deg)}.k-tl:not(.k-tx) .k-tr+.k-tr{display:none}
 .k-xd{display:none}.k-ax .k-xd{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .k-tl{background:var(--k-k2);border-radius:15px;padding:5px 6px 5px 10px}.k-tr{display:flex;align-items:center;gap:4px}.k-tr+.k-tr{border-top:1px solid var(--k-c);margin-top:5px;padding-top:5px}
-#list .k-tr .k-no{flex:1;min-width:0;min-height:44px;display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:1px 5px;padding:0;background:none}.k-no small{color:var(--k-s);font-size:var(--f0);font-weight:600}.k-no .k-i{width:13px;height:13px;color:var(--k-s)}.k-no b{flex:0 0 100%;font-size:17px;font-weight:760;letter-spacing:.1px;white-space:nowrap}@media(max-width:350px){.k-no b{font-size:14.5px}#list .k-tr .k-wa{width:42px}#list .k-tr .k-ara{width:50px}.k-ara span{display:none}#list .k-tt{width:30px}.k-tr{gap:3px}}@media(min-width:390px){.k-no b{font-size:18px}#list .k-tr .k-wa{width:50px}#list .k-tr .k-ara{width:96px}#list .k-tt{width:36px}.k-tr{gap:6px}}
+#list .k-tr .k-no{flex:1;min-width:0;min-height:44px;display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:1px 5px;padding:0;background:none}.k-no small{color:var(--k-s);font-size:var(--f0);font-weight:600}.k-no .k-i{width:13px;height:13px;color:var(--k-s)}.k-no b{flex:0 0 100%;font-size:15px;font-weight:740;letter-spacing:-.1px;white-space:nowrap}@media(max-width:350px){.k-no b{font-size:14.5px}#list .k-tr .k-wa{width:42px}#list .k-tr .k-ara{width:50px}.k-ara span{display:none}#list .k-tt{width:30px}.k-tr{gap:3px}}@media(min-width:390px){.k-no b{font-size:18px}#list .k-tr .k-wa{width:50px}#list .k-tr .k-ara{width:96px}#list .k-tt{width:36px}.k-tr{gap:6px}}
 #list .k-kart .arow{display:none!important}.k-xd>.k-yol{margin:0}.k-uy span{display:none}.k-ax>.k-uy span{display:block}
 .k-alt{border-top:1px solid var(--k-c);padding-top:9px;font-size:var(--f2)}.k-alt>b{display:block;color:var(--k-m);font-size:var(--f1)}
 .k-uy{margin:0 0 8px;padding:9px 11px;border-radius:12px;background:var(--k-tu);color:var(--k-tut);font-size:var(--f1);line-height:1.4}.k-uy b{display:block}#list .k-uy a{color:inherit;font-weight:750}
 .k-yol{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:9px}
 #list .k-yol>*{display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;border-radius:13px;font-size:var(--f2);font-weight:720;text-decoration:none}.k-yol .k-i{width:18px;height:18px}
 #list .k-goo{background:var(--r3);color:var(--r3t)}#list .k-yan{background:var(--r4);color:var(--r4t)}
-.k-serit{display:flex;gap:7px;margin:9px -12px 10px;padding:0 12px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}.k-serit[hidden]{display:none}.k-serit::-webkit-scrollbar{display:none}
-.k-serit .k-u{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;border-radius:13px;padding:0 13px;font-weight:650;font-size:var(--f2);white-space:nowrap}
-#k-serit button.k-u{padding:0 13px}.k-u b{font-size:var(--f4);font-weight:760}.k-u i{font-style:normal;opacity:.85;font-variant-numeric:tabular-nums}
+.k-serit{display:flex;gap:6px;margin:8px -12px;padding:0 12px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}.k-serit[hidden]{display:none}.k-serit::-webkit-scrollbar{display:none}
+.k-serit .k-u{flex:none;display:flex;align-items:center;gap:6px;min-height:36px;border-radius:18px;padding:0 13px;font-weight:600;font-size:var(--f1);white-space:nowrap}
+/* Üstteki font:inherit düğmenin kendi boyunu ezdiği için yazı burada verilir. */
+#k-serit :is(button.k-u,.k-u button){font-size:var(--f1);font-weight:600}#k-serit button.k-u{padding:0 13px}.k-u b{font-size:var(--f3);font-weight:760}.k-u i{font-style:normal;opacity:.85;font-variant-numeric:tabular-nums}
 #k-serit .k-ut{background:var(--r4);color:var(--r4t)}#k-serit .k-uk{background:var(--r6);color:var(--r6t)}#k-serit .k-ub{background:var(--r3);color:var(--r3t)}#k-serit .k-ur{background:var(--r2);color:var(--r2t)}#k-serit .k-um{background:var(--r5);color:var(--r5t)}#k-serit .k-ug{background:var(--k-k2);color:var(--k-t)}
-#k-serit [aria-pressed=true]{outline:2px solid currentColor;outline-offset:-2px;border-radius:13px}
-span.k-u{padding:0!important;gap:0!important}#k-serit span.k-u button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 5px 0 13px}#k-serit span.k-u button:last-child{padding:0 11px 0 6px}.k-u .k-i{width:16px;height:16px}
-#cats{display:flex;gap:7px;margin:8px 0 0}
-#cats button{all:unset;box-sizing:border-box;flex:1 1 0;min-width:0;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:16px;background:var(--k-k);border:1px solid var(--k-c);color:var(--k-s);font-size:var(--f1);font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#k-serit [aria-pressed=true]{outline:2px solid currentColor;outline-offset:-2px;border-radius:18px}
+span.k-u{padding:0!important;gap:0!important}#k-serit span.k-u button{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 5px 0 13px}#k-serit span.k-u button:last-child{padding:0 11px 0 6px}.k-u .k-i{width:16px;height:16px}
+/* Sayaçlar tek parça ince çubuktur (kullanıcı seçimi 5'in üstü, 2026-12-27). */
+#cats{display:flex;height:40px;box-sizing:border-box;margin:5px 0 0;padding:3px;border-radius:13px;background:var(--k-k);border:1px solid var(--k-c)}
+#cats button{all:unset;box-sizing:border-box;flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 3px;border-radius:10px;color:var(--k-s);font-size:var(--f1);font-weight:550;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #cats button:active{opacity:.75}#cats button:focus-visible{outline:2px solid var(--k-m)}
-#cats b{order:-1;font-size:var(--f4);font-size:21px;font-weight:760;line-height:1.2;color:var(--k-t)}
-#cats .on{background:#3a5386;border-color:#3a5386;color:#fff}#cats .on b{color:#fff}
-#cats .fltb{flex:0 0 48px;font-size:0;color:var(--k-m)}#cats .fltb::before{content:"";width:20px;height:14px;background:linear-gradient(currentColor 0 0) 0 0/20px 2.5px no-repeat,linear-gradient(currentColor 0 0) 50% 50%/13px 2.5px no-repeat,linear-gradient(currentColor 0 0) 50% 100%/6px 2.5px no-repeat}
+#cats b{font-size:var(--f3);font-weight:760;color:var(--k-t)}
+#cats .on{background:color-mix(in srgb,var(--k-m) 17%,transparent)}#cats .on,#cats .on b{color:var(--k-m)}
+#cats .fltb{flex:0 0 40px;font-size:0;color:var(--k-m)}#cats .fltb::before{content:"";width:18px;height:12px;background:linear-gradient(currentColor 0 0) 0 0/18px 2px no-repeat,linear-gradient(currentColor 0 0) 50% 50%/12px 2px no-repeat,linear-gradient(currentColor 0 0) 50% 100%/6px 2px no-repeat}
 #cats .fltb:is(.act,[aria-expanded=true]){background:var(--k-m);color:var(--k-md)}
-@media(max-width:350px){:root{--f4:14px;--f5:21px;--f2:12px}.k-n3{gap:5px}#list .k-n3 button{padding:7px}.k-n3 .k-i{display:none}#list .k-ip{padding:0 12px}#list .k-yol>*{gap:5px}}`;
+@media(max-width:350px){#cats button{font-size:10.5px;gap:3px;padding:0 2px}#cats b{font-size:12px}:root{--f4:14px;--f5:21px;--f2:12px}.k-n3{gap:5px}#list .k-n3 button{padding:7px}.k-n3 .k-i{display:none}#list .k-ip{padding:0 12px}#list .k-yol>*{gap:5px}}`;
+  APP=APP.replace('class="tot" data-all','class="tot\'+(S.cat?\'\':\' on\')+\'" data-all');
   APP=APP.replace('/* ---- k-kart ---- */',()=>tsKartGovde).replace('<!--k-css-->',()=>'<style id="k-css">'+KART_CSS+'</style>');
   var boxMeta = null;
 
@@ -2564,7 +2573,7 @@ span.k-u{padding:0!important;gap:0!important}#k-serit span.k-u button{display:fl
     qi.type = 'search';
     qi.placeholder = 'İş emri ara';qi.setAttribute('aria-label','İşyeri, adres, bildirim veya telefon ara');
     qi.autocomplete = 'off';
-    qi.style.cssText='flex:1;min-width:0;height:48px;font:500 16px system-ui;padding:0 8px 0 40px;width:100%;border-radius:16px;box-sizing:border-box';
+    qi.style.cssText='flex:1;min-width:0;height:42px;font:500 14px system-ui;padding:0 8px 0 40px;width:100%;border-radius:14px;box-sizing:border-box';
     var cn = document.createElement('span');
     cn.style.cssText = 'font:700 13px system-ui,sans-serif;color:#eceff3;white-space:nowrap';
     // Tek satır görünüm anahtarı (iç sayfadaki gizli #cmpT düğmesini tetikler)
@@ -2747,7 +2756,7 @@ span.k-u{padding:0!important;gap:0!important}#k-serit span.k-u button{display:fl
     html[data-ts-theme=light] #tdk-box{--bg:#e9f1ed;--fg:#15332c;--k:#ffffffe0;--c:#c3d8ce;--s:#4a6a62;--m:#1f6b50;--g1:#98e4c599;--g2:#9fd3dc66;--g3:#b7c8ef66}
     #tdk-box>iframe{color-scheme:dark;background:none}html[data-ts-theme=light] #tdk-box>iframe{color-scheme:light}
     #tdk-search input{background:var(--k);border:1px solid var(--c);color:var(--fg);outline-color:var(--m)}#tdk-search input::placeholder{color:var(--s);opacity:1}
-    #tdk-search #ts-yenile{all:unset;box-sizing:border-box;flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:var(--k);border:1px solid var(--c);color:var(--m);cursor:pointer}#ts-yenile>span{position:absolute;opacity:0;pointer-events:none}#ts-yenile:active{opacity:.7}
+    #tdk-search #ts-yenile{all:unset;box-sizing:border-box;flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:var(--k);border:1px solid var(--c);color:var(--m);cursor:pointer}#ts-yenile>span{position:absolute;opacity:0;pointer-events:none}#ts-yenile:active{opacity:.7}
     #ts-yenile:disabled svg{animation:ts-don 1s linear infinite}@keyframes ts-don{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#ts-yenile:disabled svg{animation:none;opacity:.4}}`;
     if(!document.getElementById(liste.id))document.head.appendChild(liste);
     bBc.dataset.ad='Barkod';transferB.dataset.ad='Transfer';incoming.dataset.ad='Gelen';mapB.dataset.ad='Harita';bMn.dataset.ad='Menü';
@@ -4933,6 +4942,8 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   // Simgenin çizimi Yandex'in kendi dosyasından bir kez okunup saklanır: listenin simgesi değişince iğne de aynı olur. Okunamazsa GLYPH'teki benzeri kalır.
   // Telefon bildirimi de aynı kuralı kullanır. Buradaki simge veya renk değişirse: swift simgeler/ciz.swift (yayinla.sh eksik resmi söyler).
   window.tsListIcon=listIcon;
+  // İş kartındaki daire simge: iğnenin içiyle aynı çizim ve renk.
+  window.tsListeSimge=o=>{const [ad,c]=listIcon(o).split(':');return {ad,svg:'<circle cx="13" cy="13" r="13" fill="'+c+'"/><g fill="#fff">'+glyph(ad)+'</g>'};};
   const ICONS='https://maps.yastatic.net/s3/front-maps-static/maps-front-maps/static/v57/icons/rubrics/', asked=new Set();
   const iconOf=o=>(/^[\w-]+:#[0-9a-f]{6}$/i.test(o.icon)?o.icon:listIcon(o)).split(':');
   let shapes={};
