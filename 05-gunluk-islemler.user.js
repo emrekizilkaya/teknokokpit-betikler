@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270931
+// @version      5.59.202612271031
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -1032,6 +1032,8 @@ button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:dis
       stok:{v:1,sim:Object.entries(S).map(([k,s])=>({k,s:s.sort()})).sort((a,b)=>b.s.length-a.s.length||(a.k<b.k?-1:1)),simt,stok:{t:sayi(so.t),k:sk},env:{kod,l:l.slice(0,1500)},depolar:depoL()}};
   }
   /* veri sonu */
+  // Burada aç (01 tsBurada): panel hiç bağlanmadıysa 'ts-widget' yoktur, iş listesi yine de okunur.
+  window.tsPanelVeri=()=>veriKur(k=>{const v=al(k);return k==='ts-widget'&&v?.v!==1?{v:1,t:Date.now(),isler:[]}:v},Date.now());
   const API='https://api.github.com/gists/',PD='ts-panel-durum',jeton=()=>{try{return localStorage.getItem('ts-esitle')||''}catch{return''}};
   const akis=(b,s)=>new Response(new Blob([b]).stream().pipeThrough(s)),ek=ad=>new TextEncoder().encode('teknoser-panel:'+ad),b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
   async function gonder(){

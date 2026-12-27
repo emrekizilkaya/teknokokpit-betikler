@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271008
+// @version      5.59.202612271031
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -166,6 +166,16 @@
     try{const bag=JSON.parse(localStorage.getItem('ts-panel-bag'))||'';if(/^[\w-]{64}$/.test(bag)&&/SapIsEmriDownloadAndList\.aspx/i.test(location.pathname)&&Date.now()-(oku().z||0)>216e5)addEventListener('load',()=>anahtar(bag).then(a=>tazele(a.k,a.konu)).catch(()=>{}),{once:true});}catch(e){}
     return{S,anahtar,ac,hazir,yolla};
   })();
+  // Burada aç (kullanıcı seçimi, 2026-12-27: "Burada aç küçük düğmeli"): aynı navigasyonu bu telefonda, yeni sekmede açar (11 web.js `buradaBasla`).
+  // Açık işler adrese yazılmaz; yeni sekme hazır olunca yalnız ona, doğrudan verilir. Açıklama, seri, terminal ve telefon gitmez.
+  window.tsBurada=function(no){
+    const SITE='https://emrekizilkaya.github.io',v=window.tsPanelVeri&&window.tsPanelVeri();
+    if(!v)return alert(window.tsPanelVeri?'İş listesi boş. Listeyi yenileyip tekrar dene.':'Navigasyon için 05 Günlük İşlemler modülünü güncelle.');
+    const w=window.open(SITE+'/teknokokpit-betikler/panel/#burada','_blank');if(!w)return alert('Yeni sekme açılamadı. Firefox sorarsa açılır pencereye izin ver.');
+    const veri={ozet:{...v.ozet,kapanan:[],eksik:[],isler:v.ozet.isler.map(({ac,sn,trm,uno,ss,...j})=>j)},stok:{v:1,sim:[],simt:0,stok:{t:0,k:{}}}};
+    const ver=e=>{if(e.source===w&&e.origin===SITE&&e.data==='burada-hazir')w.postMessage({ts:'burada',no:String(no).trim(),veri},SITE);};
+    addEventListener('message',ver);setTimeout(()=>removeEventListener('message',ver),6e4);
+  };
   function gitBagla(no,b){
     const r=window.tsPencere('iPhone\'u bağla','Bir kez yapılır. Sonra Git\'e basınca navigasyon iPhone\'da açılır.','<div class="c"><b>Karekodla</b><p>iPhone\'daki TEKNOSER panelinde Ayarlar\'ı aç, "Mozilla\'dan Git" bölümünde karekodu göster. Bu telefonun kamerasıyla okut ve Firefox\'ta aç.</p></div><div class="c"><b>Ya da bağlantıyı yapıştır</b><div class="a" style="margin-top:9px"><input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paneldeki bağlantı" aria-label="Paneldeki bağlantı"></div><p class="h" role="alert"></p><button type="button" class="d" style="width:100%;margin-top:9px">Bağla ve git</button></div>',(e,d)=>{
       if(!e.target.closest('.d'))return;const m=/(?:^|ts-panel=)([\w-]{64})(?:$|[&\s])/.exec(r.querySelector('input').value.trim());
@@ -2193,7 +2203,7 @@ function openCardJob(no) {
       arti:'<path d="M12 5v14M5 12h14"/>',devam:'<path d="M5 12h14M13 6l6 6-6 6"/>',harita:'<path d="m3.5 6.5 5.5-2.5 6 2.5 5.5-2.5v13.5L15 20l-6-2.5L3.5 20zM9 4v13.5M15 6.5V20"/>',
       kopya:'<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M5.5 15.5a2 2 0 0 1-1-1.7V6.5a2 2 0 0 1 2-2h7.3a2 2 0 0 1 1.7 1"/>',barkod:'<path d="M4 6v12M7.5 6v12M11 6v12M14 6v12M17 6v12M20 6v12"/>',
       ag:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5.5 5 11.5 0 17M12 3.5c-5 5.5-5 11.5 0 17"/>',yer:'<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',
-      ok:'<path d="m6 9.5 6 6 6-6"/>',git:'<path d="M20.5 3.5 3.5 10.7l7.2 2.6 2.6 7.2z"/>',ara:'<path d="M6.6 3.2h2.500c.5 0 .9.3 1.100.8l1.100 2.900c.2.5 0 1-.4 1.300L9.300 9.400a11.500 11.500 0 0 0 5.300 5.300l1.200-1.600c.3-.4.8-.6 1.300-.4l2.900 1.100c.5.2.8.6.8 1.100v2.500a2.500 2.500 0 0 1-2.700 2.500A16.300 16.300 0 0 1 4.100 5.900a2.500 2.500 0 0 1 2.500-2.700z"/>',
+      ok:'<path d="m6 9.5 6 6 6-6"/>',tel:'<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',git:'<path d="M20.5 3.5 3.5 10.7l7.2 2.6 2.6 7.2z"/>',ara:'<path d="M6.6 3.2h2.500c.5 0 .9.3 1.100.8l1.100 2.900c.2.5 0 1-.4 1.300L9.300 9.400a11.500 11.500 0 0 0 5.300 5.300l1.200-1.600c.3-.4.8-.6 1.300-.4l2.900 1.100c.5.2.8.6.8 1.100v2.500a2.500 2.500 0 0 1-2.700 2.500A16.300 16.300 0 0 1 4.100 5.900a2.500 2.500 0 0 1 2.500-2.700z"/>',
       banka:'<path d="M3 9.5 12 4l9 5.5M5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 20h18"/>',x:'<path d="m7 7 10 10M17 7 7 17"/>'};
     function ki(k){return '<svg class="k-i" viewBox="0 0 24 24" aria-hidden="true">'+KI[k]+'</svg>'}
     // Bir işin adresi, telefonu ve şubesi bir kez hesaplanır; aramada her harfte yeniden aranmaz.
@@ -2293,7 +2303,7 @@ function openCardJob(no) {
       if(o.adr||y.not){
         var uy=y.not?'<p class="k-uy"><b>Açıklamada farklı adres</b>'+(o.adr?'<span>Kayıtlı: '+esc(o.adr)+'</span>':'')+'</p>':y.ipucu?'<p class="k-uy"><b>Açıklamada farklı adres olabilir'+(y.ipucu.ilce?', '+esc(y.ipucu.ilce):'')+'</b><span>'+esc(y.ipucu.txt)+' <a target="_blank" rel="noopener" href="https://yandex.com.tr/maps/?text='+encodeURIComponent(y.ipucu.txt+(y.ipucu.ilce?' '+y.ipucu.ilce:'')+' İstanbul')+'">Bu adresi haritada ara</a></span></p>':'';
         var yz=y.not||o.adr,q=y.sube?y.sube[2]:sorgu(yz,o.ilce,o.isy),ks=kKisa(yz,o.ilce);
-        h+='<div class="k-kx" data-kx="adr">'+uy+'<div class="k-xb"><button type="button" class="k-xt" aria-expanded="false"><small><span>'+esc(ks[0])+'</span>'+ki('ok')+'</small><span class="k-xm">'+esc(ks[1])+'</span></button>'+(o0.no&&parent.tsGit?'<button type="button" class="k-gt" data-git="'+esc(o0.no)+'">'+ki('git')+'<span>Git</span></button>':'')+'</div><div class="k-xd"><p class="k-ta">'+esc(yz)+(o.ilce&&fold(yz).indexOf(fold(o.ilce))<0?', '+esc(o.ilce):'')+'</p>'+kYol(q,yz,o.isy,y.sube&&y.sube[6])+'</div></div>';
+        h+='<div class="k-kx" data-kx="adr">'+uy+'<div class="k-xb"><button type="button" class="k-xt" aria-expanded="false"><small><span>'+esc(ks[0])+'</span>'+ki('ok')+'</small><span class="k-xm">'+esc(ks[1])+'</span></button>'+(o0.no&&parent.tsGit?'<button type="button" class="k-bu" data-burada="'+esc(o0.no)+'" aria-label="Navigasyonu bu telefonda aç">'+ki('tel')+'<span>Burada</span></button><button type="button" class="k-gt" data-git="'+esc(o0.no)+'" aria-label="Navigasyonu iPhone\'da aç">'+ki('git')+'<span>Git</span></button>':'')+'</div><div class="k-xd"><p class="k-ta">'+esc(yz)+(o.ilce&&fold(yz).indexOf(fold(o.ilce))<0?', '+esc(o.ilce):'')+'</p>'+kYol(q,yz,o.isy,y.sube&&y.sube[6])+'</div></div>';
       }
       return '<div class="k-ic">'+h+'</div>';
     }
@@ -2305,6 +2315,7 @@ function openCardJob(no) {
       if(t.closest('a,[data-act]'))return false;
       try{
         if(x=t.closest('[data-git]')){parent.tsGit(x.dataset.git,x);return true}
+        if(x=t.closest('[data-burada]')){parent.tsBurada(x.dataset.burada);return true}
         if(t.closest('[data-ip]')){parent.tsIpAc(kBul(k));return true}
         if(x=t.closest('[data-bar]')){o=kBul(k)||{};parent.__tdkOpenBc({ser:x.dataset.bar,model:[o.mk,o.md].filter(Boolean).join(' ')||o.mc||''});return true}
       }catch(err){return true}
@@ -2420,6 +2431,7 @@ html[data-ts-theme=light] #list .k-ac{background:#fff}
 .k-xm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .k-ax .k-xm{display:block;white-space:pre-line}
 #list .k-xb .k-gt{flex:none;display:flex;align-items:center;justify-content:center;gap:7px;width:104px;height:48px;border-radius:14px;background:var(--k-m);color:var(--k-md);font-size:var(--f3);font-weight:760}.k-gt .k-i{width:19px;height:19px}
+#list .k-xb .k-bu{flex:none;display:grid;place-items:center;align-content:center;gap:2px;width:54px;height:48px;border-radius:14px;background:var(--k-k);box-shadow:inset 0 0 0 1px var(--k-c);color:var(--k-m);font-size:var(--f1);font-weight:720;line-height:1.1}.k-bu .k-i{width:19px;height:19px}[data-kx=adr] .k-xb{gap:7px}@media(max-width:389px){#list .k-xb .k-gt{width:90px}}@media(max-width:350px){#list .k-xb .k-gt{width:78px}#list .k-xb .k-bu{width:48px}}
 [data-kx=adr] .k-xt small span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#list [data-kx=adr] .k-xm{font-size:var(--f3);font-weight:680;line-height:1.3}.k-ta{margin:0;font-size:var(--f2);line-height:1.45;overflow-wrap:anywhere}
 #list .k-tr a,#list .k-tt{flex:none;display:grid;place-items:center;width:46px;height:48px;border-radius:14px}#list .k-tr .k-wa{background:var(--k-wa);color:var(--k-wat)}.k-tr a svg{width:23px;height:23px}#list .k-tr .k-ara{display:flex;align-items:center;justify-content:center;gap:7px;width:82px;background:var(--k-m);color:var(--k-md);font-size:15px;font-weight:760;text-decoration:none}#list .k-tr .k-ara svg{width:21px;height:21px}#list .k-tr .k-ara:active{opacity:.7}#list .k-tt{display:flex;align-items:center;justify-content:center;width:34px;padding:0;background:none;color:var(--k-s);font-size:var(--f2);font-weight:720}.k-tt .k-i{width:17px;height:17px;transition:transform .16s}.k-tx .k-tt .k-i{transform:rotate(180deg)}.k-tl:not(.k-tx) .k-tr+.k-tr{display:none}
 .k-xd{display:none}.k-ax .k-xd{display:flex;flex-direction:column;gap:8px;margin-top:10px}

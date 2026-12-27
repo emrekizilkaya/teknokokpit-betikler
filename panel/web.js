@@ -231,6 +231,7 @@ document.addEventListener('click',async e=>{
   else if(k==='bil'){const b=$('#tpb');if(b)d.disabled=true;if(!b&&bilAcik())await bilKapat();else await bilAc();b?.remove();if(b&&bilHata)alert(bilHata);bilCiz()}
   else if(k==='bilyok'){yaz('tp-bil',{d:0});$('#tpb')?.remove();bilCiz()}
   else if(k==='guncel'){d.textContent='Bakılıyor';const s=await denetle(true);if(d.isConnected)d.textContent=s==='yeni'?'Yeni sürüm iniyor':s==='ayni'?'En yeni sürüm bu':'Bakılamadı, bağlantını kontrol et'}
+  else if(k==='kapan')self.tpWeb.burada?.();
   else if(k==='burada')basla($('#tp').dataset.b);
   else if(k==='bagla'){const b=ayikla($('#tpb').value.trim());b?basla(b):hata('Bu bağlantı eksik ya da yanlış. Mac\'teki pencereden yeniden kopyala.')}
   else if(k==='sil'){if(d.dataset.emin){if(bilAcik())await Promise.race([bilKapat(),bekle(3000)]);for(const x of['tp-bag','tp-son','tp-islem','tp-ayar','tp-git','tp-git-son','tp-bil','tp-bil-anahtar'])yaz(x,null);location.replace(location.pathname)}else{d.dataset.emin=1;d.textContent='Emin misin? Bir daha bas'}}
@@ -243,9 +244,34 @@ async function basla(b){
   tur(true);dokunulan();bilGonder().catch(()=>{});setTimeout(bilSor,1500);
 }
 self.claude={use:k=>k==='db'?hazir:Promise.resolve(null)};
+/* ---- Burada aç (kullanıcı isteği, 2026-12-27): Android'deki iş kartından bu sayfa yeni sekmede açılır, yalnız navigasyonu gösterir (01 `tsBurada`).
+   Bilgi TeknoDesk sekmesinden doğrudan bu sekmeye geçer: adrese yazılmaz, sunucuya gitmez, sekme kapanınca silinir. Karekod ve Mac gerekmez. ---- */
+const TDO='https://teknodesk.teknosergroup.com',bOku=()=>{try{return JSON.parse(sessionStorage.getItem('tp-burada'))}catch{return null}},sade=x=>String(x).replace(/^0+/,'');
+function buradaBasla(){
+  const acan=self.opener,ben=Date.now()+Math.random(),kanal=self.BroadcastChannel?new BroadcastChannel('tp-burada'):null;let geldi=false,z=0;
+  const don=(b,y)=>ekran(`<img src="simge.png" alt=""><h1>${b}</h1><p>${y}</p><button class="btn p" data-tp="kapan">TeknoDesk'e dön</button>`);
+  const kapan=()=>{try{sessionStorage.removeItem('tp-burada')}catch{}self.close();setTimeout(don,400,'Navigasyon kapandı','Bu sekmeyi kapatabilirsin.')};
+  self.tpWeb.burada=kapan;document.body.classList.add('bu');
+  // Aynı anda tek navigasyon: yenisi açılınca eski sekme kapanır.
+  if(kanal){kanal.onmessage=e=>{if(e.data!==ben)kapan()};kanal.postMessage(ben)}
+  if(location.hash==='#burada')yaz('ts-gez',null);
+  ekran('<img src="simge.png" alt=""><h1>Navigasyon açılıyor</h1><p>İş bilgisi TeknoDesk sekmesinden alınıyor.</p>');
+  const kur=d=>{
+    const L=d?.veri?.ozet?.isler;if(geldi||!Array.isArray(L)||!/^\d{4,14}$/.test(d.no))return;geldi=true;clearInterval(z);
+    try{sessionStorage.setItem('tp-burada',JSON.stringify({no:d.no,veri:d.veri}))}catch{}try{self.opener=null}catch{}
+    if(!L.some(j=>sade(j?.no)===sade(d.no)))return don('Bu iş açık işlerinde yok','İş kapanmış ya da liste yenilenmemiş olabilir. TeknoDesk\'te listeyi yenileyip tekrar dene.');
+    veri.panel={ozet:d.veri.ozet,stok:d.veri.stok,nabiz:{t:Date.now(),tel:1}};hazirla(db);goster('panel');
+    const dene=n=>{if((self.tpWeb.git?self.tpWeb.git(d.no,n>40):false)===false&&n<=40)return setTimeout(dene,150,n+1);ekran('')};dene(0);
+  };
+  addEventListener('message',e=>{if(e.origin===TDO&&e.source===acan&&e.data?.ts==='burada')kur(e.data)});
+  const iste=()=>{try{acan.postMessage('burada-hazir',TDO)}catch{}},eski=bOku();
+  if(acan){iste();z=setInterval(iste,500)}
+  setTimeout(()=>{if(geldi)return;clearInterval(z);if(eski)return kur(eski);don('İş bilgisi gelmedi','TeknoDesk\'e dönüp iş kartında Burada düğmesine yeniden bas.')},acan?6000:0);
+}
 const gelen=ayikla(location.hash),kayitli=ayikla(al('tp-bag'));
 // index.html açılışta adresteki bölümü okur; anahtar orada bölüm sanılmasın.
-if(gelen&&tamEkran||!gelen&&kayitli){const b=gelen||kayitli;if(gelen)history.replaceState(null,'',location.pathname);basla(b)}
+if(location.hash==='#burada'||!gelen&&bOku())addEventListener('DOMContentLoaded',buradaBasla);
+else if(gelen&&tamEkran||!gelen&&kayitli){const b=gelen||kayitli;if(gelen)history.replaceState(null,'',location.pathname);basla(b)}
 else addEventListener('DOMContentLoaded',()=>gelen?eklemeEkrani(gelen):baglantiEkrani());
 // Sayfa açıkken karekod okutulursa Safari yalnız adresin sonunu değiştirir, sayfa yeniden yüklenmez.
 addEventListener('hashchange',()=>{const b=ayikla(location.hash);if(b)tamEkran?basla(b):eklemeEkrani(b)});

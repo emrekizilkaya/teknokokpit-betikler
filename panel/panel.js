@@ -9,7 +9,7 @@ if(WEB)WEB.git=(no,sonHak)=>{
   if(!j)return sonHak&&V.ozet?bildir('Mozilla\'dan gelen iş listede yok'):false;
   if(['gonder','tur','hedef','rnd'].includes(son[0])||/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName||''))return bildir('Mozilla\'dan Git: '+j.ad);
   if(son[0]==='nav'&&son[1]===j.no)return true;
-  if(navVar()&&yer(j))git('nav',j.no);else{git('is',j.no,son[0]==='nav');bildir('Yeri bilinmiyor, iş kartı açıldı')}
+  if(navVar()&&(yer(j)||WEB.burada))git('nav',j.no);else{git('is',j.no,son[0]==='nav');bildir('Yeri bilinmiyor, iş kartı açıldı')}
   return true;
 };
 if(WEB)WEB.bos=()=>$('#yp').hidden&&$('#mn').hidden&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')&&!['gonder','tur','harita','nav','rnd'].includes(G[G.length-1][0]);
@@ -936,7 +936,7 @@ function git(ad,a,bastan){
 const azHar=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 function cik(yazi){const es=G.map(e=>[...e]),no=H.no;kapa(()=>bildir(yazi,()=>{G=es;H.no=no;yeniEkran(G[G.length-1][2])}))}
 function geri(sessiz){if(G.length>1)G.pop();if(G[G.length-1][0]!=='stok')secMod='';yeniEkran(G[G.length-1][2],sessiz,-1)}
-function yeniEkran(y=0,sessiz,yon=0){$('.tst.d')?.classList.remove('a');const g=$('#gor');g.style.setProperty('--yon',yon*26+'px');g.toggleAttribute('data-sz',!!sessiz);g.innerHTML='';g.style.animation='none';if(!sessiz){void g.offsetWidth;g.style.animation=''}ciz();scrollTo(0,y);gezYaz();if(stokAcik())stokIste();try{history.replaceState(null,'',G.length>1?'#'+G[G.length-1][0]:'#panel')}catch{}}
+function yeniEkran(y=0,sessiz,yon=0){$('.tst.d')?.classList.remove('a');const g=$('#gor');g.style.setProperty('--yon',yon*26+'px');g.toggleAttribute('data-sz',!!sessiz);g.innerHTML='';g.style.animation='none';if(!sessiz){void g.offsetWidth;g.style.animation=''}ciz();scrollTo(0,y);gezYaz();if(stokAcik())stokIste();try{history.replaceState(null,'',G.length>1?'#'+G[G.length-1][0]:'#panel')}catch{}if(WEB?.burada&&G[G.length-1][0]!=='nav')WEB.burada()}
 // Haritadan Yandex'e geçip dönünce telefon sayfayı yeniden açabilir; yarım saat boyunca kaldığı yer hatırlanır.
 const gezYaz=()=>{const son=G[G.length-1];kay.yaz('ts-gez',{t:Date.now(),G:[...G.slice(0,-1),[son[0],son[1],Math.round(scrollY)]],H:H.var?[H.k,H.x,H.y,H.no,H.r]:null,acik:secim.acik||''})};
 let bekleyenY=0;
