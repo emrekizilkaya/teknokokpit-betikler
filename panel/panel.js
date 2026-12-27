@@ -881,24 +881,30 @@ function seriSayfa(cek){return bas(cek?'Seriyi depona çek':'Stok seri sorgula',
 /* POS terminal sorgulama: terminal ya da seri numarasıyla TeknoDesk'in kendi sorgusu. Site bankasız aramaz (kullanıcı, 2026-12-28); bankalar sitenin kendi kutusundan okunur, elle yazılmaz.
    Seçilen banka ve liste bu telefonda durur, sonuç yalnız ekrandadır. */
 let psL=kay.al('ts-pos-bankalar',null),psB=kay.al('ts-pos-banka',''),psBekle='';
-const PSK={isb:'ISB',gar:'GAR',den:'DNZ',dnz:'DNZ',zkb:'ZKTL',fns:'FNS',qnb:'FNS',zrt:'ZRT',ykb:'YKB',akb:'AKB',vak:'VAK',vkf:'VAK',halk:'HALK',hlk:'HALK',teb:'TEB',ing:'INGB',kvt:'KVT',kuv:'KVT',alb:'ALBT',sek:'SEK',vkt:'VAKTL',tfk:'TFKB'};
-const psDuz=t=>fold(t).replace(/[^a-z0-9]/g,''),psKod=t=>{const f=psDuz(t);return PSK[f]||Object.keys(BANKS).find(k=>psDuz(BANKS[k])===f)||(/^albaraka/.test(f)?'ALBT':/^vak(if)?katilim/.test(f)?'VAKTL':'')},psAd=t=>BANKS[psKod(t)]||t;
+const PSK={isb:'ISB',gar:'GAR',den:'DNZ',dnz:'DNZ',zkb:'ZKTL',fns:'FNS',qnb:'FNS',zrt:'ZRT',ykb:'YKB',akb:'AKB',vak:'VAK',vkf:'VAK',halk:'HALK',hlk:'HALK',teb:'TEB',ing:'INGB',kvt:'KVT',kuv:'KVT',alb:'ALBT',sek:'SEK',vkt:'VAKTL',tfk:'TFKB',tfkb:'TFKB',ingbank:'INGB',kuveyt:'KVT'};
+const psDuz=t=>fold(t).replace(/[^a-z0-9]/g,''),psKod=t=>{const f=psDuz(t);return PSK[f]||Object.keys(BANKS).find(k=>psDuz(BANKS[k])===f)||(/^albaraka/.test(f)?'ALBT':/^vak(if)?katilim/.test(f)?'VAKTL':'')},psAd=t=>BANKS[psKod(t)]||t,psKisa=t=>psAd(t)!==t&&t.length<5; // sitenin kodu yalnız kısaysa yazılır, uzunu adı kırpıyordu
 const psBoya=(t,c='')=>{const k=psKod(t);return`class="${c}${k==='VAK'?' ko':''}" style="--bk:${COLOR[k]||'#4d6470'}"`},psSira=()=>{const B=Object.keys(BANKS),n=t=>{const i=B.indexOf(psKod(t));return i<0?99:i};return(psL?.L||[]).map((t,i)=>[t,i]).sort((a,b)=>n(a[0])-n(b[0])||a[1]-b[1]).map(x=>x[0])};
 const psListe=el=>sorguIste('pos',{},el);
-const psBankaD=()=>`<button data-psbanka aria-haspopup="dialog" ${psB?psBoya(psB,'sd'):'class="sd" style="--bk:var(--k2)"'}><span class="w el">${psB?esc(psAd(psB)):'Banka seç'}</span>${psB&&psAd(psB)!==psB?`<span>${esc(psB)}</span>`:''}${I('go')}</button>`;
-function psBankaAc(no=''){psBekle=no;if(!psL?.L?.length&&!sorguYolda())psListe(true);ypAc({pos:1},'Banka seç')}
+const psBankaD=()=>`<button data-psbanka aria-haspopup="dialog" ${psB?psBoya(psB,'sd'):'class="sd" style="--bk:var(--k2)"'}><span class="w el">${psB?esc(psAd(psB)):'Banka seç'}</span>${psKisa(psB)?`<span>${esc(psB)}</span>`:''}${I('go')}</button>`;
+// Sitenin listesinde yüzden çok firma var; önce bankalar ve yazarkasa markaları, kalanı aramalı "Diğer"de.
+const psOnde=t=>!!psKod(t)||/^(hugin|ingeni\w*okc|(ver)?yurtici)/.test(psDuz(t));let psbQ='';
+function psBankaL(){
+  const q=fold(psbQ).split(/\s+/).filter(Boolean),L=psSira(),T=yp?.hep?L.filter(t=>q.every(w=>(fold(t)+' '+fold(psAd(t))).includes(w))):L.filter(t=>psOnde(t)||t===psB);
+  return T.length?`<div class="st2">${T.map(t=>`<button data-psb="${esc(t)}" ${psBoya(t)} aria-pressed="${t===psB}"><span class="el">${esc(psAd(t))}</span>${psKisa(t)?`<small>${esc(t)}</small>`:''}</button>`).join('')}</div>`:'<p class="l">Bu adla kayıt yok.</p>';
+}
+function psBankaAc(no=''){psBekle=no;psbQ='';if(!psL?.L?.length&&!sorguYolda())psListe(true);ypAc({pos:1},'Banka seç')}
 function psBankaCiz(){
-  const L=psSira(),n=sorguNe('pos'),ara=n?.d==='ara'&&!n.q.seri,kotu=n&&!n.q.seri&&!['ara','tamam','yok','banka'].includes(n.d);
+  const L=psSira(),n=sorguNe('pos'),ara=n?.d==='ara'&&!n.q.seri,kotu=n&&!n.q.seri&&!['ara','tamam','yok','banka'].includes(n.d),dg=L.filter(t=>!psOnde(t)&&t!==psB).length;
   $('.yk').innerHTML=`<header><div class="f1"><h2>Hangi banka?</h2></div><button class="ib" data-ypk aria-label="Banka listesini kapat">${I('x')}</button></header>`+
-    (L.length?`<div class="st2">${L.map(t=>`<button data-psb="${esc(t)}" ${psBoya(t)} aria-pressed="${t===psB}"><span class="el">${esc(psAd(t))}</span>${psAd(t)!==t?`<small>${esc(t)}</small>`:''}</button>`).join('')}</div>`:
+    (L.length?(yp.hep?`<label class="as">${I('ara')}<input id="psbq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Banka ya da firma ara" aria-label="Banka ya da firma ara" value="${esc(psbQ)}"></label>`:'')+`<div id="psbl">${psBankaL()}</div>`+(dg&&!yp.hep?`<button class="btn" data-pshep>Diğer, ${dg}${I('go')}</button>`:''):
       ara?`<div class="isk pbs" aria-hidden="true">${'<span></span>'.repeat(10)}</div>`:'')+
     (ara?`<p class="l" role="status">Bankalar Mac'ten okunuyor. Bir kez okunur, sonra bu telefonda durur.</p>`:kotu?`<p class="l"><span class="or">${esc(macSoz(n))}</span></p>`:'')+
-    (ara?'':`<button class="btn${L.length?'':' p'}" data-psliste>${I('cevir')}${L.length?'Listeyi yenile':'Bankaları oku'}</button>`);
+    (ara||L.length&&!yp.hep?'':`<button class="btn${L.length?'':' p'}" data-psliste>${I('cevir')}${L.length?'Listeyi yenile':'Bankaları oku'}</button>`);
 }
 // Mac'in okuduğu banka listesi. Numara bankasız gittiyse seçim penceresi açılır, seçince aynı numara aranır.
 function psListeGeldi(q,c){
   const L=(Array.isArray(c.bl)?c.bl:[]).filter(t=>typeof t==='string'&&/^[\p{L}0-9 .,:/&'’()+_*-]{1,60}$/u.test(t));if(!L.length)return;
-  psL={t:c.t,L};kay.yaz('ts-pos-bankalar',psL);if(psB&&!L.includes(psB)){psB='';kay.yaz('ts-pos-banka','')}
+  psL={t:c.t,L,n:Number(c.n)||L.length};kay.yaz('ts-pos-bankalar',psL);if(psB&&!L.includes(psB)){psB='';kay.yaz('ts-pos-banka','')}
   if(q.seri&&!yp&&G[G.length-1][0]==='pos')psBankaAc(q.seri);
 }
 function psSec(t){psB=t;kay.yaz('ts-pos-banka',t);const no=psBekle;psBekle='';ypKapat();sorguCiz();if(no)psAra(no);else $('[data-psbanka]')?.focus({preventScroll:true})}
@@ -1099,7 +1105,7 @@ function git(ad,a,bastan){
   else G.push([ad,a]);
   secim.gizli='';if(ad==='sim'&&a)secim.sim={k:a,i:0};
   yeniEkran(0,false,G.length>2||!NAV.some(n=>n[0]===ad)?1:0);if(ad==='ara')$('#ara')?.focus();
-  if(ad==='pos'&&!psL?.L?.length)psListe();
+  if(ad==='pos'&&!psL?.n)psListe();
   if((ad==='giden'||ad==='gelen')&&!(Date.now()-(gdSon(ad)?.t||0)<6e5))gdSor(ad);
 }
 // × yanlışlıkla basılmış olabilir: birkaç saniye "Geri dön" çıkar, aynı yer geri gelir (kullanıcı isteği, 2026-12-27).
@@ -1200,6 +1206,7 @@ document.addEventListener('click',async e=>{
   if('psara'in d){$('#psk').blur();return psAra(psQ)}
   if('psbanka'in d)return psBankaAc();
   if(d.psb)return psSec(d.psb);
+  if('pshep'in d){yp.hep=1;ypCiz();$('.yk').scrollTop=0;return}
   if('psliste'in d){if(psListe(true))ypCiz();return}
   if('pssor'in d)return psAra(d.pssor);
   if('pssil'in d){psQ='';const i=$('#psk');i.value='';b.hidden=true;i.focus();return}
@@ -1229,7 +1236,7 @@ function ayarBas(k){
 addEventListener('keydown',e=>{if(e.key!=='Escape'||blKapat(true)||mnKapat(true)||ypKapat())return;if(G.length>1)geri()});
 function araYaz(q){const ad=G[G.length-1][0];if(ad==='isler')secIs.q=q;else if(ad==='hedef')hedefQ=q;else if(ad==='ip')ipQ=q;else if(ad==='stok'){secStok.q=q;secStok.ac.clear()}else araQ=q;$('[data-temiz]').hidden=!q;lstCiz()}
 document.addEventListener('change',e=>{const v=e.target.value;if(e.target.id==='rdg'&&/^\d{4}-\d\d-\d\d$/.test(v)){RD.gun=v;ciz()}else if(e.target.id==='rds'&&/^\d\d:\d\d/.test(v)){RD.saat=v.slice(0,5);ciz()}});
-document.addEventListener('input',e=>{if(e.target.id==='ara')araYaz(e.target.value);else if(e.target.id==='harq')harAra(e.target.value);else if(e.target.id==='srk'){srQ=e.target.value;$('[data-srsil]').hidden=!srQ}else if(e.target.id==='psk'){psQ=e.target.value;$('[data-pssil]').hidden=!psQ}else if(e.target.dataset?.isad)isaretYaz(e.target.dataset.isad,{ad:e.target.value.trim().slice(0,40)})});
+document.addEventListener('input',e=>{if(e.target.id==='ara')araYaz(e.target.value);else if(e.target.id==='harq')harAra(e.target.value);else if(e.target.id==='srk'){srQ=e.target.value;$('[data-srsil]').hidden=!srQ}else if(e.target.id==='psbq'){psbQ=e.target.value;$('#psbl').innerHTML=psBankaL()}else if(e.target.id==='psk'){psQ=e.target.value;$('[data-pssil]').hidden=!psQ}else if(e.target.dataset?.isad)isaretYaz(e.target.dataset.isad,{ad:e.target.value.trim().slice(0,40)})});
 document.addEventListener('focusin',e=>{if(e.target.id==='harq'&&e.target.value)harAra(e.target.value)});
 document.addEventListener('keydown',e=>{if(e.target.id==='harq'&&e.key==='Enter')$('#har .cr')?.click();else if(e.target.dataset?.isad&&e.key==='Enter')e.target.blur()});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ara')e.target.blur();if(e.key==='Enter'&&/^(srk|psk)$/.test(e.target.id)){e.preventDefault();e.target.blur();e.target.id==='srk'?srAra(srQ):psAra(psQ)}});

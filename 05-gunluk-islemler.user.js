@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612272123
+// @version      5.59.202612272125
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -586,7 +586,7 @@ function tsBankaKutu(form,w){
       if(q.is==='pos'){
         // Site bankasız aramaz. Seçilecek ad sitenin kendi listesinden gelir; seçilmemişse ya da listede yoksa telefona liste döner, arama yapılmaz.
         const form=d.querySelector('form'),b=form&&tsBankaKutu(form,w),B=(b?.items()||[]).filter(x=>!/^(lutfen|bir|banka)*sec(in|iniz)?$/.test(norm(x.text)));
-        const liste=m=>son({k:'banka',bl:[...new Set(B.map(x=>x.text.replace(/\s+/g,' ')))].slice(0,120),m});
+        const liste=m=>{const T=[...new Set(B.map(x=>x.text.replace(/\s+/g,' ')))],n=T.length;while(JSON.stringify(T).length>6000)T.pop();son({k:'banka',bl:T,n,m});};
         if(!q.seri)return B.length?liste(''):hata('Banka listesi okunamadı.');
         if(b){
           const X=B.filter(x=>norm(x.text)===norm(q.banka||''));
