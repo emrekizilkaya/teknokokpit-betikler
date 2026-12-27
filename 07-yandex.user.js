@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270313
+// @version      5.59.202612271436
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -1172,6 +1172,28 @@
     const K=L.filter(c=>c.k===2),tek=K.length&&K.every(c=>araUzak(c.point,K[0].point)<150)?K[0]:null;
     return {tek,L:L.slice(0,5),sorun};
   }
+  // Panelin haritasındaki arama (kullanıcı isteği, 2026-12-27): yazılan adres ya da işyeri aranır, hiçbir işe ve listeye yazılmaz.
+  // k: 2 aynı sokakta aynı kapı (adres yoksa adı tutan ya da tek çıkan sonuç), 1 kullanıcının seçeceği aday.
+  async function adresAra(metin,active,adim){
+    const s=String(metin||'').replace(/[^\p{L}\d\s.,:\/&'’()+-]/gu,' ').replace(/\s+/g,' ').trim().slice(0,100),yol=roadParts(s),L=[];
+    if(s.length<2||contact(s))return {L,sorun:'Aranacak adres yazmıyor.'};
+    const Q=[...new Set([yol?.q,s].filter(Boolean))];let sorun='';
+    for(const [i,q] of Q.entries()){
+      if(!active())break;
+      adim(i+1,Q.length);
+      const r=await new Promise(ok=>sendJob({lookup:true,mode:'aday',q,name:q,dist:''},(message,data)=>ok({message,...data}),active)),R=(r.list||[]).filter(c=>mapPoint(c.point));
+      if(!r.list&&/doğrulama istiyor|arama sınırı|açılamadı|Süre doldu|bağlantı/.test(r.message)){sorun=r.message;break}
+      for(const c of R){
+        const adr=c.biz||norm(c.addr).includes(norm(c.title))?c.addr:c.title+' '+c.addr,y=yol?.q?nearScore(s,adr):null,tam=y?y.n===2&&y.same:R.length===1||nameOk(s,c.title);
+        const z={k:tam?2:1,p:(tam?4:0)+(y?y.n+(parts(adr).door===yol.door?2:0)-(c.biz?1:0):0),n:y&&!tam?y.same?'aynı sokak, kapı numarası farklı ya da yok':'adresi tutmuyor':''};
+        const e=L.find(x=>araUzak(x.point,c.point)<15&&key(x.title)===key(c.title));
+        if(!e)L.push({...c,...z});else if(z.p>e.p)Object.assign(e,c,z);
+      }
+      if(L.some(c=>c.k===2))break;
+      if(i<Q.length-1)await pause(1100);
+    }
+    return {L:L.sort((x,y)=>y.p-x.p).slice(0,6),sorun};
+  }
   // Bulunan yeri işe yazar. Adresi belliyse aynı işyerinin sonraki işi için de öğrenilir ve Yandex'teki "adres şüpheli" kaydı düzelir (correct).
   function yerYaz(o,p,c){
     const point={a:+c.point.a,o:+c.point.o},adr=c.biz||norm(c.addr).includes(norm(c.title))?c.addr:c.title+', '+c.addr;
@@ -1181,12 +1203,17 @@
   }
   const araKey='ts-yer-ara',cevapKey='ts-yer-cevap',adayKey='tsY-aday-v1';
   const oku=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
-  // İstek Mac uygulamasından gelir: {id, t, no, sec?}. sec: önceki aramanın adaylarından kullanıcının seçtiği. Cevap: {id, d: calisiyor|bitti, k: tamam|aday|yok|hata, m, l, yer}.
+  // İstek Mac uygulamasından gelir: {id, t, no, sec?} ya da {id, t, adres}. sec: önceki aramanın adaylarından kullanıcının seçtiği. Cevap: {id, d: calisiyor|bitti, k: tamam|aday|yok|hata, m, l, yer}.
   const araBekler=()=>{const q=oku(araKey);return q?.id&&Math.abs(Date.now()-q.t)<240000&&!(oku(cevapKey)?.id===q.id&&oku(cevapKey).d==='bitti')?q:null};
   async function derin(){
     const q=araBekler();if(!q)return;
     const cevap=x=>{if(oku(araKey)?.id===q.id)localStorage.setItem(cevapKey,JSON.stringify({id:q.id,t:Date.now(),...x}))},bitti=(k,m,x)=>cevap({d:'bitti',k,m,...x});
     try{
+      if(q.adres!==undefined){
+        const {L,sorun}=await adresAra(q.adres,()=>oku(araKey)?.id===q.id&&navigator.onLine!==false,(i,n)=>cevap({d:'calisiyor',a:"Yandex'te aranıyor"+(i>1?`, ${i}/${n}`:'')}));
+        if(oku(araKey)?.id!==q.id)return;
+        return L.length?bitti(L[0].k===2?'tamam':'aday','',{l:L.map(c=>({ad:c.title,adr:c.addr,n:c.n,k:c.k,yer:[+c.point.a.toFixed(6),+c.point.o.toFixed(6)]}))}):bitti(sorun?'hata':'yok',sorun||'Yandex bunu bulamadı.');
+      }
       const all=Object.values(oku('isemri_v1')||{}).filter(o=>o?.no&&o.st==='open'),bare=n=>String(n).trim().replace(/^0+/,''),o=all.find(x=>bare(x.no)===bare(q.no));
       if(!o)return bitti('hata','Bu iş açık listede yok, kapanmış olabilir.');
       const p=plan(o);if(!p||branchOf(o)!==null)return bitti('hata',p?'Bu cihaz bankadan alınacak, yeri şubedir.':'İşte aranacak adres yazmıyor.');
