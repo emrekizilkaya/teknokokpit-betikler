@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271143
+// @version      5.59.202612271150
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -2268,7 +2268,7 @@ function openCardJob(no) {
     function card(o){
       var a=kEv(o),son=isLast(o),ad=esc(o.isy||o.no||'İş ayrıntıları'),no=esc(son?lastNo():o.no||'');
       return '<div class="k-kart'+(a?' k-ac':'')+(son?' k-sonis':'')+'" data-k="'+esc(o.no||ky(o))+'"><div class="k-bas">'+kSimge(o)+'<div class="k-sol"><button type="button" class="k-ad" aria-expanded="'+a+'">'+ad+'</button><p class="k-bi">'+kBilgi(o)+'</p>'+
-        (o.ac?'<p class="k-on">'+esc(o.ac.slice(0,110))+'</p>':'')+(kGel(o)?'<p class="k-al">Geldi '+kGeldi(o)+'</p>':'')+'</div><div class="k-sag">'+kHap(o,Date.now())+
+        (o.ac?'<p class="k-on">'+esc(o.ac.slice(0,110))+'</p>':'')+(kGel(o)?'<p class="k-al" title="Geldiği gün">'+kGeldi(o)+'</p>':'')+'</div><div class="k-sag">'+kHap(o,Date.now())+
         (CAN_GO&&o.no?'<div class="k-dg"><button type="button" class="k-gi" data-git="'+esc(o.no)+'" aria-label="'+ad+', iPhone\'da navigasyonu aç">'+ki('git')+'<span aria-live="polite">Git</span></button><button type="button" class="k-git" data-act="goto" data-no="'+no+'" aria-label="'+ad+(son?', işe devam et':', iş emrine gir')+'">'+ki(son?'devam':'arti')+'</button></div>':'')+'</div></div>'+(a?kIc(o):'')+'</div>';
     }
     // Telefon satırı: solda numara (dokununca kopyalanır), sağda WhatsApp ve Git ile aynı boyda, dolu renkli, telefon simgeli Ara (kullanıcı isteği, 2026-12-27: "buton şeklinde bile değil"). Sabit hatta WhatsApp çıkmaz.
