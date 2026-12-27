@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270901
+// @version      5.59.202612270902
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1282,11 +1282,10 @@ function showJobLoading(doc){
   const panel=host.attachShadow({mode:'open'});
   panel.innerHTML=`<style>
     section{box-sizing:border-box;width:94vw;max-width:420px;overflow-wrap:anywhere;font:650 17px/1.4 system-ui;text-align:center;padding:12px 0;color:${koyu?'#98e4c5':'#17382d'}}
-    strong{display:block;font-size:26px;letter-spacing:1px;margin-bottom:8px}
     progress{display:block;width:260px;max-width:70vw;height:10px;accent-color:#2e956f;margin:14px auto 6px}
     b{display:block;font:700 14px system-ui;opacity:.8}
     button{background:transparent;color:inherit;border:1px solid currentColor;border-radius:10px;padding:10px 16px;font:600 16px system-ui;margin-top:10px}
-  </style><section><strong>TEKNOSER</strong><span role="status">İş emri açılıyor…</span>
+  </style><section><span role="status">İş emri açılıyor…</span>
   <progress max="100" value="0" aria-label="İş emri yükleniyor"></progress><b></b><button hidden type="button">Sayfayı göster</button></section>`;
   const button=panel.querySelector('button');
   // Yüzde: açılış başlangıcından (liste penceresinde başlar, iş emri sayfasında devam eder) geçen süreye göre ilerler, %95'te bekler.
