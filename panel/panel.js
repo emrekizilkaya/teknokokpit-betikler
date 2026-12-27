@@ -574,9 +574,9 @@ function aksesuar(){
   return (Object.keys(A0).length?`<h2>Adaptörler</h2>${yaz(A0)}`:'')+(Object.keys(Dg).length?`<h2>Diğer malzeme</h2>${yaz(Dg)}`:'')||'<div class="c">Seri numarası olmayan malzeme görünmüyor.</div>';
 }
 
-/* ---- telefondan tek cihazlık işlem. Telefon yalnız istek yazar; formu Mac'teki TEKNOSER uygulaması doldurur.
+/* ---- telefondan stok işlemi: seçilen cihazların hepsi tek formda gider (kullanıcı isteği, 2026-12-27). Telefon yalnız istek yazar; formu Mac'teki TEKNOSER uygulaması doldurur.
    islem/istek: telefonun yazdığı, islem/durum: Mac'in cevabı. Her istek bir kez çalışır, hiçbir adım kendiliğinden tekrarlanmaz. ---- */
-let IS={},isBas=null,isSon='',tekNo='',yerSon='';const yerIz=()=>{const q=IS.istek,n=q?.is==='yer'&&yerNe(q.no);return n?q.id+n.d+(n.c?.a||''):''};const TURK=['saglam','supheli','arizali'],BEKLE=40e3;
+let IS={},isBas=null,isSon='',yerSon='';const yerIz=()=>{const q=IS.istek,n=q?.is==='yer'&&yerNe(q.no);return n?q.id+n.d+(n.c?.a||''):''};const TURK=['saglam','supheli','arizali'],BEKLE=40e3;
 const giden=()=>kay.al('ts-giden',{}),gitti=n=>giden()[n]>(Number(V.stok?.simt)||0);
 // Geçerli işlem: telefonda kapatılmamış son istek ve varsa Mac'in ona verdiği cevap
 function islemNe(){
@@ -650,15 +650,14 @@ function stokIste(el){ // el: düğmeye basıldı
 let stokB='';function stokGeldi(){const n=stokNe();stokCiz();if(n?.d!=='tamam'||stokB===n.q.id||Date.now()-n.c.t>12e4)return;stokB=n.q.id;[25,50,80].forEach(s=>setTimeout(()=>{if((Number(V.stok?.simt)||0)<n.q.t-6e4)self.tpWeb?.tazele?.()},s*1000))}
 const islemEkran=()=>['gonder','tur','panel','macsiz','hedef','rnd'].includes(G[G.length-1][0]);
 function islemBasla(k,ek){ // k: gonder, tur ya da dene (yalnız okur: formu ve stok listesini açar, cihazı arar, kapatır)
-  const dene=k==='dene',c=tekCihaz()||(dene?env()[0]:null),y=TURK[+yeniTur];if(!c&&k!=='depolar'||islemDolu(k)||k==='tur'&&(yeniTur===''||c.d===+yeniTur))return;
+  const dene=k==='dene',SL=dene?[sepetL()[0]||env()[0]].filter(Boolean):secL(k).slice(0,MACN),c=SL[0],y=TURK[+yeniTur];if(!c&&k!=='depolar'||islemDolu(k)||k==='tur'&&yeniTur==='')return;
   if(V.ozet?.ornek)return bildir('Örnek veride işlem yapılmaz');
   const id=k+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);isBas=null;
   if(k==='depolar'){istekYaz({v:1,id,t:Date.now(),is:k});return scrollTo(0,0)}
-  istekYaz({v:1,id,t:Date.now(),is:k,sn:c.s,kod:c.k,tur:TURK[c.d],...(k==='tur'||ek==='tur'?{yeni:k==='tur'?y:TURK[c.d?0:2]}:{depo:k==='gonder'?hedef.k:GUNES.k})});scrollTo(0,0);
+  istekYaz({v:1,id,t:Date.now(),is:k,...(SL.length>1?{L:SL.map(c=>[c.s,c.k,TURK[c.d]])}:{sn:c.s,kod:c.k,tur:TURK[c.d]}),...(k==='tur'||ek==='tur'?{yeni:k==='tur'?y:TURK[c.d?0:2]}:{depo:k==='gonder'?hedef.k:GUNES.k})});scrollTo(0,0);
 }
 function islemCevap(x){ // evet: SAP'a gönder, vazgec: bırak, s1/s0: sitenin sorusuna cevap, kapat: sonucu kaldır
   const n=islemNe();if(!n)return;const{q,c}=n;
-  if(x==='sira'){kay.yaz('ts-islem-bitti',q.id);isBas=null;return islemBasla(q.is)}
   if(x==='cik'){kay.yaz('ts-islem-bitti',q.id);isBas=null;kay.yaz('ts-rd-son',{...Object.fromEntries(Object.entries(kay.al('ts-rd-son',{})).filter(e=>rdT(e[1].g)>Date.now()-3*864e5)),[q.isno]:{g:q.gun,s:q.saat}});return geri()}
   if(x==='kapat'){kay.yaz('ts-islem-bitti',q.id);isBas=null;if(n.d==='yok')return istekYaz({...q,onay:'vazgec'});return ciz()}
   if(basildi(n))return;const bas=()=>{isBas={id:q.id,no:c?.no||'',x}};
@@ -669,14 +668,18 @@ function islemCevap(x){ // evet: SAP'a gönder, vazgec: bırak, s1/s0: sitenin s
 // Bu adımda düğmeye basıldıysa Mac'in cevabı gelene kadar ikinci basış alınmaz.
 const basildi=n=>isBas?.id===n.q.id&&isBas.no===(n.c?.no||'')?isBas.x:'';
 function islemGeldi(){ // tamamlanan cihaz listeden düşer; stok yeniden okunana kadar depoda da görünmez
-  const c=IS.durum,q=IS.istek,sn=c?.sn||(q?.id===c?.id?q?.sn:'');if(c?.d!=='bitti'||c.k!=='tamam'||c.is==='dene'||q?.id===c.id&&q.is==='dene'||!sn||!(Date.now()-c.t<864e5)||giden()[sn]>=c.t)return;
-  const g=Object.fromEntries(Object.entries(giden()).filter(e=>Date.now()-e[1]<2*864e5));g[sn]=c.t;kay.yaz('ts-giden',g);sepet.delete(sn);sepetYaz();
+  const c=IS.durum,q=IS.istek;if(c?.d!=='bitti'||c.is==='dene'||q?.id===c.id&&q.is==='dene'||!(Date.now()-c.t<864e5))return;
+  // Çok cihazda yalnız sitenin "başarılı" yazdıkları düşer.
+  const o=giden(),N=(Array.isArray(c.r)?c.r.filter(x=>x[1]==='tamam').map(x=>x[0]):c.k==='tamam'?[c.sn||(q?.id===c.id?q.sn:'')]:[]).filter(s=>s&&!(o[s]>=c.t));if(!N.length)return;
+  const g=Object.fromEntries(Object.entries(o).filter(e=>Date.now()-e[1]<2*864e5));for(const s of N){g[s]=c.t;sepet.delete(s)}kay.yaz('ts-giden',g);sepetYaz();
 }
-const SONUC={tamam:['iyi','Tamamlandı'],hata:['kotu','Olmadı'],iptal:['','Vazgeçildi'],belirsiz:['uyar','Sonuç belli değil']};
+const SONUC={kismen:['uyar','Hepsi gitmedi'],tamam:['iyi','Tamamlandı'],hata:['kotu','Olmadı'],iptal:['','Vazgeçildi'],belirsiz:['uyar','Sonuç belli değil']};
 function islemKart(k){
   const n=islemNe();if(!n)return'';if(/^(randevu|nedenler)$/.test(n.q.is))return rdKart(k,n);
-  const{q,c,d}=n,t=q.is==='tur',dl=q.is==='depolar',dn=q.is==='dene'||dl,ad=dl?'Depo listesi':dn?'Bağlantı denemesi':t?'Stok türü değiştir':'Cihaz gönder',cz=cihazBul(q.sn),kim=dl?'':`<p class="ik">${esc(cz?.ad||q.kod)} ${seriH(q.sn)}</p>`;
-  if(k==='panel'){if(dn||d==='bitti'||d==='vazgec'||d==='yok'||d==='kopuk')return'';return `<button class="c is0" data-g="${q.is}"><span class="bs0"><span class="f1"><span class="w el">${d==='hazir'?'Onayını bekliyor':d==='soru'?'Site soru soruyor':ad}</span><span class="l el">${esc(cz?.ad||q.kod)}, sonu ${esc(q.sn.slice(-3))}</span></span>${I('go')}</span></button>`}
+  const{q,c,d}=n,t=q.is==='tur',dl=q.is==='depolar',dn=q.is==='dene'||dl,ad=dl?'Depo listesi':dn?'Bağlantı denemesi':t?'Stok türü değiştir':'Cihaz gönder',cok=q.L?.length,cz=cok?null:cihazBul(q.sn),kisa=cok?cok+' cihaz':dl?'':esc(cz?.ad||q.kod)+', sonu '+esc(q.sn.slice(-3)),kim=dl?'':`<p class="ik">${cok?kisa:esc(cz?.ad||q.kod)+' '+seriH(q.sn)}</p>`;
+  // Çok cihazda her satır: ad, seri, sağda tür ya da sonuç; altında nedeni
+  const cl=(L,sag,alt)=>`<ul class="onl">${L.map(x=>`<li><span class="f1"><span class="on1"><span>${seriH(x[0])}</span><span class="el">${esc(cihazBul(x[0])?.ad||'')}</span></span>${alt?.(x)?`<small>${esc(alt(x))}</small>`:''}</span>${sag(x)}</li>`).join('')}</ul>`;
+  if(k==='panel'){if(dn||d==='bitti'||d==='vazgec'||d==='yok'||d==='kopuk')return'';return `<button class="c is0" data-g="${q.is}"><span class="bs0"><span class="f1"><span class="w el">${d==='hazir'?'Onayını bekliyor':d==='soru'?'Site soru soruyor':ad}</span><span class="l el">${kisa}</span></span>${I('go')}</span></button>`}
   if(dl&&!['gonder','hedef'].includes(k))return'';if(k==='hedef'&&!dl)return'';
   if(k!==q.is&&!dn)return ['bitti','vazgec','yok','kopuk'].includes(d)?'':`<button class="c is0" data-g="${q.is}"><span class="bs0"><span class="f1 w">Önce açık işlemi bitir: ${ad}</span>${I('go')}</span></button>`;
   const bs=basildi(n),dg=(x,y,s='')=>`<button class="btn ${s}" data-isl="${x}" ${bs?'disabled':''}>${bs===x?'İletiliyor':y}</button>`,kutu=(s,b,i,a='')=>`<section class="c is0 ${s}" role="status"><b class="w">${b}</b>${kim}${i}${a?`<div class="i2" style="margin-top:12px">${a}</div>`:''}</section>`,nk='<i class="don" aria-hidden="true"></i>';
@@ -687,14 +690,14 @@ function islemKart(k){
   if(d==='calisiyor')return kutu('',nk+esc(c.a||'Hazırlanıyor'),'<p class="l">'+(dn?'Hiçbir şey seçilmez ve gönderilmez.':"Mac formu dolduruyor. Sen onaylamadan SAP'a gönderilmez.")+'</p>',dg('vazgec','Vazgeç'));
   if(d==='hazir'){
     const o=c.ozet||{},st=(a,b)=>b?`<div><dt>${a}</dt><dd>${b}</dd></div>`:'',tr=x=>{const i=TURK.indexOf(x);return i<0?esc(x):`<span class="d${i}">${DURUM[i][0]}</span>`},hy=!t&&!hedefTut(q.depo||GUNES.k,o.hedef||''),bk=!t&&!hy&&q.depo!==GUNES.k;
-    return `<section class="c is0 ${hy?'kotu':bk?'uyar':'iyi'}" role="status"><b class="w">${hy?'Form hazır ama hedef yanlış':'Form hazır, son onay senin'}</b><dl class="onz">${st('Cihaz',esc(cz?.ad||o.kod))}${st('Seri no',seriH(String(o.sn||'')))}${st('Kod',esc(o.kod))}${st('Adet',esc(o.adet))}${t?st('Şu anki tür',tr(o.tur))+st('Yeni tür',tr(o.yeni)):st('Tür',tr(o.tur))+st('Çıkan depo',esc(o.mevcut))+st('Hedef depo',`<span class="${bk||hy?'or':''}">${esc(o.hedef)}</span>`)}</dl>${hy?'<p class="re" style="margin-top:8px">Formdaki hedef, seçtiğin depo değil. Vazgeçip yeniden dene.</p>':bk?'<p class="or" style="margin-top:8px">Bu cihaz Güneşli deposuna gitmiyor. Hedefi bir kez daha oku.</p>':''}<div class="i2" style="margin-top:12px">${dg('vazgec','Vazgeç')}${hy?'':dg('evet',"SAP'a gönder",'p')}</div><p class="l" style="margin-top:8px">On dakika içinde onaylamazsan Mac formu kapatır.</p></section>`;
+    return `<section class="c is0 ${hy?'kotu':bk?'uyar':'iyi'}" role="status"><b class="w">${hy?'Form hazır ama hedef yanlış':'Form hazır, son onay senin'}</b><dl class="onz">${cok?st('Cihaz',esc(o.adet)+' adet'):st('Cihaz',esc(cz?.ad||o.kod))+st('Seri no',seriH(String(o.sn||'')))+st('Kod',esc(o.kod))+st('Adet',esc(o.adet))}${t?(cok?'':st('Şu anki tür',tr(o.tur)))+st('Yeni tür',tr(o.yeni)):(cok?'':st('Tür',tr(o.tur)))+st('Çıkan depo',esc(o.mevcut))+st('Hedef depo',`<span class="${bk||hy?'or':''}">${esc(o.hedef)}</span>`)}</dl>${o.yok?.length?`<p class="or" style="margin-top:10px"><b>${o.yok.length} cihaz eklenemedi, bunlar gitmeyecek:</b></p>${cl(o.yok,()=>'',x=>x[1])}<p style="margin-top:12px"><b>Gidecek olanlar</b></p>`:''}${cok?cl(o.L||[],x=>tr(x[2]||q.L.find(y=>y[0]===x[0])?.[2])):''}${hy?'<p class="re" style="margin-top:8px">Formdaki hedef, seçtiğin depo değil. Vazgeçip yeniden dene.</p>':bk?`<p class="or" style="margin-top:8px">${cok?'Bu cihazlar':'Bu cihaz'} Güneşli deposuna gitmiyor. Hedefi bir kez daha oku.</p>`:''}<div class="i2" style="margin-top:12px">${dg('vazgec','Vazgeç')}${hy?'':dg('evet',"SAP'a gönder",'p')}</div><p class="l" style="margin-top:8px">On dakika içinde onaylamazsan Mac formu kapatır.</p></section>`;
   }
   if(d==='gonderiliyor')return kutu('',nk+"SAP'a gönderildi, sonuç bekleniyor",'<p class="l">Sayfayı kapatsan da sonuç burada kalır. Yeniden gönderme.</p>');
   if(d==='soru')return kutu('uyar','Site soruyor',`<p style="margin-top:6px">${esc(c.m)}</p>`,dg('s0','Hayır')+dg('s1','Evet','p'));
   if(d==='mac')return kutu('uyar',"Mac'te cevap bekliyor",`<p style="margin-top:6px">${esc(c.m)}</p><p class="l">Site bir pencere açtı. Bunu Mac'in ekranında yanıtla.</p>`);
-  const r=SONUC[c.k]||SONUC.belirsiz,son=c.k==='tamam'&&!dn&&tekCihaz();
+  const r=SONUC[c.k]||SONUC.belirsiz,RL=Array.isArray(c.r)&&c.k!=='tamam'?[...c.r].sort((a,b)=>(a[1]==='tamam')-(b[1]==='tamam')):[];
   if(dn)return kutu(r[0],c.k==='tamam'?dl?'Liste okundu':'Bağlantı çalışıyor':r[1],`<p style="margin-top:6px">${esc(c.m)}${dl&&c.k==='tamam'&&!(V.stok?.depolar?.t>=c.t-9e4)?' Bir iki dakika içinde burada görünür.':''}</p>`,dg('kapat','Tamam','p'));
-  return kutu(r[0],r[1],`<p style="margin-top:6px">${esc(c.m)}</p>${(c.yazi||[]).map(y=>`<p class="l">Sitenin yazdığı: ${esc(y)}</p>`).join('')}${c.k==='belirsiz'||c.k==='hata'&&c.b?`<p class="l">${c.k==='belirsiz'?'SAP\'a gidip gitmediği okunamadı. ':''}Yeniden denemeden önce TeknoDesk'te kontrol et.</p>`:c.k==='hata'?"<p class=\"l\">SAP'a gönderilmedi.</p>":''}`,dg('kapat','Tamam',son&&(!t||son.d!==+yeniTur)?'':'p')+(son&&(!t||yeniTur!==''&&son.d!==+yeniTur)?dg('sira',`Sıradaki, sonu ${esc(son.s.slice(-3))}`,'p'):''));
+  return kutu(r[0],r[1],`<p style="margin-top:6px">${esc(c.m)}</p>${RL.length?cl(RL,x=>`<span class="${x[1]==='tamam'?'gr0':x[1]==='hata'?'re':'or'}">${x[1]==='tamam'?'Gitti':x[1]==='hata'?'Olmadı':'Belli değil'}</span>`,x=>x[1]==='tamam'?'':x[2]):''}${(c.yazi||[]).map(y=>`<p class="l">Sitenin yazdığı: ${esc(y)}</p>`).join('')}${/belirsiz|kismen/.test(c.k)||c.k==='hata'&&c.b?`<p class="l">${c.k==='belirsiz'?'SAP\'a gidip gitmediği okunamadı. ':''}Yeniden denemeden önce TeknoDesk'te kontrol et.</p>`:c.k==='hata'?"<p class=\"l\">SAP'a gönderilmedi.</p>":''}`,dg('kapat','Tamam','p'));
 }
 
 /* ---- randevu gir: neden, gün ve saat tek sayfada (kullanıcı seçimi A, 2026-12-26). Nedenler sitenin kendi kutusundan okunur, elle yazılmaz;
@@ -759,7 +762,8 @@ ${okc?'<p class="not"><b>ÖKC işinde randevu yalnız 09:30 ile 20:00 arasında 
 <button class="btn${engel?'':' p'}" style="min-height:54px;margin-top:4px" data-rnbas="${esc(no)}" ${RD.neden&&!gec?'':'disabled'}>${gec?'Bu saat geçti':RD.neden?`${rdGun(RD.gun)} ${RD.saat} için hazırla`:'Önce nedeni seç'}</button>
 <p class="l">${engel?`<span class="or">${engel}</span> `:''}Mac formu doldurur, özeti sana getirir. Sen ikinci kez onaylamadan randevu girilmez.${N0?` <button class="lk" data-rnoku="${esc(no)}">Nedenleri yeniden oku</button>`:''}</p>`;
 }
-const tekCihaz=()=>{const L=sepetL();return L.find(c=>c.s===tekNo)||L[0]};
+// Gidecek cihazlar: işareti kaldırılmayanlar. Tür değiştirmede zaten yeni türde olan atlanır. Mac bir formda en çok MACN cihaz hazırlar.
+const haric=new Set(),MACN=40,secL=k=>sepetL().filter(c=>!haric.has(c.s)&&(k!=='tur'||yeniTur===''||c.d!==+yeniTur));
 
 /* ---- hedef depo: liste sitenin formundan gelir (10 islem.js, kopru.js). Her açılışta 0778 Güneşli'dir, başkasını yalnız kullanıcı seçer.
    Anahtar, sitedeki adın yalın yazımıdır; Mac ve köprü bire bir tek eşleşme bulamazsa durur. ---- */
@@ -788,18 +792,19 @@ function stokZaman(){
 // Mac'siz yol: TeknoDesk bu telefonda açılır, istek adresin # bölümünde gider (sunucuya ulaşmaz). Formu kopru.js doldurur, SAP'a gönder'e kullanıcı basar.
 // Betikler Android'de Firefox'tadır; panel başka tarayıcıdan açıldıysa bağlantı Firefox'a verilir, yoksa eldeki tarayıcıda açılır.
 const ffde=u=>WEB&&/Android/.test(navigator.userAgent)&&!/Firefox/.test(navigator.userAgent)?'intent'+u.slice(u.indexOf(':'))+'#Intent;scheme=https;package=org.mozilla.firefox;S.browser_fallback_url='+encodeURIComponent(u)+';end':u;
-const telL=k=>{const L=sepetL();return(k==='tur'?L.filter(c=>yeniTur!==''&&c.d!==+yeniTur):L).slice(0,60)};
+const telL=k=>k==='tur'&&yeniTur===''?[]:secL(k).slice(0,60);
 const telUrl=(k,L)=>ffde(FORM+(k==='tur'?'StockTurDegistir':'StockAssign')+'.aspx?opentype=new#ts-islem='+btoa(JSON.stringify({v:1,is:k,t:Date.now(),L:L.map(c=>[c.s,c.k,TURK[c.d]]),...(k==='tur'?{yeni:TURK[+yeniTur]}:{depo:hedef.k})})).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''));
 function islem(k){
-  const L=sepetL(),t=k==='tur',DL=depo(),ek=DL.filter(c=>!sepet.has(c.s)).length,sec=tekCihaz(),yolda=islemDolu(k),cok=L.length>1,hm=macHal(),engel=MACNE[hm],TL=telL(k),tamam=sec&&(!t||yeniTur!==''&&sec.d!==+yeniTur);
-  const satir=c=>`<div class="cr">${cok?`<button role="radio" aria-checked="${c===sec}" data-tek="${esc(c.s)}" aria-label="${esc(c.ad+' '+c.s)} seç" class="rd0"><span class="kc yu">${I('tik')}</span></button>`:''}<button class="f1" style="min-height:44px" data-bk="${esc(c.s)}">${seriH(c.s)}<small class="el">${esc(c.ad)}, ${esc(KISA[c.b]||BANKS[c.b]||'')} <span class="d${c.d}">${DURUM[c.d][0]}</span></small></button><button class="ib" style="background:none" data-cikar="${esc(c.s)}" aria-label="${esc(c.s)} listeden çıkar">${I('x')}</button></div>`;
-  // Uzun listede ilk dördü görünür ki düğmeler aşağıda kaybolmasın; seçili cihaz hep görünenlerdedir.
-  const kisa=L.length>5&&!tumL,GL=kisa?L.filter(c=>c===sec||L.filter(x=>x!==sec).indexOf(c)<3&&c!==sec):L;
+  const L=sepetL(),t=k==='tur',DL=depo(),ek=DL.filter(c=>!sepet.has(c.s)).length,yolda=islemDolu(k),cok=L.length>1,SL=secL(k),ML=SL.slice(0,MACN),is0=L.filter(c=>!haric.has(c.s)).length,hep=!L.some(c=>haric.has(c.s)),hm=macHal(),engel=MACNE[hm],TL=telL(k),tamam=ML.length&&(!t||yeniTur!=='');
+  const satir=c=>`<div class="cr">${cok&&!yolda?`<button role="checkbox" aria-checked="${!haric.has(c.s)}" data-sg0="${esc(c.s)}" aria-label="${esc(c.ad+' '+c.s)}" class="rd0"><span class="kc">${I('tik')}</span></button>`:''}<button class="f1" style="min-height:44px" data-bk="${esc(c.s)}">${seriH(c.s)}<small class="el">${esc(c.ad)}, ${esc(KISA[c.b]||BANKS[c.b]||'')} <span class="d${c.d}">${DURUM[c.d][0]}</span></small></button><button class="ib" style="background:none" data-cikar="${esc(c.s)}" aria-label="${esc(c.s)} listeden çıkar">${I('x')}</button></div>`;
+  const hepsi=cok&&!yolda?`<button class="cr hps" role="checkbox" aria-checked="${hep?'true':is0?'mixed':'false'}" data-sghep><span class="rd0"><span class="kc">${I(hep||!is0?'tik':'eksi')}</span></span><span class="f1 w">Hepsini seç</span><span class="l">${is0} / ${L.length}</span></button>`:'';
+  // Uzun listede ilk dördü görünür ki düğmeler aşağıda kaybolmasın.
+  const kisa=L.length>5&&!tumL,GL=kisa?L.slice(0,4):L;
   // İki yol: Mac hazırsa önce o, değilse bu telefon öne geçer.
-  const macY=`<button class="btn${engel?'':' p'}" data-basla="${k}" ${tamam?'':'disabled'}>${I(t?'cevir':'kamyon')}Sonu ${esc(sec?.s.slice(-3))} olanı Mac'te hazırla</button><p class="l">${engel?`<span class="or">${engel}</span> `:''}Mac formu doldurur, özeti burada görürsün. SAP'a ancak sen onaylayınca gider. Cihazlar tek tek gider.</p>`;
+  const macY=`<button class="btn${engel?'':' p'}" data-basla="${k}" ${tamam?'':'disabled'}>${I(t?'cevir':'kamyon')}${ML.length>1?ML.length+" cihazı Mac'te hazırla":ML.length?`Sonu ${esc(ML[0].s.slice(-3))} olanı Mac'te hazırla`:is0?'Hepsi zaten bu türde':'Önce cihaz işaretle'}</button><p class="l">${ML.length&&SL.length<is0?`${is0-SL.length} cihaz zaten ${DURUM[+yeniTur][0]}, atlanacak. `:''}${engel?`<span class="or">${engel}</span> `:''}Mac formu doldurur, özeti burada görürsün. SAP'a ancak sen onaylayınca${ML.length>1?', hepsi birlikte':''} gider.${SL.length>MACN?` Bir seferde en çok ${MACN} cihaz.`:''}</p>`;
   const telY=`<a class="btn${engel?' p':''}" data-tel="${k}" ${TL.length?`href="${telUrl(k,TL)}"`:'aria-disabled="true"'}>${I('dis')}${TL.length>1?TL.length+' cihazı bu':'Bu'} telefonda hazırla</a><p class="l">Mac gerekmez. TeknoDesk açılır, cihazlar forma eklenir, SAP'a gönder düğmesine sen basarsın. <button class="lk" data-g="macsiz">Form boş açılırsa</button></p>`;
-  return bas(t?'Stok türü değiştir':'Cihaz gönder',L.length?`${L.length} cihaz seçili`:'')+stokEski()+islemKart(k)+bekliyor()+`
-${L.length?`<section class="gr"${cok?' role="radiogroup" aria-label="Sıradaki cihaz"':''}>${GL.map(satir).join('')}${L.length>5?`<button class="cr tl" data-tuml aria-expanded="${!kisa}">${kisa?L.length-GL.length+' cihaz daha göster':'Listeyi kısalt'}</button>`:''}</section>`:'<div class="c l">Daha cihaz seçmedin.</div>'}
+  return bas(t?'Stok türü değiştir':'Cihaz gönder',L.length?`${cok&&!hep?is0+' / ':''}${L.length} cihaz seçili`:'')+stokEski()+islemKart(k)+bekliyor()+`
+${L.length?`<section class="gr">${hepsi}${GL.map(satir).join('')}${L.length>5?`<button class="cr tl" data-tuml aria-expanded="${!kisa}">${kisa?L.length-GL.length+' cihaz daha göster':'Listeyi kısalt'}</button>`:''}</section>`:'<div class="c l">Daha cihaz seçmedin.</div>'}
 <button class="btn" data-ekle>${I('arti')}Stoktan cihaz seç</button>${ek?`<button class="btn" data-depoekle>Depoya verilecek ${ek} cihazı ekle</button>`:''}
 ${t&&L.length?`<h2>Yeni tür ne olacak?</h2><div class="t3">${DURUM.map(([a],i)=>`<button class="d${i}" data-yt="${i}" aria-pressed="${yeniTur===String(i)}" ${L.every(c=>c.d===i)?'disabled':''}>${a}</button>`).join('')}</div>`:''}
 ${L.length&&!yolda?`${t?'':`<h2>Nereye gidecek?</h2><button class="c hdf" data-hedefac aria-label="Hedef depoyu değiştir"><span class="bs0"><span class="f1"><span class="w${hedef===GUNES?'':' or'}">${esc(hedefBol(hedef.ad)[1])}</span><span class="l">${esc(hedefBol(hedef.ad)[0]||'Hedef depo')}</span></span><span class="hdg">Değiştir</span>${I('go')}</span></button>`}${engel?telY+macY:macY+telY}`:''}
@@ -1031,7 +1036,8 @@ document.addEventListener('click',async e=>{
   if('mod'in d){secMod=d.mod;secStok.ac.clear();sonEkran='';const y=scrollY;ciz();return scrollTo(0,y)}
   if(d.sec0){sepet.has(d.sec0)?sepet.delete(d.sec0):sepet.add(d.sec0);sepetYaz();b.setAttribute('aria-checked',sepet.has(d.sec0));$('#secn').textContent=sepetL().length;return}
   if(d.cikar){sepet.delete(d.cikar);sepetYaz();return ciz()}
-  if(d.tek){tekNo=d.tek;if(yeniTur===String(tekCihaz()?.d))yeniTur='';return ciz()}
+  if(d.sg0){haric.delete(d.sg0)||haric.add(d.sg0);return ciz()}
+  if('sghep'in d){const L=sepetL(),h=L.some(c=>haric.has(c.s));haric.clear();if(!h)L.forEach(c=>haric.add(c.s));return ciz()}
   if(d.rnn){RD.neden=RD.neden===d.rnn?'':d.rnn;return ciz()}
   if('rnd0'in d){RD.dig=true;return ciz()}
   if(d.rng){RD.gun=d.rng;return ciz()}
@@ -1611,7 +1617,7 @@ function kopru(m){
   let ist=null,sonIst='',sonDur='',mesgulI=false,durma=0,sorgu=0,bagS=0;
   const temizIs=q=>{
     if(!q||q.v!==1||!/^[a-z0-9-]{8,40}$/.test(q.id)||!['gonder','tur','dene','randevu','nedenler','depolar','yer','adres','stok'].includes(q.is)||!(Math.abs(Date.now()-q.t)<9e5))return null;
-    const r={v:1,id:q.id,t:+q.t,is:q.is};for(const k of['sn','kod','tur','yeni','depo','isno','neden','gun','saat','onay','no','sec'])if(typeof q[k]==='string'&&q[k])r[k]=q[k].slice(0,k==='depo'||k==='neden'?80:60);if(q.is==='adres'&&typeof q.adres==='string')r.adres=q.adres.slice(0,100);if(typeof q.cevap==='boolean')r.cevap=q.cevap;return r;
+    const r={v:1,id:q.id,t:+q.t,is:q.is};for(const k of['sn','kod','tur','yeni','depo','isno','neden','gun','saat','onay','no','sec'])if(typeof q[k]==='string'&&q[k])r[k]=q[k].slice(0,k==='depo'||k==='neden'?80:60);if(q.is==='adres'&&typeof q.adres==='string')r.adres=q.adres.slice(0,100);if(['gonder','tur'].includes(q.is)&&Array.isArray(q.L)&&q.L.length>1&&q.L.length<=40&&q.L.every(x=>Array.isArray(x)&&x.length===3&&x.every(z=>typeof z==='string'&&z)))r.L=q.L.map(x=>x.map(z=>z.slice(0,60)));if(typeof q.cevap==='boolean')r.cevap=q.cevap;return r;
   };
   async function islemTur(){
     if(!acik||mesgulI||!ist)return;mesgulI=true;const q=ist;
