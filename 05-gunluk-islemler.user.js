@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612262125
+// @version      5.59.202612270259
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -11,13 +11,13 @@
 // @run-at       document-start
 // ==/UserScript==
 
-// Yazı boyutu (yazdırmada ve yazdırma sayfalarında devre dışı, fiş biçimi korunur): TEKNOSER açıkken sayfadaki tüm yazılar %90 boyutunda (ortak blok; birden çok betik yüklense de bir kez çalışır, OFF'ta geri alınır).
+// Yazı boyutu (yazdırmada ve yazdırma sayfalarında devre dışı, fiş biçimi korunur): TEKNOSER açıkken sayfadaki tüm yazılar %85 boyutunda, zaten küçük olanlar (12 px ve altı) %90 (kullanıcı isteği, 2026-12-27; ortak blok; birden çok betik yüklense de bir kez çalışır, OFF'ta geri alınır).
 (function tsFontScale(){
   if(window.__tsFs||/print/i.test(location.pathname))return;window.__tsFs=1;
-  const F=0.9,MK='tdk_tab_mode_557',done=new Map(),sheets=new WeakMap(),docs=new WeakSet();
+  const F=0.85,MK='tdk_tab_mode_557',done=new Map(),sheets=new WeakMap(),docs=new WeakSet();
   let active=false,queued=false,printing=false;
   const on=()=>{try{let s=sessionStorage.getItem(MK);const o=window.opener;if(s==null&&o&&!o.closed&&o.location.origin===location.origin)s=o.sessionStorage.getItem(MK);return s!=='off'}catch(e){return true}};
-  const scale=v=>{v=String(v||'').trim();let m=/^(-?\d*\.?\d+)(px|rem|pt|vw|vh|vmin|vmax)$/i.exec(v);if(m)return +(m[1]*F).toFixed(3)+m[2];if(/^(calc|clamp|min|max)\(/i.test(v)&&!/\d(em|%)|var\(/i.test(v))return 'calc('+v+' * '+F+')';return ''};
+  const scale=v=>{v=String(v||'').trim();let m=/^(-?\d*\.?\d+)(px|rem|pt|vw|vh|vmin|vmax)$/i.exec(v);if(m)return +(/px/i.test(m[2])?m[1]<=12?m[1]*.9:Math.max(10.8,m[1]*F):m[1]*F).toFixed(3)+m[2];if(/^(calc|clamp|min|max)\(/i.test(v)&&!/\d(em|%)|var\(/i.test(v))return 'calc('+v+' * '+F+')';return ''};
   function fix(st){
     const cur=st.getPropertyValue('font-size'),d=done.get(st);if(!cur||(d&&d[2]===cur))return;
     const nv=scale(cur);if(!nv)return;const pr=st.getPropertyPriority('font-size');
@@ -676,10 +676,10 @@ const esitBirlestir=(()=>{
     root.innerHTML=`<style>
 :host{--bg:#19252e;--ink:#eaf5f1;--mut:#a9c4bb;--line:#3b525d;--fld:#101a21;--btn:#263947;--go:#a0e8c8;--gi:#0f3226;--bad:#ffb4a8}
 :host(.light){--bg:#fff;--ink:#17332b;--mut:#4d6b60;--line:#c6dbd2;--fld:#f4f9f6;--btn:#eef5f2;--go:#25785a;--gi:#fff;--bad:#b42318}
-dialog{box-sizing:border-box;width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;margin:auto;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);font:500 15px/1.45 system-ui}
-dialog::backdrop{background:rgba(5,10,13,.62)}h2{margin:0 0 6px;font:750 18px/1.3 system-ui}p{margin:0 0 12px}small{display:block;color:var(--mut);font-size:13px;line-height:1.45;margin:10px 0 0}
-input{box-sizing:border-box;width:100%;min-height:46px;padding:0 12px;border:1px solid var(--line);border-radius:11px;background:var(--fld);color:var(--ink);font:500 16px system-ui;-webkit-text-security:disc}
-label{display:block;margin:12px 0 5px;font-weight:650}button,a.b{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;margin:8px 0 0;padding:6px 12px;border:1px solid var(--line);border-radius:11px;background:var(--btn);color:var(--ink);font:650 15px system-ui;text-decoration:none;cursor:pointer}
+dialog{box-sizing:border-box;width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;margin:auto;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);font:500 13px/1.45 system-ui}
+dialog::backdrop{background:rgba(5,10,13,.62)}h2{margin:0 0 6px;font:750 15.5px/1.3 system-ui}p{margin:0 0 12px}small{display:block;color:var(--mut);font-size:11.5px;line-height:1.45;margin:10px 0 0}
+input{box-sizing:border-box;width:100%;min-height:46px;padding:0 12px;border:1px solid var(--line);border-radius:11px;background:var(--fld);color:var(--ink);font:500 14px system-ui;-webkit-text-security:disc}
+label{display:block;margin:12px 0 5px;font-weight:650}button,a.b{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;margin:8px 0 0;padding:6px 12px;border:1px solid var(--line);border-radius:11px;background:var(--btn);color:var(--ink);font:650 13px system-ui;text-decoration:none;cursor:pointer}
 button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:disabled{opacity:.6}[role=status]{font-weight:650}[role=status].bad{color:var(--bad)}dialog:focus{outline:0}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--go);outline-offset:2px}</style><dialog aria-labelledby="b" tabindex="-1"></dialog>`;
     host.classList.toggle('light',(window.__tsTheme?window.__tsTheme.get():document.documentElement.dataset.tsTheme)==='light');
     const dlg=root.querySelector('dialog'),el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;if(tag==='button')n.type='button';return n;};
