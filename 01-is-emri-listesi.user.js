@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270233
+// @version      5.59.202612270249
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1237,25 +1237,15 @@ function showJobLoading(doc){
   root.append(host);
   return close;
 }
-// Açılış ekranı "Cihaz toplanıyor" (kullanıcı seçimi 6, 2026-12-27): yüzde ilerledikçe parçalar sırayla yerine oturur, sonuncuda ekran yanar.
-// Sürekli hareket yalnız çubuktadır: bekleyen parçayı havada sallamak işlemci yükünü iki katına çıkarıyordu (ölçüldü, %58 / %29).
-function tkCihaz(){
-  const dz='matrix(.866,.5,-.866,.5,0,0)',kutu=(x,y,w,h,c,r)=>`<i style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:${c};border-radius:${r}px"></i>`;
-  // Eğik duran levha: kalınlık, üst üste dizilen aynı biçimle çizilir.
-  const levha=(x,y,w,h,kalin,ust,yan,ic,r=16,cer='')=>{
-    const dx=.866*(x-y),dy=.5*(x+y),kat=(t,c,b)=>`<i style="width:${w}px;height:${h}px;border-radius:${r}px;transform:translate(${dx.toFixed(1)}px,${(dy+t).toFixed(1)}px) ${dz};${cer?'border:9px solid '+c:'background:'+c}">${b||''}</i>`;
-    let o='';for(let t=kalin;t>0;t-=1.5)o+=kat(t,yan);return o+kat(0,ust,ic);
-  };
-  const cizgi=(l,c)=>l.map(([x,y,w])=>kutu(x,y,w,7,c,4)).join('');
-  const tus=Array.from({length:12},(_,n)=>kutu(9+n%3*23,8+(n/3|0)*14,17,8,n>8?['#e2685f','#f4c654','#48c991'][n-9]:'#dfe9e6',4)).join('');
-  const pil=kutu(16,18,68,84,'#e8b845',7)+kutu(24,28,52,9,'#8a6a1e',3)+kutu(24,120,52,26,'#223036',6);
-  const kart=kutu(14,16,30,30,'#0c2a20',4)+kutu(56,18,28,18,'#0c2a20',3)+kutu(14,60,46,5,'#59d3a5',3)+kutu(14,71,44,5,'#59d3a5',3)+kutu(14,82,34,5,'#59d3a5',3)+kutu(64,48,22,32,'#cfdad7',3)+kutu(16,104,68,6,'#e6c15a',3)+kutu(16,118,16,16,'#0c2a20',3)+kutu(42,118,42,28,'#0c2a20',4);
-  const ekran=kutu(5,5,72,58,'#0b1417',5)+`<i class="tk-isik" style="left:5px;top:5px;width:72px;height:58px;background:#98e4c5;border-radius:5px">${cizgi([[9,10,40],[9,24,54],[9,38,30]],'#112b24')}</i>`;
-  return '<i class="tk-golge"></i><i class="tk-iz" style="left:1px;top:90px;height:176px"></i><i class="tk-iz" style="left:227px;top:60px;height:172px"></i>'+
-    `<div class="tk-p">${levha(0,0,100,164,15,'#3d5058','#263439',pil)}</div>`+
-    `<div class="tk-p tk-p1">${levha(5,5,90,154,4,'#1b7a5a','#0f4735',kart,12)}</div>`+
-    `<div class="tk-p tk-p2">${levha(9,9,82,68,5,'#33444b','#1b262b',ekran,8)+levha(9,91,82,64,5,'#33444b','#1b262b',tus,8)}</div>`+
-    `<div class="tk-p tk-p3">${levha(0,0,100,164,13,'#98e4c5','#5db394','',16,1)}</div>`;
+// Açılış ekranı "Liste kuruluyor" (kullanıcı seçimi B, 2026-12-27: "pos animasyonu donuyor çok"): listenin kutuları gerçek yerlerinde sırayla belirir.
+// data-y: kutunun belirdiği yüzde. Ölçüler listenin kendisiyle aynıdır (arama 48, sayaçlar 58, kart 138), iş gelince yerinden oynamaz.
+function tkKutular(h){
+  const k=(y,c,ic='')=>`<div class="tk-k ${c}" data-y="${y}">${ic}</div>`,c=(w,b,t=0,l=0)=>`<i style="width:${w};height:${b}px;margin:${t}px 0 0 ${l}"></i>`,say=c('26px',17)+c('52%',10,8);
+  let serit=false;try{serit=localStorage.getItem('ts-acilis-serit')==='1';}catch(_){}
+  const n=Math.min(6,Math.max(1,Math.ceil((h-(serit?190:137))/148)));
+  return `<div class="tk-r">${k(0,'tk-ara','<b>TEKNO<u>SER</u></b>')+k(0,'tk-kare')}</div><div class="tk-g"><div class="tk-r">${k(6,'tk-say',say)+k(11,'tk-say',say)+k(16,'tk-say',say)+k(21,'tk-kare tk-uz')}</div>`+
+    (serit?`<div class="tk-r tk-rs">${k(26,'tk-se')+k(29,'tk-se')}</div>`:'')+
+    Array.from({length:n},(_,i)=>k([34,48,64,78,84,88][i],'tk-is',c(['62%','74%','56%','68%','60%','70%'][i],18)+c('46%',20,12)+c('26%',14,17))).join('')+'</div>';
 }
 function tkStart(doc,caption,percent){
   let layer=doc.getElementById('tk-progress');
@@ -1263,45 +1253,44 @@ function tkStart(doc,caption,percent){
     let acik=true;try{acik=(doc.defaultView.localStorage.getItem('teknoser-theme')||'light')!=='dark';}catch(_){}
     layer=doc.createElement('div');layer.id='tk-progress';layer.className='tk-intro'+(acik?' tk-light':'');layer.setAttribute('role','status');
     layer.style.cssText='position:fixed;inset:0;z-index:2147483647;visibility:visible;display:block;background:'+(acik?'#e9f1ed':'#0f1619');
-    // Ölçü bir kez seçilir ve oturum boyunca aynı kalır: giriş boyunca sayfa değişse de (adres çubuğu açılıp kapansa da) çizim aynı boyda.
-    {let h=0;try{h=+sessionStorage.getItem('tk-intro-h')||0;if(!h){h=window.innerHeight||800;sessionStorage.setItem('tk-intro-h',String(h));}}catch(_){h=window.innerHeight||800;}if(h<=700)layer.classList.add('tk-h700');if(h<=420)layer.classList.add('tk-h420');}
+    // Kart sayısı oturum boyunca aynı kalır: giriş boyunca adres çubuğu açılıp kapansa da çizim değişmez.
+    let boy=0;try{boy=+sessionStorage.getItem('tk-intro-h')||0;if(!boy){boy=window.innerHeight||800;sessionStorage.setItem('tk-intro-h',String(boy));}}catch(_){boy=window.innerHeight||800;}
     layer.innerHTML=`<style>
       html[data-tk-starting],html[data-tk-starting] body{overflow-x:hidden!important;overscroll-behavior-x:none!important}
       html[data-tk-starting]{background:#0f1619!important}html[data-tk-starting=acik]{background:#e9f1ed!important}
       html[data-tk-starting] body{isolation:isolate!important}
       html[data-tk-starting] #tdk-kart-btn{visibility:hidden!important}
       #tk-progress,#tk-progress *{box-sizing:border-box!important;min-width:0!important}
-      #tk-progress{--o:.9;--t:#eaf5f1;--s:#b3c8c3;--m:#98e4c5;--y:#ffffff1f;--iz:#ffffff33;--g:#080d0f;position:fixed!important;overflow:hidden!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;transform:none!important;direction:ltr;color:var(--t);font:14px system-ui;text-align:center}
-      #tk-progress.tk-light{--t:#15332c;--s:#4a6a62;--m:#1f6b50;--y:#c9dcd3;--iz:#15332c40;--g:#cbdad3}
-      #tk-progress.tk-h700{--o:.78}#tk-progress.tk-h420{--o:.44}
+      #tk-progress{--t:#eaf5f1;--s:#b3c8c3;--m:#98e4c5;--k:#ffffff17;--c:#ffffff24;--i:#ffffff1f;--p:#98e4c52e;--a:#1b292f;--y:#ffffff1f;position:fixed!important;overflow:hidden!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;transform:none!important;direction:ltr;color:var(--t);font:15px/20px system-ui;text-align:left;
+        background:radial-gradient(110% 52% at 92% -6%,#98e4c566,transparent 72%),radial-gradient(95% 46% at -12% 44%,#2f8fa055,transparent 74%),radial-gradient(90% 40% at 110% 92%,#3b5fa84d,transparent 74%),#0f1619!important}
+      #tk-progress.tk-light{--t:#15332c;--s:#4a6a62;--m:#1f6b50;--k:#ffffffe0;--c:#c3d8ce;--i:#15332c1c;--p:#98e4c561;--a:#fff;--y:#dbe8e2;
+        background:radial-gradient(110% 52% at 92% -6%,#98e4c599,transparent 72%),radial-gradient(95% 46% at -12% 44%,#9fd3dc66,transparent 74%),radial-gradient(90% 40% at 110% 92%,#b7c8ef66,transparent 74%),#e9f1ed!important}
       #tk-progress[hidden],#tk-progress [hidden]{display:none!important}
-      /* Yatay merkez kaydırma çubuğundan bağımsız (50vw): sayfa değişince çizim sağa sola kaymaz. */
-      #tk-progress .tk-center{position:absolute;top:50%;left:50vw;transform:translate(-50%,-50%);width:min(86%,300px);max-height:98%;overflow:hidden;overflow-wrap:anywhere}
-      #tk-progress .tk-sahne{position:relative;width:calc(229px*var(--o));height:calc(328px*var(--o));margin:0 auto}
-      #tk-progress .tk-ic{position:absolute;left:0;top:0;width:229px;height:328px;transform:scale(var(--o));transform-origin:0 0}
-      #tk-progress .tk-ic i{position:absolute;display:block}
-      #tk-progress .tk-p{position:absolute;left:142px;top:176px;transition:transform .38s cubic-bezier(.34,1.35,.6,1)}
-      #tk-progress .tk-p>i{left:0;top:0;transform-origin:0 0}
-      #tk-progress .tk-p1{transform:translateY(-60px)}#tk-progress .tk-p2{transform:translateY(-114px)}#tk-progress .tk-p3{transform:translateY(-176px)}
-      #tk-progress .k1 .tk-p1{transform:translateY(-9px)}#tk-progress .k2 .tk-p2,#tk-progress .k3 .tk-p3{transform:translateY(-15px)}
-      #tk-progress .tk-isik{opacity:0;transition:opacity .25s .34s}#tk-progress .k3 .tk-isik{opacity:1}
-      #tk-progress .tk-iz{width:0;border-left:2px dashed var(--iz);transition:opacity .2s}#tk-progress .k3 .tk-iz{opacity:0}
-      #tk-progress .tk-golge{left:6px;top:226px;width:228px;height:96px;border-radius:50%;background:var(--g)}
-      #tk-progress .sabit *{transition:none!important}
-      #tk-progress .tk-name{font:850 27px/1.2 system-ui;letter-spacing:3px;margin:14px 0 0 3px;color:var(--t)}
-      #tk-progress .tk-name b{font:inherit;color:var(--m)}
-      #tk-progress .tk-amount{font:750 32px/1.2 system-ui;font-variant-numeric:tabular-nums;margin:10px 0 10px;color:var(--t)}
-      #tk-progress .tk-path{position:relative;height:6px;border-radius:6px;overflow:hidden;background:var(--y);margin:0 auto;width:min(100%,220px)}
-      #tk-progress .tk-path i{position:absolute;inset:0;border-radius:6px;overflow:hidden;background:var(--m);transform:translateX(-100%);transition:transform .2s linear}
-      #tk-progress .tk-path i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#fff0,#ffffff8c,#fff0);animation:tkIsil 1.3s ease-in-out infinite}
-      @keyframes tkIsil{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
-      /* İki satırlık yer baştan ayrılır: yazı uzayınca çizim oynamaz. */
-      #tk-progress .tk-a{display:block;min-height:40px;margin-top:12px;font:600 15px/20px system-ui;text-wrap:balance;color:var(--s)}
-      #tk-progress button{margin-top:8px;min-height:44px;padding:0 18px;color:var(--t);background:transparent;border:1px solid var(--iz);border-radius:14px;font:600 15px system-ui}
-      #tk-progress.tk-h420 .tk-name{font-size:20px;margin-top:6px}#tk-progress.tk-h420 .tk-amount{font-size:22px;margin:4px 0 6px}#tk-progress.tk-h420 .tk-a{margin-top:6px}
-      @media(prefers-reduced-motion:reduce){#tk-progress *,#tk-progress *::after{animation:none!important;transition:none!important}}
-    </style><div class="tk-center"><div class="tk-sahne" aria-hidden="true"><div class="tk-ic">${tkCihaz()}</div></div>
-    <div class="tk-name">TEKNO<b>SER</b></div><div class="tk-amount" aria-hidden="true"></div><div class="tk-path" aria-hidden="true"><i></i></div><span class="tk-a"></span><button type="button" hidden>Sayfayı göster</button></div>`;
+      #tk-progress .tk-liste{position:absolute;inset:calc(9px + env(safe-area-inset-top,0px)) 12px 0}
+      #tk-progress .tk-g{width:min(100%,616px);margin:0 auto}
+      #tk-progress .tk-r{display:flex;gap:7px;margin-bottom:9px}#tk-progress .tk-liste>.tk-r{gap:8px;margin-bottom:11px}#tk-progress .tk-rs{margin-bottom:10px}
+      #tk-progress .tk-k{position:relative;overflow:hidden;opacity:0;border:1px solid var(--c);border-radius:16px;background:var(--k)}
+      /* Işık yalnız iş kartlarında geçer; eski telefonu yormamak için küçük kutulara konmaz. */
+      #tk-progress .tk-is::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 28%,var(--p) 50%,transparent 72%);transform:translateX(-100%);animation:tkIsil 1.7s linear infinite}
+      @keyframes tkIsil{to{transform:translateX(100%)}}
+      #tk-progress .tk-k i{display:block;border-radius:7px;background:var(--i)}
+      #tk-progress .tk-ara{flex:1;height:48px;padding:0 15px}#tk-progress .tk-ara b{font:800 15px/46px system-ui;letter-spacing:2px;color:var(--t)}#tk-progress .tk-ara u{text-decoration:none;color:var(--m)}
+      #tk-progress .tk-kare{flex:none;width:48px;height:48px}#tk-progress .tk-kare.tk-uz{height:58px}
+      #tk-progress .tk-say{flex:1;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+      #tk-progress .tk-se{width:114px;height:44px;border-radius:13px}
+      #tk-progress .tk-is{height:138px;margin-bottom:10px;padding:18px 15px 0;border-radius:20px}
+      #tk-progress .tk-alt{position:absolute;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-width:470px;margin:0 auto;padding:13px 16px 16px;border:1px solid var(--c);border-radius:20px;background:var(--a);box-shadow:0 10px 28px #0004}
+      #tk-progress .tk-ust{display:flex;align-items:flex-start;gap:12px}
+      #tk-progress .tk-a{flex:1;font:600 15px/20px system-ui;overflow-wrap:anywhere;color:var(--t)}
+      /* Yüzde, 0'dan 100'e yazılı bir şerittir; yukarı kaydıkça sayı ilerler. */
+      #tk-progress .tk-amount{flex:none;height:20px;overflow:hidden;text-align:right;font:750 17px/20px system-ui;font-variant-numeric:tabular-nums;color:var(--t)}
+      #tk-progress .tk-amount span{display:block;white-space:pre;will-change:transform}
+      #tk-progress .tk-path{height:5px;margin-top:11px;border-radius:5px;overflow:hidden;background:var(--y)}
+      #tk-progress .tk-path i{display:block;height:100%;border-radius:5px;background:var(--m);transform:translateX(-100%);will-change:transform}
+      #tk-progress button{display:block;width:100%;min-height:46px;margin-top:14px;padding:0 18px;color:var(--t);background:transparent;border:1px solid var(--c);border-radius:15px;font:650 15px system-ui}
+      @media(prefers-reduced-motion:reduce){#tk-progress .tk-is::after{animation:none!important}}
+    </style><div class="tk-liste" aria-hidden="true">${tkKutular(boy)}</div>
+    <div class="tk-alt"><div class="tk-ust"><span class="tk-a"></span><div class="tk-amount" aria-hidden="true"><span>${Array.from({length:101},(_,n)=>'%'+n).join('\n')}</span></div></div><div class="tk-path" aria-hidden="true"><i></i></div><button type="button" hidden>Sayfayı göster</button></div>`;
     {
     const view=doc.defaultView, vv=view.visualViewport;
     function fit(){
@@ -1314,7 +1303,6 @@ function tkStart(doc,caption,percent){
       layer.style.setProperty('height',h+'px','important');
     }
     layer._release=()=>{
-      clearInterval(layer._tick);layer._tick=null;
       view.removeEventListener('resize',fit);vv?.removeEventListener('resize',fit);vv?.removeEventListener('scroll',fit);
       doc.documentElement.removeAttribute('data-tk-starting');
     };
@@ -1599,8 +1587,6 @@ if(listPage){
 }
 // Açılış yüzdesi: her aşama, bu cihazdaki son sürelerine göre kendi payını doldurur; sayfalar arasında geri gitmez.
 const introCap={login:20,home:40,list:60,sap:92,veri:92,check:98};
-// Hangi yüzdede hangi parça oturur: anakart, ekran ile tuşlar, kapak. Kapak SAP beklemesinin sonlarında oturur.
-const introParca=[20,40,84];
 let intro=null,introMs=null;
 function introState(){
   if(intro)return intro;
@@ -1615,8 +1601,9 @@ function introState(){
   const born=Math.round(performance.timeOrigin),begin=listPage&&document.readyState==='loading'&&now-born<15000?born:now;
   return intro=intro||{start:begin,val:0,from:0,phase:'',at:begin,text:'',log:[]};
 }
+const introTau=st=>(introMs[st.phase]||(st.phase==='sap'?900:2000))/2;
 function introValue(st){
-  const cap=introCap[st.phase]||0,tau=(introMs[st.phase]||(st.phase==='sap'?900:2000))/2;
+  const cap=introCap[st.phase]||0,tau=introTau(st);
   return Math.max(st.val,st.from+(cap-st.from)*(1-Math.exp(-(Date.now()-st.at)/tau)));
 }
 function introPhase(phase,text){
@@ -1638,19 +1625,31 @@ function introPhase(phase,text){
     localStorage.setItem('ts-open-ms',JSON.stringify(introMs));
   }catch{}
   introPaint();
-  if(!startup._tick)startup._tick=setInterval(introPaint,120);
 }
+// Yüzde, çubuk ve kutular aşama başında bir kez kurulur, sonra tarayıcının çizim kolunda ilerler: site sayfayı kurarken betikler
+// kilitlense de donmaz. Betikle ilerletme (setInterval, sınıf değiştirme) geri gelmesin; eski açılış bu yüzden takılıyordu.
 function introPaint(){
   if(!startup||startup.hidden||!startup.isConnected||!intro)return;
-  const v=Math.floor(introValue(intro)),yaz=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
-  yaz(startup.querySelector('.tk-a'),intro.text);
-  if(startup._yuzde===v)return;
-  const ilk=startup._yuzde===undefined,sahne=startup.querySelector('.tk-ic');startup._yuzde=v;
-  yaz(startup.querySelector('.tk-amount'),'%'+v);startup.querySelector('.tk-path i').style.transform='translateX('+(v-100)+'%)';
-  // Sayfa değişince ekran yeniden kurulur: önceden oturan parçalar yerinde başlar, yeniden düşmez.
-  sahne.classList.toggle('sabit',ilk);
-  const k=introParca.filter(p=>v>=p).length;
-  sahne.classList.toggle('k0',!k);introParca.forEach((_,n)=>sahne.classList.toggle('k'+(n+1),k>n));
+  const get=s=>startup.querySelector(s),yazi=get('.tk-a');if(yazi.textContent!==intro.text)yazi.textContent=intro.text;
+  const imza=intro.phase+intro.at;if(startup._imza===imza)return;startup._imza=imza;
+  const cap=introCap[intro.phase]||0,tau=introTau(intro),now=Date.now(),v=introValue(intro),son=cap-.4,kay=!matchMedia('(prefers-reduced-motion:reduce)').matches;
+  // Bu yüzdeye kaç ms kaldı.
+  const kala=p=>Math.max(0,intro.at-tau*Math.log(1-(p-intro.from)/(cap-intro.from))-now);
+  const sayi=get('.tk-amount span'),cubuk=get('.tk-path i'),yer=p=>'translateY('+-20*Math.floor(p)+'px)',dol=p=>'translateX('+(p-100).toFixed(2)+'%)';
+  for(const a of startup._yol||[])a.cancel();startup._yol=[];
+  sayi.style.transform=yer(v);cubuk.style.transform=dol(v);
+  if(son>v&&startup.animate){
+    const P=[v];for(let p=Math.floor(v)+1;p<son;p++)P.push(p);P.push(son);
+    const sure=Math.max(60,kala(son)),an=(e,f,x)=>startup._yol.push(e.animate(P.map((p,n)=>({transform:f(p),offset:n?n<P.length-1?Math.min(1,kala(p)/sure):1:0,...x})),{duration:sure,fill:'forwards'}));
+    an(cubuk,dol);an(sayi,yer,{easing:'step-end'});
+  }
+  for(const e of startup.querySelectorAll('.tk-k')){
+    if(e._var)continue;const y=+e.dataset.y;
+    // Sayfa değişince ekran yeniden kurulur: önceden beliren kutu yerinde başlar.
+    if(y<=v){e._var=1;if(!e._an)e.style.opacity=1;continue;}
+    e._an?.cancel();e._an=null;
+    if(y<son&&e.animate)e._an=e.animate([{opacity:0,transform:kay?'translateY(8px)':'none'},{opacity:1,transform:'none'}],{duration:300,delay:kala(y),fill:'both',easing:'ease-out'});
+  }
 }
 function introEnd(){
   if(intro?.phase)try{
@@ -1678,7 +1677,7 @@ function entryStep(label,percent){
     stage('Tüm İşler açılamadı.','Yeniden dene',()=>location.reload());
   },listPage?18000:12000);
 }
-function dismissEntry(){
+function dismissEntry(hazir){
   if(done)return;
   try{
     sessionStorage.removeItem('tk-intro-start');
@@ -1689,9 +1688,14 @@ function dismissEntry(){
   clearTimeout(noticeTimer);clearTimeout(manualTimer);
   entryObserver?.disconnect();
   if(startup){
-    startup.hidden=true;
-    if(startup._readyFrame)cancelAnimationFrame(startup._readyFrame);
-    clearTimeout(startup._timer);startup._release?.();
+    const l=startup;
+    // İşler hazırsa kutular altındaki listeye karışarak çekilir; dokunma hemen listeye geçer, bekleme eklenmez.
+    if(hazir===true&&l.animate&&!l.hidden&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+      l.style.pointerEvents='none';l.setAttribute('aria-hidden','true');
+      l.animate([{opacity:1},{opacity:0}],{duration:170,easing:'ease-out',fill:'forwards'});setTimeout(()=>{l.hidden=true;},180);
+    }else l.hidden=true;
+    if(l._readyFrame)cancelAnimationFrame(l._readyFrame);
+    clearTimeout(l._timer);l._release?.();
   }
 }
 function canShowJobs(doc,frame,box,entry,manager){
@@ -2650,7 +2654,8 @@ doc.head.appendChild(sty2);
           requestAnimationFrame(readyList);
           return;
         }
-        rowsShown=true;dismissEntry();releaseStage();
+        try{localStorage.setItem('ts-acilis-serit',doc.querySelector('#k-serit:not([hidden])')?'1':'0');}catch(_){}
+        rowsShown=true;dismissEntry(true);releaseStage();
       }
       readyList();
       if (qi.value) { var q = doc.getElementById('q'); if (q) { q.value = qi.value; q.dispatchEvent(new Event('input', { bubbles: true })); } }
