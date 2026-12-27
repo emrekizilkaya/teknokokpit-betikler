@@ -110,7 +110,7 @@ async function tur(zorla){
 let gitE=[],gitN=0,sonDok2={};
 const ozet64=async s=>onalti(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))),gitKonu=async()=>'tg'+(await ozet64('teknoser-git:'+onalti(coz64(bag.tel).slice(16)))).slice(0,40);
 // Gün özetinin sesi (gun.js): yeri panelin notundaki gs.txt'te, eksik cümle Mac'ten şifreli istenir
-const sesKaynak=async()=>bag&&{p:bag.p,ac,iste:s=>gitYaz('s','ses-iste',{t:Date.now(),s})};
+const sesKaynak=async()=>bag&&{p:bag.p,ac,kilitle,konu:await gitKonu(),S:AKTARMA,iste:s=>gitYaz('s','ses-iste',{t:Date.now(),s})};
 const gitYaz=async(son,ad,o)=>{const m=await kilitle(ad,o),k=await gitKonu();return Promise.any(AKTARMA.map(async s=>{const r=await fetch(s+'/'+k+son,{method:'POST',body:m,signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('aktarma '+r.status)}))};
 // Tersi: panelde + işi Android'deki Mozilla'da açar (01). Cevap: acildi, soruldu, bekliyor (Firefox arkada; on dakika içinde öne gelirse açılır), gitmedi, bag (hiç bağlanmamış).
 async function mozAc(no){
