@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271502
+// @version      5.59.202612271503
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -2427,10 +2427,10 @@ html,html body.k-g.k-g{background:none!important}html:root body.k-g{background:n
 .k-i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #list button,#k-serit button{appearance:none;border:0;margin:0;padding:0;background:none;box-shadow:none;color:inherit;font:inherit;text-align:left;transition:opacity .12s;transform:none;-webkit-tap-highlight-color:transparent}
 #list :is(button,a):active,#k-serit button:active{opacity:.75}
-/* Sağda sola ve aşağıya doğru sönen harita silueti: tek hazır resim, gerçek yeri göstermez (kullanıcı isteği, 2026-12-27). */
-#list .k-kart{position:relative;margin:0 0 7px;border-radius:16px;background:var(--k-hr) 100% 0/192px 176px no-repeat var(--k-k);border:1px solid var(--k-c);color:var(--k-t);font-size:var(--f3);line-height:1.3;content-visibility:auto;contain-intrinsic-size:auto 88px}
+/* Sağda sola ve aşağıya doğru sönen harita silueti: tek hazır resim, gerçek yeri göstermez. Yalnız açık kartta durur, kapalı kartın zemini düzdür (kullanıcı isteği, 2026-12-27). */
+#list .k-kart{position:relative;margin:0 0 7px;border-radius:16px;background:var(--k-k);border:1px solid var(--k-c);color:var(--k-t);font-size:var(--f3);line-height:1.3;content-visibility:auto;contain-intrinsic-size:auto 88px}
 html.ts-jump #list .k-kart{content-visibility:visible}
-#list .k-ac{background-color:var(--k-c);contain-intrinsic-size:auto 640px}
+#list .k-ac{background:var(--k-hr) 100% 0/192px 176px no-repeat var(--k-c);contain-intrinsic-size:auto 640px}
 html[data-ts-theme=light] #list .k-ac{background-color:#fff}
 #list .k-sonis{border-color:#a78bfa;box-shadow:0 0 0 1px #a78bfa}
 .k-bas{display:flex;gap:10px;min-height:70px;box-sizing:border-box;padding:9px;cursor:pointer}
@@ -5276,7 +5276,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       /* Sitenin .row kuralı kartları yana taşırıyor. */
       #ts-map .row{margin-left:0;margin-right:0}#ts-map .row::before,#ts-map .row::after{content:none}
       /* Kartlar iş listesindeki kapalı kartla aynıdır; renkler oradan gelir (tsKartParca.renk). */
-      #ts-map .stop{border:1px solid var(--k-c,var(--l));border-radius:16px;background:var(--k-hr,none) 100% 0/192px 176px no-repeat var(--k-k,var(--p));margin-bottom:7px;color:var(--k-t,var(--t))}
+      #ts-map .stop{border:1px solid var(--k-c,var(--l));border-radius:16px;background:var(--k-k,var(--p));margin-bottom:7px;color:var(--k-t,var(--t))}
       #ts-map .stop.sel{border-color:var(--a)}
       #ts-map .bas{display:flex;gap:10px;min-height:70px;padding:9px}
       #ts-map .bas>:is(.k-im,.ic){flex:none;width:36px;height:36px;margin:5px 0 0}
