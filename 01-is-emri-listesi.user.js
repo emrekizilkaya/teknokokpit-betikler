@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612280120
+// @version      5.59.202612280524
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1181,14 +1181,15 @@ function tsKameraAc(tur,o){
     const stok=barkod?tsStokSeri():null,isik=$('[data-is=isik]'),harici=$('[data-is=harici]'),dosya=$('input'),dokunmatik=navigator.maxTouchPoints>0;
     const yaz=(t,k)=>{if(not.textContent!==t)not.textContent=t;not.hidden=!t;not.dataset.k=k||'';};
     const sondur=()=>{nesil++;clearTimeout(zaman);akis?.getTracks().forEach(t=>t.stop());akis=null;};
-    const kaldir=()=>{document.removeEventListener('visibilitychange',arka);removeEventListener('pagehide',cik);ses?.close().catch(()=>{});ses=null;if(d.open)d.close();host.remove();};
+    const kaldir=()=>{document.removeEventListener('visibilitychange',arka);removeEventListener('pagehide',cik);{const s=ses;ses=null;if(s)setTimeout(()=>s.close().catch(()=>{}),450);}if(d.open)d.close();host.remove();};
     const bitir=sonuc=>{if(bitti)return kaldir();bitti=true;sondur();v.srcObject=null;kaldir();cevap(sonuc??null);};
     const cik=()=>bitir(null),arka=()=>{
       if(document.hidden){if(!disari)cik();}
       // Harici kameradan fotoğrafsız dönülür de tarayıcı bunu bildirmezse canlı okuma kendisi sürer.
       else if(disari)setTimeout(()=>{if(disari&&!bitti&&!document.hidden)canli();},2500);
     };
-    const bip=(hz,sn)=>{try{if(ses){const g=ses.createGain(),q=ses.createOscillator();q.frequency.value=hz;g.gain.value=.12;q.connect(g).connect(ses.destination);q.start();q.stop(ses.currentTime+sn);}}catch(e){}};
+    // iPhone kamera açılırken sesi durdurabilir; durmuşsa önce sürdürülür.
+    const bip=ne=>{try{const s=ses;if(!s)return;if(s.state==='running')tsOkumaSesi(s,ne);else s.resume().then(()=>{if(s.state==='running')tsOkumaSesi(s,ne);}).catch(()=>{});}catch(e){}};
     // Peş peşe okutma: numara çağırana sorulur, kamera açık kalır. o.seri(no) → {hal:'yeni'|'var'|'yok',ad,banka,renk,alt}; o.geri(no) seçimi geri alır; o.say() seçili sayısı.
     let tepsi=[],sonT='',sonG=0,sus=0,soru=false;const red=new Set();
     const tepsiCiz=yeni=>{
@@ -1209,7 +1210,7 @@ function tsKameraAc(tur,o){
       // Seçilmeyenin satırı yalnız en üstte bir kez durur; seçilenler sırasını korur.
       tepsi=[{...r,no},...tepsi.filter(x=>x.no!==no&&x.hal==='yeni')];tepsiCiz(true);
       const iyi=r.hal==='yeni';$('.h').dataset.h=iyi?'tamam':'degil';yaz(iyi?'Seçildi, sıradaki cihaz':r.hal==='var'?'Bunu zaten seçtin':r.alt||'Listede yok',iyi?'oku':'degil');
-      try{navigator.vibrate?.(iyi?[70,40,70]:r.hal==='var'?60:260);}catch(e){}bip(iyi?1760:r.hal==='var'?1175:330,iyi?.11:.24);
+      try{navigator.vibrate?.(iyi?[70,40,70]:r.hal==='var'?60:260);}catch(e){}bip(r.hal);
       if(iz?.readyState!=='live')ac();
     };
     // Numara hemen verilir; sonuç bir an ekranda kalır, dokununca kapanır.
@@ -1220,7 +1221,7 @@ function tsKameraAc(tur,o){
       try{v.pause();}catch(e){}sondur();
       const no=tsSeriYaz(t);cevap(o.liste?tsSeriSade(no):no);
       try{navigator.vibrate?.([70,40,70]);}catch(e){}
-      bip(1760,.11);
+      bip('yeni');
       $('.h').hidden=false;$('.iz').replaceChildren();
       // Barkodun olduğu yer açık kalır; altında yalnız stok kaydından bilinen yazar, bilinmeyen uydurulmaz.
       const hr=$('.h').getBoundingClientRect(),bos=innerHeight-300,n=stok.size?window.tsStokNe?.(no):null,w=document.createElement('div');w.className='et';w.setAttribute('role','status');
@@ -1361,6 +1362,16 @@ function tsKameraAc(tur,o){
     }
     ac();
   });
+}
+// Okuma sesi (kullanıcı isteği, 2026-12-28: "çok değil, az"): okununca yükselen iki yumuşak nota, zaten seçiliyse tek nota, listede yoksa alçalan iki pes nota.
+// Her nota yumuşak başlar ve sönerek biter, çıtlamaz.
+function tsOkumaSesi(s,ne){
+  const t0=s.currentTime+.01;
+  for(const [hz,t,sure,g] of {yeni:[[1318.5,0,.12,.09],[1975.5,.07,.2,.1]],var:[[1318.5,0,.14,.08]]}[ne]||[[440,0,.14,.16],[330,.1,.22,.16]])for(const [k,a] of [[1,1],[2,.18]]){
+    const q=s.createOscillator(),v=s.createGain(),b=t0+t;
+    q.frequency.value=hz*k;v.gain.setValueAtTime(0,b);v.gain.linearRampToValueAtTime(g*a,b+.006);v.gain.exponentialRampToValueAtTime(.0001,b+sure);v.gain.linearRampToValueAtTime(0,b+sure+.01);
+    q.connect(v).connect(s.destination);q.start(b);q.stop(b+sure+.02);
+  }
 }
 // Seri kutusunun sağına barkod düğmesi koyar. Numarayı kutuya yazar, gerisini `verildi` yapar.
 // Arama kutularında (`liste` ya da `hep`) düğme hep durur, doluyken yanında silme tuşu çıkar; okunan numara eskisinin yerine geçer, okutmadan kapatınca kutu değişmez (kullanıcı isteği, 2026-12-27).
