@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612280850
+// @version      5.59.202612280921
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -1401,7 +1401,15 @@ function prepareStart(check=false){
   }
   return false;
 }
-onLayout(()=>{if(!flowBusy())prepareStart();});
+// İşlem Bilgileri'ne girince bir kez başa dön. Sonraki çizimlerde kullanıcının konumunu koru.
+let tsGenelAcik=false;
+onLayout(()=>{
+  if(flowBusy())return;
+  const pane=document.getElementById('pwGenel'), acik=visible(pane);
+  if(acik&&!tsGenelAcik&&!pane.contains(document.activeElement))window.scrollTo(0,0);
+  tsGenelAcik=acik;
+  if(acik)prepareStart();
+});
 /* Bölüm 4 */
 (function () {
   'use strict';
@@ -1444,7 +1452,10 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
   function fireAll(el) {
     ['input', 'change', 'blur'].forEach(function (n) { el.dispatchEvent(new Event(n, { bubbles: true })); });
   }
-  function setText(el, v) { el.focus(); el.value = v; fire(el); }
+  function setText(el, v) {
+    if (document.activeElement === el) return;
+    el.value = v; fire(el);
+  }
   function setSel(el, test, sessiz) {
     for (var i = 0; i < el.options.length; i++) {
       if (test(fold(el.options[i].text))) {
