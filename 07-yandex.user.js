@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612280734
+// @version      5.59.202612280738
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -115,6 +115,8 @@
     {isy:'İÇTUR YİYECEK VE İÇECEK HİZ.TU',adr:'HAVALİMANI',q:'Terminal Cad., No:1, Tayakadın Mah., Arnavutköy, İstanbul',point:{a:41.2615,o:28.7436,street:true}},
     // Mağaza Yandex'te yok, AVM'nin kartı kullanılır (kullanıcı doğrusunu gösterdi, 28.12.2026).
     {isy:'ÇGS ÇETİNKAYA GİYİM',adr:'METROWAY',q:'Kayaşehir Bulv., No:45, Kayabaşı Mah., Başakşehir, İstanbul',title:'V Metroway AVM',org:'/maps/org/v_metroway_avm/210812329944',point:{a:41.119333,o:28.765994}},
+    // "ESKİ LONDRA ASFALTI … AVL S. MER. NO: 1405" Avlu 34'tür, mağazanın kendi kartı içindedir (28.12.2026).
+    {isy:'ÖZÇELİK KARDEŞLER-BOSCH',adr:'NO: 1405',q:'Eski Edirne Asfaltı Cad., No:1405, Arnavutköy Merkez Mah., Arnavutköy, İstanbul',title:'Bosch Avlu34',org:'/maps/org/bosch_avlu34/134441771208',point:{a:41.183391,o:28.73495}},
     // Ad yazılmaz, adresin kendisi yeter: "ASFAL TI CADDE CADDE" (kullanıcı doğrusunu gösterdi, 28.12.2026).
     {adr:'ESKİ EDİRNE ASFAL TI CADDE CADDE No: 1348',q:'Eski Edirne Asfaltı Cad., No:1348A, Arnavutköy Merkez Mah., Arnavutköy, İstanbul',title:'Eski Edirne Asfaltı Cad., No:1348A',org:'/maps/103728/istanbul/house/eski_edirne_asfalti_cad_no_1348a/ZkEYcQNjTEMCQFprfX15c3xkYA==',point:{a:41.182074,o:28.743565}},
   ];
@@ -179,8 +181,13 @@
   // Son yol adını tut. Aynı adreste önce cadde, sonra sokak yazılabiliyor.
   // SAP adresi 40 harfte böler ("ASFAL TI"): iki harflik kopuk parça önceki kelimeye eklenir, bunlar gerçek kelimedir, eklenmez.
   const IKI=new Set('ak ay az oz su as on ok at et el ev iz is un uc ag ac ip oy ve de da ki ar er uz'.split(' '));
+  // Yol ve mahalle sözcüğü nereden bölünürse bölünsün birleşir: "CADD ESİ", "MAHALLE Sİ"; "HADIMKÖ Y MAHALLESİ"nde kopan son harf de (Erna-Maş, 28.12.2026).
+  const BOLUK=new RegExp('(?<!\\p{L})(?:'+['cadd?es[iİ]','soka[gğ][ıi]','bulvar[ıi]','mahalles[iİ]','asfalt[ıi]'].flatMap(w=>{const h=w.replace('d?','').match(/\[[^\]]+\]|./g),l=w.includes('d?')?[h,[...h.slice(0,3),'d',...h.slice(3)]]:[h];return l.flatMap(h=>h.slice(1).map((_,i)=>h.slice(0,i+1).join('')+'\\s'+h.slice(i+1).join('')))}).join('|')+')(?!\\p{L})','giu');
+  const birlestir=s=>String(s||'').replace(/\s+/g,' ').replace(BOLUK,x=>x.replace(' ','')).replace(/(\p{L}{4,}) (\p{L})(?= (?:mahalles[iİ]|mahalle|mah|mh)(?!\p{L}))/giu,'$1$2');
+  // "PROFESÖR MEHMET BOZKURT" ile Yandex'in "Prof. Mehmet Bozkurt"u aynı yoldur.
+  const unvan=s=>s.replace(/\bprofesor\b/g,'prof').replace(/\bdoktor\b/g,'dr');
   function roadParts(raw,back=0){
-    const t=String(raw||'').replace(/\s+/g,' ').trim()
+    const t=birlestir(raw).trim()
       .replace(/([\p{L}\d])(?=(?:sokak|soka[gğ][ıi]|sok|sk|caddes[iİ]|cadde|cad|cd|blv|bulv|bulvar[ıi]?)(?=[\s.,:]|$))/giu,'$1 ')
       // SAP'ın 40 harfte böldüğü yol sözcüğü: "BULV ARI" (Kayaşehir Bulvarı, 28.12.2026), "CADDE Sİ".
       .replace(/(?<!\p{L})(bulv\s+ar[ıi]|bul\s+var[ıi]|cad\s+des[iİ]|cadde\s+s[iİ]|soka\s+[gğ][ıi]|sok\s+a[gğ][ıi]|sok\s+ak)(?!\p{L})/giu,x=>x.replace(/\s+/,''))
@@ -204,7 +211,7 @@
     const door=(tail.match(/^[\s.,:]*(?:(?:d[ıi]ş\s*)?kap[ıi]\s*(?:no)?|numara|no|n)?\s*[:.]?\s*((?!0\d{2})\d{1,4}(?:\s*\/?\s*\p{L}(?![\p{L}\d:.]))?)(?![\p{L}\d])/iu)
       ||tail.match(/^[\s.,:]*[^\d,;:\/]{2,40}?\s(?:apt|apartman[ıi]?)[\s.,]+(?:(?:d[ıi]ş\s*)?kap[ıi]\s*(?:no)?|numara|no)\s*[:.]?\s*(\d{1,4}(?:\s*\/?\s*\p{L}(?![\p{L}\d:.]))?)(?![\p{L}\d])/iu))?.[1]?.replace(/\s/g,'')||'';
     const road=name+' '+type+(/^(?:sok|sk|cad|cd|blv|bulv|bul)$/i.test(type)?'.':'');
-    return {road,name,street:key(name),type:canon(type).trim(),door:key(door),q:door?road+' No:'+door:''};
+    return {road,name,street:key(unvan(norm(name))),type:canon(type).trim(),door:key(door),q:door?road+' No:'+door:''};
   }
   // Cadde ya da sokak sözcüğü hiç yazılmamış adres: "… MAH. ESKİ EDİRNE ASFALTI NO:1348" ya da "Eski Edirne Asfaltı 1348". Türü bilinmez (type boş).
   function yolsuz(t){
@@ -237,7 +244,7 @@
   }
   function cleanQ(raw){return roadParts(raw)?.q||''}
   function parts(s){
-    const c=canon(s),mh=(c.match(/ ([a-z0-9]+) mah /)||[])[1]||'';
+    const c=canon(birlestir(s)),mh=(c.match(/ ([a-z0-9]+) mah /)||[])[1]||'';
     const {street='',type='',door=''}=roadParts(s)||{};
     const raw=(c.match(/ no ?([\d ]{1,6}\d)/)||[])[1]||'';
     return {mh,street,type,door,doorRaw:raw.replace(/ /g,'')};
@@ -1030,7 +1037,7 @@
       }
     }
     // İş haritası: konumu bilinmeyen açık işleri sırayla Yandex'te arar. Her turda tek iş; yeni iş kaydı bekletilmez.
-    const triedKey='tsY-map-tried-v3';
+    const triedKey='tsY-map-tried-v4';
     let locateAfter=0,listsAfter=0;
     async function locate(){
       if(!online()||!frame()||Date.now()<locateAfter||document.querySelector('#ts-map .ya-resolve[data-busy]'))return;
@@ -1548,7 +1555,7 @@
   // Yandex kart açıldıktan sonra yolun sonuna "/" ekleyebiliyor; bu, başka yere geçmek sayılmaz.
   const at=(p=location.pathname)=>String(p||'').replace(/\/+$/,'');
   const heading=()=>all('h1,[role="heading"][aria-level="1"],.card-title-view__title').find(e=>text(e));
-  const street=s=>norm(s).replace(/\b(sokagi|sokak|sk)\b/g,'sok').replace(/\b(caddesi|cadde|cd)\b/g,'cad').replace(/\b(?:bulvari|bulv|bul|blv)\b/g,'bulvari').replace(/\b(mahallesi|mh)\b/g,'mah');
+  const street=s=>unvan(norm(s)).replace(/\b(sokagi|sokak|sk)\b/g,'sok').replace(/\b(caddesi|cadde|cd)\b/g,'cad').replace(/\b(?:bulvari|bulv|bul|blv)\b/g,'bulvari').replace(/\b(mahallesi|mh)\b/g,'mah');
   function matches(title,full){
     if(job.org)return location.pathname.split('/').includes(job.org.split('/').pop())&&
       key(title).includes(job.bank?key(job.bank):job.org.includes('denizbank')?'denizbank':'garanti');
