@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271436
+// @version      5.59.202612280011
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -1214,7 +1214,14 @@
         if(oku(araKey)?.id!==q.id)return;
         return L.length?bitti(L[0].k===2?'tamam':'aday','',{l:L.map(c=>({ad:c.title,adr:c.addr,n:c.n,k:c.k,yer:[+c.point.a.toFixed(6),+c.point.o.toFixed(6)]}))}):bitti(sorun?'hata':'yok',sorun||'Yandex bunu bulamadı.');
       }
-      const all=Object.values(oku('isemri_v1')||{}).filter(o=>o?.no&&o.st==='open'),bare=n=>String(n).trim().replace(/^0+/,''),o=all.find(x=>bare(x.no)===bare(q.no));
+      const bare=n=>String(n).trim().replace(/^0+/,'');let all,o;
+      // Liste her yenilendiğinde iş kaydı önce silinir, sonra dolar. O an gelen istek 15 saniye kadar bekler, iş "kapanmış" sanılmaz.
+      for(let i=0;;i++){
+        all=Object.values(oku('isemri_v1')||{}).filter(o=>o?.no&&o.st==='open');o=all.find(x=>bare(x.no)===bare(q.no));
+        if(o||all.length||oku(araKey)?.id!==q.id)break;
+        if(i>13)return bitti('hata',"Mac'teki iş listesi şu an boş. Liste dolunca yeniden dene.");
+        await pause(1100);
+      }
       if(!o)return bitti('hata','Bu iş açık listede yok, kapanmış olabilir.');
       const p=plan(o);if(!p||branchOf(o)!==null)return bitti('hata',p?'Bu cihaz bankadan alınacak, yeri şubedir.':'İşte aranacak adres yazmıyor.');
       const kesin=c=>{yerYaz(o,p,c);shareSpots(all);bitti('tamam',[c.title,c.addr].filter(Boolean).join(', '),{yer:[+c.point.a.toFixed(6),+c.point.o.toFixed(6)]})};
