@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612280002
+// @version      5.59.202612280023
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -369,7 +369,8 @@ const stokDefter=window.tsStokDefter=(()=>{
   const group=([a,b])=>a>=2?'eski':a===1||b!==Infinity&&b>0?'dun':'';
   return{write,load,age,label,group,last:src=>get(O,{})[src]?.t||0};
 })();
-// Mac'te iş listesi açıkken "Stok listele" 15 dakikada bir görünmez çerçevede okunur (yalnız sorgu, 07-22). Sonuç deftere ve ts-stok-ozet'e yazılır.
+// Mac'te iş listesi açıkken "Stok listele" 5 dakikada bir görünmez çerçevede okunur (yalnız sorgu, 07-22; iş listesi de 5 dakikada bir yenilenir). Sonuç deftere ve ts-stok-ozet'e yazılır.
+// Herhangi bir cihazda iş kapanınca veya cihaz gönderilince beklemeden okunur, en sık dakikada bir (kullanıcı isteği, 2026-12-28).
 // Telefon panelindeki "Şimdi oku": 10 islem.swift ts-stok-iste yazıp haber verir, cevap ts-stok-cevap'tan okunur.
 (function stokOku(){
   if(!/^sapisemridownloadandlist$/.test(file)||!/Macintosh/.test(navigator.userAgent)||navigator.maxTouchPoints>1)return;
@@ -380,6 +381,8 @@ const stokDefter=window.tsStokDefter=(()=>{
   const asked=()=>{try{const q=JSON.parse(localStorage.getItem(ISTE));return q&&q.id&&Math.abs(Date.now()-q.t)<3*MIN?q:null;}catch{return null;}};
   const reply=o=>{const q=asked();if(q)try{localStorage.setItem(CEVAP,JSON.stringify({id:q.id,...o}));if(o.d==='bitti')localStorage.removeItem(ISTE);}catch{}};
   const WHY={'bağlantı':'Sitede "Stok listele" bağlantısı bulunamadı.',oturum:"TeknoDesk oturumu kapanmış. Mac'te giriş yap.",'zaman aşımı':'Site stok listesini vermedi. Biraz sonra yeniden dene.'};
+  // Stoku değiştirmiş olabilecek son işler: kapanan iş sayısı ile son gönderim. Son okumadakinden farklıysa stok eskimiştir.
+  const imza=()=>{try{const g=JSON.parse(localStorage.getItem('ts-giden')||'[]')[0],k=Object.values(JSON.parse(localStorage.getItem('ts-closed-mine')||'{}'));return Math.max(0,...k.filter(r=>r.src!=='kayboldu').map(r=>+r.t||0))+'.'+(g?.t||0);}catch{return'';}};
   function run(hand){
     const h=new Date().getHours(),now=Date.now();hand=hand===true&&!!asked();
     if(hand){
@@ -388,9 +391,9 @@ const stokDefter=window.tsStokDefter=(()=>{
       if(now-stokDefter.last('r')<MIN)return reply({d:'bitti',k:'tamam',m:'Stok az önce okundu.'});
     }
     let last={};try{last=JSON.parse(localStorage.getItem(TRY))||{};}catch{}
-    if(!hand&&(busy||h<7||h>=22||now-touched<15000||!tsModeOn()||now-stokDefter.last('r')<15*MIN||now-(last.t||0)<(last.e&&last.e!=='bağlantı'?20:10)*MIN))return;
+    if(!hand&&(busy||h<7||h>=22||now-touched<15000||!tsModeOn()||now-Math.max(stokDefter.last('r'),last.e?0:last.t||0)<(last.i!=null&&last.i!==imza()?1:5)*MIN||last.e&&now-(last.t||0)<(last.e==='bağlantı'?10:20)*MIN))return;
     const link=[...document.links].find(a=>norm(a.textContent)==='stoklistele'&&a.origin===location.origin&&PATH.test(a.pathname));
-    const note=e=>{try{localStorage.setItem(TRY,JSON.stringify({t:Date.now(),e}));}catch{}};
+    const im=imza(),note=e=>{try{localStorage.setItem(TRY,JSON.stringify({t:Date.now(),e,i:im}));}catch{}};
     if(!link){note('bağlantı');return reply({d:'bitti',k:'hata',m:WHY['bağlantı']});}
     busy=true;note('');reply({d:'calisiyor',a:'Stok listesi okunuyor'});
     const fr=document.createElement('iframe');
@@ -443,7 +446,7 @@ const stokDefter=window.tsStokDefter=(()=>{
     fr.src=link.href;document.body.append(fr);
   }
   document.addEventListener('ts-stok-iste',()=>run(true));
-  setTimeout(run,20000);setInterval(run,2*MIN);
+  setTimeout(run,20000);setInterval(run,20000);
 })();
 // Telefon panelinden istenen sorgular (kullanıcı isteği, 2026-12-27): "Stok seri sorgula" (cihaz kimde), "Gönderilmiş onay bekleyen transferler", "Gelen transfer" ve "POS terminal sorgulama".
 // Mac'te iş listesi açıkken sitenin kendi sayfası görünmez çerçevede açılır; numara yazılır, "Tüm depolar" işaretlenir, Listele'ye (POS'ta Ara'ya) bir kez basılır.
@@ -762,7 +765,13 @@ const esitBirlestir=(()=>{
     try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(FORM)&&raw(k)==='1')out.form[k.slice(FORM.length)]=1;}}catch{}
     return merge(out,{});
   }
+  // Kayıt başka cihazdan değişince sayfadaki bölümler başka sekmeden değişmiş gibi kendini yeniler (01 yanına al, 04 stok, son aramalar).
+  const duyur=once=>{for(const k in once)if(raw(k)!==once[k])try{window.dispatchEvent(new StorageEvent('storage',{key:k,oldValue:once[k],newValue:raw(k)}));}catch{}};
+  const hal=()=>Object.fromEntries([...Object.values(K),'ts-stok-guncel'].map(k=>[k,raw(k)]));
   function store(m,l){
+    const once=hal();yazKayit(m,l);duyur(once);
+  }
+  function yazKayit(m,l){
     const mark=map(read(MARK)),diff=n=>str(m[n])!==str(l[n]);
     for(const [n,o] of [['term',TERM],['bar',BAR]])if(diff(n)){put(K[n],m[n].l.length?m[n].l:null);mark[n]={c:m[n].c,s:m[n].l.map(x=>[o.id(x),o.at(x)])};}
     if(m.canta&&diff('canta')){const h=JSON.stringify({d:m.canta.d,k:m.canta.k});put(K.canta,h);mark.canta={h,t:m.canta.t};}
@@ -910,6 +919,101 @@ button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:dis
     document.documentElement.append(host);view();dlg.showModal();dlg.focus({preventScroll:true});
   }
   window.tsEsitle={on:()=>!!token(),open,sync:()=>sync(true)};
+  // Mac merkezi (kullanıcı isteği, 2026-12-28: "macimi server gibi kullanabilirsin ve anlık olmalı"). Mac (09 merkez.py) bütün kayıtları kalıcı saklar ve her değişikliği sıra numarasıyla dağıtır.
+  // Panele bağlı tarayıcı (ts-panel-bag) yalnız değişen kaydı şifreli yollar, öteki cihazların değişikliğini canlı dinler. Mac uygulamasının kayıtlarını Mac dosyadan okur, yenilerini 'ts-merkez' olayıyla verir (10 islem.swift).
+  // ts-merkez: {c: bu cihaz, e: Mac'teki dosyanın kimliği, n: alınan son sıra, t: son cevap, k: Mac'in bildiği kayıtların izleri}. Mac kapalıyken GitHub eşitlemesi eskisi gibi sürer.
+  const merkez=(()=>{
+    const MK='ts-merkez',EK={giden:'ts-giden',seri:'ts-seri-son'},HARITA=['kayit','okuma','kap','acik','banka','yer','form'],DAY=864e5;
+    const TUM=[...Object.values(K),...Object.values(EK),SIL],bag=()=>/^"?[\w-]{64}"?$/.test(raw('ts-panel-bag')||'');
+    const ozIz=o=>hash(Object.entries(map(o?.k)).map(([a,v])=>a+':'+v).sort().join('|')),seriIz=o=>hash(list(o?.s).map(String).sort().join('|'));
+    // Yalnız okuma anı değişen kayıt değişmiş sayılmaz; o bilgi tek küçük kayıtla (an/) gider. 09 merkez.py ile aynı.
+    const AT={kayit:'son',okuma:'t',ozet:'t',yer:'t',banka:'t'},sade=(n,v)=>AT[n]?str({...v,[AT[n]]:undefined}):str(v);
+    const iz=(y,v)=>hash(y+sade(y.slice(0,y.indexOf('/')),v)).padEnd(6,'0').slice(0,6);
+    const karar=g=>list(g.L).filter(x=>x?.d==='ok'||x?.d==='bad').length;
+    function duz(l){
+      const m=new Map();
+      for(const [n,o] of [['term',TERM],['bar',BAR]]){if(l[n].c)m.set(n+'/',{c:l[n].c});for(const x of l[n].l)m.set(n+'/'+o.id(x),x);}
+      for(const n of HARITA)for(const [k,v] of Object.entries(map(l[n])))m.set(n+'/'+k,v);
+      if(l.ozet?.t)m.set('ozet/',l.ozet);if(l.canta)m.set('canta/',l.canta);
+      for(const x of list(read(EK.giden)))if(x?.t)m.set('giden/'+x.t,x);for(const x of list(read(EK.seri)))if(x?.s&&x.t)m.set('seri/'+x.s,x);
+      const an={};if(l.ozet?.t)an.o={t:l.ozet.t,h:ozIz(l.ozet)};for(const s of ['m','r'])if(l.okuma[s])an[s]={t:l.okuma[s].t,h:seriIz(l.okuma[s])};
+      if(an.o||an.m||an.r)m.set('an/',an);return m;
+    }
+    const durum=()=>map(read(MK)),bilinen=k=>new Set(String(k||'').match(/.{6}/g)||[]);
+    function cihaz(){const d=durum();if(d.c)return d.c;const c=[...crypto.getRandomValues(new Uint8Array(6))].map(x=>x.toString(36).padStart(2,'0')).join('').slice(0,12);put(MK,{...d,c});return c;}
+    // Mac'ten gelen kayıtlar: eşitlemedeki kurallarla birleşir, hiçbir yerel kayıt ezilmez.
+    function al(m,gid){
+      const o={term:{c:0,l:[]},bar:{c:0,l:[]}},ek={giden:[],seri:[]},gelen=[];let an={};for(const n of HARITA)o[n]={};
+      for(const [y,v] of Object.entries(map(m.d))){
+        const i=y.indexOf('/'),n=y.slice(0,i),k=y.slice(i+1);
+        if(n==='form'){o.form[k]=1;gelen.push(iz(y,1));continue;}
+        if(!v||typeof v!=='object')continue;gelen.push(iz(y,v));
+        if(n==='term'||n==='bar'){if(k)o[n].l.push(v);else o[n].c=+v.c||0;}else if(n==='ozet'||n==='canta')o[n]=v;else if(n==='an')an=v;else if(ek[n])ek[n].push(v);else if(o[n])o[n][k]=v;
+      }
+      const near=local(),once={...hal(),...Object.fromEntries(Object.values(EK).map(k=>[k,raw(k)]))};
+      // Liste aynıyken yalnız okuma anı ilerler; stok "eski" görünmez.
+      if(!o.ozet&&near.ozet&&an.o?.h===ozIz(near.ozet)&&an.o.t>near.ozet.t)o.ozet={...near.ozet,t:an.o.t};
+      for(const s of ['m','r']){
+        const x=o.okuma[s]||near.okuma[s],t=an[s]?.t;if(!x||!(t>=x.t)||an[s].h!==seriIz(x))continue;
+        o.okuma[s]={...x,t};for(const q of x.s){const r=o.kayit[q]||near.kayit[q];if(r&&!r.cikis&&!(r.son>=t))o.kayit[q]={...r,son:t};}
+      }
+      yazKayit(merge(o,near),near);
+      for(const n in EK)if(ek[n].length){
+        const ad=x=>String(n==='giden'?x.t:x.s),M=new Map(list(read(EK[n])).filter(Boolean).map(x=>[ad(x),x]));
+        for(const x of ek[n]){const a=M.get(ad(x)),f=a?n==='giden'?karar(x)-karar(a):x.t-a.t:1;if(f>0||!f&&str(x)>str(a))M.set(ad(x),x);}
+        put(EK[n],[...M.values()].filter(x=>Date.now()-x.t<(n==='giden'?120:7)*DAY).sort((a,b)=>b.t-a.t).slice(0,n==='giden'?400:10));
+      }
+      const st=durum(),bil=bilinen(st.e===m.e?st.k:'');for(const h of gid)bil.add(h);for(const h of gelen)bil.add(h);
+      const k=[...new Set([...duz(local())].map(([y,v])=>iz(y,v)))].filter(h=>bil.has(h)).join('');
+      put(MK,{c:st.c,e:m.e,n:Math.max(st.e===m.e?+st.n||0:0,m.n),t:Date.now(),k});duyur(once);
+    }
+    let takim=null,dinleyen=[],bekle=null,iste=false,ilk=true,ham='',kirli=false,hata=0,sonra=0;const parca=new Map(),gitti=[];
+    const gecerli=m=>m&&typeof m.e==='string'&&m.e&&m.n>=0&&m.n0>=0,yeter=(m,st)=>m.e===st.e?m.n0<=(+st.n||0):m.n0===0;
+    function geldi(m){
+      if(!gecerli(m)||m.c&&m.c!==cihaz())return;
+      const st=durum(),bana=!!bekle&&!!m.c&&m.i===bekle.t;hata=0;sonra=0;
+      if(!yeter(m,st)){iste=true;if(bana)bekle=null;return;}
+      if(!bana&&m.e===st.e&&m.n<=(+st.n||0))return;
+      const gid=bana?bekle.gid:[];if(bana)bekle=null;ham='';al(m,gid);
+    }
+    async function parcaGeldi(s){
+      const p=JSON.parse(s);if(!/^[a-z0-9]{6,16}$/.test(p.i)||!(p.n>=1&&p.n<=60&&p.k>=0&&p.k<p.n)||typeof p.p!=='string'||parca.get(p.i)===0)return;
+      const x=parca.get(p.i)||{};parca.set(p.i,x);x[p.k]=p.p;if(Object.keys(x).length<p.n)return;
+      parca.set(p.i,0);if(parca.size>80)parca.delete(parca.keys().next().value);
+      const m=await takim.ac('merkez-d',Array.from({length:p.n},(_,i)=>x[i]).join('')).catch(()=>null);if(m)geldi(m);
+    }
+    function kapat(){for(const e of dinleyen)e.close();dinleyen=[];}
+    async function baglan(){
+      if(dinleyen.length&&!dinleyen.every(e=>e.readyState===2))return;
+      kapat();dinleyen=[{close(){},readyState:0}];takim=await Promise.resolve(window.tsGunSes()).catch(()=>null);
+      if(!takim||document.hidden){dinleyen=[];return;}
+      dinleyen=takim.S.map(s=>{const e=new EventSource(s+'/'+takim.konu+'n/sse?since=60s');e.onmessage=o=>{try{parcaGeldi(JSON.parse(o.data).message).catch(()=>{});}catch{}};return e;});
+    }
+    const yeni=()=>{const st=durum(),bil=bilinen(st.k);return[...duz(local())].map(([y,v])=>[y,v,iz(y,v)]).filter(x=>!bil.has(x[2]));};
+    async function yolla(){
+      const L=yeni(),st=durum(),t=Date.now();bekle={t,z:t,gid:L.map(x=>x[2])};iste=false;ilk=false;kirli=false;
+      try{
+        const m=await takim.kilitle('merkez',{t,c:cihaz(),e:st.e||'',n:+st.n||0,d:Object.fromEntries(L)}),i=Math.random().toString(36).slice(2,10).padEnd(8,'0'),n=Math.ceil(m.length/3900);
+        await Promise.any(takim.S.map(async s=>{for(let k=0;k<n;k++){const r=await fetch(s+'/'+takim.konu+'m',{method:'POST',body:JSON.stringify({i,k,n,p:m.slice(k*3900,(k+1)*3900)}),signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error(r.status);}}));
+      }catch{}
+    }
+    // İki saniyede bir bakılır; kayıtların ham metni değişmediyse iş yapmaz. Mac cevap vermezse ara açılır, değişiklik sonraki denemede gider.
+    function vur(){
+      if(document.hidden||!tsModeOn()||!bag()||!window.tsGunSes||navigator.onLine===false)return kapat();
+      baglan();if(!takim)return;const now=Date.now(),t=+durum().t||0;
+      if(bekle){if(now-bekle.z<15000)return;bekle=null;ham='';sonra=now+Math.min(3e5,2e4*2**hata++);}
+      if(now<sonra)return;
+      const h=TUM.map(raw).join('\u0001')+localStorage.length;if(h!==ham){ham=h;kirli=yeni().length>0;}
+      // Beklenmedik bir gidip gelme telefonu yormasın: on dakikada 40 mesajdan sonra dakikada bire iner.
+      while(gitti.length&&now-gitti[0]>6e5)gitti.shift();if(gitti.length>=40&&now-gitti.at(-1)<6e4)return;
+      if(kirli||iste||now-t>(ilk?6e4:12e5)){gitti.push(now);yolla();}
+    }
+    document.addEventListener('ts-merkez',e=>{try{const m=JSON.parse(e.detail);if(gecerli(m)&&yeter(m,durum()))al(m,[]);}catch{}});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)kapat();else{ilk=true;vur();}});
+    setInterval(vur,2000);setTimeout(vur,800);
+    return{duz:()=>duz(local()),al,geldi,durum};
+  })();
+  window.tsEsitle.merkez=merkez;
 })();
 /* tsEsitle sonu */
 /* tsKopru başı: kaynak 11/kopru.js, burada elle değiştirme */
@@ -3727,6 +3831,7 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
     if(v&&past().at(-1)?.a===eskiBas){eski=eski.concat(v.l);if(!v.l.length)eskiHal='bitti';}
     const f=document.querySelector('form');if(f)history(f);
   }
+  addEventListener('storage',e=>{const f=e.key===PAST&&document.querySelector('form');if(f)history(f);});
   setTimeout(yedekle,1000);setInterval(yedekle,2e4);document.addEventListener('visibilitychange',()=>{if(!document.hidden)yedekle();});
   function remember(form){
     try{sessionStorage.removeItem(WAITS);}catch(e){}

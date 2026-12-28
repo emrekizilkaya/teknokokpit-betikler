@@ -99,10 +99,26 @@ async function durumGeldi(m){
   if(!d||d.id!==v?.istek?.id||v.durum?.id===d.id&&!((d.t||0)>(v.durum.t||0)))return;
   islemKoy({...v,durum:d});goster('islem');if(d.d==='bitti')aktarmaDinle();
 }
+/* ---- zil: Mac nota yeni bilgi yazınca haber verir (09 kanal.zil), sıradaki bakış beklenmez. Zil duyuluyorken not seyrek okunur, GitHub'ın saatlik 60 isteği yeni bilgiye kalır. ---- */
+let zilE=[],zilZ=0,zilT=0,zilN=0;const bakis=[],zilAcik=()=>zilE.some(e=>e.readyState===1);
+function zilDinle(){
+  if(document.hidden||!bag){for(const e of zilE)e.close();zilE=[];return}
+  if(zilE.length&&!zilE.every(e=>e.readyState===2))return;
+  zilE=AKTARMA.map(s=>{const e=new EventSource(s+'/'+bag.konu+'p/sse?since=60s');e.onmessage=o=>{try{zilGeldi(JSON.parse(o.data).message)}catch{}};return e});
+}
+async function zilGeldi(m){
+  const d=await ac('zil',String(m||'')).catch(()=>null);if(!d||!(d.t>Math.max(zilT,veri.panel?.nabiz?.t||0)))return;
+  zilT=d.t;zilN=0;clearTimeout(zilZ);zilZ=setTimeout(tur,Math.max(700,8000-(Date.now()-sonP)));
+}
+// Not bazen birkaç saniye geç yenilenir: aynı zil için en çok üç kez bakılır.
+function zilCaldi(){
+  while(bakis.length&&Date.now()-bakis[0]>36e5)bakis.shift();
+  return zilT>(veri.panel?.nabiz?.t||0)&&zilN<3&&bakis.length<50&&Date.now()-sonP>=7000&&++zilN>0;
+}
 let sonP=0,zam=0;
 async function tur(zorla){
   clearTimeout(zam);if(mesgul||document.hidden||!bag)return;mesgul=true;
-  try{if(zorla===true||Date.now()-sonP>=75000){sonP=Date.now();await panelOku()}aktarmaDinle();gitDinle()}
+  try{zilDinle();if(zorla===true||zilCaldi()||Date.now()-sonP>=(zilAcik()?24e4:75000)){sonP=Date.now();bakis.push(sonP);await panelOku()}aktarmaDinle();gitDinle()}
   catch(e){durum.hata=String(e?.message||e).slice(0,60)}
   finally{mesgul=false;zam=setTimeout(tur,10000)}
 }
@@ -183,7 +199,7 @@ function bilSor(){
 }
 const bilCiz=()=>{const e=$('#tpg');if(e)e.innerHTML=gitKart()};
 SW?.addEventListener?.('message',e=>{if(e.data?.git)dokunulan()});
-document.addEventListener('visibilitychange',()=>{aktarmaDinle();gitDinle();if(!document.hidden){dokunulan();bilGonder().catch(()=>{});setTimeout(bilSor,1500)}if(!document.hidden)tur(Date.now()-sonP>8000)});
+document.addEventListener('visibilitychange',()=>{aktarmaDinle();gitDinle();zilDinle();if(!document.hidden){dokunulan();bilGonder().catch(()=>{});setTimeout(bilSor,1500)}if(!document.hidden)tur(Date.now()-sonP>8000)});
 addEventListener('online',()=>tur(true));
 
 /* ---- ekranlar ---- */
