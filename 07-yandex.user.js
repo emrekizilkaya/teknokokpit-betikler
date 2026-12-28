@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612280729
+// @version      5.59.202612280734
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -113,6 +113,8 @@
     // Şok bu şubeyi Yandex'e koymamış: adresteki bina kullanılır (kullanıcı isteği, 26.12.2026: "şubeyi bulamazsan direkt adres numarayı yaz").
     {isy:'ŞOK MARKETLER TİCARET ANONİM ŞİRKET',adr:'ABDULLAH GÜL CAD',q:'Abdullah Gül Cad., No:130, İmrahor Mah., Arnavutköy, İstanbul',title:'Abdullah Gül Cad., No:130',org:'/maps/107759/arnavutkoy/house/abdullah_gul_cad_no_130/ZkEYcQJgT0cBQFprfX5wcn1mYg==',point:{a:41.213156,o:28.750626}},
     {isy:'İÇTUR YİYECEK VE İÇECEK HİZ.TU',adr:'HAVALİMANI',q:'Terminal Cad., No:1, Tayakadın Mah., Arnavutköy, İstanbul',point:{a:41.2615,o:28.7436,street:true}},
+    // Mağaza Yandex'te yok, AVM'nin kartı kullanılır (kullanıcı doğrusunu gösterdi, 28.12.2026).
+    {isy:'ÇGS ÇETİNKAYA GİYİM',adr:'METROWAY',q:'Kayaşehir Bulv., No:45, Kayabaşı Mah., Başakşehir, İstanbul',title:'V Metroway AVM',org:'/maps/org/v_metroway_avm/210812329944',point:{a:41.119333,o:28.765994}},
     // Ad yazılmaz, adresin kendisi yeter: "ASFAL TI CADDE CADDE" (kullanıcı doğrusunu gösterdi, 28.12.2026).
     {adr:'ESKİ EDİRNE ASFAL TI CADDE CADDE No: 1348',q:'Eski Edirne Asfaltı Cad., No:1348A, Arnavutköy Merkez Mah., Arnavutköy, İstanbul',title:'Eski Edirne Asfaltı Cad., No:1348A',org:'/maps/103728/istanbul/house/eski_edirne_asfalti_cad_no_1348a/ZkEYcQNjTEMCQFprfX15c3xkYA==',point:{a:41.182074,o:28.743565}},
   ];
@@ -143,12 +145,12 @@
   // --- Akıllı eşleştirme (Claude, 2026-12-21): adres temizleme ve puanlama; işyeri adı eşleşmesi ---
   const canon=s=>' '+norm(s).replace(/([a-z0-9]{3,}?)(sokagi|sokak|caddesi|cadde|cad)\b/g,'$1 $2')
     .replace(/\b(mahallesi|mahalle|mh)\b/g,'mah').replace(/\b(sokagi|sokak|sk)\b/g,'sok').replace(/\b(caddesi|cadde|cd)\b/g,'cad')
-    .replace(/\b(bulvari|blv)\b/g,'bulv').replace(/\b(numara|kapi)\b/g,'no').replace(/\s+/g,' ').trim()+' ';
+    .replace(/\b(bulvari|blv|bul)\b/g,'bulv').replace(/\b(numara|kapi)\b/g,'no').replace(/\s+/g,' ').trim()+' ';
   // Yandex bazı adreslerde ilçe yazmaz ("Eski Edirne Asfaltı Cad., No:1238, İstanbul"): başka ilçe/il adı geçmiyorsa Arnavutköy sayılır.
   const OTHER_D='kucukcekmece buyukcekmece gaziosmanpasa bahcelievler zeytinburnu sultanbeyli beylikduzu sancaktepe basaksehir bayrampasa eyupsultan eyup sultangazi kagithane atasehir umraniye besiktas bakirkoy cekmekoy esenyurt bagcilar gungoren avcilar esenler kadikoy sariyer silivri uskudar maltepe beyoglu catalca adalar beykoz kartal pendik tuzla fatih sisli sile tekirdag kapakli corlu cerkezkoy kocaeli gebze'.split(' ');
   const inArn=s=>{const t=' '+norm(s)+' ';return t.includes(' arnavutkoy ')||(t.includes(' istanbul ')&&!OTHER_D.some(d=>t.includes(' '+d+' ')));};
   // Başka ilçedeki işte ilçe adı kartta açıkça yazmalı; "Fatih Cad." ya da "Çatalca Yolu" ilçe sayılmaz.
-  const inDist=(s,d)=>!d||d==='arnavutkoy'?inArn(s):new RegExp(' '+d+'[a-z0-9]* (?!(?:cad|caddesi|cd|sok|sokak|sokagi|sk|mah|mahallesi|mh|bulv|bulvari|blv|yolu|asfalti|sultan mehmet)\\b)').test(' '+norm(s)+' ');
+  const inDist=(s,d)=>!d||d==='arnavutkoy'?inArn(s):new RegExp(' '+d+'[a-z0-9]* (?!(?:cad|caddesi|cd|sok|sokak|sokagi|sk|mah|mahallesi|mh|bulv|bulvari|blv|bul|yolu|asfalti|sultan mehmet)\\b)').test(' '+norm(s)+' ');
   // İşin ilçesi. Bütün ilçelerin işleri otomatik kaydedilir (kullanıcı isteği, 2026-12-28). İlçe yazılmamışsa adresin sonuna bakılır:
   // ortadaki "Fatih Cad." ilçe değildir. İkisinden de çıkmıyorsa tahmin yapılmaz.
   const HOME=[{dist:'arnavutkoy',place:'Arnavutköy'},{dist:'catalca',place:'Çatalca'}];
@@ -185,7 +187,7 @@
       .replace(/(\d+)\.(?=(?:sk|sok|cad|cd)\b)/giu,'$1. ')
       // "No:NO :130/A": iki kez yazılan "No" kapı numarasını gizlemesin.
       .replace(/((?:^|[\s.,:])(?:no|numara))\s*[.:]*\s*(?:no|numara)(?=\s*[.:]*\s*\d)/giu,'$1');
-    const ham=[...t.matchAll(/(?:^|\s)(soka[gğ][ıi]|sokak|sok|sk|caddes[iİ]|cadde|cad|cd|bulvar[ıi]?|bulv|blv)(?=[\s.,:]|$)/giu)],roads=[];
+    const ham=[...t.matchAll(/(?:^|\s)(soka[gğ][ıi]|sokak|sok|sk|caddes[iİ]|cadde|cad|cd|bulvar[ıi]?|bulv|bul|blv)(?=[\s.,:]|$)/giu)],roads=[];
     // "ASFALTI CADDE CADDE": yan yana yazılan yol sözcükleri tek yoldur, yoksa adı boş kalıp adres hiç aranmıyordu (28.12.2026).
     for(const x of ham){const y=roads.at(-1);if(y&&/^[\s.,]*$/.test(t.slice(y.son,x.index)))y.son=x.index+x[0].length;else roads.push({index:x.index,son:x.index+x[0].length,0:x[0],1:x[1]})}
     const m=roads.at(-1-back);
@@ -193,13 +195,15 @@
     const prev=roads.at(-2-back);
     const name=t.slice(prev?prev.son:0,m.index)
       .split(/(?:^|\s)(?:mahalles[iİ]|mahalle|mah|mh|köyü)(?:[.,\s]+)|[,;]/iu).pop()
-      .replace(/^[\s.:]+|[\s.]+$/g,'').replace(/(\p{L}{3,})\s+(\p{L})$/u,'$1$2').replace(/(\p{L}{3,})\s+(\p{L}{2})(?=\s|$)/gu,(x,a,b)=>IKI.has(norm(b))?x:a+b).replace(/^[iİ]stanbul\s+(\p{L}+)\s+(?=\S)/iu,(x,i)=>/^(?:arnavutkoy|catalca)$/.test(norm(i))||ilceAdi(i)?'':x);
+      .replace(/^[\s.:]+|[\s.]+$/g,'').replace(/(\p{L}{3,})\s+(\p{L})$/u,'$1$2').replace(/(\p{L}{3,})\s+(\p{L}{2})(?=\s|$)/gu,(x,a,b)=>IKI.has(norm(b))?x:a+b).replace(/^[iİ]stanbul\s+(\p{L}+)\s+(?=\S)/iu,(x,i)=>/^(?:arnavutkoy|catalca)$/.test(norm(i))||ilceAdi(i)?'':x)
+      // Mahalle yazılmamışsa AVM adı yol adına karışmasın: "METROWAY AVM KAYAŞEHİR BULVARI".
+      .replace(/^.*(?<!\p{L})(?:avm|al[ıi]şver[iİ]ş merkez[iİ])\s+(?=\p{L}{3})(?!yolu)/iu,'');
     if(!name||name.split(' ').length>6||/[\/:@]/.test(name))return;
     const type=m[1], tail=back?'':t.slice(m.son);
     // Kapı no yolun hemen ardında ya da "NAR APT. NO:4A" gibi bina adından sonradır. 0532… telefonun başıdır.
     const door=(tail.match(/^[\s.,:]*(?:(?:d[ıi]ş\s*)?kap[ıi]\s*(?:no)?|numara|no|n)?\s*[:.]?\s*((?!0\d{2})\d{1,4}(?:\s*\/?\s*\p{L}(?![\p{L}\d:.]))?)(?![\p{L}\d])/iu)
       ||tail.match(/^[\s.,:]*[^\d,;:\/]{2,40}?\s(?:apt|apartman[ıi]?)[\s.,]+(?:(?:d[ıi]ş\s*)?kap[ıi]\s*(?:no)?|numara|no)\s*[:.]?\s*(\d{1,4}(?:\s*\/?\s*\p{L}(?![\p{L}\d:.]))?)(?![\p{L}\d])/iu))?.[1]?.replace(/\s/g,'')||'';
-    const road=name+' '+type+(/^(?:sok|sk|cad|cd|blv|bulv)$/i.test(type)?'.':'');
+    const road=name+' '+type+(/^(?:sok|sk|cad|cd|blv|bulv|bul)$/i.test(type)?'.':'');
     return {road,name,street:key(name),type:canon(type).trim(),door:key(door),q:door?road+' No:'+door:''};
   }
   // Cadde ya da sokak sözcüğü hiç yazılmamış adres: "… MAH. ESKİ EDİRNE ASFALTI NO:1348" ya da "Eski Edirne Asfaltı 1348". Türü bilinmez (type boş).
@@ -210,6 +214,26 @@
     if(!mah.test(x[1])&&!/(?:asfalti|yolu|meydani)$/.test(n)||n.replace(/ /g,'').length<5||ad.split(' ').length>5||/[\/:@]/.test(ad)||/\b(?:site|sitesi|sit|apt|apartmani|blok|plaza|avm|han|hani|merkezi|sanayi|osb|kat|daire|dukkan|kapi|parsel|ada)\b/.test(n))return;
     const door=x[2].replace(/\s/g,'');
     return {road:ad,name:ad,street:key(ad),type:'',door:key(door),q:ad+' No:'+door};
+  }
+  // Adreste yazan alışveriş merkezinin adı ("METROWAY AVM KAYABAŞI MAH. …" → "METROWAY"). Yol, mahalle ve kapı numarası ada karışmaz.
+  const AVM_EK=new Set('avm alisveris merkezi alisverismerkezi yasam outlet center istanbul turkiye'.split(' '));
+  function avmAdi(raw){
+    const w=String(raw||'').replace(/(?<![\p{L}\d])(?:no|n|numara)\s*[.:]*\s*\d+(?:\s*[\/-]?\s*\p{L}(?![\p{L}\d]))?/giu,' | ').replace(/[,;:\/()|]|\s-\s/g,' | ').replace(/\./g,'. ').trim().split(/\s+/),n=w.map(norm);
+    const dur=/^(?:mah|mahallesi|mahalle|mh|cad|caddesi|cadde|cd|sok|sokak|sokagi|sk|bulv|bulvari|blv|bul|yolu|asfalti|meydani|no|kat|blok|apt|sitesi|koyu|adres|adresi)$/;
+    for(let i=0;i<w.length;i++){
+      if(!(n[i]==='avm'||n[i]==='alisverismerkezi'||n[i]==='alisveris'&&n[i+1]==='merkezi'))continue;
+      const ad=[];
+      for(let k=i-1;k>=0&&ad.length<4&&n[k]&&!dur.test(n[k])&&!(/^\d/.test(n[k])&&(!n[k-1]||dur.test(n[k-1])));k--)ad.unshift(w[k]);
+      while(ad.length>1&&(ilceAdi(ad[0])||norm(ad[0])==='arnavutkoy'))ad.shift();
+      const s=ad.join(' ');
+      if(key(s).replace(/\d/g,'').length>2&&!/^(?:bu|bir|ic|ici|yeni|eski)$/.test(norm(s))&&!contact(s))return s;
+    }
+    return '';
+  }
+  // Yandex'teki kart o AVM mi: "V Metroway AVM" evet, içindeki "Koton Metroway AVM" hayır.
+  function avmAyni(ad,title){
+    const oz=s=>norm(s).split(' ').filter(x=>!AVM_EK.has(x)&&!/^[a-z]$/.test(x)&&x!=='arnavutkoy'&&!ilceAdi(x)).join('')||key(s).replace('avm','');
+    return oz(ad)===oz(title);
   }
   function cleanQ(raw){return roadParts(raw)?.q||''}
   function parts(s){
@@ -441,7 +465,7 @@
     }
     const hint=L||noteAdr(o.adr,o.ac)?null:tsNoteHint(o.adr,o.ilce,o.ac);
     const card=L?.org&&!L.point?.street?{org:L.org,title:L.title}:undefined;
-    if(list)return {card,area:(m=>/mahkoy$/.test(m)?'':m)(parts(q).mh),q:cleanQ(q)||(q+(norm(q).includes(home.dist)?'':' '+home.place+' İstanbul')),name,list,automatic:true,smart:true,hint,alt:(a=>a&&!contact(a)?a:'')(roadParts(q,1)?.road),...home};
+    if(list)return {card,avm:L?'':avmAdi(q),area:(m=>/mahkoy$/.test(m)?'':m)(parts(q).mh),q:cleanQ(q)||(q+(norm(q).includes(home.dist)?'':' '+home.place+' İstanbul')),name,list,automatic:true,smart:true,hint,alt:(a=>a&&!contact(a)?a:'')(roadParts(q,1)?.road),...home};
   }
   // Otomatik eklenmeyen işin nedeni (iPhone bildirimi için).
   function skipWhy(o){
@@ -560,6 +584,12 @@
         }
         if(!wait){q.ilce=1;save(q)}
       }
+      // AVM adıyla arama gelmeden şüpheli kaydedilmiş, hâlâ açık işler bir kez yeniden aranır.
+      if(q.avm!==1){
+        const all=Object.values(readOrders());
+        for(const o of all){const no=String(o?.no||'').trim();if(o?.st==='open'&&feed[no]>=from&&candidate(o)?.avm)add(no)}
+        if(all.length){q.avm=1;save(q)}
+      }
       const last=Object.values(feed).reduce((max,t)=>Math.max(max,t),q.through);
       if(events.size||last!==q.through){
         q.through=last;save(q);events.clear();
@@ -662,7 +692,8 @@
           const same=result.match(/kayıtlı not korundu · (.+?)(?: · işyeri)?$/)?.[1],open=noNote.test(result);
           if(open)GM_setValue(notesKey,{due:Date.now()+60000,tries:0});
           // Kaydedilen iş bildirilmez, yeni iş bildirimini 01 gönderir. Yalnız başka işin kaydıyla aynı yere düşen iş söylenir: haritada kendi adı görünmez.
-          complete(q,item,'ok',same?'📌 '+job.name+' ayrı kaydedilemedi · aynı yerde '+same+' var':'');
+          const duz=result.match(/ · AVM adıyla bulundu: (.+)$/)?.[1];
+          complete(q,item,'ok',duz?'📍 '+job.name+' AVM adıyla bulundu, iş emrindeki adres farklı · '+duz:same?'📌 '+job.name+' ayrı kaydedilemedi · aynı yerde '+same+' var':'');
         }else if(after.review||/şüpheli|Adres bulunamadı|Sokak bulunamadı|Kayıtlı not korundu|Durduruldu ·|hedefi değişti/i.test(result)){
           complete(q,item,'review','⚠️ '+job.name+' · '+(after.review||result));
         }else{
@@ -759,6 +790,13 @@
     // 1) İşyeri adıyla ara, adres tutarsa işyerini kaydet. 2) Adresle ara, puanla, açık ara önde olanı kaydet.
     // 3) Emin değilse tahmin etme: sokağa pin koy, Bark ile "adres şüpheli" ve adayları bildir. Hiç sonuç yoksa Bark ile haber ver.
     const send=data=>new Promise(resolve=>sendJob(data,(message,extra)=>resolve({message,extra})));
+    // Doğru yer kaydedildikten sonra aynı işin "adres şüpheli" kaydı silinir. Aynı adla başka adreste açık iş varsa dokunulmaz.
+    async function temizle(job,title){
+      const bad=job.name+' · adres şüpheli',yer=c=>key(c.avm||c.q);
+      const e=(GM_getValue(placesKey,{})?.items||[]).find(e=>key(e.list)===key(job.list)&&key(e.note)===key(bad)&&key(e.title)!==key(title));
+      if(!e||!enabled()||!online()||Object.values(readOrders()).some(o=>{if(o?.st!=='open'||key(o.isy)!==key(job.name))return false;const c=candidate(o);return !c||yer(c)!==yer(job)}))return;
+      await send({q:'',org:'/maps/107759/arnavutkoy/?bookmarks=true&mode=bookmarks',mode:'remove',name:bad,title:e.title,list:job.list,automatic:true});
+    }
     async function smartSend(job){
       if(!job.smart)return (await send(job)).message;
       const tx=job.tx&&GM_getValue(job.tx,{});
@@ -785,8 +823,38 @@
       if(r1.message.startsWith('✓'))return r1.message+' · işyeri';
       if(!/^(Adres şüpheli|Adres bulunamadı|İşyeri eşleşmedi|İşyeri bulunamadı)$/.test(r1.message))return r1.message;
       if(!enabled()||!online())return 'Bağlantı bekleniyor';
+      // Adreste AVM adı varsa onunla da aranır; adresi iş emrindekiyle karşılaştırılıp tutuyorsa o kart kaydedilir.
+      const suren=()=>enabled()&&online(),durdu=/doğrulama istiyor|arama sınırı|girişi gerekli/;
+      const koy=async(c,suphe)=>{
+        const r=await send({...job,org:c.path,title:c.title,mode:'resume',...(suphe?{streetOnly:true,name:job.name+' · adres şüpheli'}:{})});
+        if(!suphe&&r.message.startsWith('✓')){
+          const o=findOrder(job.no);if(o)remember(o.no,plan(o)?.signature,{...c.point,title:c.title});
+          await temizle(job,c.title);
+        }
+        return r.message;
+      };
+      // AVM kartında başka işin notu varsa bu iş orada kendi adıyla görünmez; adresteki bina kullanılır.
+      const dolu=c=>(GM_getValue(placesKey,{})?.items||[]).some(e=>key(e.list)===key(job.list)&&key(e.title)===key(c.title)&&e.note&&![key(job.name),key(job.name+' adres şüpheli')].includes(key(e.note)));
+      const avm=job.avm?await avmBul(job,q=>new Promise(ok=>sendJob({lookup:true,mode:'aday',q,name:job.name,dist:job.dist},(message,data)=>ok({message,...data}),suren))):null;
+      if(durdu.test(avm?.sorun))return avm.sorun;
+      if(!suren())return 'Bağlantı bekleniyor';
+      if(avm?.k>1&&!dolu(avm)){
+        const m=await koy(avm);
+        if(!/^Kayıt hedefi değişti/.test(m))return m.startsWith('✓')&&avm.fark?m+' · AVM adıyla bulundu: '+avm.adr:m;
+        if(!suren())return 'Bağlantı bekleniyor';
+      }
       const r2=await send({...job,mode:'addr',addr:job.q,q:withPlace(job.q,job)});
       if(r2.message.startsWith('✓'))return r2.message;
+      // Adres eksik ya da yanlış yazılmış olabilir: başka yazımlarla da aranır, yalnız kesin tek yer çıkarsa o kaydedilir.
+      if(/^Adres (?:şüpheli|bulunamadı)/.test(r2.message)&&suren()){
+        const o=findOrder(job.no),p=o&&plan(o);
+        const {tek,sorun}=p&&!p.learned?await derinAra(o,{...p,avm:''},suren,()=>{},5):{};
+        if(durdu.test(sorun))return sorun;
+        if(!suren())return 'Bağlantı bekleniyor';
+        if(tek&&cardPath.test(tek.path||'')&&!dolu(tek)){const m=await koy(tek);if(!/^Kayıt hedefi değişti/.test(m))return m}
+        else if(tek&&!tek.biz){const r=await send({...job,mode:'addr',addr:job.q,q:tek.title+' '+tek.addr});if(r.message.startsWith('✓')){await temizle(job,tek.title);return r.message}}
+        if(avm?.k===1&&!dolu(avm)&&suren()){const m=await koy(avm,true);if(m.startsWith('✓'))return 'AVM\'ye pin kondu · adres şüpheli'}
+      }
       const x=r2.extra||{};
       if(x.suspect&&x.streetQ&&enabled()){
         const r3=await send({...job,mode:'street',addr:x.streetQ,q:withPlace(x.streetQ,job),name:job.name+' · adres şüpheli'});
@@ -1031,13 +1099,13 @@
     const raw=contact(full)?q:full;
     if (!raw) return;
     const name=String(o.isy||'').trim();
-    const yer=known||!o.ilce?null:homeOf(o.ilce),dist=yer?.dist||(known||!o.ilce?'arnavutkoy':norm(o.ilce));
+    const yer=known?homeOf('',known.q):o.ilce?homeOf(o.ilce):null,dist=yer?.dist||(known||!o.ilce?'arnavutkoy':norm(o.ilce));
     const eligible=!!q && !contact(q) && (known||dist==='arnavutkoy'&&!!yer||OTHER_D.includes(dist)||!o.ilce&&norm(raw).includes('arnavutkoy')) &&
       branchOf(o)===null;
     const mh=parts(full).mh, alt=roadParts(full,1)?.road||'';
     // Başka ilçede ilçe adı öne yazılır; kapı numarasından sonra bir şey gelmez.
-    const place=dist==='arnavutkoy'?'':yer?.place||String(o.ilce).trim();
-    return {q,dist,search:(place?place+' ':'')+q,alt:alt&&!contact(alt)?alt:'',far:place,place:place||'Arnavutköy',learned:known?.q,eligible:!!eligible,streetOnly:!road?.door,area:/mahkoy$/.test(mh)?'':mh,
+    const place=dist==='arnavutkoy'?'':yer?.place||String(o.ilce||'').trim();
+    return {q,dist,search:(place?place+' ':'')+q,alt:alt&&!contact(alt)?alt:'',far:place,place:place||'Arnavutköy',learned:known?.q,avm:known?'':avmAdi(full),eligible:!!eligible,streetOnly:!road?.door,area:/mahkoy$/.test(mh)?'':mh,
       name:!contact(name)&&name.length<=120?name:'',signature:norm(raw+' '+(o.ilce||''))};
   }
   // Yandex, girişi açık hesabın listelerini koordinatlarıyla bu tarayıcıda saklar (en çok 50 yer). Harita iğneleri önce buradan gelir:
@@ -1153,6 +1221,9 @@
     const lookup=(mode,q,extra={})=>new Promise(resolve=>sendJob({lookup:true,mode,q,addr:p.q,area:p.area,dist:p.dist,streetOnly:p.streetOnly,name:p.name||p.q,...extra},
       (message,data)=>resolve({message,...data}),active));
     let result,road;
+    const avm=p.avm&&await avmBul(p,q=>lookup('aday',q));
+    if(!active())return {};
+    if(avm?.k>1)return {message:'Konum bulundu',point:avm.point,title:avm.title,path:avm.path,streetOnly:false};
     for(const mode of (p.name&&!p.streetOnly?['addr','org']:['addr'])){
       result=await lookup(mode,mode==='org'?p.name+' '+p.place:p.search);
       if(!active())break;
@@ -1185,12 +1256,42 @@
     const ic=inDist(c.title+' '+c.addr,p.dist),yakin=!c.addr&&p.dist==='arnavutkoy'&&c.point.a>41.1&&c.point.a<41.34&&c.point.o>28.55&&c.point.o<28.86,sokak=!!hedef&&y.n>0&&y.same,kapi=sokak&&y.n===2;
     if(!ic&&!yakin||!ad&&!sokak)return {k:0,p:0};
     const mah=!p.area||!parts(adr).mh||s.mhOk;
-    return {k:ic&&mah&&(kapi||ad&&sokak&&s.noDoor)?2:1,p:(ad?6:0)+(sokak?3:0)+(kapi?4:0)+(mah?1:0)+(ic?1:0)-Math.min(y.gap||0,200)/100,
+    // eksik: adreste yol hiç yazmıyor, aynı mahallede aynı adlı işyeri var.
+    return {eksik:ad&&ic&&!hedef&&!!p.area&&parts(adr).mh===p.area&&!ZINCIR.test(norm(p.name)),k:ic&&mah&&(kapi||ad&&sokak&&s.noDoor)?2:1,p:(ad?6:0)+(sokak?3:0)+(kapi?4:0)+(mah?1:0)+(ic?1:0)-Math.min(y.gap||0,200)/100,
       n:[ad&&!sokak&&hedef?'adı aynı, sokağı farklı':'',!ad&&sokak&&!kapi?'aynı sokak, kapı numarası farklı ya da yok':'',ad&&sokak&&!kapi&&!s.noDoor?'adı ve sokağı aynı, kapı numarası farklı':'',mah?'':'mahallesi farklı',ic?'':'ilçesi yazmıyor'].filter(Boolean).join(', ')};
   }
+  // AVM adıyla arama (kullanıcı isteği, 2026-12-28). Bulunan AVM'nin adresi iş emrindekiyle karşılaştırılır:
+  // k 3 aynı kapı; 2 ad ve ilçeyle birlikte yolu ya da mahallesi de aynı, iş emrindeki adres eksik veya yanlış; 1 yalnız ilçesi aynı, kesin sayılmaz.
+  // İşyerinin kendi kartı AVM'nin içindeyse o, yoksa AVM'nin kartı döner.
+  async function avmBul(p,ara){
+    if(!p.avm)return null;
+    const hedef=(p.area?p.area+' Mah. ':'')+(p.q||''),h=parts(hedef);
+    const kart=(r,f)=>(r.list||[]).filter(c=>c.biz&&mapPoint(c.point)&&cardPath.test(c.path||'')&&f(c));
+    const not=c=>{
+      if(!inDist(c.title+' '+c.addr,p.dist))return 0;
+      const y=nearScore(hedef,c.addr),m=parts(c.addr).mh;
+      if(y.same&&y.n===2)return 3;
+      return y.same||h.mh&&m===h.mh||!h.mh&&!h.street?2:1;
+    };
+    const r=await ara(p.avm+' AVM '+p.place);
+    const A=kart(r,c=>avmAyni(p.avm,c.title)).map(c=>({...c,k:not(c)})).filter(c=>c.k).sort((x,y)=>y.k-x.k),a=A[0];
+    if(!a||A.some(c=>c.k===a.k&&araUzak(c.point,a.point)>250))return {k:0,sorun:r.message};
+    // Yolu hiç yazmayan ya da aynı kapıyı veren adreste düzeltilecek bir şey yoktur.
+    const fark=a.k===2&&!!h.street;
+    if(a.k>1&&p.name){
+      const b=kart(await ara(p.name+' '+p.avm+' AVM'),c=>nameOk(p.name,c.title)&&!avmAyni(p.avm,c.title)&&araUzak(c.point,a.point)<250)[0];
+      if(b)return {...b,k:a.k,fark,adr:a.addr};
+    }
+    return {...a,fark,adr:a.addr};
+  }
   const araUzak=(x,y)=>Math.hypot((x.a-y.a)*111000,(x.o-y.o)*84000);
-  async function derinAra(o,p,active,adim){
-    const Q=araSorgu(o,p),L=[];let sorun='';
+  async function derinAra(o,p,active,adim,sinir=8){
+    const Q=araSorgu(o,p).slice(0,sinir),L=[];let sorun='';
+    if(p.avm){
+      const a=await avmBul(p,q=>new Promise(ok=>sendJob({lookup:true,mode:'aday',q,name:p.name||q,dist:p.dist},(message,data)=>ok({message,...data}),active)));
+      if(a?.k>1)return {tek:{...a,k:2,n:a.fark?'AVM adıyla bulundu, iş emrindeki adres farklı':''},L:[],sorun:''};
+      if(a?.k)L.push({...a,p:5,n:'aynı adlı AVM, adresi farklı'});
+    }
     for(const [i,q] of Q.entries()){
       if(!active())break;
       adim(i+1,Q.length);
@@ -1208,7 +1309,7 @@
       if(i<Q.length-1)await pause(1100);
     }
     L.sort((x,y)=>y.k-x.k||y.p-x.p);
-    const K=L.filter(c=>c.k===2),tek=K.length&&K.every(c=>araUzak(c.point,K[0].point)<150)?K[0]:null;
+    const K=L.filter(c=>c.k===2),E=K.length?K:L.filter(c=>c.eksik),tek=E.length&&E.every(c=>araUzak(c.point,E[0].point)<150)?E[0]:null;
     return {tek,L:L.slice(0,5),sorun};
   }
   // Panelin haritasındaki arama (kullanıcı isteği, 2026-12-27): yazılan adres ya da işyeri aranır, hiçbir işe ve listeye yazılmaz.
@@ -1447,7 +1548,7 @@
   // Yandex kart açıldıktan sonra yolun sonuna "/" ekleyebiliyor; bu, başka yere geçmek sayılmaz.
   const at=(p=location.pathname)=>String(p||'').replace(/\/+$/,'');
   const heading=()=>all('h1,[role="heading"][aria-level="1"],.card-title-view__title').find(e=>text(e));
-  const street=s=>norm(s).replace(/\b(sokagi|sokak|sk)\b/g,'sok').replace(/\b(caddesi|cadde|cd)\b/g,'cad').replace(/\b(mahallesi|mh)\b/g,'mah');
+  const street=s=>norm(s).replace(/\b(sokagi|sokak|sk)\b/g,'sok').replace(/\b(caddesi|cadde|cd)\b/g,'cad').replace(/\b(?:bulvari|bulv|bul|blv)\b/g,'bulvari').replace(/\b(mahallesi|mh)\b/g,'mah');
   function matches(title,full){
     if(job.org)return location.pathname.split('/').includes(job.org.split('/').pop())&&
       key(title).includes(job.bank?key(job.bank):job.org.includes('denizbank')?'denizbank':'garanti');
