@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612280056
+// @version      5.59.202612280058
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -2377,9 +2377,11 @@ function openCardJob(no) {
     // Kapalı kart (kullanıcı seçimi 4, 2026-12-27): solda işin haritadaki ve Yandex'teki simgesi, ortada ad ile tek satır bilgi, sağda SLA ile düğmeler. Renkli etiket yoktur, yalnız dikkat isteyen söz renklidir.
     // QNB ve Yapı Kredi'nin kurulum ve arızasında bankanın logosu durur; gerialımda herkesinki gibi gerialım simgesi (kullanıcı isteği, 2026-12-27). Aynı çizim 11'deki KART_LOGO'dadır.
     var KART_LOGO={banks:'<circle cx="13" cy="13" r="13" fill="#fff"/><g transform="translate(3.6 3.6) scale(.0415)"><path fill="#00569a" d="m9.2 226.1c0-7.3 0.6-14.5 1.9-22.1h103.1l-79.2-79.3c6.4-13.2 15.4-26.3 26.2-39.5l120.4 120.4c5.6 5.6 8.4 13.1 8.4 20.5 0 7.3-2.8 14.7-8.4 20.3l-120.4 120.5c-10.8-13.2-19.8-26.4-26.2-39.5l79.2-79.3h-103.1c-1.3-7.6-1.9-14.9-1.9-22z"/><path fill="#9c1a48" d="m226.4 8.7c7.2 0 14.5 0.6 22 1.9v103.2l79.3-79.4c13.2 6.4 26.3 15.5 39.5 26.4l-120.4 120.4c-5.6 5.6-13 8.4-20.4 8.4-7.4 0-14.8-2.8-20.3-8.4l-120.4-120.4c13.1-10.9 26.3-20 39.5-26.4l79.2 79.4v-103.2c7.5-1.3 14.9-1.9 22-1.9z"/><path fill="#00569a" d="m443.6 226.1c0 7.1-0.6 14.4-1.8 22h-103.1l79.2 79.3c-6.4 13.1-15.5 26.3-26.3 39.5l-120.4-120.5c-5.5-5.6-8.4-13-8.4-20.3 0-7.4 2.9-14.9 8.4-20.5l120.4-120.4c10.8 13.2 19.9 26.3 26.3 39.5l-79.2 79.3h103.1c1.2 7.6 1.8 14.8 1.8 22.1z"/><path fill="#006cbc" d="m226.4 443.3c-7.1 0.1-14.5-0.5-22-1.8v-103.2l-79.2 79.3c-13.2-6.4-26.4-15.4-39.5-26.3l120.4-120.4c5.5-5.7 12.9-8.4 20.3-8.4 7.4 0 14.8 2.7 20.4 8.4l120.4 120.4c-13.2 10.9-26.3 19.9-39.5 26.3l-79.3-79.3v103.2c-7.5 1.3-14.8 1.9-22 1.8z"/></g>',school:'<circle cx="13" cy="13" r="13" fill="#004587"/><path fill="#fff" transform="translate(3 7.900) scale(.302)" d="M65.46 10.928C61.861.6 51.571.029 50.515 0a18.918 18.918 0 0 0-13.557 5.295 24.157 24.157 0 0 0-3.843 4.773 24.089 24.089 0 0 0-3.834-4.773A18.936 18.936 0 0 0 15.715 0C14.662.029 4.371.6.782 10.928a15.679 15.679 0 0 0 .919 12c1.9 4.059 6.426 7.369 11.2 7.034a9.8 9.8 0 0 0 8.657-5.838 8.442 8.442 0 0 0-1.9-9.3 3.388 3.388 0 0 1-.587 2.545 3.763 3.763 0 0 1-4.6 1.24 3.057 3.057 0 0 1-2-3.356 3.574 3.574 0 0 1 2.21-2.748c2.093-.906 4.02-.446 5.908 1.351 3.08 3.448 3.442 8.673 4.909 12.639 1.038 3.264 2.682 6.1 6.279 6.915a5.88 5.88 0 0 0 1.341.145 5.785 5.785 0 0 0 1.339-.145c3.6-.812 5.243-3.651 6.281-6.915 1.466-3.966 1.828-9.191 4.919-12.639 1.878-1.8 3.805-2.257 5.9-1.351a3.571 3.571 0 0 1 2.21 2.748 3.045 3.045 0 0 1-2.006 3.356 3.768 3.768 0 0 1-4.6-1.24 3.382 3.382 0 0 1-.587-2.545 8.476 8.476 0 0 0-1.9 9.3 9.8 9.8 0 0 0 8.656 5.838c4.774.335 9.3-2.975 11.2-7.034a15.685 15.685 0 0 0 .931-12m-7.268 12.321a7.027 7.027 0 0 1-7.453 1.419 5.064 5.064 0 0 1-2.769-3.2c1.986 1.974 5.565 2.982 8.853-.479 0 0 3.072-2.848 1.33-8.214-.87-2.655-4.118-4.863-6.828-5.137a10.327 10.327 0 0 0-10.474 4.416c-3.11 4.8-3.5 10.14-5.752 15.478a2.222 2.222 0 0 1-3.969 0c-2.249-5.338-2.641-10.681-5.75-15.478A10.322 10.322 0 0 0 14.9 7.637c-2.7.274-5.955 2.482-6.828 5.137-1.74 5.366 1.331 8.214 1.331 8.214 3.287 3.462 6.866 2.453 8.862.479a5.1 5.1 0 0 1-2.779 3.2 7.026 7.026 0 0 1-7.452-1.419A10.342 10.342 0 0 1 5.6 12.165c1.55-4.591 6.194-6.895 9.891-7.185 4.372-.385 10.407 2.3 12.823 6.872.558 1.057 1.741 3.785 1.741 3.785h6.132s1.174-2.728 1.74-3.785C40.332 7.278 46.367 4.6 50.74 4.98c3.7.29 8.342 2.594 9.885 7.185a10.322 10.322 0 0 1-2.433 11.084"/>'};
+    // Ortak POS işi simgenin sağ alt köşesindeki mor işaretle belli olur, yazısı yoktur (kullanıcı seçimi B, 2026-12-28). Aynı çizim 11'dedir.
+    var ORTAK_IM='<g class="k-ort"><circle cx="23.1" cy="22.4" r="7.9" style="fill:var(--ortc,#2b2d31)"/><circle cx="23.1" cy="22.4" r="7.2" style="fill:var(--r2t,#ded3ff)"/><g transform="translate(18.4 17.7) scale(.5875)" style="fill:none;stroke:var(--r2,#3b2a7a);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round"><rect x="1.5" y="4.8" width="9" height="6.800" rx="1.5"/><path d="M5 2.600h8a1.500 1.500 0 0 1 1.500 1.500v5"/></g></g>';
     function kSimge(o){
       var s={ad:'',svg:''};try{s=parent.tsListeSimge(o)||s}catch(e){}
-      return '<svg class="k-im" viewBox="0 0 26 26" aria-hidden="true">'+(KART_LOGO[s.ad]||s.svg)+'</svg>';
+      var op=isOrtak(o);return '<svg class="k-im" viewBox="0 0 26 26" '+(op?'role="img" aria-label="Ortak POS"><title>Ortak POS</title>':'aria-hidden="true">')+(KART_LOGO[s.ad]||s.svg)+(op?ORTAK_IM:'')+'</svg>';
     }
     // YK kodu Yurtiçi Kargo'dur.
     function kBanka(m){if(!m)return '';if(ccode({mus:m})==='YK')return 'Yurtiçi Kargo';var b=tsBank(m);return b?b[1]:bankaAdi(m)}
@@ -2389,7 +2391,6 @@ function openCardJob(no) {
     function kTip(t,m){if(/okc$/.test(fold(m).trim()))t=t.replace(/^[öo]kc\s+/i,'');var f=fold(t);return t?'<span class="'+(/kurulum/.test(f)?'k-tk':/geri|hurda/.test(f)?'k-tg':'k-ta')+'">'+esc(t)+'</span>':''}
     function kBilgi(o){
       var y=kYer(o),r=[kKod(o.mus)+kTip(etip(o),o.mus),nearTag(o)],ek=function(c,t){r.push('<b class="'+c+'">'+t+'</b>')};
-      if(isOrtak(o)&&!/ortak/.test(fold(etip(o))))r.push('Ortak POS');
       if(nw(o))ek('k-bm','Yeni iş');
       if(pri(o)||installJob(o))ek('k-bo','Öncelikli');
       if(y.not||y.ipucu)ek('k-by','Farklı adres');
@@ -2531,7 +2532,7 @@ html.ts-jump #list .k-kart{content-visibility:visible}
 html[data-ts-theme=light] #list .k-ac{background-color:#fff}
 #list .k-sonis{border-color:#a78bfa;box-shadow:0 0 0 1px #a78bfa}
 .k-bas{display:flex;gap:10px;min-height:70px;box-sizing:border-box;padding:9px;cursor:pointer}
-.k-im{flex:none;width:36px;height:36px;margin-top:5px}
+.k-im{flex:none;width:36px;height:36px;margin-top:5px;overflow:visible}:root:is([data-theme=light],[data-ts-theme=light]) .k-im{--ortc:#fff}
 .k-sol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
 #list .k-ad{display:block;width:100%;font-size:13px;font-weight:690;line-height:16px;overflow-wrap:anywhere}
 .k-bi{margin:2px 0 0;width:100%;font-size:var(--f1);line-height:15px;color:var(--k-s);overflow-wrap:anywhere}.k-bi b,.k-bi .ts-yakin{font-weight:650;white-space:nowrap}
@@ -5378,7 +5379,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       #ts-map .stop{border:1px solid var(--k-c,var(--l));border-radius:16px;background:var(--k-k,var(--p));margin-bottom:7px;color:var(--k-t,var(--t))}
       #ts-map .stop.sel{border-color:var(--a)}
       #ts-map .bas{display:flex;gap:10px;min-height:70px;padding:9px}
-      #ts-map .bas>:is(.k-im,.ic){flex:none;width:36px;height:36px;margin:5px 0 0}
+      #ts-map .bas>:is(.k-im,.ic){flex:none;width:36px;height:36px;margin:5px 0 0;overflow:visible}html[data-ts-theme=light] #ts-map .k-im{--ortc:#fff;--r2:#e6dffc;--r2t:#3b2a7a}
       #ts-map .bas>[data-job]{flex:1;min-width:0;min-height:44px;padding:0;border-radius:8px;background:none;text-align:left;font-weight:500}
       #ts-map .bas>[data-job]>*{display:block}#ts-map .ad{font-size:13px;font-weight:690;line-height:16px;overflow-wrap:anywhere}
       #ts-map .bi{display:block;margin-top:2px;font-size:11.5px;line-height:15px;color:var(--k-s,var(--m))}#ts-map .bi b{font-weight:650;color:var(--k-m,var(--a))}
