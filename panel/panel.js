@@ -48,23 +48,24 @@ function parse(code){
 const CLIENT=[[/^gar/,'GAR'],[/^(ykb|yapikredi)/,'YKB'],[/^(zkb|zktl|ziraatkat)/,'ZKTL'],[/^(zrt|ziraat)/,'ZRT'],[/^(halk|hlk|hlb)/,'HALK'],[/^(den|dnz)/,'DNZ'],[/^(fns|qnb|finansbank)/,'FNS'],[/^(isb|isbank|tib)/,'ISB'],[/^teb/,'TEB'],[/^alb/,'ALBT'],[/^(kvt|kuv)/,'KVT'],[/^(vkt|vaktl|vakifkat)/,'VAKTL'],[/^(vak|vkf)/,'VAK'],[/^ing(bank)?$/,'INGB'],[/^enp/,'ENP'],[/^sek/,'SEK'],[/^tf/,'TFKB'],[/^akb/,'AKB'],[/okc|ingeni|techpos/,'OKC']];
 // Banka IP ve port tablosu: 01'deki IP düğmesinin tablosuyla birebir aynıdır (panel.test.cjs farkı yakalar).
 const TS_BANK_IP=[
-  ['turkiyefinans','Türkiye Finans',{m:'192.168.1.3:7777',s:'77.72.184.61:8888',x:['NII 997']}],
-  ['ziraatkatilim|zktl','Ziraat Katılım',{m:'172.17.1.200:7557',s:'185.188.39.26:7777'}],
-  ['vakifkatilim|vaktl','Vakıf Katılım',{m:'185.152.21.249:2324',s:'185.188.39.26:7777'}],
-  ['garanti|^gar','Garanti BBVA',{m:'10.24.160.151:8351',s:'194.29.211.40:8501'}],
-  ['isbank|^is$|^isb','İş Bankası',{m:'10.200.40.75:7000',s:'213.161.144.89:7000',get x(){const d=new Date();return ['Yılın günü '+(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(d.getFullYear(),0,0))/864e5]}}],
-  ['deniz|^dnz|^den','DenizBank',{m:'10.0.2.192:25252',s:'93.94.192.82:33270'}],
-  ['yapikredi|^ykb|^yapi','Yapı Kredi',{m:'192.168.202.199:4153',s:'193.254.228.149:4153'}],
-  ['akbank|^akb','Akbank',{m:'10.129.0.24:26002',s:'217.169.192.99:26090'}],
-  ['seker|^sek','Şekerbank',{m:'10.1.3.16:16000',s:'91.235.105.100:16000',x:['NII 0003']}],
-  ['qnb|finansbank|^fns','QNB Finansbank',{m:'10.81.60.154:25252',s:'62.108.64.138:23232'}],
-  ['ziraat|^zrt','Ziraat Bankası',{m:'2.71.51.66:25252',s:'195.177.206.34:42007',x:['Firma kodu 11111']}],
-  ['enpara|^enp','Enpara',{m:'10.144.58.98:25252',s:'62.108.90.118:23232'}],
-  ['halk|^hlb','Halkbank',{m:'192.168.48.247:25252',s:'193.108.213.169:12345',x:['Firma kodu 88889']}],
-  ['vakif|^vkf|^vak','VakıfBank',{m:'172.31.40.20:25252',s:'195.142.246.30:23232'}],
-  ['^ing','ING',{m:'10.110.105.206:9998',s:'85.158.100.253:9999',x:['NII 0444']}],
-  ['kuveyt|^kvt','Kuveyt Türk',{m:'192.168.255.240-241:25252',s:'91.208.199.83:12345',x:['Banka kodu 9999']}],
-  ['^teb','TEB',{t:[['Turkcell','172.19.2.11:25252'],['Avea','172.19.2.12:25252'],['Vodafone','172.19.2.15:25252']],x:['Hugin cihazda port 5003']}]
+  ['ziraat(?!kat)|^zrt','Ziraat Bankası',{r:'#b71933',m:'2.71.51.66:25252',s:'195.177.206.34:42007',x:[['APN','ORTAKPOS'],['APN','ZIRAAT'],['Firma kodu','11111'],['Destek','0850 202 35 00']]}],
+  ['garanti|^gar','Garanti BBVA',{r:'#08724b',m:'10.24.160.151:8351',s:'194.29.211.40:8501',x:[['Yedek sabit','217.68.221.10:8411'],['Yedek sabit','217.68.221.10:8511'],['Destek','444 0 339']]}],
+  ['akbank|^akb','Akbank',{r:'#bd1226',m:'10.129.0.24:26002',s:'217.169.192.99:26090',x:[['APN','ORTAKPOS'],['Saha kodu','04'],['Destek','444 28 28']]}],
+  ['isbank|^is$|^isb','İş Bankası',{r:'#124886',m:'10.200.40.75:7000',s:'213.161.144.89:7000',get x(){const d=new Date();return [['Yılın günü',String((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(d.getFullYear(),0,0))/864e5)],['APN','isbank'],['APN','isbankgprs'],['Saha kodu','77'],['Destek','0850 724 7 767']]}}],
+  ['yapikredi|^ykb|^yapi','Yapı Kredi',{r:'#074593',m:'192.168.202.199:4153',s:'193.254.228.149:4153',x:[['APN','ORTAKPOS'],['Saha kodu','73'],['Destek','0850 222 04 48']]}],
+  ['vakif(?!kat)|^vkf|^vak$','VakıfBank',{r:'#ffcb29',m:'172.31.40.20:25252',s:'195.142.246.30:23232',x:[['Yedek sabit','195.142.244.186:23232'],['APN','VAKIFBANK'],['Turkcell APN','VAKIF'],['Destek','0216 724 34 34']]}],
+  ['qnb|finansbank|^fns','QNB',{r:'#703578',m:'10.81.60.154:25252',s:'62.108.64.138:23232',x:[['APN','ORTAKPOS'],['Destek','0850 222 19 00']]}],
+  ['halk|^hlb|^hlk','Halkbank',{r:'#00658c',m:'192.168.48.247:25252',s:'193.108.213.169:12345',x:[['APN','HALKBANK'],['APN','ORTAKPOS'],['Firma kodu','88889'],['Destek','0212 365 75 85']]}],
+  ['deniz|^dnz|^den','DenizBank',{r:'#0063a3',m:'10.0.2.192:25252',s:'93.94.192.82:33270',x:[['APN','DENIZBANK'],['APN','ORTAKPOS'],['Destek','0850 222 08 02']]}],
+  ['^teb','TEB',{r:'#007354',t:[['Turkcell','172.19.2.11:25252'],['Vodafone','172.19.2.15:25252'],['T. Telekom','172.19.2.12:25252']],s:'213.148.68.25:26262',x:[['Turkcell APN','TCTEBPOS'],['Vodafone APN','VDFNTEBPOS'],['T. Telekom APN','TEB'],['Hugin mobil port','5003'],['Hugin Wi-Fi','176.235.246.74:6082'],['Firma kodu','3'],['Destek','0216 635 65 12']]}],
+  ['kuveyt|^kvt|^kuv','Kuveyt Türk',{r:'#006558',m:'192.168.255.240:25252',s:'91.208.199.83:12345',x:[['Yedek mobil','192.168.255.241:25252'],['APN','kuveytturk'],['APN','ORTAKPOS'],['Banka kodu','9999'],['Destek','444 0 123']]}],
+  ['enpara|^enp','Enpara',{r:'#6a2aa8',m:'10.144.58.98:25252',s:'62.108.90.118:23232',x:[['Turkcell APN','tcelenpos'],['Vodafone APN','vdfenpos'],['T. Telekom APN','ttenpos']]}],
+  ['ziraatkat|zktl|^zkb','Ziraat Katılım',{r:'#8e1b2e',m:'172.17.1.200:7557',s:'185.188.39.26:7777'}],
+  ['vakifkat|vaktl|^vkt','Vakıf Katılım',{r:'#806000',m:'185.152.21.249:2324',s:'185.188.39.26:7777'}],
+  ['turkiyefinans|^tf','Türkiye Finans',{r:'#1f6f43',m:'192.168.1.3:7777',s:'77.72.184.61:8888',x:[['NII','997']]}],
+  ['seker|^sek','Şekerbank',{r:'#2b752f',m:'10.1.3.16:16000',s:'195.155.177.100:16000',x:[['Eski sabit','91.235.105.100:16000'],['APN','sekerpos'],['NII','0003']]}],
+  ['albaraka|^alb','Albaraka Türk',{r:'#00736c',t:[['Parametre','193.37.135.33:8888'],['Yetki','193.37.135.33:8860']],x:[['APN','ALBPOS'],['Destek','0850 444 5 666']]}],
+  ['^ing(b|bank)?$','ING',{r:'#af4600',m:'10.110.105.206:9998',s:'85.158.100.253:9999',x:[['Yedek sabit','85.158.96.253'],['Yedek mobil','10.110.233.206'],['APN','INGPOS'],['NII','0444'],['Eski NII','997'],['Destek','0850 222 0 767']]}]
 ];
 const TS_DEV_TYPE={DX4000:'s',DESK3500:'s',DESK2600:'s',DSK2600:'s',DSK3500:'s',DSK:'s',DESK:'s',ICT250:'s',ICT2:'s',V400C:'s',VX520:'s',VX820:'s',MOVE3500:'m',MOVE5000:'m',MOVE:'m',IWL:'m',V240M:'m',T650P:'m',V660P:'m',VX675:'m',VX680:'m',N910:'m',N86:'m',PAXD230:'m',D230:'m',PAXS920:'m',S920:'m',A910:'m',A920:'m',SUNMIP3:'m',T650:'m',V660:'m',A80:'s',VER_675:'m',VER_520:'s'};
 /* ---- 01'den alınan bölüm bitti ---- */
@@ -213,15 +214,17 @@ const oran=()=>D().oran||null,yuzde=n=>'%'+(+n).toLocaleString('tr-TR',{maximumF
 /* ---- konum ---- */
 /* ---- IP listesi (menüde ve iş emrinin içinde). m: mobil, s: sabit, t: operatöre göre, x: NII, firma kodu gibi ekler ---- */
 let ipQ='';const ipF=s=>fold(s).replace(/[^a-z0-9]/g,''),ipBul=L=>{const K=L.map(ipF).filter(Boolean);return TS_BANK_IP.find(b=>K.some(k=>new RegExp(b[0]).test(k)))||null};
-const ipBanka=j=>ipBul([BANKS[bankaKod(j)],j.mus,String(j.mc||'').split(/[_ -]/).pop()]);
+const ipBanka=j=>{const k=String(j.mc||'').split(/[_ -]/).pop();return ipBul([BANKS[bankaKod(j)],j.mus,ipF(k)==='ing'?'':k])};
 const ipTip=j=>{const t=ipF((j.mc||'')+' '+cihazAd(j)).toUpperCase(),k=Object.keys(TS_DEV_TYPE).sort((a,b)=>b.length-a.length).find(k=>t.includes(k));return k?TS_DEV_TYPE[k]:''};
 const ipSatir=(ad,v)=>{const m=String(v).match(/^([\d.-]+):(\d+)$/),dg=(x,ne,s='')=>`<button data-kopya="${esc(x)}"${s} aria-label="${esc(ad+' '+ne)} kopyala: ${esc(x)}">${ne==='port'?'<small>Port</small>':''}${esc(x)}</button>`;return `<div class="ipr${m?'':' ipx'}"><span>${esc(ad)}</span>${m?dg(m[1],'IP')+dg(m[2],'port',' class="ipp"'):dg(v,'',' class="ipt"')}</div>`};
-const ipSatirlar=(b,t='')=>(b[2].t?b[2].t.map(([o,v])=>ipSatir(o,v)):[t!=='s'?ipSatir('Mobil',b[2].m):'',t!=='m'?ipSatir('Sabit',b[2].s):'']).join('')+(b[2].x||[]).map(x=>{const i=x.lastIndexOf(' ');return ipSatir(x.slice(0,i),x.slice(i+1))}).join('');
-const ipKart=b=>`<section class="c ipk">${rozetB(Object.keys(BANKS).find(k=>ipBul([BANKS[k]])===b)||'',b[1])}${ipSatirlar(b)}</section>`;
+const ipEk=([ad,v])=>ad==='Destek'?`<a href="tel:${v.replace(/ /g,'')}"><small>Destek, ara</small>${esc(v)}</a>`:`<button data-kopya="${esc(v)}" aria-label="${esc(ad)} kopyala: ${esc(v)}"><small>${esc(ad)}</small>${esc(v)}</button>`;
+const ipSatirlar=(b,t='')=>{const {m,s,t:c,x}=b[2],e=(x||[]).filter(([ad])=>t==='m'?!/sabit/i.test(ad):t==='s'?!/mobil|APN/i.test(ad):true);return (t!=='s'||!s?(c||[['Mobil',m]]):[]).concat(t!=='m'&&s?[['Sabit',s]]:[]).map(([ad,v])=>ipSatir(ad,v)).join('')+(e.length?`<div class="ipe">${e.map(ipEk).join('')}</div>`:'')};
+const ipRozet=b=>`<span class="rz" style="background:${b[2].r};color:${b[2].r==='#ffcb29'?'#2a2000':'#fff'}">${esc(b[1])}</span>`;
+const ipKart=b=>`<section class="c ipk">${ipRozet(b)}${ipSatirlar(b)}</section>`;
 // Karttaki IP düğmesi: önce bu işin bankası (cihaz mobilse yalnız mobil IP), altında bütün bankalar.
 function ipIs(j){
   const b=ipBanka(j),t=ipTip(j),k=(ad,v)=>v?`<button data-kopya="${esc(v)}" aria-label="${ad} numarasını kopyala: ${esc(sade(v))}"><small>${ad}${I('kopya')}</small><b>${esc(sade(v))}</b></button>`:'';
-  return `<section class="c ipk ipis"><p class="w el">${esc(j.ad)}</p><p class="l el">${esc([cihazAd(j),j.tip].filter(Boolean).join(', '))}</p>${j.uno||j.trm?`<div class="n3 n2">${k('Üye',j.uno)}${k('Terminal',j.trm)}</div>`:''}${b?ipSatirlar(b,t)+(t||b[2].t?'':'<p class="l" style="margin-top:6px">Cihazın mobil mi sabit mi olduğu bilinmiyor, ikisi de yazıldı.</p>'):'<p class="l" style="margin-top:6px">Bu banka için IP bilgisi yok.</p>'}</section>`;
+  return `<section class="c ipk ipis"><p class="w el">${esc(j.ad)}</p><p class="l el">${esc([cihazAd(j),j.tip].filter(Boolean).join(', '))}</p>${j.uno||j.trm?`<div class="n3 n2">${k('Üye',j.uno)}${k('Terminal',j.trm)}</div>`:''}${b?`<div style="margin-top:9px">${ipRozet(b)}</div>`+ipSatirlar(b,t)+(t||!b[2].s?'':'<p class="l" style="margin-top:6px">Cihazın mobil mi sabit mi olduğu bilinmiyor, ikisi de yazıldı.</p>'):'<p class="l" style="margin-top:6px">Bu banka için IP bilgisi yok.</p>'}</section>`;
 }
 const nrm=s=>String(s||'').toLocaleLowerCase('tr').replace(/ç/g,'c').replace(/ğ/g,'g').replace(/ı/g,'i').replace(/ö/g,'o').replace(/ş/g,'s').replace(/ü/g,'u').replace(/[âäà]/g,'a').replace(/î/g,'i').replace(/û/g,'u').replace(/[^a-z0-9]+/g,' ').trim();
 const MR=MAH.map(m=>[m,[nrm(m[0]),...(m[4]||[]).map(nrm)].map(a=>[new RegExp('(^| )'+a+' (mah|mahallesi|mh)( |$)'),new RegExp('(^| )'+a+'( |$)'),a.length])]);
@@ -513,8 +516,8 @@ const mahNe=j=>j.su?j.su.ad||'Şubesi belli değil':mahalle(j.adr+' '+j.ilce)?.[
 const secStok={t:'',d:'',b:'',y:'',g:'ad',q:'',ac:new Set()},secIs={k:'',u:'',q:''};let araQ='',secMod='';
 const LST={
 ip(){
-  const q=ipF(ipQ),L=TS_BANK_IP.filter(b=>!q||ipF(b[1]+' '+Object.values(b[2]).flat(2).join(' ')).includes(q)),W=new Set(isler().map(ipBanka)),a=L.filter(b=>W.has(b)),k=L.filter(b=>!W.has(b)),sir=x=>x.sort((m,n)=>m[1].localeCompare(n[1],'tr')).map(ipKart).join('');
-  return L.length?(a.length?'<h2>Açık işlerinin bankaları</h2>'+sir(a):'')+(k.length?(a.length?'<h2>Öteki bankalar</h2>':'')+sir(k):''):bosSonuc('Bu adla banka yok');
+  const q=ipF(ipQ),L=TS_BANK_IP.filter(b=>!q||ipF(b[0]+' '+b[1]+' '+[b[2].m,b[2].s,b[2].t,b[2].x].flat(3).join(' ')).includes(q));
+  return L.length?L.map(ipKart).join(''):bosSonuc('Bu adla banka yok');
 },
 hedef(){
   const q=fold(hedefQ).split(/\s+/).filter(Boolean),L=depolar(),uy=ad=>q.every(w=>(fold(ad)+' '+hedefK(ad)).includes(w)),g=[...(uy('0778 Güneşli')?[hedefSatir('0778 Güneşli','0778')]:[])];
