@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612272355
+// @version      5.59.202612280002
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -508,6 +508,18 @@ function tsPosTablo(d){
   }
   return L.length?{L,cok:kap.querySelectorAll('.rgPager .rgNumPart a').length>1}:yok?{bos:true}:null;
 }
+// BŞRL = başarılı (yeşil), SRNL = sorunlu (kırmızı), açık çağrı = güncel açık (mavi), diğerleri amber.
+function tsPosDurum(txt){
+  const f=norm(txt),tone=/^srnl|iptal|ulasilamadi|olumsuz|basarisiz|sorun|hata|yapilamadi|bulunamadi|eksik|\bret\b|\bred\b|reddedil/.test(f)?'bad':/^bsrl|basarili|tamam|kapandi|kapatildi|kuruldu|yapildi|onay|cozuldu/.test(f)?'good':/^acik|acik(cagri)?$|guncel/.test(f)?'open':'wait';
+  return[tone,tone==='good'?'Başarılı':tone==='bad'&&/^srnl|sorunlu/.test(f)?'Sorunlu':tone==='open'?'Güncel açık':txt];
+}
+// Panelden yapılan POS araması da "Son aramalar"a yazılır (kullanıcı, 2026-12-28): işyeri adı ve durum en yeni bildirimden alınır, sonuç çıkmadıysa eskisi kalır.
+function tsPosGecmis(gecmis,x,L,simdi){
+  const an=t=>{const m=/(\d{1,2})\.(\d{1,2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/.exec(t||'');return m?new Date(+m[3],m[2]-1,+m[1],+m[4]||0,+m[5]||0).getTime():0;};
+  const eski=(Array.isArray(gecmis)?gecmis:[]).filter(y=>y&&(y.t||y.s)),id=esitBirlestir.TERM.id,ayni=eski.find(y=>id(y)===id(x))||{};
+  const son=(L||[]).reduce((a,b)=>!a||an(b.t)>an(a.t)?b:a,null),st=son?.e?.find(([k])=>norm(k)==='durum')?.[1],[k,d]=st?tsPosDurum(st):[],yeni=son&&(son.a||st)?{w:son.a||'',d:d||'',k:k||''}:{w:ayni.w,d:ayni.d,k:ayni.k};
+  return[{b:x.b||'',t:x.t||'',s:x.s||'',a:simdi,...yeni},...eski.filter(y=>y!==ayni)].slice(0,esitBirlestir.TERM.max);
+}
 // POS sorgusunun kutusu: numara cihaz serisi gibiyse seri kutusu, değilse terminal kutusu. Tek ve kesin bulunamazsa null.
 function tsPosAlan(form,no){
   if(!form)return null;
@@ -556,13 +568,14 @@ function tsBankaKutu(form,w){
     yaz({d:'calisiyor',a:'TeknoDesk sayfası açılıyor'});
     const fr=document.createElement('iframe');fr.setAttribute('sandbox','allow-same-origin allow-scripts allow-forms');fr.setAttribute('aria-hidden','true');fr.tabIndex=-1;
     fr.style.cssText='position:fixed;left:-3000px;top:0;width:1200px;height:900px;border:0;opacity:0;pointer-events:none';
-    let adim='',tum=false,sec=false,gidiyor=false,sure=0,bak=0;
+    let adim='',tum=false,sec=false,gidiyor=false,sure=0,bak=0,kutu='';
     const kapa=()=>{clearTimeout(sure);clearTimeout(bak);adim='bitti';fr.remove();if(suren===kapa)suren=null;},son=o=>{if(adim==='bitti')return;kapa();yaz({d:'bitti',...o});},hata=m=>son({k:'hata',m});
     suren=kapa;sure=setTimeout(()=>hata('Site cevap vermedi. Biraz sonra yeniden dene.'),9e4);
     const mesgul=()=>{try{return !!fr.contentWindow.Sys.WebForms.PageRequestManager.getInstance().get_isInAsyncPostBack();}catch{return false;}};
     const uyari=d=>[...new Set([...d.querySelectorAll('.validator,[id*=Validator],[role=alert],.alert,.has-error,.error,.sweet-alert p')].filter(n=>n.getClientRects().length&&fr.contentWindow.getComputedStyle(n).visibility!=='hidden').map(n=>n.textContent.replace(/\s+/g,' ').trim()).filter(t=>t&&t.length<200))].slice(0,2).join(' ');
     function oku(){
       if(adim!=='liste')return;const d=fr.contentDocument,r=q.is==='pos'?tsPosTablo(d):tsSorguTablo(d,q.is),u=uyari(d);
+      if(q.is==='pos'&&(r?.L||r?.bos)&&kutu)try{localStorage.setItem('ts-term-gecmis',JSON.stringify(tsPosGecmis(JSON.parse(localStorage.getItem('ts-term-gecmis')||'[]'),{b:tsBankaKutu(d.querySelector('form'),fr.contentWindow)?.current()||q.banka||'',[kutu]:no},r.L,Date.now())));}catch{}
       if(r?.L){
         // Cevap telefona tek şifreli iletiyle gider; sığmayan satır sayısıyla söylenir.
         const L=r.L.slice(0,q.is==='seri'?8:q.is==='pos'?12:80);while(JSON.stringify(L).length>6200)L.pop();
@@ -600,7 +613,7 @@ function tsBankaKutu(form,w){
           }
         }
         const a=tsPosAlan(form,no);if(!a)return hata('POS sorgulama sayfası tanınmadı.');
-        adim='liste';yaz({d:'calisiyor',a:'Kayıtlar aranıyor'});tsSeriDoldur(a.kutu,no,w);return a.ara.click();
+        kutu=/seri/.test(norm(a.kutu.id+' '+a.kutu.name))?'s':'t';adim='liste';yaz({d:'calisiyor',a:'Kayıtlar aranıyor'});tsSeriDoldur(a.kutu,no,w);return a.ara.click();
       }
       // Gelen liste sayfa açılınca dolu gelebilir; o zaman hiçbir düğmeye basılmaz.
       if(q.is==='gelen'&&tsSorguTablo(d,q.is)?.L){adim='liste';return oku();}
@@ -1207,8 +1220,9 @@ button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:dis
     }
     const so=nes('ts-stok-ozet'),sk={};for(const[c,v]of Object.entries(so.k&&typeof so.k==='object'?so.k:{}))if(Array.isArray(v)&&v.length>=3)sk[metin(c,40)]=v.slice(0,3).map(sayi);
     const depoL=()=>{const o=nes('ts-depolar'),L=[],var_=new Set(),d=['y','h'].map(a=>o[a]&&typeof o[a]==='object'?o[a]:{});d.forEach((v,i)=>{for(const x of Array.isArray(v.L)?v.L:[]){const ad=metin(x,80);if(ad&&!var_.has(ad)&&L.length<3000){var_.add(ad);L.push([ad,i])}}});return L.length?{t:Math.max(...d.map(v=>sayi(v.t))),L}:null};
+    const silAn=sayi(+oku_('ts-term-sil')),ara=dizi('ts-term-gecmis').filter(x=>x&&typeof x==='object'&&sayi(x.a)>silAn&&(x.t||x.s)).map(x=>{const r={a:sayi(x.a),b:metin(x.b,30)};for(const[k,v]of[['t',metin(x.t,40)],['s',metin(x.s,40)],['w',metin(telsiz(String(x.w||'')),60)],['d',metin(x.d,40)],['k',['good','bad','open'].includes(x.k)?x.k:'']])if(v)r[k]=v;return r}).sort((a,b)=>b.a-a.a).slice(0,20);
     const dizin=x=>Array.isArray(x)?x:[],y=nes('ts-yanina'),eksik=simdi-sayi(y.st)>GUN||simdi-sayi(y.t)>108e5?[]:(Array.isArray(y.e)?y.e:[]).filter(e=>e&&typeof e==='object'&&sayi(e.n)).map(e=>({a:metin(e.a,60),n:sayi(e.n),y:metin(e.y,60),i:dizin(e.i).slice(0,12).map(x=>metin(x,20))})).slice(0,30);
-    return{t:sayi(d.t),ozet:{v:1,say:{toplam:sayi(d.toplam),gunluk:sayi(d.gunluk),proje:sayi(d.proje),kapama:sayi(d.kapama),yeni:Math.max(sayi(d.yeni),isler.filter(j=>j.ye).length),form:Number.isInteger(d.form)?d.form:null},isler:isler.slice(0,80),kapanan:kapanan.sort((a,b)=>b.t-a.t).slice(0,80),hafta:G.map(g=>({g,n:say[g]||0})),eksik,oran:null,dag:{n,bos,tur:sirala(tur),banka:sirala(banka)}},
+    return{t:sayi(d.t),ozet:{v:1,say:{toplam:sayi(d.toplam),gunluk:sayi(d.gunluk),proje:sayi(d.proje),kapama:sayi(d.kapama),yeni:Math.max(sayi(d.yeni),isler.filter(j=>j.ye).length),form:Number.isInteger(d.form)?d.form:null},isler:isler.slice(0,80),kapanan:kapanan.sort((a,b)=>b.t-a.t).slice(0,80),hafta:G.map(g=>({g,n:say[g]||0})),eksik,oran:null,dag:{n,bos,tur:sirala(tur),banka:sirala(banka)},ara},
       stok:{v:1,sim:Object.entries(S).map(([k,s])=>({k,s:s.sort()})).sort((a,b)=>b.s.length-a.s.length||(a.k<b.k?-1:1)),simt,stok:{t:sayi(so.t),k:sk},env:{kod,l:l.slice(0,1500)},depolar:depoL()}};
   }
   /* veri sonu */
@@ -3974,11 +3988,9 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
         // Küçük kartta yalnız genel bilgiler; diğerleri dokununca açılır.
         td.toggleAttribute('data-ts-more',!key&&!/^(uyeisyeriadi|isyeriadi|durum|bildirimtarihi|terminalno|terminalnumarasi)$/.test(k));
         td.toggleAttribute('data-ts-wide',txt.length>22||/musteri|adres|aciklama|unvan/.test(k));
-        // BŞRL = başarılı (yeşil), SRNL = sorunlu (kırmızı), açık çağrı = güncel açık (mavi), diğerleri amber.
         if(k==='durum'&&txt){const f=fold(txt);
-          const tone=/^srnl|iptal|ulasilamadi|olumsuz|basarisiz|sorun|hata|yapilamadi|bulunamadi|eksik|\bret\b|\bred\b|reddedil/.test(f)?'bad':/^bsrl|basarili|tamam|kapandi|kapatildi|kuruldu|yapildi|onay|cozuldu/.test(f)?'good':/^acik|acik(cagri)?$|guncel/.test(f)?'open':'wait';
+          const [tone,show]=tsPosDurum(txt);
           state=tone;
-          const show=tone==='good'?'Başarılı':tone==='bad'&&/^srnl|sorunlu/.test(f)?'Sorunlu':tone==='open'?'Güncel açık':txt;
           td.dataset.tsTone=tone;td.dataset.tsToneText=show;}
         else{td.removeAttribute('data-ts-tone');td.removeAttribute('data-ts-tone-text');}
         td.toggleAttribute('data-ts-date',/tarih/.test(k));
