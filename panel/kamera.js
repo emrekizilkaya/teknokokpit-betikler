@@ -388,6 +388,39 @@ svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-wi
 .o{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;width:100%}
 @media(orientation:landscape){.h{top:46%;height:58%}}
 @media print{:host{display:none!important}}`;
+// Mozilla ve panel aynı kadrajı kullanır. Kamera donanımı zoom bildirmese de kaydedilen alan önizlemeyle eşleşir.
+function tsYakinlik(tur,ad){
+  const k=String(ad||'').toLocaleLowerCase('tr').replace(/ı/g,'i').replace(/[^a-z]/g,'');
+  return tur==='barkod'?1.3:k.includes('testsl')?1.2:k.startsWith('servisform')?1.1:1;
+}
+function tsAnaArka(L){
+  // Telefon lensleri ayırt etmiyorsa tarayıcının arka kamera tercihini koru.
+  const adaylar=L.filter(x=>x.kind==='videoinput'&&x.deviceId&&/back|rear|environment|arka/i.test(x.label)&&
+    !/front|ön kamera|ultra|telephoto|macro|makro|depth|0[.,][56]\s*[×x]/i.test(x.label));
+  return adaylar.find(x=>/\b(main|primary|ana|1[.,]0x|1x)\b/i.test(x.label))||
+    adaylar.find(x=>/\bcamera(2 )?\s*0\b|^(back|rear) camera$|^arka kamera$/i.test(x.label));
+}
+async function tsKameraAkis(barkod,ana,aktif){
+  const m=navigator.mediaDevices,ac=id=>m.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:barkod?1920:2560},height:{ideal:barkod?1080:1440},...id&&{deviceId:{exact:id}}}});
+  const s=await ac();
+  if(!ana||!aktif()||!m.enumerateDevices)return s;
+  let id;
+  try{
+    const iz=s.getVideoTracks()[0],a=tsAnaArka(await m.enumerateDevices());
+    if(!a||!aktif()||iz.getSettings?.().deviceId===a.deviceId||iz.label===a.label)return s;
+    id=a.deviceId;
+  }catch{return s;}
+  s.getTracks().forEach(t=>t.stop());
+  try{return await ac(id);}catch(e){if(!aktif()||/NotAllowed|Security/.test(e.name))throw e;return ac();}
+}
+function tsKareAl(v,c,z){
+  const W=v.videoWidth,H=v.videoHeight,w=c.width=Math.round(W/z),h=c.height=Math.round(H/z);
+  c.getContext('2d').drawImage(v,(W-w)/2,(H-h)/2,w,h,0,0,w,h);
+}
+function tsGorunen(W,H,vr,z){
+  const s=Math.max(vr.width/W,vr.height/H)*z,gw=vr.width/s,gh=vr.height/s;
+  return {s,gw,gh,gx:(W-gw)/2,gy:(H-gh)/2,ox:(vr.width-W*s)/2,oy:(vr.height-H*s)/2};
+}
 function tsKameraAc(tur,o){
   document.activeElement?.blur?.();
   return new Promise(cevap=>{
@@ -396,11 +429,27 @@ function tsKameraAc(tur,o){
       '<div class="u"><b></b><button type="button" class="y" data-is="isik" aria-label="Flaş" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"/></svg></button><button type="button" class="y" data-is="kapat" aria-label="Kapat"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>'+
       '<div class="a"><div class="n" role="status">Kamera açılıyor…</div>'+(barkod?'<div class="q" hidden></div><button type="button" class="d g" data-is="harici" hidden><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>Harici Kamera</button><input type="file" accept="image/*" capture="environment" hidden>'+(o.seri?'<div class="tp"><div class="rl"></div><button type="button" class="d" data-is="kapat">Kapat</button></div>':''):'<div class="s" hidden><button type="button" class="d" data-is="dosya">Dosya seç</button><button type="button" class="c" data-is="cek" aria-label="Fotoğraf çek"></button><span></span></div><div class="o" hidden><button type="button" class="d" data-is="tekrar">Tekrar çek</button><button type="button" class="d m" data-is="kullan">Kullan</button></div>')+'</div></dialog>';
     const $=s=>kok.querySelector(s),d=$('dialog'),v=$('video'),tuval=$('canvas'),not=$('.n');$('.u b').textContent=o.ad||(barkod?'Barkod okut':'Fotoğraf çek');
+    const zoom=tsYakinlik(tur,o.ad);
+    let boyut;
+    if(zoom>1){
+      v.style.transform='scale('+zoom+')';
+      if(!barkod){
+        // Dikey/yatay dönerken görüntünün siyah bantlara taşan kısmı dosyaya da girmez.
+        const kirp=()=>{
+          const w=v.clientWidth,h=v.clientHeight,W=v.videoWidth,H=v.videoHeight;
+          if(!w||!h||!W||!H)return;
+          const olcek=Math.min(w/W,h/H)/zoom;
+          v.style.clipPath='inset('+((h-H*olcek)/2)+'px '+((w-W*olcek)/2)+'px)';
+        };
+        v.addEventListener('resize',kirp);v.addEventListener('loadedmetadata',kirp);
+        if(typeof ResizeObserver==='function'){boyut=new ResizeObserver(kirp);boyut.observe(d);}
+      }
+    }
     let akis=null,iz=null,bitti=false,zaman=0,nesil=0,ses=null,disari=false;
     const stok=barkod?tsStokSeri():null,isik=$('[data-is=isik]'),harici=$('[data-is=harici]'),dosya=$('input'),dokunmatik=navigator.maxTouchPoints>0;
     const yaz=(t,k)=>{if(not.textContent!==t)not.textContent=t;not.hidden=!t;not.dataset.k=k||'';};
     const sondur=()=>{nesil++;clearTimeout(zaman);akis?.getTracks().forEach(t=>t.stop());akis=null;};
-    const kaldir=()=>{document.removeEventListener('visibilitychange',arka);removeEventListener('pagehide',cik);{const s=ses;ses=null;if(s)setTimeout(()=>s.close().catch(()=>{}),450);}if(d.open)d.close();host.remove();};
+    const kaldir=()=>{boyut?.disconnect();document.removeEventListener('visibilitychange',arka);removeEventListener('pagehide',cik);{const s=ses;ses=null;if(s)setTimeout(()=>s.close().catch(()=>{}),450);}if(d.open)d.close();host.remove();};
     const bitir=sonuc=>{if(bitti)return kaldir();bitti=true;sondur();v.srcObject=null;kaldir();cevap(sonuc??null);};
     const cik=()=>bitir(null),arka=()=>{
       if(document.hidden){if(!disari)cik();}
@@ -436,7 +485,7 @@ function tsKameraAc(tur,o){
     const okundu=(t,kutu)=>{
       if(bitti)return;soru=false;$('.q').hidden=true;if(o.seri)return ardisik(t);bitti=true;
       // Kamera kapanınca görüntü kaybolmasın diye son kare tuvale alınır.
-      const kare=!!(v.srcObject&&v.videoWidth);if(kare)try{tuval.width=v.videoWidth;tuval.height=v.videoHeight;tuval.getContext('2d').drawImage(v,0,0);tuval.hidden=false;}catch(e){}
+      const kare=!!(v.srcObject&&v.videoWidth);if(kare)try{tsKareAl(v,tuval,zoom);tuval.hidden=false;}catch(e){}
       try{v.pause();}catch(e){}sondur();
       const no=tsSeriYaz(t);cevap(o.liste?tsSeriSade(no):no);
       try{navigator.vibrate?.([70,40,70]);}catch(e){}
@@ -466,7 +515,7 @@ function tsKameraAc(tur,o){
       else if(is==='geri'){const no=e.target.closest('button').dataset.no;o.geri(no);tepsi=tepsi.filter(x=>x.no!==no);tepsiCiz();}
       else if(is==='dosya')bitir('dosya');
       else if(is==='cek'){
-        if(!v.videoWidth)return;tuval.width=v.videoWidth;tuval.height=v.videoHeight;tuval.getContext('2d').drawImage(v,0,0);
+        if(!v.videoWidth)return;tsKareAl(v,tuval,zoom);
         tuval.hidden=false;v.hidden=true;$('.s').hidden=true;$('.o').hidden=false;yaz('Yazılar okunuyor mu?');
       }
       else if(is==='tekrar'){tuval.hidden=true;v.hidden=false;$('.o').hidden=true;$('.s').hidden=false;yaz('');}
@@ -498,7 +547,7 @@ function tsKameraAc(tur,o){
       yaz(L.length>1?'Birkaç numara çıktı, doğrusunu seç':'Bu numara mı?');
       sorCiz(L.map(r=>r.t),'Hiçbiri','canli');
     });
-    const ac=()=>{const benim=++nesil;yaz('Kamera açılıyor…');navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:barkod?1920:2560},height:{ideal:barkod?1080:1440}}}).then(async s=>{
+    const ac=()=>{const benim=++nesil;yaz('Kamera açılıyor…');tsKameraAkis(barkod,zoom===1.2,()=>!bitti&&benim===nesil).then(async s=>{
       if(bitti||benim!==nesil){s.getTracks().forEach(t=>t.stop());return;}
       akis=s;iz=s.getVideoTracks()[0];iz.addEventListener('ended',()=>{if(!bitti&&benim===nesil)hata('Kamera kapandı. Pencereyi kapatıp yeniden aç.');});
       v.srcObject=s;try{await v.play();}catch(e){}
@@ -526,17 +575,17 @@ function tsKameraAc(tur,o){
       const tur=async()=>{
         if(bitti||benim!==nesil)return;const t0=performance.now();
         try{
-          const vr=v.getBoundingClientRect(),hr=cer.getBoundingClientRect(),W=v.videoWidth,H=v.videoHeight;
+          const vr=d.getBoundingClientRect(),hr=cer.getBoundingClientRect(),W=v.videoWidth,H=v.videoHeight;
           if(W&&H&&vr.width){
             // s: ekran pikseli / görüntü pikseli. Görünen bölüm görüntünün (gx,gy) köşesinden başlar; bütün yerler ona göredir.
-            const s=Math.max(vr.width/W,vr.height/H),ox=(vr.width-W*s)/2,oy=(vr.height-H*s)/2,gx=Math.max(0,-ox/s),gy=Math.max(0,-oy/s),gw=Math.min(W-gx,vr.width/s),gh=Math.min(H-gy,vr.height/s);
+            const {s,ox,oy,gx,gy,gw,gh}=tsGorunen(W,H,vr,zoom);
             const ek=q=>[vr.left+ox+(gx+q.x)*s,vr.top+oy+(gy+q.y)*s],orta=(hr.top+hr.height/2-vr.top-oy)/s-gy;
             T.al(v,gx,gy,gw,gh,1920);const Y=T.yerler();let K=[];
             for(const q of Y.slice(0,4)){K.push(...tsKodlar(await T.oku(Z,q),stok));if(performance.now()-t0>160||K.some(r=>r.tur===3))break;}
             for(const r of K)r.p=Object.fromEntries(Object.entries(r.p).map(([a,q])=>[a,{x:q.x/T.oran,y:q.y/T.oran}]));
             if(!K.some(r=>r.tur===3)){
               // Karekodlar ve okuyucunun kendi yolu. Dönüşümlü: bütün genişlik, ortası kendi çözünürlüğünde (küçük kod), ters renkli, yan duran. Karanlıkta görüntü aydınlatılır.
-              const tip=++sira%4,yakin=tip%2===1&&W>1500,sw=yakin?1200:W,sx=(W-sw)/2,sy=Math.max(0,(hr.top-vr.top-oy)/s),sh=Math.min(H-sy,hr.height/s),k=Math.min(1,1400/sw,Math.sqrt(9e5/(sw*sh)));
+              const tip=++sira%4,yakin=tip%2===1&&gw>1500,sw=yakin?1200:gw,sx=(W-sw)/2,sy=Math.max(gy,(hr.top-vr.top-oy)/s),sh=Math.min(gy+gh-sy,hr.height/s),k=Math.min(1,1400/sw,Math.sqrt(9e5/(sw*sh)));
               c.width=Math.round(sw*k);c.height=Math.round(sh*k);x.drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);
               let g=x.getImageData(0,0,c.width,c.height),dk=1;if(T.isik<80){if(tip<3){g=tsKareSik(g);dk=4;}else tsKareAc(g);}
               for(const r of tsKodlar(await Z.readBarcodes(g,{...TS_KOD_AYAR,tryInvert:tip===2,tryRotate:tip===3}),stok)){r.p=Object.fromEntries(['topLeft','topRight','bottomRight','bottomLeft'].map(a=>[a,{x:sx+r.p[a].x/k-gx,y:sy+r.p[a].y*dk/k-gy}]));K.push(r);}
