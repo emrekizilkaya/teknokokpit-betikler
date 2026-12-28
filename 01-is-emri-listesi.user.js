@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612281823
+// @version      5.59.202612281825
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -322,7 +322,7 @@ html{--ts-cam:radial-gradient(110% 52% at 92% -6%,var(--c-g1),transparent 72%),r
 const TS_CUBUK_CSS=`@media screen{
 ${TS_RENK_CSS}html.tk-shelf:is(.tk-ops,.ts-plain)::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--ts-cam);pointer-events:none}
 html{--ts-cb:#223238;--ts-ci:#c3d6cf;--ts-cm:#98e4c5;--ts-cs:0 0 0 1px #ffffff1f,0 10px 28px #0009}html[data-ts-theme=light]{--ts-cb:#fff;--ts-ci:#40604f;--ts-cm:#1f6b50;--ts-cs:0 0 0 1px #bfd5ca,0 8px 22px #17332b33}
-html body #tdk-topnav#tdk-topnav#tdk-topnav{position:fixed!important;inset:auto 12px calc(7px + env(safe-area-inset-bottom,0px))!important;z-index:2147483000!important;width:auto!important;max-width:440px!important;height:52px!important;margin:0 auto!important;padding:4px 5px!important;box-sizing:border-box!important;display:flex!important;align-items:stretch!important;gap:0!important;border:0!important;border-radius:26px!important;background:var(--ts-cb)!important;box-shadow:var(--ts-cs)!important;filter:none!important;transition:transform .16s,visibility .16s}
+html body #tdk-topnav#tdk-topnav#tdk-topnav{position:fixed!important;inset:auto 12px calc(7px + var(--ts-cubuk-pay,env(safe-area-inset-bottom,0px)))!important;z-index:2147483000!important;width:auto!important;max-width:440px!important;height:52px!important;margin:0 auto!important;padding:4px 5px!important;box-sizing:border-box!important;display:flex!important;align-items:stretch!important;gap:0!important;border:0!important;border-radius:26px!important;background:var(--ts-cb)!important;box-shadow:var(--ts-cs)!important;filter:none!important;transition:transform .16s,visibility .16s}
 html[data-ts-yaz] body #tdk-topnav#tdk-topnav#tdk-topnav{transform:translateY(90px);visibility:hidden}
 html.ts-ops-page:not(.tk-shelf) body #tdk-topnav#tdk-topnav#tdk-topnav{display:none!important}
 html body #tdk-topnav#tdk-topnav#tdk-topnav>:is(a,button){all:unset;box-sizing:border-box!important;order:2;flex:1 1 0!important;min-width:0!important;height:auto!important;min-height:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;border-radius:22px!important;color:var(--ts-ci)!important;-webkit-text-fill-color:currentColor!important;font:640 12px/1 system-ui!important;letter-spacing:0!important;cursor:pointer;-webkit-tap-highlight-color:transparent;background:none!important;border:0!important;box-shadow:none!important}
@@ -419,6 +419,7 @@ function installPortalTheme(){
   // Alt çubuk: iPhone'daki panelin çubuğuyla aynı görünüm (kullanıcı isteği, 2026-12-26). İş emri detayında (02) çubuk üstte kalır, altta o ekranın kendi düğmeleri durur.
   if(window.top===window&&!job){
     const st=document.createElement('style');st.id='ts-alt-cubuk';st.textContent=TS_CUBUK_CSS;(document.head||root).append(st);
+    if(/Android/i.test(navigator.userAgent)&&/Firefox\//i.test(navigator.userAgent))root.style.setProperty('--ts-cubuk-pay','0px');
     // Klavye açıkken çubuk yazılan yerin üstüne binmez.
     const yaz=e=>/^(?:text|search|tel|number|password|email|url|date|)$/.test(e&&e.matches&&e.matches('input,textarea')?e.type==='textarea'?'':e.type:'-');
     document.addEventListener('focusin',e=>root.toggleAttribute('data-ts-yaz',yaz(e.target)));
@@ -1897,8 +1898,8 @@ function tkStart(doc,caption,percent){
       #tk-progress .tk-is{height:88px;margin-bottom:7px;padding:9px 9px 0;border-radius:16px}#tk-progress .tk-is u{position:absolute;left:9px;top:14px;width:36px;height:36px;border-radius:50%;background:var(--i)}
       #tk-progress .tk-alt{position:absolute;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-width:470px;margin:0 auto;padding:13px 16px 16px;border:1px solid var(--c);border-radius:20px;background:var(--a);box-shadow:0 10px 28px #0004}
       /* Alt çubuk işler yüklenirken de durur ve basılır (kullanıcı isteği, 2026-12-28). Ölçüsü listedeki çubukla aynıdır, liste gelince yerinden oynamaz. */
-      #tk-progress .tk-cb~.tk-alt{bottom:calc(68px + env(safe-area-inset-bottom,0px))}
-      #tk-progress .tk-cb{position:absolute;left:12px;right:12px;bottom:calc(7px + env(safe-area-inset-bottom,0px));z-index:1;max-width:440px;height:52px;margin:0 auto;padding:4px 5px;display:flex;border-radius:26px;background:var(--a);box-shadow:0 0 0 1px var(--c),0 10px 28px #0006}
+      #tk-progress .tk-cb~.tk-alt{bottom:calc(68px + var(--ts-cubuk-pay,env(safe-area-inset-bottom,0px)))}
+      #tk-progress .tk-cb{position:absolute;left:12px;right:12px;bottom:calc(7px + var(--ts-cubuk-pay,env(safe-area-inset-bottom,0px)));z-index:1;max-width:440px;height:52px;margin:0 auto;padding:4px 5px;display:flex;border-radius:26px;background:var(--a);box-shadow:0 0 0 1px var(--c),0 10px 28px #0006}
       #tk-progress .tk-cb button{flex:1 1 0;width:auto;height:auto;min-height:0;margin:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:22px;color:var(--s);font:640 10.8px/1 system-ui;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
       #tk-progress .tk-cb button:active{opacity:.6}#tk-progress .tk-cb :is([aria-current],[aria-pressed=true]){color:var(--m);background:color-mix(in srgb,var(--m) 15%,transparent)}
       #tk-progress .tk-cb svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -1916,10 +1917,19 @@ function tkStart(doc,caption,percent){
     <div class="tk-alt"><div class="tk-ust"><span class="tk-a"></span><div class="tk-amount" aria-hidden="true"><span>${Array.from({length:101},(_,n)=>'%'+n).join('\n')}</span></div></div><div class="tk-path" aria-hidden="true"><i></i></div><button type="button" hidden>Sayfayı göster</button></div>`;
     {
     const view=doc.defaultView, vv=view.visualViewport;
+    const altFirefox=/Android/i.test(view.navigator.userAgent)&&/Firefox\//i.test(view.navigator.userAgent);
     function fit(){
+      // Firefox alt araç çubuğunu sabit öğeler için zaten hesaba katıyor. Açılışı da listeyle aynı kenara sabitle.
+      if(altFirefox&&(!vv||vv.scale===1)){
+        layer.style.setProperty('inset','0','important');
+        layer.style.setProperty('width','auto','important');
+        layer.style.setProperty('height','auto','important');
+        return;
+      }
       const w=Math.floor(vv?.width||view.innerWidth),h=Math.floor(vv?.height||view.innerHeight);
       if(!w||!h)return;
       const x=Math.max(0,Math.floor(vv?.offsetLeft||0)),y=Math.max(0,Math.floor(vv?.offsetTop||0));
+      if(altFirefox)layer.style.removeProperty('inset');
       layer.style.setProperty('left',x+'px','important');
       layer.style.setProperty('top',y+'px','important');
       layer.style.setProperty('width',w+'px','important');
