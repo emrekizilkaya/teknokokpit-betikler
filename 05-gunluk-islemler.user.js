@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612280044
+// @version      5.59.202612280051
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -2955,7 +2955,7 @@ ${cam} #ts-pick strong{color:var(--c-t)!important;font-size:17px!important}
 ${cam} #ts-pick button{border-radius:14px!important;background:var(--c-k)!important;color:var(--c-m)!important;border-color:var(--c-c)!important}${cam} #ts-pick>:is(button:first-child,button[hidden]+button){background:var(--c-m)!important;color:var(--c-md)!important;border-color:transparent!important}
 ${cam} #ts-pick div button{color:var(--c-kit)!important;background:none!important;border:1px solid var(--c-c)!important;border-radius:11px!important}
 ${cam}.ts-cards form tr.rgGroupHeader p{margin:0!important}
-${cam} :is(#ts-next,#ts-send):not([hidden]){position:fixed!important;inset:auto 12px calc(80px + env(safe-area-inset-bottom,0px))!important;width:auto!important;max-width:466px!important;margin:0 auto!important;min-height:52px!important;border-radius:18px!important;font:780 16px/1.2 system-ui!important;box-shadow:0 8px 22px #0006!important}
+${cam} :is(#ts-next,#ts-send):not([hidden]){position:fixed!important;inset:auto 12px calc(69px + env(safe-area-inset-bottom,0px))!important;width:auto!important;max-width:466px!important;margin:0 auto!important;min-height:52px!important;border-radius:18px!important;font:780 16px/1.2 system-ui!important;box-shadow:0 8px 22px #0006!important}
 ${cam} :is(#ts-next,#ts-send):disabled{background:var(--c-ac)!important;color:var(--c-s)!important;border:1px solid var(--c-c)!important;opacity:1!important}
 html[data-ts-yaz].tk-ops :is(#ts-next,#ts-send){visibility:hidden}
 ${cam}:is(.ts-desk,.ts-assign).ts-ops-page form{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
@@ -3530,7 +3530,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const host=document.createElement('ts-onay'),kok=host.attachShadow({mode:'open'});
     kok.innerHTML='<style>'+(window.tsYazi||String)(`:host{all:initial}*{box-sizing:border-box}
 dialog{width:min(370px,calc(100vw - 28px));margin:auto;padding:22px 16px 16px;border:1px solid var(--c-c,#ffffff24);border-radius:24px;outline:0;background:var(--c-ac,#1b292f);color:var(--c-t,#eaf5f1);font:500 16px/1.45 system-ui;-webkit-tap-highlight-color:transparent}
-dialog::backdrop{background:#070b0db8}h2{margin:0 6px;font:750 20px/1.3 system-ui;overflow-wrap:anywhere}p{margin:7px 6px 0;color:var(--c-s,#b3c8c3);overflow-wrap:anywhere}p b{color:var(--c-t,#eaf5f1);font-weight:700}p i{font-style:normal;color:var(--o,#ff9a62)}:host([data-l]) p i{color:#b34a00}
+dialog::backdrop{background:#070b0db8}h2{margin:0 6px;font:750 20px/1.3 system-ui;overflow-wrap:anywhere}p{margin:7px 6px 0;color:var(--c-s,#b3c8c3);overflow-wrap:anywhere}p b{color:var(--c-t,#eaf5f1);font-weight:700}p i{font-style:normal;color:var(--o,#ff9a62)}:host([data-l]) p i{color:#b34a00}:host([data-l]) .h{background:#e4efe9}
 div{display:grid;grid-template-columns:repeat(${B.length},minmax(0,1fr));gap:10px;margin-top:20px}
 button{all:unset;box-sizing:border-box;min-height:54px;padding:0 10px;border-radius:16px;display:grid;place-items:center;text-align:center;font:740 17px/1.2 system-ui;cursor:pointer;touch-action:manipulation;background:var(--c-k2,#ffffff1c);color:inherit}button:active{opacity:.7}button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .e{background:var(--c-m,#98e4c5);color:var(--c-md,#112b24)}.e.s{background:var(--c-ki,#54272b);color:var(--c-kit,#ffc9c3)}`)+'</style><dialog aria-labelledby="b"><h2 id="b">'+(sil?'Bu malzeme silinsin mi?':kac(metin))+'</h2>'+(ad||sn?'<p>'+(sn?'<b>'+kac(sn.slice(0,-3))+'<i>'+kac(sn.slice(-3))+'</i></b>'+(ad?'<br>':''):'')+kac(ad)+'</p>':'')+'<div>'+(B[1]?'<button type="button" class="h">Vazgeç</button>':'')+'<button type="button" class="e'+(sil?' s':'')+'">'+(sil?'Sil':'Tamam')+'</button></div></dialog>';

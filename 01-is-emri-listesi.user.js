@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612272050
+// @version      5.59.202612280051
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -322,17 +322,17 @@ html{--ts-cam:radial-gradient(110% 52% at 92% -6%,var(--c-g1),transparent 72%),r
 const TS_CUBUK_CSS=`@media screen{
 ${TS_RENK_CSS}html.tk-shelf:is(.tk-ops,.ts-plain)::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--ts-cam);pointer-events:none}
 html{--ts-cb:#223238;--ts-ci:#c3d6cf;--ts-cm:#98e4c5;--ts-cs:0 0 0 1px #ffffff1f,0 10px 28px #0009}html[data-ts-theme=light]{--ts-cb:#fff;--ts-ci:#40604f;--ts-cm:#1f6b50;--ts-cs:0 0 0 1px #bfd5ca,0 8px 22px #17332b33}
-html body #tdk-topnav#tdk-topnav#tdk-topnav{position:fixed!important;inset:auto 10px calc(8px + env(safe-area-inset-bottom,0px))!important;z-index:2147483000!important;width:auto!important;max-width:470px!important;height:62px!important;margin:0 auto!important;padding:5px 6px!important;box-sizing:border-box!important;display:flex!important;align-items:stretch!important;gap:0!important;border:0!important;border-radius:31px!important;background:var(--ts-cb)!important;box-shadow:var(--ts-cs)!important;filter:none!important;transition:transform .16s,visibility .16s}
+html body #tdk-topnav#tdk-topnav#tdk-topnav{position:fixed!important;inset:auto 12px calc(7px + env(safe-area-inset-bottom,0px))!important;z-index:2147483000!important;width:auto!important;max-width:440px!important;height:52px!important;margin:0 auto!important;padding:4px 5px!important;box-sizing:border-box!important;display:flex!important;align-items:stretch!important;gap:0!important;border:0!important;border-radius:26px!important;background:var(--ts-cb)!important;box-shadow:var(--ts-cs)!important;filter:none!important;transition:transform .16s,visibility .16s}
 html[data-ts-yaz] body #tdk-topnav#tdk-topnav#tdk-topnav{transform:translateY(90px);visibility:hidden}
 html.ts-ops-page:not(.tk-shelf) body #tdk-topnav#tdk-topnav#tdk-topnav{display:none!important}
-html body #tdk-topnav#tdk-topnav#tdk-topnav>:is(a,button){all:unset;box-sizing:border-box!important;order:2;flex:1 1 0!important;min-width:0!important;height:auto!important;min-height:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;border-radius:26px!important;color:var(--ts-ci)!important;-webkit-text-fill-color:currentColor!important;font:640 12px/1 system-ui!important;letter-spacing:0!important;cursor:pointer;-webkit-tap-highlight-color:transparent;background:none!important;border:0!important;box-shadow:none!important}
+html body #tdk-topnav#tdk-topnav#tdk-topnav>:is(a,button){all:unset;box-sizing:border-box!important;order:2;flex:1 1 0!important;min-width:0!important;height:auto!important;min-height:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;border-radius:22px!important;color:var(--ts-ci)!important;-webkit-text-fill-color:currentColor!important;font:640 12px/1 system-ui!important;letter-spacing:0!important;cursor:pointer;-webkit-tap-highlight-color:transparent;background:none!important;border:0!important;box-shadow:none!important}
 html body #tdk-topnav#tdk-topnav#tdk-topnav>[aria-label=Menü]{order:0}html body #tdk-topnav#tdk-topnav#tdk-topnav>a{order:1}
 html body #tdk-topnav#tdk-topnav#tdk-topnav>:is(a,button):active{opacity:.6}#tdk-topnav#tdk-topnav>:is(a,button):focus-visible{outline:2px solid var(--ts-cm)!important}
 html body #tdk-topnav#tdk-topnav#tdk-topnav>[aria-current]{color:var(--ts-cm)!important;background:color-mix(in srgb,var(--ts-cm) 15%,transparent)!important}
 /* Çubukta yalnız Menü, İşler ve (listede) Harita görünür; Barkod, Transfer ve Gelen menüdedir (kullanıcı isteği, 2026-12-27). Menü bu düğmelere bastığı için silinmez. */
 html body #tdk-topnav#tdk-topnav#tdk-topnav#tdk-topnav>:is([data-ad=Barkod],[data-ad=Transfer],[data-ad=Gelen]){display:none!important}
 html.tk-shelf:is(.tk-ops,.ts-plain){touch-action:pan-y}
-html body #tdk-topnav#tdk-topnav#tdk-topnav svg{width:24px!important;height:24px!important;flex:none;filter:none!important}
+html body #tdk-topnav#tdk-topnav#tdk-topnav svg{width:21px!important;height:21px!important;flex:none;filter:none!important}
 html[data-ts-theme=light] body #tdk-topnav#tdk-topnav svg,html[data-ts-theme=light] body #tdk-topnav#tdk-topnav svg *{stroke:currentColor!important}
 html body #tdk-topnav#tdk-topnav#tdk-topnav button::after{content:attr(data-ad)}
 html.tk-shelf #tdk-stock-return{bottom:82px!important}
@@ -1539,6 +1539,12 @@ function tkStart(doc,caption,percent){
       #tk-progress .tk-se{width:114px;height:36px;border-radius:18px}
       #tk-progress .tk-is{height:88px;margin-bottom:7px;padding:9px 9px 0;border-radius:16px}#tk-progress .tk-is u{position:absolute;left:9px;top:14px;width:36px;height:36px;border-radius:50%;background:var(--i)}
       #tk-progress .tk-alt{position:absolute;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-width:470px;margin:0 auto;padding:13px 16px 16px;border:1px solid var(--c);border-radius:20px;background:var(--a);box-shadow:0 10px 28px #0004}
+      /* Alt çubuk işler yüklenirken de durur ve basılır (kullanıcı isteği, 2026-12-28). Ölçüsü listedeki çubukla aynıdır, liste gelince yerinden oynamaz. */
+      #tk-progress .tk-cb~.tk-alt{bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+      #tk-progress .tk-cb{position:absolute;left:12px;right:12px;bottom:calc(7px + env(safe-area-inset-bottom,0px));z-index:1;max-width:440px;height:52px;margin:0 auto;padding:4px 5px;display:flex;border-radius:26px;background:var(--a);box-shadow:0 0 0 1px var(--c),0 10px 28px #0006}
+      #tk-progress .tk-cb button{flex:1 1 0;width:auto;height:auto;min-height:0;margin:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:22px;color:var(--s);font:640 10.8px/1 system-ui;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+      #tk-progress .tk-cb button:active{opacity:.6}#tk-progress .tk-cb :is([aria-current],[aria-pressed=true]){color:var(--m);background:color-mix(in srgb,var(--m) 15%,transparent)}
+      #tk-progress .tk-cb svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
       #tk-progress .tk-ust{display:flex;align-items:flex-start;gap:12px}
       #tk-progress .tk-a{flex:1;font:600 15px/20px system-ui;overflow-wrap:anywhere;color:var(--t)}
       /* Yüzde, 0'dan 100'e yazılı bir şerittir; yukarı kaydıkça sayı ilerler. */
@@ -1549,6 +1555,7 @@ function tkStart(doc,caption,percent){
       #tk-progress button{display:block;width:100%;min-height:46px;margin-top:14px;padding:0 18px;color:var(--t);background:transparent;border:1px solid var(--c);border-radius:15px;font:650 15px system-ui}
       @media(prefers-reduced-motion:reduce){#tk-progress .tk-is::after{animation:none!important}}
     </style><div class="tk-liste" aria-hidden="true">${tkKutular(boy)}</div>
+    ${loginPage?'':`<nav class="tk-cb" aria-label="Alt çubuk"><button type="button" data-ad="Menü" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menü</button><button type="button" data-ad="İşler" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>İşler</button><button type="button" data-ad="Harita" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>Harita</button></nav>`}
     <div class="tk-alt"><div class="tk-ust"><span class="tk-a"></span><div class="tk-amount" aria-hidden="true"><span>${Array.from({length:101},(_,n)=>'%'+n).join('\n')}</span></div></div><div class="tk-path" aria-hidden="true"><i></i></div><button type="button" hidden>Sayfayı göster</button></div>`;
     {
     const view=doc.defaultView, vv=view.visualViewport;
@@ -1571,10 +1578,17 @@ function tkStart(doc,caption,percent){
     doc.documentElement.append(layer);
 
     }
-    layer.querySelector('button').onclick=()=>{layer.hidden=true;layer._release?.();};
+    layer.querySelector('.tk-alt button').onclick=()=>{layer.hidden=true;layer._release?.();};
+    const cb=layer.querySelectorAll('.tk-cb button');
+    if(cb.length){
+      cb[0].onclick=()=>doc.dispatchEvent(new CustomEvent('ts-menu',{cancelable:true}));
+      // Harita iş listesini bekler: dokununca işaretlenir, liste gelince kendisi açılır.
+      const bek=()=>{try{return / harita$/.test(sessionStorage.getItem('ts-acilis-is')||'');}catch(_){return false;}},boya=()=>cb[2].setAttribute('aria-pressed',String(bek()));
+      cb[2].onclick=()=>{try{if(bek())sessionStorage.removeItem('ts-acilis-is');else sessionStorage.setItem('ts-acilis-is',Date.now()+' harita');}catch(_){}boya();};boya();
+    }
   }
   layer.hidden=false;
-  const get=s=>layer.querySelector(s);
+  const get=s=>layer.querySelector(s==='button'?'.tk-alt button':s);
   clearTimeout(layer._timer);
   layer._timer=setTimeout(()=>{
     if(!layer.isConnected||layer.hidden)return;
@@ -1601,6 +1615,8 @@ function earlyViewport(){
     waitHead.observe(document.documentElement,{childList:true});
   }
 }
+// Menüden başka sayfaya gidilirken açılışın kendi adımları (listeye geçiş, SAP'tan çekme) araya girip vazgeçirmesin.
+const tsGidiyor=()=>Date.now()-(window.__tsGit||0)<15000;
 let startup=null,manualTimer,entryObserver,noticeTimer,done=false,level=-1;
 
 function transitionCover(){
@@ -1924,7 +1940,7 @@ function entryStep(label,percent){
   level=percent;
   if(percent>=12)clearTimeout(manualTimer);
   startup=tkStart(document,label,percent);
-  startup.querySelector('button').onclick=dismissEntry;
+  startup.querySelector('.tk-alt button').onclick=dismissEntry;
   startup._end=dismissEntry;
   if(loginPage)introPhase('login','Giriş yapılıyor');
   else if(!listPage)introPhase('home',percent>=38?'İş listesine geçiliyor':'Ana sayfa açılıyor');
@@ -1955,6 +1971,7 @@ function dismissEntry(hazir){
     }else l.hidden=true;
     if(l._readyFrame)cancelAnimationFrame(l._readyFrame);
     clearTimeout(l._timer);l._release?.();
+    document.dispatchEvent(new CustomEvent('ts-acildi',{detail:hazir===true}));
   }
 }
 function canShowJobs(doc,frame,box,entry,manager){
@@ -2406,26 +2423,26 @@ function openCardJob(no) {
     function kYol(q,label,ad,org){
       return '<i class="arow" hidden></i><div class="k-yol"><a class="k-goo" target="_blank" rel="noopener" href="'+esc(gl(q))+'">'+ki('git')+'Google</a><a class="k-yan yc" data-c="'+esc(ad||'')+'" target="_blank" rel="noopener" href="'+esc(org||yl(tsPosYandexStreet(label||q,q)))+'">'+ki('git')+'Yandex</a></div>';
     }
-    // Açılan bölüm: numaralar, cihaz ile IP, SLA, açıklama ile Ara, adres ile yol düğmeleri. Açıklamanın başı, adresin kısası görünür; dokununca tamamı, küçük harita ve yol düğmeleri açılır. Git hep sağda durur.
+    // Açılan bölüm: numaralar, cihaz ile IP (seri yoksa aynı satırda), SLA, adres ile yol düğmeleri, açıklama, telefonlar (kullanıcı isteği, 2026-12-28). Açıklamanın başı, adresin kısası görünür; dokununca tamamı, küçük harita ve yol düğmeleri açılır. Git hep sağda durur.
     function kIc(o0){
       var y=kYer(o0),o=y.sube?Object.assign({},o0,{adr:y.sube[2],ilce:y.sube[3]}):o0,K=ky(o0),h=kGel(o0)?'<p class="k-gl">Geldiği gün: '+kGeldi(o0)+'</p>':'',ml=malOf(o0);
       function kut(ad,v){return v?'<button type="button" data-act="copy" data-c="'+esc(v)+'" aria-label="'+ad+' numarasını kopyala"><small>'+ad+'</small>'+ki('kopya')+'<b>'+esc(String(v).replace(/^0+(?=\d)/,''))+'</b></button>':''}
       var u=kut('İş emri',o.no)+kut('Üye',o.uno)+kut('Terminal',o.trm);if(u)h+='<div class="k-n3">'+u+'</div>';
       var kod=o.mc||'',ad=[o.mk,o.md].filter(Boolean).join(' '),sn=String(o.sn||o.rs||'').trim();try{ad=parent.tsCihaz&&parent.tsCihaz(kod||ad)||ad}catch(e){}
-      if(ad||kod||sn)h+='<div class="k-kt"><p class="k-ch"><b>'+esc(ad||kod||'Cihaz')+'</b>'+(ad&&kod?'<small>'+esc(kod)+'</small>':'')+'</p><div class="k-sr">'+(sn?'<button type="button" class="k-sn" data-bar="'+esc(sn)+'" aria-label="Cihazın barkodunu aç, seri '+esc(sn)+'">'+ki('barkod')+'<span>'+esc(sn.slice(0,-3))+'<i>'+esc(sn.slice(-3))+'</i></span></button>':'<span class="k-sn"></span>')+'<button type="button" class="k-ip" data-ip="1" aria-label="Bankaların IP listesi">'+ki('ag')+'IP</button></div></div>';
+      if(ad||kod||sn){var ch='<p class="k-ch"><b>'+esc(ad||kod||'Cihaz')+'</b>'+(ad&&kod?'<small>'+esc(kod)+'</small>':'')+'</p>';h+='<div class="k-kt'+(sn?'':' k-ns')+'">'+(sn?ch:'')+'<div class="k-sr">'+(sn?'<button type="button" class="k-sn" data-bar="'+esc(sn)+'" aria-label="Cihazın barkodunu aç, seri '+esc(sn)+'">'+ki('barkod')+'<span>'+esc(sn.slice(0,-3))+'<i>'+esc(sn.slice(-3))+'</i></span></button>':ch)+'<button type="button" class="k-ip" data-ip="1" aria-label="Bankaların IP listesi">'+ki('ag')+'IP</button></div></div>'}
       if(CAN_GO&&o.no&&isOrtak(o))h+='<button type="button" class="k-bk" data-act="banks" data-no="'+esc(o.no)+'">'+ki('banka')+'Tüm bankaların terminal sayfası</button>';
       h+=kKutu(o0,Date.now());
       if(ml)h+=ml.map(function(m){return '<div class="k-mz"><span>'+mzTxt(m.mt)+'</span>'+(m.no?'<button type="button" class="k-no" data-act="copy" data-c="'+esc(m.no)+'">'+esc(String(m.no).replace(/^0+/,''))+'</button>':'')+(CAN_GO&&m.no?'<button type="button" class="k-git" data-act="goto" data-no="'+esc(m.no)+'" aria-label="Malzeme işine gir">'+ki('arti')+'</button>':'')+'</div>'}).join('');
+      if(o.adr||y.not){
+        var uy=y.not?'<p class="k-uy"><b>Açıklamada farklı adres</b>'+(o.adr?'<span>Kayıtlı: '+esc(o.adr)+'</span>':'')+'</p>':y.ipucu?'<p class="k-uy"><b>Açıklamada farklı adres olabilir'+(y.ipucu.ilce?', '+esc(y.ipucu.ilce):'')+'</b><span>'+esc(y.ipucu.txt)+' <a target="_blank" rel="noopener" href="https://yandex.com.tr/maps/?text='+encodeURIComponent(y.ipucu.txt+(y.ipucu.ilce?' '+y.ipucu.ilce:'')+' İstanbul')+'">Bu adresi haritada ara</a></span></p>':'';
+        var yz=y.not||o.adr,q=y.sube?y.sube[2]:sorgu(yz,o.ilce,o.isy),ks=kKisa(yz,o.ilce);
+        h+='<div class="k-kx" data-kx="adr">'+uy+'<div class="k-xb"><button type="button" class="k-xt" aria-expanded="false"><small><span>'+esc(ks[0])+'</span>'+ki('ok')+'</small><span class="k-xm">'+esc(ks[1])+'</span></button>'+(o0.no&&parent.tsGit?'<button type="button" class="k-bu" data-burada="'+esc(o0.no)+'" aria-label="Navigasyonu bu telefonda aç">'+ki('tel')+'<span>Burada</span></button><button type="button" class="k-gt" data-git="'+esc(o0.no)+'" aria-label="Navigasyonu iPhone\'da aç">'+ki('git')+'<span>Git</span></button>':'')+'</div><div class="k-xd"><p class="k-ta">'+esc(yz)+(o.ilce&&fold(yz).indexOf(fold(o.ilce))<0?', '+esc(o.ilce):'')+'</p>'+kYol(q,yz,o.isy,y.sube&&y.sube[6])+'</div></div>';
+      }
       if(o.ac){
         var ph=y.tel,dt='',m=ACR.exec(o.ac),ac=!!OPEN[K];
         if(m&&!y.sube&&!y.not)dt+='<div class="k-alt"><b>'+(y.banka?'Banka ya da şube adresi':'Açıklamadaki adres')+'</b>'+esc(m[0])+kYol(sorgu(m[0],o.ilce),m[0],'')+'</div>';
         if(y.banka&&!y.sube){var sb=subeAdi(o.ac),q2=(bankaAdi(o.mus)+' '+(sb||o.ilce)+' Şubesi İstanbul').replace(/\s+/g,' ').trim();dt+='<div class="k-alt"><b>Şube araması</b>'+esc(q2)+(sb?'':' (şube adı bulunamadı, ilçe kullanıldı)')+kYol(q2,q2,'')+'</div>'}
         h+='<div class="k-kx'+(ac?' k-ax':'')+'" data-kx="ac"><div class="k-xb"><button type="button" class="k-xt" aria-expanded="'+ac+'"><small>Açıklama'+ki('ok')+'</small><span class="k-xm">'+esc(o.ac)+'</span></button>'+'</div>'+(dt?'<div class="k-xd">'+dt+'</div>':'')+'</div>'+(ph.length?'<div class="k-tl'+(OPEN['tel'+K]?' k-tx':'')+'">'+ph.map(function(p,n){return kTel(p,n,ph,OPEN['tel'+K])}).join('')+'</div>':'');
-      }
-      if(o.adr||y.not){
-        var uy=y.not?'<p class="k-uy"><b>Açıklamada farklı adres</b>'+(o.adr?'<span>Kayıtlı: '+esc(o.adr)+'</span>':'')+'</p>':y.ipucu?'<p class="k-uy"><b>Açıklamada farklı adres olabilir'+(y.ipucu.ilce?', '+esc(y.ipucu.ilce):'')+'</b><span>'+esc(y.ipucu.txt)+' <a target="_blank" rel="noopener" href="https://yandex.com.tr/maps/?text='+encodeURIComponent(y.ipucu.txt+(y.ipucu.ilce?' '+y.ipucu.ilce:'')+' İstanbul')+'">Bu adresi haritada ara</a></span></p>':'';
-        var yz=y.not||o.adr,q=y.sube?y.sube[2]:sorgu(yz,o.ilce,o.isy),ks=kKisa(yz,o.ilce);
-        h+='<div class="k-kx" data-kx="adr">'+uy+'<div class="k-xb"><button type="button" class="k-xt" aria-expanded="false"><small><span>'+esc(ks[0])+'</span>'+ki('ok')+'</small><span class="k-xm">'+esc(ks[1])+'</span></button>'+(o0.no&&parent.tsGit?'<button type="button" class="k-bu" data-burada="'+esc(o0.no)+'" aria-label="Navigasyonu bu telefonda aç">'+ki('tel')+'<span>Burada</span></button><button type="button" class="k-gt" data-git="'+esc(o0.no)+'" aria-label="Navigasyonu iPhone\'da aç">'+ki('git')+'<span>Git</span></button>':'')+'</div><div class="k-xd"><p class="k-ta">'+esc(yz)+(o.ilce&&fold(yz).indexOf(fold(o.ilce))<0?', '+esc(o.ilce):'')+'</p>'+kYol(q,yz,o.isy,y.sube&&y.sube[6])+'</div></div>';
       }
       return '<div class="k-ic">'+h+'</div>';
     }
@@ -2542,7 +2559,7 @@ html[data-ts-theme=light] #list .k-ac{background-color:#fff}
 .k-n3 b{display:block;font-size:var(--f2);font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .k-kt,.k-kx{background:var(--k-k2);border-radius:15px;padding:11px 12px}
 .k-ch{margin:0 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.k-ch small{margin-left:8px;font-size:var(--f0);color:var(--k-s)}
-.k-sr{display:flex;gap:8px}
+.k-sr{display:flex;gap:8px}.k-ns .k-sr{align-items:center}.k-ns .k-ch{flex:1;min-width:0;margin:0;white-space:normal}.k-ns .k-ch :is(b,small){display:block;margin:0;overflow:hidden;text-overflow:ellipsis}.k-ns .k-ch small{margin-top:3px;white-space:nowrap}
 #list .k-sn{flex:1;min-width:0;min-height:46px;display:flex;align-items:center;justify-content:center;gap:9px;border-radius:12px;padding:0 9px;font-weight:680}
 #list button.k-sn{background:var(--k-sn)}.k-sn .k-i{color:var(--k-m)}.k-sn span{overflow-wrap:anywhere}.k-sn i{font-style:normal;color:var(--k-o)}
 #list .k-ip{flex:none;display:flex;align-items:center;gap:7px;min-height:46px;padding:0 17px;border-radius:12px;background:var(--r3);color:var(--r3t);font-weight:750}.k-ip .k-i{width:19px;height:19px}
@@ -3059,7 +3076,7 @@ doc.head.appendChild(sty2);
       stage(message,'Listeyi yeniden getir',()=>retry());
     }
     function requestAll(choice,d,recovery=false){
-      if(!session.active||waiting||signedOut())return;
+      if(!session.active||waiting||signedOut()||tsGidiyor())return;
       if(tries>=retryWait.length){failure('Tüm kayıtlar doğrulanamadı. Eksik liste gösterilmedi.',true);return;}
       const select=choice.el,original=select.selectedIndex,refresh=session.planningRefresh(select);
       const before=record(d),oldGrid=d?.table||d?.header;
@@ -3540,7 +3557,7 @@ doc.head.appendChild(sty2);
     return t && Date.now() - t < 20000;
   }
   function goMenu() {
-    if (recentlyEntered()) return;
+    if (recentlyEntered()||tsGidiyor()) return;
     var now = Date.now();
     if (now - navLast < 1200) return;
     navLast = now; navN++;
@@ -4247,6 +4264,7 @@ function maybeOpenAuthenticatedHome(signal) {
   var posPath='/TEKNODESK/SAPCONTENT/Forms/SapIsEmriDownloadAndList.aspx?operationtype=POS';
   var lastStep=Date.now();
   function dispatch(action){
+    if(tsGidiyor())return;
     try{
       var key='tdk_authenticated_home_to_pos',last=Number(sessionStorage.getItem(key));
       if(last && Date.now()-last<20000 && !(nav && (nav.type==='reload'||nav.type==='back_forward'))){didOpen=true;return;}
@@ -4277,6 +4295,7 @@ function maybeOpenAuthenticatedHome(signal) {
     return allowedLink(el,function(u){return /\/SAPCONTENT\/Forms\/SapIsEmriDownloadAndList\.aspx$/i.test(u.pathname)&&/^pos$/i.test(u.searchParams.get('operationtype')||'');});
   }
   function check(){
+    if(tsGidiyor())return;
     if(signedOut()||didOpen||signal.aborted||Date.now()-started>40000){if(timer!==null)window.clearInterval(timer);return;}
     if(waitForEntryTab()){started=Date.now();return;}
     if(entryBlocked(document)){
@@ -7095,11 +7114,23 @@ ${asistanH(ek)}
   const FORMS='/TEKNODESK/SAPCONTENT/Forms/',here=location.pathname.split('/').pop().replace(/\.aspx$/i,'').toLowerCase();
   const jobPage=/^(?:popup)?isemridetaypos(?:bankalar)?$/.test(here);
   const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}},raw=k=>{try{return localStorage.getItem(k)||''}catch{return ''}};
-  const open=(page,q='?opentype=new')=>()=>location.assign(FORMS+page+'.aspx'+q);
+  const git=u=>{window.__tsGit=Date.now();location.assign(u);};
+  const open=(page,q='?opentype=new')=>()=>git(FORMS+page+'.aspx'+q);
+  // Stok ve gelen transfer adresi sitenin menüsünden öğrenilir ve bu cihazda durur; işler yüklenirken de açılabilsin.
+  function siteYolu(label){
+    const sade=t=>String(t||'').toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[^a-z]/g,''),YOL=read('ts-site-yol')||{};
+    for(const a of document.links){
+      const ad={stoklistele:'Stok Listele',gelenonaybekleyentransferlerim:'Gelen onay bekleyen transferler'}[sade(a.textContent)];
+      if(ad&&a.origin===location.origin&&/\/Forms\/(?:SAP)?StockReport\w*\.aspx$/i.test(a.pathname))YOL[ad]=a.pathname+a.search;
+    }
+    const y=JSON.stringify(YOL);if(y!=='{}'&&y!==raw('ts-site-yol'))try{localStorage.setItem('ts-site-yol',y);}catch{}
+    return label?YOL[label]:'';
+  }
   // Üst çubuktaki düğme sayfaya özgü bağlantıyı bilir; yoksa bu sekmede öğrenilen adres kullanılır.
   function bar(label,saved){
     const b=document.querySelector('#tdk-topnav [aria-label="'+label+'"]');if(b)return b.click();
-    try{const u=new URL(sessionStorage.getItem(saved)||'',location.href);if(u.origin===location.origin&&/\/Forms\/StockReport(?!SendList)\w*\.aspx$/i.test(u.pathname))return location.assign(u.href);}catch{}
+    try{const u=new URL(sessionStorage.getItem(saved)||'',location.href);if(u.origin===location.origin&&/\/Forms\/StockReport(?!SendList)\w*\.aspx$/i.test(u.pathname))return git(u.href);}catch{}
+    const a=siteYolu(label);if(a)return git(a);
     alert('Bağlantı bulunamadı. Önce iş emirlerini açıp menüyü tekrar dene.');
   }
   function serial(go){
@@ -7107,17 +7138,31 @@ ${asistanH(ek)}
     try{
       if(a&&a.origin===location.origin&&/\/forms\/\w+\.aspx$/i.test(a.pathname))localStorage.setItem('ts-serial-route',a.pathname+a.search);
       if(!go)return;
-      if(a)return a.click();
+      window.__tsGit=Date.now();if(a)return a.click();
       const path=raw('ts-serial-route');
       if(/^\/teknodesk\/sapcontent\/forms\/\w+\.aspx(\?|$)/i.test(path))return location.assign(path);
     }catch{}
     if(go)alert('Seri sorgulama bağlantısı bulunamadı. Önce iş emirlerini aç.');
   }
+  // Listeyi bekleyen işler (Barkod, Harita, Randevu) açılışta seçilirse hatırlanır, liste gelince kendisi açılır.
+  const acilista=()=>document.querySelector('#tk-progress:not([hidden]) .tk-cb');
+  function sonra(ad,yazi){
+    if(!acilista())return false;
+    try{sessionStorage.setItem('ts-acilis-is',Date.now()+' '+ad);}catch{return false;}
+    const h=document.querySelector('#tk-progress .tk-cb [data-ad=Harita]'),a=document.querySelector('#tk-progress .tk-a');h?.setAttribute('aria-pressed',String(ad==='harita'));
+    if(a)a.textContent=yazi+' liste gelince açılacak';return true;
+  }
+  document.addEventListener('ts-acildi',e=>{
+    if(!e.detail)return;let t='',ad='';try{[t,ad]=(sessionStorage.getItem('ts-acilis-is')||'').split(' ');sessionStorage.removeItem('ts-acilis-is');}catch{}
+    const f={harita,barkod:barcode,randevu:()=>window.tsRandevu?.()}[ad];if(f&&Date.now()-t<60000)setTimeout(f,250);
+  });
+  function harita(){if(!sonra('harita','Harita'))document.dispatchEvent(new CustomEvent('ts-map-open'));}
   function barcode(){
+    if(sonra('barkod','Barkod'))return;
     const b=document.querySelector('#tdk-topnav [aria-label="Barkod"]');
     if(b)b.click();else if(window.__tdkOpenBc)window.__tdkOpenBc({});else alert('Barkod için 04 Stok Merkezi modülünü etkinleştir.');
   }
-  function closedToday(){try{sessionStorage.setItem('ts-gunluk-ara',String(Date.now()));}catch{}location.assign(FORMS+'SAPIncidentTechinicanClose.aspx');}
+  function closedToday(){try{sessionStorage.setItem('ts-gunluk-ara',String(Date.now()));}catch{}git(FORMS+'SAPIncidentTechinicanClose.aspx');}
   function signOut(){
     if(!confirm('Oturumu kapatmak istiyor musun?'))return;
     const links=[...document.querySelectorAll('a[href],a[onclick],button,input[type=button],input[type=submit],input[type=image]')]
@@ -7184,13 +7229,13 @@ ${asistanH(ek)}
   // [simge, ad, işlev, sayfa adı, okunan tam ad]
   const POS=['pos','POS terminal sorgulama',open('SAPIncidentReportTerminalSearchPOS',''),/^sapincidentreportterminalsearchpos$/];
   const GENEL=[
-    ['is','Açık işler',()=>{if(here!=='sapisemridownloadandlist')location.assign(FORMS+'SapIsEmriDownloadAndList.aspx?operationtype=POS');},/^sapisemridownloadandlist$/],
+    ['is','Açık işler',()=>{if(here!=='sapisemridownloadandlist')git(FORMS+'SapIsEmriDownloadAndList.aspx?operationtype=POS');},/^sapisemridownloadandlist$/],
     ['transfer','Stok transfer et',open('StockAssign'),/^stockassign$/],
     ['gelen','Gelen transfer',()=>bar('Gelen onay bekleyen transferler','tk-incoming-url'),'tk-incoming-url','Gelen onay bekleyen transferler'],
     POS,
     ['son','Son işe dön',()=>{const j=lastJob();if(j)openJob(j.no);},/^$/],
     ['ses','Gün özeti',()=>window.tsGunAc(openJob),/^$/,'Gün özeti ve asistan'],
-    ['harita','Harita',()=>document.dispatchEvent(new CustomEvent('ts-map-open')),/^$/]];
+    ['harita','Harita',()=>harita(),/^$/]];
   const SORGU=[POS,
     ['seri','Stok seri sorgula',()=>serial(true),'ts-serial-route'],
     ['kapanan','Kapatılan işler',closedToday,/^sapincidenttechinicanclose$/,'Günlük kapatılan işler']];
@@ -7202,9 +7247,10 @@ ${asistanH(ek)}
     ['canta','Yanına al',()=>window.tsTake.open(),/^$/]];
   const TAKIP=[
     ['randevu','Randevu önerisi',()=>{
+      if(here==='sapisemridownloadandlist'&&sonra('randevu','Randevu önerisi'))return;
       if(here==='sapisemridownloadandlist'&&window.tsRandevu)return window.tsRandevu();
       try{sessionStorage.setItem('ts-randevu-ac','1');}catch{}
-      location.assign(FORMS+'SapIsEmriDownloadAndList.aspx?operationtype=POS');
+      git(FORMS+'SapIsEmriDownloadAndList.aspx?operationtype=POS');
     },/^$/],
     ['irsaliye','E-İrsaliye',open('StockReportEIrsaliye'),/^stockreporteirsaliye$/]];
   const BOLUM=[['is','Genel',GENEL],['pos','Sorgula',SORGU],['stok','Stok',STOK],['randevu','Takip',TAKIP]];
@@ -7247,7 +7293,7 @@ svg{display:block;flex:none;width:23px;height:23px;fill:none;stroke:currentColor
 [hidden]{display:none!important}
 @media(max-height:560px){.r{min-height:38px;gap:2px;font-size:11px}.r svg{width:19px;height:19px}.top{min-height:40px}.t{min-height:38px}}
 @media print{:host{display:none!important}}`;
-  let host,dlg,sheet,body,cb,view=null,acik=0;
+  let host,dlg,sheet,body,cb,view=null,acik=0,surer=false;
   const el=(tag,cls,html)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(html)n.innerHTML=html;if(tag==='button')n.type='button';return n;};
   // sub: adın altındaki satır, say: ekran okuyucuya söylenen ayrıntı.
   function satir([icon,name,fn,match,full],o={}){
@@ -7308,7 +7354,7 @@ svg{display:block;flex:none;width:23px;height:23px;fill:none;stroke:currentColor
   }
   // Menü sayfanın alt çubuğunun üstünde biter ve çubuk görünmeye devam eder (kullanıcı isteği, 2026-12-27). Çubuk üstteyse (iş emri) ya da yoksa menü tam boydur.
   function cubuk(){
-    const n=document.getElementById('tdk-topnav'),r=n?.getBoundingClientRect(),var1=!!r?.height&&r.top>innerHeight/2&&getComputedStyle(n).visibility==='visible';
+    const acilis=document.querySelector('#tk-progress:not([hidden]) .tk-cb'),n=acilis||document.getElementById('tdk-topnav'),r=n?.getBoundingClientRect(),var1=!!r?.height&&r.top>innerHeight/2&&getComputedStyle(n).visibility==='visible';
     cb.hidden=!var1;sheet.style.bottom=var1?innerHeight-r.top+7+'px':'';sheet.style.borderRadius=var1?'0 26px 26px 0':'';if(!var1)return;
     Object.assign(cb.style,{left:r.left+'px',width:r.width+'px',height:r.height+'px',bottom:innerHeight-r.bottom+'px'});
     cb.replaceChildren(...[...n.children].filter(e=>e.getClientRects().length&&e.querySelector('svg')).sort((a,b)=>a.getBoundingClientRect().x-b.getBoundingClientRect().x).map(e=>{
@@ -7355,7 +7401,7 @@ svg{display:block;flex:none;width:23px;height:23px;fill:none;stroke:currentColor
     }
     if(!host.isConnected)document.documentElement.append(host);
     serial(false);skin();draw();dlg.showModal();body.scrollTop=0;sheet.focus({preventScroll:true});
-    if(!calm()&&sheet.animate){
+    if(!surer&&!calm()&&sheet.animate){
       dlg.firstChild.animate({opacity:[0,1]},{duration:160});
       sheet.animate({transform:['translateX(-70%)','none'],opacity:[.4,1]},{duration:200,easing:'cubic-bezier(.2,.8,.2,1)'});
     }
@@ -7396,7 +7442,13 @@ svg{display:block;flex:none;width:23px;height:23px;fill:none;stroke:currentColor
     for(const [t,f] of [['touchstart',bas],['touchmove',git],['touchend',bit],['touchcancel',bit]])window.addEventListener(t,f,{passive:true,capture:true});
   })();
   document.addEventListener('ts-menu',e=>{e.preventDefault();show(e.detail);});
+  // Açılışta sayfa kendisi değişir (ana sayfa, liste, SAP yanıtı). Menü o sırada açıksa yeni sayfada aynı bölümde açık kalır.
+  const MA='ts-menu-acik';
+  addEventListener('pagehide',()=>{if(dlg?.open&&!window.__tsGit&&acilista())try{sessionStorage.setItem(MA,Date.now()+' '+acik);}catch{}});
+  document.addEventListener('ts-acildi',()=>{if(dlg?.open)setTimeout(cubuk,60);});
+  try{const [t,b]=(sessionStorage.getItem(MA)||'').split(' ');sessionStorage.removeItem(MA);if(t&&Date.now()-t<15000&&acilista()){surer=true;show();surer=false;if(+b)sheet.querySelectorAll('[role=tab]')[+b]?.click();}}catch{}
   window.addEventListener('tdk-mode-557',()=>close());
   // Seri sorgulama adresini sitenin menüsü yüklendiğinde öğren; menüsü olmayan sayfalarda da çalışsın.
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>serial(false),{once:true});else serial(false);
+  const ogren=()=>{serial(false);siteYolu();};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ogren,{once:true});else ogren();
 })();
