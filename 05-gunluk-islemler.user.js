@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612280051
+// @version      5.59.202612280742
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -1307,7 +1307,10 @@ button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:dis
     }).sort((a,b)=>(a.se||9e15)-(b.se||9e15)||(a.ad<b.ad?-1:a.ad>b.ad?1:0));
     // Kapananlar, son yedi gün ve dağılım
     const bugun=gun(simdi),G=Array.from({length:7},(_,i)=>gun(gunSaat(i-6,12,0))),say={},kapanan=[],tur={},banka={};let n=0,bos=0;
+    // Listeden bir an düşüp geri gelen iş ('kayboldu') açıksa kapanmış sayılmaz (09 panel.py kapanmis ile aynı).
+    const yalin=x=>String(x).trim().replace(/^0+/,''),acikNo=new Set(acikO.map(o=>yalin(o.no)));
     for(const[no,c]of Object.entries(nes('ts-closed-mine'))){
+      if(c?.src==='kayboldu'&&acikNo.has(yalin(no)))continue;
       const t=c&&typeof c==='object'?sayi(c.t):0;if(!t)continue;const g=gun(t);say[g]=(say[g]||0)+1;
       if(g===bugun)kapanan.push({no:metin(no,20),ad:metin(c.name,60),mus:metin(c.bank,30),tip:metin(c.tip,40),t});
       if(gun(t)>=gun(simdi-6*GUN)){n++;const a=metin(c.tip,40),b=metin(c.bank,30);if(a)tur[a]=(tur[a]||0)+1;else bos++;if(b)banka[b]=(banka[b]||0)+1}
