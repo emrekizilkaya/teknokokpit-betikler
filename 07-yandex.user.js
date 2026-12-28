@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612280103
+// @version      5.59.202612280729
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -147,11 +147,19 @@
   // Yandex bazı adreslerde ilçe yazmaz ("Eski Edirne Asfaltı Cad., No:1238, İstanbul"): başka ilçe/il adı geçmiyorsa Arnavutköy sayılır.
   const OTHER_D='kucukcekmece buyukcekmece gaziosmanpasa bahcelievler zeytinburnu sultanbeyli beylikduzu sancaktepe basaksehir bayrampasa eyupsultan eyup sultangazi kagithane atasehir umraniye besiktas bakirkoy cekmekoy esenyurt bagcilar gungoren avcilar esenler kadikoy sariyer silivri uskudar maltepe beyoglu catalca adalar beykoz kartal pendik tuzla fatih sisli sile tekirdag kapakli corlu cerkezkoy kocaeli gebze'.split(' ');
   const inArn=s=>{const t=' '+norm(s)+' ';return t.includes(' arnavutkoy ')||(t.includes(' istanbul ')&&!OTHER_D.some(d=>t.includes(' '+d+' ')));};
-  // Başka ilçedeki işte ilçe adı kartta açıkça yazmalı.
-  const inDist=(s,d)=>!d||d==='arnavutkoy'?inArn(s):(' '+norm(s)).includes(' '+d);
-  // Yeni işleri otomatik kaydedilen ilçeler.
+  // Başka ilçedeki işte ilçe adı kartta açıkça yazmalı; "Fatih Cad." ya da "Çatalca Yolu" ilçe sayılmaz.
+  const inDist=(s,d)=>!d||d==='arnavutkoy'?inArn(s):new RegExp(' '+d+'[a-z0-9]* (?!(?:cad|caddesi|cd|sok|sokak|sokagi|sk|mah|mahallesi|mh|bulv|bulvari|blv|yolu|asfalti|sultan mehmet)\\b)').test(' '+norm(s)+' ');
+  // İşin ilçesi. Bütün ilçelerin işleri otomatik kaydedilir (kullanıcı isteği, 2026-12-28). İlçe yazılmamışsa adresin sonuna bakılır:
+  // ortadaki "Fatih Cad." ilçe değildir. İkisinden de çıkmıyorsa tahmin yapılmaz.
   const HOME=[{dist:'arnavutkoy',place:'Arnavutköy'},{dist:'catalca',place:'Çatalca'}];
-  const homeOf=(ilce,adr)=>{const s=norm(ilce)||norm(adr);return HOME.find(h=>s.includes(h.dist))};
+  const ilceAdi=s=>{const w=' '+norm(s)+' ',b=key(s),d=OTHER_D.find(d=>w.includes(' '+d+' ')||b===d);return d&&(d.startsWith('eyup')?'eyup':d)};
+  const baslik=s=>s.toLocaleLowerCase('tr').replace(/(^|[^\p{L}])(\p{L})/gu,(x,a,b)=>a+b.toLocaleUpperCase('tr'));
+  function homeOf(ilce,adr){
+    const ham=String(ilce||'').replace(/^[\s\d\-.\/]+/,'').trim(),s=norm(ham);
+    if(s&&!/^(?:istanbul|merkez|turkiye)$/.test(s))return HOME.find(h=>s.includes(h.dist))||{dist:ilceAdi(ham)||s,place:baslik(ham)};
+    const a=norm(adr),h=HOME.find(h=>a.includes(h.dist)),son=String(adr||'').replace(/(?:[\s,.\/\-]+(?:[iİ]stanbul|t[üu]rk[iİ]ye|\d+))+[\s.]*$/iu,'').match(/\p{L}+$/u)?.[0]||'';
+    return h||(ilceAdi(son)?{dist:ilceAdi(son),place:baslik(son)}:undefined);
+  }
   // Başka ilçede ilçe adı aramanın başına yazılır; adres karşılaştırması ilçesiz yapılır.
   const withPlace=(q,job)=>(!job.dist||job.dist==='arnavutkoy'?'':job.place+' ')+q;
   // İşin listesi (kullanıcı kararı, 2026-12-24): önce projeli iş, sonra ÖKC (tür, banka veya cihaz kodunda); Ziraat, QNB ve
@@ -161,7 +169,8 @@
     const type=key(o?.tip),bank=norm(o?.mus);
     if(o?.pr)return 'PROJE';
     if(/okc/.test(key([o?.tip,o?.mus,o?.mc].join(' '))))return 'ÖKC';
-    if(/ariza|degisim|kurulum/.test(type))return BANK.find(([re])=>re.test(bank))?.[1]||(type.includes('kurulum')?'KURULUM':'ARIZA');
+    // Ortak POS İlave kurulum sayılır (kullanıcı isteği, 2026-12-28).
+    if(/ariza|degisim|kurulum|ortakpos.*ilave/.test(type))return BANK.find(([re])=>re.test(bank))?.[1]||(/kurulum|ilave/.test(type)?'KURULUM':'ARIZA');
     return /malzeme/.test(type)?'ARIZA':/gerialim|hurda/.test(type)?'GERİALİM':'';
   }
   // Yandex sorgusu: "<Cadde/Sokak> No:<kapı>" (mahalle adı Yandex'i başka ilçeye götürüyor: İstiklal Mah. → Beyoğlu). Kapıdan sonrası (daire, posta kodu, il, ilçe) atılır; ilçe yazılmaz (kullanıcı isteği).
@@ -170,11 +179,13 @@
   const IKI=new Set('ak ay az oz su as on ok at et el ev iz is un uc ag ac ip oy ve de da ki ar er uz'.split(' '));
   function roadParts(raw,back=0){
     const t=String(raw||'').replace(/\s+/g,' ').trim()
-      .replace(/([\p{L}\d])(?=(?:sokak|soka[gğ][ıi]|sok|sk|caddes[iİ]|cadde|cad|cd|blv|bulvar[ıi]?)(?=[\s.,:]|$))/giu,'$1 ')
+      .replace(/([\p{L}\d])(?=(?:sokak|soka[gğ][ıi]|sok|sk|caddes[iİ]|cadde|cad|cd|blv|bulv|bulvar[ıi]?)(?=[\s.,:]|$))/giu,'$1 ')
+      // SAP'ın 40 harfte böldüğü yol sözcüğü: "BULV ARI" (Kayaşehir Bulvarı, 28.12.2026), "CADDE Sİ".
+      .replace(/(?<!\p{L})(bulv\s+ar[ıi]|bul\s+var[ıi]|cad\s+des[iİ]|cadde\s+s[iİ]|soka\s+[gğ][ıi]|sok\s+a[gğ][ıi]|sok\s+ak)(?!\p{L})/giu,x=>x.replace(/\s+/,''))
       .replace(/(\d+)\.(?=(?:sk|sok|cad|cd)\b)/giu,'$1. ')
       // "No:NO :130/A": iki kez yazılan "No" kapı numarasını gizlemesin.
       .replace(/((?:^|[\s.,:])(?:no|numara))\s*[.:]*\s*(?:no|numara)(?=\s*[.:]*\s*\d)/giu,'$1');
-    const ham=[...t.matchAll(/(?:^|\s)(soka[gğ][ıi]|sokak|sok|sk|caddes[iİ]|cadde|cad|cd|bulvar[ıi]?|blv)(?=[\s.,:]|$)/giu)],roads=[];
+    const ham=[...t.matchAll(/(?:^|\s)(soka[gğ][ıi]|sokak|sok|sk|caddes[iİ]|cadde|cad|cd|bulvar[ıi]?|bulv|blv)(?=[\s.,:]|$)/giu)],roads=[];
     // "ASFALTI CADDE CADDE": yan yana yazılan yol sözcükleri tek yoldur, yoksa adı boş kalıp adres hiç aranmıyordu (28.12.2026).
     for(const x of ham){const y=roads.at(-1);if(y&&/^[\s.,]*$/.test(t.slice(y.son,x.index)))y.son=x.index+x[0].length;else roads.push({index:x.index,son:x.index+x[0].length,0:x[0],1:x[1]})}
     const m=roads.at(-1-back);
@@ -182,13 +193,13 @@
     const prev=roads.at(-2-back);
     const name=t.slice(prev?prev.son:0,m.index)
       .split(/(?:^|\s)(?:mahalles[iİ]|mahalle|mah|mh|köyü)(?:[.,\s]+)|[,;]/iu).pop()
-      .replace(/^[\s.:]+|[\s.]+$/g,'').replace(/(\p{L}{3,})\s+(\p{L})$/u,'$1$2').replace(/(\p{L}{3,})\s+(\p{L}{2})(?=\s|$)/gu,(x,a,b)=>IKI.has(norm(b))?x:a+b).replace(/^[iİ]stanbul\s+(?:arnavutk[öo]y|[çc]atalca)\s+(?=\S)/iu,'');
+      .replace(/^[\s.:]+|[\s.]+$/g,'').replace(/(\p{L}{3,})\s+(\p{L})$/u,'$1$2').replace(/(\p{L}{3,})\s+(\p{L}{2})(?=\s|$)/gu,(x,a,b)=>IKI.has(norm(b))?x:a+b).replace(/^[iİ]stanbul\s+(\p{L}+)\s+(?=\S)/iu,(x,i)=>/^(?:arnavutkoy|catalca)$/.test(norm(i))||ilceAdi(i)?'':x);
     if(!name||name.split(' ').length>6||/[\/:@]/.test(name))return;
     const type=m[1], tail=back?'':t.slice(m.son);
     // Kapı no yolun hemen ardında ya da "NAR APT. NO:4A" gibi bina adından sonradır. 0532… telefonun başıdır.
     const door=(tail.match(/^[\s.,:]*(?:(?:d[ıi]ş\s*)?kap[ıi]\s*(?:no)?|numara|no|n)?\s*[:.]?\s*((?!0\d{2})\d{1,4}(?:\s*\/?\s*\p{L}(?![\p{L}\d:.]))?)(?![\p{L}\d])/iu)
       ||tail.match(/^[\s.,:]*[^\d,;:\/]{2,40}?\s(?:apt|apartman[ıi]?)[\s.,]+(?:(?:d[ıi]ş\s*)?kap[ıi]\s*(?:no)?|numara|no)\s*[:.]?\s*(\d{1,4}(?:\s*\/?\s*\p{L}(?![\p{L}\d:.]))?)(?![\p{L}\d])/iu))?.[1]?.replace(/\s/g,'')||'';
-    const road=name+' '+type+(/^(?:sok|sk|cad|cd|blv)$/i.test(type)?'.':'');
+    const road=name+' '+type+(/^(?:sok|sk|cad|cd|blv|bulv)$/i.test(type)?'.':'');
     return {road,name,street:key(name),type:canon(type).trim(),door:key(door),q:door?road+' No:'+door:''};
   }
   // Cadde ya da sokak sözcüğü hiç yazılmamış adres: "… MAH. ESKİ EDİRNE ASFALTI NO:1348" ya da "Eski Edirne Asfaltı 1348". Türü bilinmez (type boş).
@@ -441,7 +452,7 @@
     const ilce=br?br.ilce:o.ilce,q=String(br?br.adr||br.branch:noteAdr(o.adr,o.ac)||o.adr||'').trim();
     if(!o.isy||!q||q.length<8)return 'adres eksik';
     if(contact((!br&&cleanQ(q)||q)+' '+o.isy))return 'adreste telefon/iletişim var';
-    if(!homeOf(ilce,q))return 'Arnavutköy ve Çatalca dışı'+(ilce?' ('+ilce+')':'');
+    if(!homeOf(ilce,q))return 'ilçesi anlaşılmadı';
     if(/\bsahada\s*ok\b/.test(norm(o.ac)))return 'açıklamada sahada OK';
     return (o.tip||'bu iş türü')+' için liste yok';
   }
@@ -538,6 +549,16 @@
           if(branchOf(o)===undefined)wait=true;else if(candidate(o))add(no);
         }
         if(!wait){q.branches=2;save(q)}
+      }
+      // Eski kuralla elenmiş (başka ilçe, Ortak POS İlave), hâlâ açık işler bir kez geri alınır.
+      if(q.ilce!==1){
+        const all=readOrders();let wait=!Object.keys(all).length;
+        for(const o of Object.values(all)){
+          const no=String(o?.no||'').trim();
+          if(o?.st!=='open'||!(feed[no]>=from)||HOME.some(h=>norm(o.ilce).includes(h.dist))&&!/ortakpos.*ilave/.test(key(o.tip)))continue;
+          if(branchOf(o)===undefined)wait=true;else if(candidate(o))add(no);
+        }
+        if(!wait){q.ilce=1;save(q)}
       }
       const last=Object.values(feed).reduce((max,t)=>Math.max(max,t),q.through);
       if(events.size||last!==q.through){
@@ -1010,12 +1031,12 @@
     const raw=contact(full)?q:full;
     if (!raw) return;
     const name=String(o.isy||'').trim();
-    const dist=known||!o.ilce?'arnavutkoy':norm(o.ilce);
-    const eligible=!!q && !contact(q) && (known||dist==='arnavutkoy'&&!!o.ilce||OTHER_D.includes(dist)||!o.ilce&&norm(raw).includes('arnavutkoy')) &&
+    const yer=known||!o.ilce?null:homeOf(o.ilce),dist=yer?.dist||(known||!o.ilce?'arnavutkoy':norm(o.ilce));
+    const eligible=!!q && !contact(q) && (known||dist==='arnavutkoy'&&!!yer||OTHER_D.includes(dist)||!o.ilce&&norm(raw).includes('arnavutkoy')) &&
       branchOf(o)===null;
     const mh=parts(full).mh, alt=roadParts(full,1)?.road||'';
     // Başka ilçede ilçe adı öne yazılır; kapı numarasından sonra bir şey gelmez.
-    const place=dist==='arnavutkoy'?'':String(o.ilce).trim();
+    const place=dist==='arnavutkoy'?'':yer?.place||String(o.ilce).trim();
     return {q,dist,search:(place?place+' ':'')+q,alt:alt&&!contact(alt)?alt:'',far:place,place:place||'Arnavutköy',learned:known?.q,eligible:!!eligible,streetOnly:!road?.door,area:/mahkoy$/.test(mh)?'':mh,
       name:!contact(name)&&name.length<=120?name:'',signature:norm(raw+' '+(o.ilce||''))};
   }
@@ -1065,7 +1086,7 @@
       const raw=String(learned(o)?.q||noteAdr(o.adr,o.ac)||o.adr||''),br=branchOf(o),name=key(o.isy);
       // Bankadan alınacak cihazda yalnız o bankanın kartı işe yarar.
       const mine=name?items.filter(e=>[name,name+'adressupheli'].includes(key(e.note))&&(br===null||e.org&&key(e.title).includes(key(o.mus).slice(0,4)))):[];
-      return {o,no:String(o.no).trim(),raw,adr:norm(raw+' '+(o.ilce||'')),dist:norm(o.ilce)||'arnavutkoy',br,name,mine};
+      return {o,no:String(o.no).trim(),raw,adr:norm(raw+' '+(o.ilce||'')),dist:homeOf(o.ilce)?.dist||'arnavutkoy',br,name,mine};
     });
     // 3 aynı kapı, 2 aynı yol, 1 adresi yazmayan işyeri kartı, 0 başka adres.
     const grade=(r,e)=>{const p=place(e);return !p?1:!inDist(p,r.dist)?0:(n=>n&&n+1)(nearScore(r.raw,p).n)};

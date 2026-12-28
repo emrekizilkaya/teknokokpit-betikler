@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612280524
+// @version      5.59.202612280729
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -5353,8 +5353,8 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     const type=compact(o.tip), bank=fold(o.mus).trim();
     if (o.pr) return 'country:#9c8b7c';
     if (/okc/.test(compact([o.tip,o.mus,o.mc].join(' ')))) return 'atm:#ffbb00';
-    if (/ariza|degisim|kurulum/.test(type)) return /^(?:zrt|ziraat)\b(?!\s*kat)/.test(bank)?'grass:#f56151':/^(?:fns|qnb|finans(?:bank)?)\b/.test(bank)?'banks:#9b50e5':
-      /^(?:ykb|yapi\s*kredi)\b/.test(bank)?'school:#3d8af5':/kurulum/.test(type)?'mobile-phones:#50ba3d':'auto-parts:#ff8b52';
+    if (/ariza|degisim|kurulum|ortakpos.*ilave/.test(type)) return /^(?:zrt|ziraat)\b(?!\s*kat)/.test(bank)?'grass:#f56151':/^(?:fns|qnb|finans(?:bank)?)\b/.test(bank)?'banks:#9b50e5':
+      /^(?:ykb|yapi\s*kredi)\b/.test(bank)?'school:#3d8af5':/kurulum|ilave/.test(type)?'mobile-phones:#50ba3d':'auto-parts:#ff8b52';
     return /gerialim|hurda/.test(type)?'trash:#69bfaa':'auto-parts:#ff8b52';
   }
   // Simgenin çizimi Yandex'in kendi dosyasından bir kez okunup saklanır: listenin simgesi değişince iğne de aynı olur. Okunamazsa GLYPH'teki benzeri kalır.

@@ -23,8 +23,8 @@ function listIcon(o){
   const type=compact(o.tip),bank=fold(o.mus).trim();
   if(o.pr)return 'country:#9c8b7c';
   if(/okc/.test(compact([o.tip,o.mus,o.mc].join(' '))))return 'atm:#ffbb00';
-  if(/ariza|degisim|kurulum/.test(type))return /^(?:zrt|ziraat)\b(?!\s*kat)/.test(bank)?'grass:#f56151':/^(?:fns|qnb|finans(?:bank)?)\b/.test(bank)?'banks:#9b50e5':
-    /^(?:ykb|yapi\s*kredi)\b/.test(bank)?'school:#3d8af5':/kurulum/.test(type)?'mobile-phones:#50ba3d':'auto-parts:#ff8b52';
+  if(/ariza|degisim|kurulum|ortakpos.*ilave/.test(type))return /^(?:zrt|ziraat)\b(?!\s*kat)/.test(bank)?'grass:#f56151':/^(?:fns|qnb|finans(?:bank)?)\b/.test(bank)?'banks:#9b50e5':
+    /^(?:ykb|yapi\s*kredi)\b/.test(bank)?'school:#3d8af5':/kurulum|ilave/.test(type)?'mobile-phones:#50ba3d':'auto-parts:#ff8b52';
   return /gerialim|hurda/.test(type)?'trash:#69bfaa':'auto-parts:#ff8b52';
 }
 const BANKS={GAR:'Garanti BBVA',YKB:'Yapı Kredi',YK:'Yurtiçi Kargo',ZRT:'Ziraat Bankası',ZKTL:'Ziraat Katılım',HALK:'Halkbank',DNZ:'DenizBank',FNS:'QNB',ISB:'İş Bankası',TEB:'TEB',ALBT:'Albaraka Türk',KVT:'Kuveyt Türk',VAKTL:'Vakıf Katılım',VAK:'VakıfBank',INGB:'ING',ENP:'Enpara',SEK:'Şekerbank',TFKB:'Türkiye Finans',AKB:'Akbank',OKC:'ÖKC'};
