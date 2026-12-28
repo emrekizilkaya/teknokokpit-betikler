@@ -311,7 +311,7 @@ function kutuHarita(w,h,[u,r,a,l],boy,sec='',odak=null){
 }
 
 /* ---- ayarlar: önce telefondaki kopya, sonra yapıtın kaydı (ayar/panel). Kayıttan gelen her değer burada süzülür. ---- */
-const BOL={ozet:'Gün özeti',is:'Sıradaki iş',sayi:'İş sayıları',oran:'Başarı oranın',depo:'Depoya verilecek cihazlar',harita:'Harita',hizli:'Haritanın yanındaki düğmeler',sim:'SIM barkodu',malzeme:'Stoktaki cihaz sayıları',uyari:'Uyarılar',sira:'Sonraki 3 iş',son:'Son kapanan 3 iş'},EK=['sira','son'];
+const BOL={is:'Sıradaki iş',sayi:'İş sayıları',oran:'Başarı oranın',depo:'Depoya verilecek cihazlar',harita:'Harita',hizli:'Haritanın yanındaki düğmeler',sim:'SIM barkodu',malzeme:'Stoktaki cihaz sayıları',uyari:'Uyarılar',sira:'Sonraki 3 iş',son:'Son kapanan 3 iş'},EK=['sira','son'];
 const UY={doldu:['re','SLA doldu'],az:['or','Süresi az kalan'],yeni:['bl','Yeni iş'],banka:['or','Bankadan alınacak cihaz'],adres:['or','Farklı adres'],randevu:['mi','Randevu önerisi'],oncelik:['bl','QNB ve YKB kurulumu'],form:['re','Servis formu eksik'],malzeme:['or','Eksik malzeme'],depo:['or','Depoya verilecek cihaz'],mac:['or',"Mac'ten bilgi gelmiyor"]};
 const RENK={mint:['#98e4c5','#112b24','Mint'],mavi:['#a1cafa','#0f2740','Mavi'],turkuaz:['#86dbe6','#0b2a30','Turkuaz'],mor:['#cbb7ff','#251747','Mor'],gri:['#dde6e9','#1b2226','Açık gri']};
 const AYAR0={g:'cam',gs:2,c:'mint',yol:'yandex',esik:60,b:{},u:{}};
@@ -396,15 +396,11 @@ function blKapat(odak){if($('#bl').hidden)return false;$('#bl').hidden=true;sold
 /* ---- ön ekranın görünümleri. b: içindeki bölümler, s: görünümün kendisi olduğu için kapatılamayan bölüm. ---- */
 const tarih=()=>new Date().toLocaleDateString('tr-TR',{weekday:enP()<380?'short':'long',day:'numeric',month:'long'}).replace(/^(.*) (\S+)$/,'$2, $1');
 const menuD=()=>`<button class="ib" data-menu aria-haspopup="dialog" aria-label="Menüyü aç">${I('menu')}</button>`;
-/* Gün özeti (gun.js; kullanıcı isteği, 2026-12-27): ana sayfada bir satır, sağındaki düğme doğrudan okur. */
+/* Gün özeti ve asistan menüden açılır. */
 if(WEB&&typeof tsGun==='object')tsGun.kaynak(()=>tpWeb.sesKaynak());
 const ozVar=()=>!!WEB&&typeof tsGun==='object',ozVeri=()=>({ozet:D(),stok:V.stok}),
   ozEk=()=>({yakin:()=>KN.p?isler().map(j=>[j,yer(j)]).filter(e=>e[1]&&!e[1].s).map(([j,p])=>[j,Math.hypot(p.x-KN.p.x,p.y-KN.p.y)*BIRIM]).sort((a,b)=>a[1]-b[1]):[]});
-function ozKutu(){
-  if(!ozVar()||!ac('ozet')||!isler().length)return'';const n=tsGun.uyariN(tsGun.kur(ozVeri()));
-  return`<div class="c ozk"><button class="f1" data-g="ozet"><span class="w">Gün özeti</span><small>${n?`${n} şeye bakman gerek`:'Eksiğin ve uyarın yok'}</small></button><button class="btn p" data-ozoku>${I('oku')}Dinle</button><button class="btn p" data-ozsor aria-label="Asistanla konuş">${I('mik')}</button></div>`;
-}
-const ust=()=>`<header class="hd">${menuD()}<div><h1>${tarih()}</h1><small id="taze">${tazelik()}</small></div>${dugme()}</header>${ozKutu()}`;
+const ust=()=>`<header class="hd">${menuD()}<div><h1>${tarih()}</h1><small id="taze">${tazelik()}</small></div>${dugme()}</header>`;
 // Kalan süreye göre renk: 30 dakikada kırmızı, 2 saatte turuncu, ötesi vurgu rengi
 const acil=j=>{const d=j?j.se-Date.now():9e9;return d<=18e5?'kir':d<=72e5?'tur':'min'};
 const sonraki=()=>isler().find(j=>j.se>Date.now());
@@ -452,11 +448,11 @@ const bagKutu=()=>{const s=stok();return `<button class="c bag" data-g="stok"><s
 const kapSatir=k=>`<div class="job">${pin(k)}<span class="f1"><span class="w el">${esc(k.ad||k.no)}</span><span class="l el">${esc([k.tip,k.mus].filter(Boolean).join(', '))}</span></span><span class="sg">${saat(k.t)}</span></div>`;
 // Ayarlardan eklenen bölümler; görünümün kendi yerleşiminde olmayanlar altına gelir
 function ekler(){
-  const v=k=>ac(k)&&!GOR[A.g].b.includes(k),n=ac('is')&&sonraki(),L=v('sira')?isler().filter(j=>j.se>Date.now()&&j!==n).slice(0,3):[],K=v('son')?(D().kapanan||[]).slice(0,3):[];
+  const v=k=>ac(k)&&!GOR[A.g].b.includes(k),n=GOR[A.g].b.includes('is')&&ac('is')&&sonraki(),L=v('sira')?isler().filter(j=>j.se>Date.now()&&j!==n).slice(0,3):[],K=v('son')?(D().kapanan||[]).slice(0,3):[];
   return (L.length?`<h2>Sonraki işler</h2>${L.map(j=>satir(j)).join('')}`:'')+(K.length?`<h2>Son kapananlar</h2>${K.map(kapSatir).join('')}`:'');
 }
 const GOR={
-tek:{ad:'Tek ekran',b:['ozet','is','sayi','oran','depo','harita','malzeme','sim','uyari'],ciz(){
+tek:{ad:'Tek ekran',b:['is','sayi','oran','depo','harita','malzeme','sim','uyari'],ciz(){
   const n=sonraki(),u=uyarilar().filter(x=>x.k!=='depo'),t=ac('malzeme')?2/3:1;
   return ust()+(ac('is')?n?`<div class="c nx"><button class="row" data-g="is" data-a="${esc(n.no)}">${pin(n)}<span class="f1"><span class="w el">${esc(n.ad)}</span><span class="el">${esc(n.tip)}, SLA ${esc(slaYazi(n))}</span></span>${kalanH(n)}</button><a class="go ${yolS(n)}" href="${esc(yol(n))}" aria-label="${esc(n.ad)} için yol tarifi">${I('nav')}</a></div>`:'<div class="c bos"><span class="w">Süresi yaklaşan iş yok</span></div>':'')+
   (ac('sayi')?`<div class="q q3">${st(say('toplam'),'Açık',say('yeni')?say('yeni')+' yeni':'iş','isler','bl')}${st(say('kapama'),'Kapanan','bugün','kapanan')}${st(say('proje'),'Proje',say('gunluk')+' günlük','isler')}</div>`:'')+oranDepo()+
@@ -464,7 +460,7 @@ tek:{ad:'Tek ekran',b:['ozet','is','sayi','oran','depo','harita','malzeme','sim'
   (ac('sim')?simKutu():'')+
   (ac('uyari')?u.length?`<div class="q" style="grid-template-columns:repeat(${Math.min(3,u.length)},minmax(0,1fr))">${u.slice(0,3).map(x=>`<button class="c wa" data-g="uyarilar"><b class="${x.c}">${x.n}</b>${x.t}</button>`).join('')}</div>`:'<div class="c l">Uyarı yok</div>':'');
 }},
-cizgi:{ad:'Gün çizgisi',b:['ozet','is','sayi','oran','depo','harita','malzeme','sim','uyari'],ciz(){
+cizgi:{ad:'Gün çizgisi',b:['is','sayi','oran','depo','harita','malzeme','sim','uyari'],ciz(){
   const n=sonraki(),u=uyarilar().filter(x=>x.k!=='depo'),bugun=isler().filter(j=>j.se&&gun(j.se)==='Bugün').length,y=isler().filter(j=>!j.se).length;
   return ust()+`<section class="c s1">${ac('sayi')?`<button class="row s1u" data-g="isler"><b>${say('toplam')}</b><span class="f1"><span class="w">açık iş</span><span class="l el">${bugun?`${bugun} tanesi bugün bitiyor`:'Bugün biten yok'}</span></span>${say('yeni')?`<span class="yn">${say('yeni')} yeni</span>`:''}</button>`:''}${gunCizgisi()}
 ${!ac('is')?'':n?`<div class="s1n ${acil(n)}"><button class="row" data-g="is" data-a="${esc(n.no)}">${kalanH(n)}<span class="f1"><span class="w el">${esc(n.ad)}</span><span class="el s1t">${esc(n.tip)}, ${mah(n)}</span></span></button><a class="go ${yolS(n)}" href="${esc(yol(n))}" aria-label="${esc(n.ad)} için yol tarifi">${I('nav')}</a></div>`:`<div class="s1n min"><span class="w">${y?`${y} işin SLA'sı yok, acelesi olan iş kalmadı`:'Süresi yaklaşan iş yok'}</span></div>`}</section>`+
@@ -472,7 +468,7 @@ ${!ac('is')?'':n?`<div class="s1n ${acil(n)}"><button class="row" data-g="is" da
   (ac('sim')?simler().length?`<div class="c sm s1s"><button class="s1b" data-g="sim" aria-label="SIM barkodunu aç">${simCizgi()}<span class="w">SIM okut</span></button><div class="bk">${bankalar(4)}</div></div>`:`<button class="c l" data-g="sim">${simYok}</button>`:'')+
   iki('s1a',ac('sayi')&&`<button class="c" data-g="kapanan"><span class="w">Bugün kapanan</span><b style="font-size:26px;line-height:1.1;color:var(--m)">${say('kapama')}</b></button>`,ac('uyari')&&`<button class="c" data-g="uyarilar"><span class="w">${u.length?'Uyarılar':'Uyarı yok'}</span>${u.slice(0,2).map(x=>`<span class="l"><b class="${x.c}">${x.n}</b> ${x.t}</span>`).join('')}</button>`);
 }},
-harita:{ad:'Harita önde',b:['ozet','harita','sayi','is','oran','depo','uyari','sim','malzeme'],s:'harita',ciz(){
+harita:{ad:'Harita önde',b:['harita','sayi','is','oran','depo','uyari','sim','malzeme'],s:'harita',ciz(){
   const n=sonraki(),s=stok(),u=uyarilar().filter(x=>x.k!=='depo'),d=(a,b,g,c='')=>`<button data-g="${g}"><b class="${c}">${a}</b>${b}</button>`;
   return `<div class="h2m"><button class="tm" data-g="harita" aria-label="Büyük haritayı aç">${kutuHarita(enP(),372,[96,40,58,40],1.05,ac('is')?n?.no:'')}</button>${ust()}</div>
 <section class="h2s"><i class="tut"></i>${ac('sayi')?`<div class="h2q">${d(say('toplam'),'Açık','isler')}${d(say('kapama'),'Kapanan','kapanan','mi')}${d(say('yeni'),'Yeni','isler','bl')}</div>`:''}
@@ -481,10 +477,10 @@ ${oranDepo()}
 ${ac('uyari')?`<div class="cp">${u.map(x=>`<button data-g="${x.k==='malzeme'?'eksik':'uyarilar'}"><b class="${x.c}">${x.n}</b>${x.t}</button>`).join('')||'<button data-g="uyarilar">Uyarı yok</button>'}</div>`:''}
 ${iki('h2g',ac('sim')&&`<button class="c sm" data-g="sim"><span class="row sp"><span class="w">SIM okut</span><small>${simN()} kart</small></span>${simCizgi()||`<small>${simYok}</small>`}</button>`,ac('malzeme')&&`<button class="c h2c" data-g="stok"><b>${topla(s.cihaz)}</b>cihaz stokta${eksikYazi()}</button>`)}</section>`;
 }},
-cam:{ad:'Cam',b:['ozet','is','harita','hizli','sayi','oran','sim','depo','malzeme','uyari'],ciz(){
+cam:{ad:'Cam',b:['harita','hizli','sayi','oran','sim','depo','malzeme','uyari'],ciz(){
   const n=sonraki(),u=uyarilar().filter(x=>x.k!=='depo'),v=oran()?.v.b,s=stok(),t=(a,b,g,c='')=>`<button data-g="${g}"><b class="${c}">${a}</b>${b}</button>`;
   hava(n);
-  return ust()+(!ac('is')?'':n?`<section class="c cm1 ${acil(n)}"><i style="width:${gecen(n)}%"></i><button class="row" data-g="is" data-a="${esc(n.no)}">${pin(n)}<span class="f1"><span class="w el">${esc(n.ad)}</span><span class="l el">${esc(n.tip)}, ${mah(n)}</span></span></button><div class="cm2">${kalanH(n)}<span class="f1">SLA ${esc(slaYazi(n))}</span><a class="btn ${yolS(n)}" href="${esc(yol(n))}">${I('nav')}Yola çık</a></div></section>`:'<div class="c w">Süresi yaklaşan iş yok</div>')+
+  return ust()+
   (!ac('harita')?'':ac('hizli')?`<div class="cmh">${minik(enP()-102,204,[29,30,10,30],.86,'cm3')}${hizli()}</div>`:minik(enP()-28,230,[29,30,10,30],.92,'cm3'))+
   (ac('sayi')||ac('oran')?`<div class="c cm5">${ac('sayi')?t(say('toplam'),'açık','isler')+t(say('yeni'),'yeni','isler','bl')+t(say('kapama'),'kapandı','kapanan','mi'):''}${ac('oran')?t(v==null?'-':yuzde(Math.round(v)),'başarı','ist'):''}</div>`:'')+
   (ac('sim')?simKutu():'')+
@@ -492,7 +488,6 @@ cam:{ad:'Cam',b:['ozet','is','harita','hizli','sayi','oran','sim','depo','malzem
 }},
 };
 // Cam görünümünün parçaları
-const gecen=j=>j.ss&&j.se>j.ss?Math.min(100,Math.max(0,(Date.now()-j.ss)/(j.se-j.ss)*100)):0;
 const hava=n=>document.documentElement.style.setProperty('--hv',`var(--${{kir:'r',tur:'o',min:'m'}[acil(n)]})`);
 // Gün çizgisi: bugünün işleri SLA'larının dolacağı saatte durur
 function gunCizgisi(){
@@ -1302,7 +1297,7 @@ document.addEventListener('click',async e=>{
   if(d.akn){const k=b.parentNode,p=k.lastChild,h=p.offsetHeight,a=k.classList.toggle('a');secim.akn=a?d.akn:'';b.setAttribute('aria-expanded',a);if(!azHar())p.animate([{height:h+'px',overflow:'hidden'},{height:p.offsetHeight+'px',overflow:'hidden'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'});return}
   if(d.adk){const k=b.closest('.kt0').querySelector('.adx'),a=k.classList.toggle('a');secim.adr=a?d.adk:'';k.inert=!a;return b.setAttribute('aria-expanded',a)}
   if(d.ac){secim.acik=secim.acik===d.ac?'':d.ac;lstCiz();$('.kr.ac .gv')?.classList.add('acil');const k=$(`[data-ac="${CSS.escape(d.ac)}"]`);if(k&&k.getBoundingClientRect().top<0)k.scrollIntoView({block:'start'});return}
-  if(d.moz)return mozAc(b);if('ozoku'in d){git('ozet');return tsGun.oku()}if('ozsor'in d){git('asistan');return tsGun.konus()}
+  if(d.moz)return mozAc(b);
   if('yan'in d)return yanAc(d.yan);if('yank'in d)return $('#yan')?.remove();if('ysk'in d)return adresSakla();if(d.adr)return adresSec(BA?.L[+d.adr],1);
   if('evs'in d)return evSure(d.evs);if(d.isil)return isaretSil(d.isil);if(d.iskay){isaretKaydet(d.iskay);return haritaSec(d.iskay)}if('isvaz'in d)return haritaSec(null);if('kyt'in d)return kayitAc();if(d.har)return harSec(d.har);if('hart'in d){const i=$('#harq');i.value='';harAra('');return i.focus()}if('stoko'in d)return stokIste(1);
   if('temiz'in d){const i=$('#ara');i.value='';araYaz('');i.focus();return}
