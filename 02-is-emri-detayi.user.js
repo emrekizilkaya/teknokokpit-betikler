@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612280056
+// @version      5.59.202612280850
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -374,7 +374,7 @@ function cancelShortcut(){
 const flowOrder=new URLSearchParams(location.search.toLowerCase()).get('bildirimno');
 function armShortcut(kind,until=Date.now()+15000){
   cancelShortcut();
-  if(!modeOn()||!['status','files','bank'].includes(kind)||!Number.isFinite(until)||until<=Date.now())return;
+  if(!modeOn()||!['status','files'].includes(kind)||!Number.isFinite(until)||until<=Date.now())return;
   shortcut={kind,until,order:flowOrder};
   const root=document.documentElement;
   let stable=0;
@@ -385,9 +385,8 @@ function armShortcut(kind,until=Date.now()+15000){
       stable=0;return later();
     }
     if(root.hasAttribute('data-ts-dialog-cover')||[...document.querySelectorAll(flowDialogs+',.alert-danger,.validation-summary-errors,[role=alert]')].some(el=>visible(el)&&el.textContent.trim()))return cancelShortcut();
-    // Bankalar: yalnız İşlem bilgilerinden ileri gidilince geçilir (kullanıcı isteği, 2026-12-27). Geri ile dönülünce burası kurulmaz, sayfa durur.
-    if(kind==='bank'&&['pwDurumDetay','pwMalzemeler','pwYrdMalzemeler','pwEksikAriza'].some(id=>visible(document.getElementById(id))))return cancelShortcut();
-    const pane=document.getElementById({status:'pwDurumDetay',files:'pwGenel',bank:'pwBankalar'}[kind]);
+    if(visible(document.getElementById('pwBankalar')))return cancelShortcut();
+    const pane=document.getElementById({status:'pwDurumDetay',files:'pwGenel'}[kind]);
     if(!visible(pane)||visible(document.getElementById('pwDosyalar'))){stable=0;return later();}
     const dd=pane.querySelector('[id$="ddlDurumDetay_pwDurumDetay"]');
     if(kind==='status'&&!successStatus(dd))return cancelShortcut();
@@ -1657,7 +1656,7 @@ onLayout(()=>{if(!flowBusy())prepareStart();});
       continueBankStep(nb,()=>{
         const n=nextEl();
         if(!actionAvailable(n))return;
-        if(visible(document.getElementById('pwGenel')))armShortcut('bank');
+        // Bankalar sayfasında kullanıcı İleri'ye basana kadar bekle.
         n.click();
       });
     }, true);
@@ -2681,24 +2680,24 @@ function attachClosePrint(manager) {
 (function () {
   'use strict';
   const TS_BANK_IP=[
-    ['ziraat(?!kat)|^zrt','Ziraat Bankası',{r:'#b71933',m:'2.71.51.66:25252',s:'195.177.206.34:42007',x:[['APN','ORTAKPOS'],['APN','ZIRAAT'],['Firma kodu','11111'],['Destek','0850 202 35 00']]}],
-    ['garanti|^gar','Garanti BBVA',{r:'#08724b',m:'10.24.160.151:8351',s:'194.29.211.40:8501',x:[['Yedek sabit','217.68.221.10:8411'],['Yedek sabit','217.68.221.10:8511'],['Destek','444 0 339']]}],
-    ['akbank|^akb','Akbank',{r:'#bd1226',m:'10.129.0.24:26002',s:'217.169.192.99:26090',x:[['APN','ORTAKPOS'],['Saha kodu','04'],['Destek','444 28 28']]}],
-    ['isbank|^is$|^isb','İş Bankası',{r:'#124886',m:'10.200.40.75:7000',s:'213.161.144.89:7000',get x(){const d=new Date();return [['Yılın günü',String((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(d.getFullYear(),0,0))/864e5)],['APN','isbank'],['APN','isbankgprs'],['Saha kodu','77'],['Destek','0850 724 7 767']]}}],
+    ['ziraat(?!kat)|^zrt','Ziraat Bankası',{r:'#b71933',m:'002.071.051.066:25252',s:'195.177.206.034:42007',x:[['APN','ORTAKPOS'],['APN','ZIRAAT'],['Firma kodu','11111'],['Destek','0850 202 35 00']]}],
+    ['garanti|^gar','Garanti BBVA',{r:'#08724b',m:'010.024.160.151:8351',s:'194.029.211.040:8501',x:[['Destek','444 0 339']]}],
+    ['akbank|^akb','Akbank',{r:'#bd1226',m:'010.129.000.024:26002',s:'217.169.192.099:26090',x:[['APN','ORTAKPOS'],['Saha kodu','04'],['Destek','444 28 28']]}],
+    ['isbank|^is$|^isb','İş Bankası',{r:'#124886',m:'010.200.040.075:7000',s:'213.161.144.089:7000',get x(){const d=new Date();return [['Yılın günü',String((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(d.getFullYear(),0,0))/864e5)],['APN','isbank'],['APN','isbankgprs'],['Saha kodu','77'],['Destek','0850 724 7 767']]}}],
     ['yapikredi|^ykb|^yapi','Yapı Kredi',{r:'#074593',m:'192.168.202.199:4153',s:'193.254.228.149:4153',x:[['APN','ORTAKPOS'],['Saha kodu','73'],['Destek','0850 222 04 48']]}],
-    ['vakif(?!kat)|^vkf|^vak$','VakıfBank',{r:'#ffcb29',m:'172.31.40.20:25252',s:'195.142.246.30:23232',x:[['Yedek sabit','195.142.244.186:23232'],['APN','VAKIFBANK'],['Turkcell APN','VAKIF'],['Destek','0216 724 34 34']]}],
-    ['qnb|finansbank|^fns','QNB',{r:'#703578',m:'10.81.60.154:25252',s:'62.108.64.138:23232',x:[['APN','ORTAKPOS'],['Destek','0850 222 19 00']]}],
-    ['halk|^hlb|^hlk','Halkbank',{r:'#00658c',m:'192.168.48.247:25252',s:'193.108.213.169:12345',x:[['APN','HALKBANK'],['APN','ORTAKPOS'],['Firma kodu','88889'],['Destek','0212 365 75 85']]}],
-    ['deniz|^dnz|^den','DenizBank',{r:'#0063a3',m:'10.0.2.192:25252',s:'93.94.192.82:33270',x:[['APN','DENIZBANK'],['APN','ORTAKPOS'],['Destek','0850 222 08 02']]}],
-    ['^teb','TEB',{r:'#007354',t:[['Turkcell','172.19.2.11:25252'],['Vodafone','172.19.2.15:25252'],['T. Telekom','172.19.2.12:25252']],s:'213.148.68.25:26262',x:[['Turkcell APN','TCTEBPOS'],['Vodafone APN','VDFNTEBPOS'],['T. Telekom APN','TEB'],['Hugin mobil port','5003'],['Hugin Wi-Fi','176.235.246.74:6082'],['Firma kodu','3'],['Destek','0216 635 65 12']]}],
-    ['kuveyt|^kvt|^kuv','Kuveyt Türk',{r:'#006558',m:'192.168.255.240:25252',s:'91.208.199.83:12345',x:[['Yedek mobil','192.168.255.241:25252'],['APN','kuveytturk'],['APN','ORTAKPOS'],['Banka kodu','9999'],['Destek','444 0 123']]}],
-    ['enpara|^enp','Enpara',{r:'#6a2aa8',m:'10.144.58.98:25252',s:'62.108.90.118:23232',x:[['Turkcell APN','tcelenpos'],['Vodafone APN','vdfenpos'],['T. Telekom APN','ttenpos']]}],
-    ['ziraatkat|zktl|^zkb','Ziraat Katılım',{r:'#8e1b2e',m:'172.17.1.200:7557',s:'185.188.39.26:7777'}],
-    ['vakifkat|vaktl|^vkt','Vakıf Katılım',{r:'#806000',m:'185.152.21.249:2324',s:'185.188.39.26:7777'}],
-    ['turkiyefinans|^tf','Türkiye Finans',{r:'#1f6f43',m:'192.168.1.3:7777',s:'77.72.184.61:8888',x:[['NII','997']]}],
-    ['seker|^sek','Şekerbank',{r:'#2b752f',m:'10.1.3.16:16000',s:'195.155.177.100:16000',x:[['Eski sabit','91.235.105.100:16000'],['APN','sekerpos'],['NII','0003']]}],
-    ['albaraka|^alb','Albaraka Türk',{r:'#00736c',t:[['Parametre','193.37.135.33:8888'],['Yetki','193.37.135.33:8860']],x:[['APN','ALBPOS'],['Destek','0850 444 5 666']]}],
-    ['^ing(b|bank)?$','ING',{r:'#af4600',m:'10.110.105.206:9998',s:'85.158.100.253:9999',x:[['Yedek sabit','85.158.96.253'],['Yedek mobil','10.110.233.206'],['APN','INGPOS'],['NII','0444'],['Eski NII','997'],['Destek','0850 222 0 767']]}]
+    ['vakif(?!kat)|^vkf|^vak$','VakıfBank',{r:'#ffcb29',m:'172.031.040.020:25252',s:'195.142.246.030:23232',x:[['APN','VAKIFBANK'],['Turkcell APN','VAKIF'],['Destek','0216 724 34 34']]}],
+    ['qnb|finansbank|^fns','QNB',{r:'#703578',m:'010.081.060.154:25252',s:'062.108.064.138:23232',x:[['APN','ORTAKPOS'],['Destek','0850 222 19 00']]}],
+    ['halk|^hlb|^hlk','Halkbank',{r:'#00658c',m:'192.168.048.247:25252',s:'193.108.213.169:12345',x:[['APN','HALKBANK'],['APN','ORTAKPOS'],['Firma kodu','88889'],['Destek','0212 365 75 85']]}],
+    ['deniz|^dnz|^den','DenizBank',{r:'#0063a3',m:'010.000.002.192:25252',s:'093.094.192.082:33270',x:[['APN','DENIZBANK'],['APN','ORTAKPOS'],['Destek','0850 222 08 02']]}],
+    ['^teb','TEB',{r:'#007354',t:[['Turkcell','172.019.002.011:25252'],['Vodafone','172.019.002.015:25252'],['T. Telekom','172.019.002.012:25252']],s:'213.148.068.025:26262',x:[['Turkcell APN','TCTEBPOS'],['Vodafone APN','VDFNTEBPOS'],['T. Telekom APN','TEB'],['Hugin mobil port','5003'],['Hugin Wi-Fi','176.235.246.074:6082'],['Firma kodu','3'],['Destek','0216 635 65 12']]}],
+    ['kuveyt|^kvt|^kuv','Kuveyt Türk',{r:'#006558',m:'192.168.255.240:25252',s:'091.208.199.083:12345',x:[['APN','kuveytturk'],['APN','ORTAKPOS'],['Banka kodu','9999'],['Destek','444 0 123']]}],
+    ['enpara|^enp','Enpara',{r:'#6a2aa8',m:'010.144.058.098:25252',s:'062.108.090.118:23232',x:[['Turkcell APN','tcelenpos'],['Vodafone APN','vdfenpos'],['T. Telekom APN','ttenpos']]}],
+    ['ziraatkat|zktl|^zkb','Ziraat Katılım',{r:'#8e1b2e',m:'172.017.001.200:7557',s:'185.188.039.026:7777'}],
+    ['vakifkat|vaktl|^vkt','Vakıf Katılım',{r:'#806000',m:'185.152.021.249:2324',s:'185.188.039.026:7777'}],
+    ['turkiyefinans|^tf','Türkiye Finans',{r:'#1f6f43',m:'192.168.001.003:7777',s:'077.072.184.061:8888',x:[['NII','997']]}],
+    ['seker|^sek','Şekerbank',{r:'#2b752f',m:'010.001.003.016:16000',s:'195.155.177.100:16000',x:[['Eski sabit','091.235.105.100:16000'],['APN','sekerpos'],['NII','0003']]}],
+    ['albaraka|^alb','Albaraka Türk',{r:'#00736c',t:[['Parametre','193.037.135.033:8888'],['Yetki','193.037.135.033:8860']],x:[['APN','ALBPOS'],['Destek','0850 444 5 666']]}],
+    ['^ing(b|bank)?$','ING',{r:'#af4600',m:'010.110.105.206:9998',s:'085.158.100.253:9999',x:[['APN','INGPOS'],['NII','0444'],['Eski NII','997'],['Destek','0850 222 0 767']]}]
   ];
   const TS_DEV_TYPE={DX4000:'s',DESK3500:'s',DESK2600:'s',DSK2600:'s',DSK3500:'s',DSK:'s',DESK:'s',ICT250:'s',ICT2:'s',V400C:'s',VX520:'s',VX820:'s',MOVE3500:'m',MOVE5000:'m',MOVE:'m',IWL:'m',V240M:'m',T650P:'m',V660P:'m',VX675:'m',VX680:'m',N910:'m',N86:'m',PAXD230:'m',D230:'m',PAXS920:'m',S920:'m',A910:'m',A920:'m',SUNMIP3:'m',T650:'m',V660:'m',A80:'s',VER_675:'m',VER_520:'s'};
   function fold(t){return String(t||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]/g,'');}
@@ -2719,7 +2718,7 @@ function attachClosePrint(manager) {
       'html[data-ts-theme=light] :is(button.tdk-ip-bank,#tdk-ip-all){background:#e3f4ec;color:#0b6249;border-color:#5fae8e}';
     document.head.appendChild(st);
   }
-  function bankOf(keys){keys=keys.map(fold).filter(Boolean);return TS_BANK_IP.find(function(b){var re=new RegExp(b[0]);return keys.some(function(k){return re.test(k);});})||null;}
+  function bankOf(keys){for(var k of keys.map(fold).filter(Boolean)){var b=TS_BANK_IP.find(function(x){return new RegExp(x[0]).test(k)});if(b)return b;}return null;}
   function devType(model,con){
     var c=fold(con),t=fold(model).toUpperCase();
     if(/gprs|gsm|3g|4g|lte|mobil|sim/.test(c))return 'm';if(/eth|lan|dial|pstn|sabit|kablo|wifi/.test(c))return 's';
@@ -2759,10 +2758,10 @@ function attachClosePrint(manager) {
     return f?String(f.value==null?f.textContent:f.value).trim():'';
   }
   // 01 açıksa pencere iş listesindekiyle aynıdır (kullanıcı isteği, 2026-12-28: "ip listesi her platformda aynı olsun").
-  function ortak(ad,dev,type,uno,trm){
+  function ortak(ad,dev,type,uno,trm,satir){
     if(!window.tsIpAc)return false;
-    var no=new URLSearchParams(location.search).get('BildirimNo'),j=null;try{j=no&&Object.values(JSON.parse(localStorage.getItem('isemri_v1')||'{}')||{}).find(function(x){return x&&String(x.no)===no;});}catch(e){}
-    window.tsIpAc({isy:j&&j.isy||ad||'',no:no||'',mus:ad||'',mc:dev.model||'',tip:j&&j.tip||'',uno:uno||'',trm:trm||'',tp:type});return true;
+    var no=new URLSearchParams(location.search).get('BildirimNo'),j=null;try{j=no&&Object.values(JSON.parse(localStorage.getItem('isemri_v1')||'{}')||{}).find(function(x){return x&&String(x.no).replace(/^0+/,'')===no.replace(/^0+/,'');});}catch(e){}
+    window.tsIpAc({isy:j&&j.isy||ad||'',no:no||'',bankaSatiri:!!satir,op:j&&j.op,mus:(!satir&&j&&j.mus)||ad||'',mc:dev.model||'',tip:j&&j.tip||'',uno:uno||'',trm:trm||'',tp:type});return true;
   }
   function job(dev){
     var hdr=document.getElementById('tdk-hdr')||document.querySelector('[data-tdk-hdr="1"]');
@@ -2785,7 +2784,7 @@ function attachClosePrint(manager) {
   }
   function card(code,name,uno,trm){
     var dev=openerDev(),bank=bankOf([code,name]),type=devType(dev.model,dev.con);
-    if(ortak(bank?bank[1]:name||code||'',dev,type,uno,trm))return;
+    if(ortak(bank?bank[1]:name||code||'',dev,type,uno,trm,true))return;
     var d=dialog(bank?bank[1]:name||code||'Banka');
     add(d,'Üye işyeri',uno);add(d,'Terminal',trm);ips(d,bank,type);
     if(bank&&bank[2].s&&!type){var n=document.createElement('div');n.className='note';n.textContent='Cihaz tipi bulunamadı; mobil ve sabit birlikte gösterildi.';d.append(n);}
@@ -2800,7 +2799,7 @@ function attachClosePrint(manager) {
     var L=TS_BANK_IP.map(function(b){var k=document.createElement('div'),h=document.createElement('h4');h.textContent=b[1];k.append(h);ips(k,b,type);d.append(k);return k;}),bos=document.createElement('div');
     bos.className='note';bos.textContent='Aranan banka veya IP bulunamadı.';bos.hidden=true;d.append(bos);
     var sade=function(t){return t.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');};
-    q.oninput=function(){var a=sade(q.value.trim()).replace(/:\d*$/,''),n=0;L.forEach(function(k){k.hidden=!!a&&sade(k.textContent).indexOf(a)<0;if(!k.hidden)n++;});bos.hidden=n>0;};
+    q.oninput=function(){var a=sade(q.value.trim()).replace(/:\d*$/,''),n=0;L.forEach(function(k){k.hidden=!!a&&sade(k.textContent).indexOf(a)<0&&sade(k.innerText).replace(/\b0+(?=\d)/g,'').indexOf(a)<0;if(!k.hidden)n++;});bos.hidden=n>0;};
     show(d);
   }
   window.__tdkIp={css:css,job:job,card:card,all:all};onStyle(css);
@@ -7403,13 +7402,30 @@ function tsBankToks(doc,no){
   (parts.join(' ').match(/[A-Za-z0-9]{5,}/g)||[]).forEach(function(t){if(!/\d/.test(t)||t.length>20||seen[t]||t.replace(/^0+/,'')===own)return;seen[t]=1;out.push(t)});
   return out.slice(0,40).join(' ');
 }
+// Aynı sayfadaki banka satırları: [banka, tip, üye işyeri no, terminal no]. iPhone'daki "Tüm bankalar" buradan gelir (kullanıcı isteği, 2026-12-28). 01 ve 02'de aynıdır.
+function tsBankRows(doc){
+  var F=function(t){return String(t||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/\s+/g,' ').trim()},out=[];
+  var hucre=function(r){return Array.from(r.cells).filter(function(c){return c.getAttribute('data-bank-role')!=='ip'})};
+  var oku=function(c){if(!c)return'';var s=c.querySelector('select'),i=c.querySelector('input[type=text],input:not([type])'),o=s&&(s.options[s.selectedIndex]||s.querySelector('option[selected]'));return String(o?o.text:i?i.value||i.getAttribute('value')||'':c.textContent||'').replace(/\s+/g,' ').trim().slice(0,20)};
+  doc.querySelectorAll('.rgMasterTable').forEach(function(t){
+    var yer=null;Array.from(t.tHead?t.tHead.rows:[]).forEach(function(r){
+      var y={},n=0;hucre(r).forEach(function(c,i){var k=F(c.textContent),a=/tip/.test(k)?'tip':/terminal/.test(k)?'ter':/is ?yeri|uye/.test(k)&&!/adi|unvan/.test(k)?'uye':/musteri|banka/.test(k)?'ban':'';if(a&&!(a in y))y[a]=i;n=i+1});
+      if(!yer&&'ban' in y&&('ter' in y||'uye' in y)){y.n=n;yer=y}
+    });
+    if(yer)t.querySelectorAll('tr.rgRow,tr.rgAltRow,tr.rgEditRow').forEach(function(r){
+      var c=hucre(r),s=['ban','tip','uye','ter'].map(function(a){return oku(c[yer[a]])});
+      if(c.length===yer.n&&s[0]&&(/\d/.test(s[2])||/\d/.test(s[3])))out.push(s);
+    });
+  });
+  return out.slice(0,15);
+}
 // Bankalar sayfası açıldığında terminal/üye no'larını listenin aramasına kaydet (01 ile ortak anahtar).
 function tsBankRecord(){
   try{
     var bn='';new URLSearchParams(location.search).forEach(function(v,k){if(k.toLowerCase()==='bildirimno')bn=v});
     var no=String(bn).replace(/^0+/,'');if(!no)return;
     var v=tsBankToks(document,no);if(!v)return;
-    var idx=JSON.parse(localStorage.getItem('ts-bank-idx')||'{}')||{};idx[no]={t:Date.now(),v:v};localStorage.setItem('ts-bank-idx',JSON.stringify(idx));
+    var idx=JSON.parse(localStorage.getItem('ts-bank-idx')||'{}')||{};idx[no]={t:Date.now(),v:v,b:tsBankRows(document)};localStorage.setItem('ts-bank-idx',JSON.stringify(idx));
   }catch(_){}
 }
 if(/posbankalar\.aspx$/i.test(location.pathname)){var tsBkRec=function(){setTimeout(tsBankRecord,900)};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tsBkRec,{once:true});else tsBkRec();}

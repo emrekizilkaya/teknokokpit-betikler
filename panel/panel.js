@@ -48,24 +48,24 @@ function parse(code){
 const CLIENT=[[/^gar/,'GAR'],[/^(ykb|yapikredi)/,'YKB'],[/^(zkb|zktl|ziraatkat)/,'ZKTL'],[/^(zrt|ziraat)/,'ZRT'],[/^(halk|hlk|hlb)/,'HALK'],[/^(den|dnz)/,'DNZ'],[/^(fns|qnb|finansbank)/,'FNS'],[/^(isb|isbank|tib)/,'ISB'],[/^teb/,'TEB'],[/^alb/,'ALBT'],[/^(kvt|kuv)/,'KVT'],[/^(vkt|vaktl|vakifkat)/,'VAKTL'],[/^(vak|vkf)/,'VAK'],[/^ing(bank)?$/,'INGB'],[/^enp/,'ENP'],[/^sek/,'SEK'],[/^tf/,'TFKB'],[/^akb/,'AKB'],[/okc|ingeni|techpos/,'OKC']];
 // Banka IP ve port tablosu: 01'deki IP düğmesinin tablosuyla birebir aynıdır (panel.test.cjs farkı yakalar).
 const TS_BANK_IP=[
-  ['ziraat(?!kat)|^zrt','Ziraat Bankası',{r:'#b71933',m:'2.71.51.66:25252',s:'195.177.206.34:42007',x:[['APN','ORTAKPOS'],['APN','ZIRAAT'],['Firma kodu','11111'],['Destek','0850 202 35 00']]}],
-  ['garanti|^gar','Garanti BBVA',{r:'#08724b',m:'10.24.160.151:8351',s:'194.29.211.40:8501',x:[['Yedek sabit','217.68.221.10:8411'],['Yedek sabit','217.68.221.10:8511'],['Destek','444 0 339']]}],
-  ['akbank|^akb','Akbank',{r:'#bd1226',m:'10.129.0.24:26002',s:'217.169.192.99:26090',x:[['APN','ORTAKPOS'],['Saha kodu','04'],['Destek','444 28 28']]}],
-  ['isbank|^is$|^isb','İş Bankası',{r:'#124886',m:'10.200.40.75:7000',s:'213.161.144.89:7000',get x(){const d=new Date();return [['Yılın günü',String((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(d.getFullYear(),0,0))/864e5)],['APN','isbank'],['APN','isbankgprs'],['Saha kodu','77'],['Destek','0850 724 7 767']]}}],
+  ['ziraat(?!kat)|^zrt','Ziraat Bankası',{r:'#b71933',m:'002.071.051.066:25252',s:'195.177.206.034:42007',x:[['APN','ORTAKPOS'],['APN','ZIRAAT'],['Firma kodu','11111'],['Destek','0850 202 35 00']]}],
+  ['garanti|^gar','Garanti BBVA',{r:'#08724b',m:'010.024.160.151:8351',s:'194.029.211.040:8501',x:[['Destek','444 0 339']]}],
+  ['akbank|^akb','Akbank',{r:'#bd1226',m:'010.129.000.024:26002',s:'217.169.192.099:26090',x:[['APN','ORTAKPOS'],['Saha kodu','04'],['Destek','444 28 28']]}],
+  ['isbank|^is$|^isb','İş Bankası',{r:'#124886',m:'010.200.040.075:7000',s:'213.161.144.089:7000',get x(){const d=new Date();return [['Yılın günü',String((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(d.getFullYear(),0,0))/864e5)],['APN','isbank'],['APN','isbankgprs'],['Saha kodu','77'],['Destek','0850 724 7 767']]}}],
   ['yapikredi|^ykb|^yapi','Yapı Kredi',{r:'#074593',m:'192.168.202.199:4153',s:'193.254.228.149:4153',x:[['APN','ORTAKPOS'],['Saha kodu','73'],['Destek','0850 222 04 48']]}],
-  ['vakif(?!kat)|^vkf|^vak$','VakıfBank',{r:'#ffcb29',m:'172.31.40.20:25252',s:'195.142.246.30:23232',x:[['Yedek sabit','195.142.244.186:23232'],['APN','VAKIFBANK'],['Turkcell APN','VAKIF'],['Destek','0216 724 34 34']]}],
-  ['qnb|finansbank|^fns','QNB',{r:'#703578',m:'10.81.60.154:25252',s:'62.108.64.138:23232',x:[['APN','ORTAKPOS'],['Destek','0850 222 19 00']]}],
-  ['halk|^hlb|^hlk','Halkbank',{r:'#00658c',m:'192.168.48.247:25252',s:'193.108.213.169:12345',x:[['APN','HALKBANK'],['APN','ORTAKPOS'],['Firma kodu','88889'],['Destek','0212 365 75 85']]}],
-  ['deniz|^dnz|^den','DenizBank',{r:'#0063a3',m:'10.0.2.192:25252',s:'93.94.192.82:33270',x:[['APN','DENIZBANK'],['APN','ORTAKPOS'],['Destek','0850 222 08 02']]}],
-  ['^teb','TEB',{r:'#007354',t:[['Turkcell','172.19.2.11:25252'],['Vodafone','172.19.2.15:25252'],['T. Telekom','172.19.2.12:25252']],s:'213.148.68.25:26262',x:[['Turkcell APN','TCTEBPOS'],['Vodafone APN','VDFNTEBPOS'],['T. Telekom APN','TEB'],['Hugin mobil port','5003'],['Hugin Wi-Fi','176.235.246.74:6082'],['Firma kodu','3'],['Destek','0216 635 65 12']]}],
-  ['kuveyt|^kvt|^kuv','Kuveyt Türk',{r:'#006558',m:'192.168.255.240:25252',s:'91.208.199.83:12345',x:[['Yedek mobil','192.168.255.241:25252'],['APN','kuveytturk'],['APN','ORTAKPOS'],['Banka kodu','9999'],['Destek','444 0 123']]}],
-  ['enpara|^enp','Enpara',{r:'#6a2aa8',m:'10.144.58.98:25252',s:'62.108.90.118:23232',x:[['Turkcell APN','tcelenpos'],['Vodafone APN','vdfenpos'],['T. Telekom APN','ttenpos']]}],
-  ['ziraatkat|zktl|^zkb','Ziraat Katılım',{r:'#8e1b2e',m:'172.17.1.200:7557',s:'185.188.39.26:7777'}],
-  ['vakifkat|vaktl|^vkt','Vakıf Katılım',{r:'#806000',m:'185.152.21.249:2324',s:'185.188.39.26:7777'}],
-  ['turkiyefinans|^tf','Türkiye Finans',{r:'#1f6f43',m:'192.168.1.3:7777',s:'77.72.184.61:8888',x:[['NII','997']]}],
-  ['seker|^sek','Şekerbank',{r:'#2b752f',m:'10.1.3.16:16000',s:'195.155.177.100:16000',x:[['Eski sabit','91.235.105.100:16000'],['APN','sekerpos'],['NII','0003']]}],
-  ['albaraka|^alb','Albaraka Türk',{r:'#00736c',t:[['Parametre','193.37.135.33:8888'],['Yetki','193.37.135.33:8860']],x:[['APN','ALBPOS'],['Destek','0850 444 5 666']]}],
-  ['^ing(b|bank)?$','ING',{r:'#af4600',m:'10.110.105.206:9998',s:'85.158.100.253:9999',x:[['Yedek sabit','85.158.96.253'],['Yedek mobil','10.110.233.206'],['APN','INGPOS'],['NII','0444'],['Eski NII','997'],['Destek','0850 222 0 767']]}]
+  ['vakif(?!kat)|^vkf|^vak$','VakıfBank',{r:'#ffcb29',m:'172.031.040.020:25252',s:'195.142.246.030:23232',x:[['APN','VAKIFBANK'],['Turkcell APN','VAKIF'],['Destek','0216 724 34 34']]}],
+  ['qnb|finansbank|^fns','QNB',{r:'#703578',m:'010.081.060.154:25252',s:'062.108.064.138:23232',x:[['APN','ORTAKPOS'],['Destek','0850 222 19 00']]}],
+  ['halk|^hlb|^hlk','Halkbank',{r:'#00658c',m:'192.168.048.247:25252',s:'193.108.213.169:12345',x:[['APN','HALKBANK'],['APN','ORTAKPOS'],['Firma kodu','88889'],['Destek','0212 365 75 85']]}],
+  ['deniz|^dnz|^den','DenizBank',{r:'#0063a3',m:'010.000.002.192:25252',s:'093.094.192.082:33270',x:[['APN','DENIZBANK'],['APN','ORTAKPOS'],['Destek','0850 222 08 02']]}],
+  ['^teb','TEB',{r:'#007354',t:[['Turkcell','172.019.002.011:25252'],['Vodafone','172.019.002.015:25252'],['T. Telekom','172.019.002.012:25252']],s:'213.148.068.025:26262',x:[['Turkcell APN','TCTEBPOS'],['Vodafone APN','VDFNTEBPOS'],['T. Telekom APN','TEB'],['Hugin mobil port','5003'],['Hugin Wi-Fi','176.235.246.074:6082'],['Firma kodu','3'],['Destek','0216 635 65 12']]}],
+  ['kuveyt|^kvt|^kuv','Kuveyt Türk',{r:'#006558',m:'192.168.255.240:25252',s:'091.208.199.083:12345',x:[['APN','kuveytturk'],['APN','ORTAKPOS'],['Banka kodu','9999'],['Destek','444 0 123']]}],
+  ['enpara|^enp','Enpara',{r:'#6a2aa8',m:'010.144.058.098:25252',s:'062.108.090.118:23232',x:[['Turkcell APN','tcelenpos'],['Vodafone APN','vdfenpos'],['T. Telekom APN','ttenpos']]}],
+  ['ziraatkat|zktl|^zkb','Ziraat Katılım',{r:'#8e1b2e',m:'172.017.001.200:7557',s:'185.188.039.026:7777'}],
+  ['vakifkat|vaktl|^vkt','Vakıf Katılım',{r:'#806000',m:'185.152.021.249:2324',s:'185.188.039.026:7777'}],
+  ['turkiyefinans|^tf','Türkiye Finans',{r:'#1f6f43',m:'192.168.001.003:7777',s:'077.072.184.061:8888',x:[['NII','997']]}],
+  ['seker|^sek','Şekerbank',{r:'#2b752f',m:'010.001.003.016:16000',s:'195.155.177.100:16000',x:[['Eski sabit','091.235.105.100:16000'],['APN','sekerpos'],['NII','0003']]}],
+  ['albaraka|^alb','Albaraka Türk',{r:'#00736c',t:[['Parametre','193.037.135.033:8888'],['Yetki','193.037.135.033:8860']],x:[['APN','ALBPOS'],['Destek','0850 444 5 666']]}],
+  ['^ing(b|bank)?$','ING',{r:'#af4600',m:'010.110.105.206:9998',s:'085.158.100.253:9999',x:[['APN','INGPOS'],['NII','0444'],['Eski NII','997'],['Destek','0850 222 0 767']]}]
 ];
 const TS_DEV_TYPE={DX4000:'s',DESK3500:'s',DESK2600:'s',DSK2600:'s',DSK3500:'s',DSK:'s',DESK:'s',ICT250:'s',ICT2:'s',V400C:'s',VX520:'s',VX820:'s',MOVE3500:'m',MOVE5000:'m',MOVE:'m',IWL:'m',V240M:'m',T650P:'m',V660P:'m',VX675:'m',VX680:'m',N910:'m',N86:'m',PAXD230:'m',D230:'m',PAXS920:'m',S920:'m',A910:'m',A920:'m',SUNMIP3:'m',T650:'m',V660:'m',A80:'s',VER_675:'m',VER_520:'s'};
 /* ---- 01'den alınan bölüm bitti ---- */
@@ -80,7 +80,7 @@ function simAd(k,kisa){
 const renk=k=>COLOR[parse(k).bank]||'#4d6470';
 
 /* ---- çizim parçaları ---- */
-const P={okut:'<path d="M3 8V5a1 1 0 0 1 1-1h3M17 4h3a1 1 0 0 1 1 1v3M21 16v3a1 1 0 0 1-1 1h-3M7 20H4a1 1 0 0 1-1-1v-3M7 8.500v7M10.500 8.500v7M13.500 8.500v7M17 8.500v7"/>',cikan:'<path d="M6 15 17 4M9 4h8v8M4 20h16"/>',mik:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',oku:'<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>',kyt:'<path d="M7 4h10v16l-5-4-5 4z"/>',takvim:'<rect x="4" y="5.500" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/>',ag:'<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c3.200 2.400 3.200 14.600 0 17M12 3.500c-3.200 2.400-3.200 14.600 0 17"/>',zil:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',ayar:'<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',map:'<path d="M9 4 3 6.500v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13"/>',bar:'<path d="M4 6v12M7.500 6v12M10 6v12M14 6v12M16.500 6v12M20 6v12"/>',home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',bag:'<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>',go:'<path d="m9 6 6 6-6 6"/>',geri:'<path d="m15 6-6 6 6 6"/>',nav:'<path d="M20 4 4 11l7 2 2 7z"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',dis:'<path d="M14 5h5v5M19 5l-8 8M11 6H6v12h12v-5"/>',arti:'<path d="M12 5v14M5 12h14"/>',eksi:'<path d="M5 12h14"/>',menu:'<path d="M4 9h16M4 15h10"/>',ara:'<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>',kopya:'<path d="M9 9h11v11H9zM15 9V4H4v11h5"/>',igne:'<path d="M12 21s-7-6.500-7-11.500a7 7 0 0 1 14 0C19 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',tik:'<path d="m5 12.500 4.500 4.500L19 7.500"/>',graf:'<path d="M5 20v-7M12 20V5M19 20v-10"/>',kutu:'<path d="M4 8 12 4l8 4v8.500L12 20l-8-3.500zM4 8l8 4 8-4M12 12v8"/>',eksik:'<path d="M12 4 3 19h18zM12 10v4M12 16.500h.01"/>',cevir:'<path d="M4 9h13l-3.500-3.500M20 15H7l3.500 3.500"/>',kamyon:'<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7.500" cy="17.500" r="1.800"/><circle cx="17" cy="17.500" r="1.800"/>',ben:'<circle cx="12" cy="12" r="3.500"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',sig:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'};
+const P={okut:'<path d="M3 8V5a1 1 0 0 1 1-1h3M17 4h3a1 1 0 0 1 1 1v3M21 16v3a1 1 0 0 1-1 1h-3M7 20H4a1 1 0 0 1-1-1v-3M7 8.500v7M10.500 8.500v7M13.500 8.500v7M17 8.500v7"/>',cikan:'<path d="M6 15 17 4M9 4h8v8M4 20h16"/>',mik:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',oku:'<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>',kyt:'<path d="M7 4h10v16l-5-4-5 4z"/>',takvim:'<rect x="4" y="5.500" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/>',ag:'<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c3.200 2.400 3.200 14.600 0 17M12 3.500c-3.200 2.400-3.200 14.600 0 17"/>',zil:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',ayar:'<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',map:'<path d="M9 4 3 6.500v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13"/>',bar:'<path d="M4 6v12M7.500 6v12M10 6v12M14 6v12M16.500 6v12M20 6v12"/>',home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',banka:'<path d="M4 9.500 12 5l8 4.500zM6 12.500v4.500M10 12.500v4.500M14 12.500v4.500M18 12.500v4.500M4 20h16"/>',bag:'<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>',go:'<path d="m9 6 6 6-6 6"/>',geri:'<path d="m15 6-6 6 6 6"/>',nav:'<path d="M20 4 4 11l7 2 2 7z"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',dis:'<path d="M14 5h5v5M19 5l-8 8M11 6H6v12h12v-5"/>',arti:'<path d="M12 5v14M5 12h14"/>',eksi:'<path d="M5 12h14"/>',menu:'<path d="M4 9h16M4 15h10"/>',ara:'<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>',kopya:'<path d="M9 9h11v11H9zM15 9V4H4v11h5"/>',igne:'<path d="M12 21s-7-6.500-7-11.500a7 7 0 0 1 14 0C19 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',tik:'<path d="m5 12.500 4.500 4.500L19 7.500"/>',graf:'<path d="M5 20v-7M12 20V5M19 20v-10"/>',kutu:'<path d="M4 8 12 4l8 4v8.500L12 20l-8-3.500zM4 8l8 4 8-4M12 12v8"/>',eksik:'<path d="M12 4 3 19h18zM12 10v4M12 16.500h.01"/>',cevir:'<path d="M4 9h13l-3.500-3.500M20 15H7l3.500 3.500"/>',kamyon:'<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7.500" cy="17.500" r="1.800"/><circle cx="17" cy="17.500" r="1.800"/>',ben:'<circle cx="12" cy="12" r="3.500"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',sig:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'};
 const I=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
 // Simgenin iç rengi: ÖKC'nin sarı zemininde koyu (01 ICI ile aynı).
 const ICI=ad=>ad==='atm'?'#2b2410':'#fff';
@@ -205,7 +205,7 @@ const arar=q=>{const T=nrm(q).split(' ').filter(Boolean);return(...a)=>{const m=
 const geldi=j=>{if(!j.ge)return'';const g=Math.max(0,gunNo(Date.now())-gunNo(j.ge));return `<span class="ge${g>1?' g2':g?' g1':''}">${new Date(j.ge).toLocaleDateString('tr-TR',{day:'numeric',month:'long'})}${g>1?', '+g+' gün önce':''}</span>`};
 // Yeni gelen üstte, en eskisi en altta. Aynı anda gelenlerde süresi önce biten üsttedir.
 const yeniUst=L=>[...L].sort((a,b)=>(b.ge||0)-(a.ge||0)||(a.se||9e15)-(b.se||9e15));
-const isAra=q=>{const f=arar(q);return j=>f(j.ad,j.mus,BANKS[bankaKod(j)]||'',j.tip,j.adr,j.ilce,j.no,j.trm||'',j.uno||'',j.sn||'',j.ac||'',cihazAd(j),j.su?'bankadan '+j.su.ad:'')};
+const isAra=q=>{const f=arar(q);return j=>f(j.ad,j.mus,BANKS[bankaKod(j)]||'',j.tip,j.adr,j.ilce,j.no,j.trm||'',j.uno||'',j.sn||'',j.ac||'',cihazAd(j),j.su?'bankadan '+j.su.ad:'',...(j.bk||[]).flat())};
 const cihazAra=q=>{const f=arar(q);return c=>f(c.s,c.ad,c.k,BANKS[c.b]||'',DURUM[c.d][0])};
 const cihazAd=j=>{const p=parse(j.mc);return p.model?cihaz(p.model):j.mc||''};
 
@@ -215,8 +215,16 @@ const oran=()=>D().oran||null,yuzde=n=>'%'+(+n).toLocaleString('tr-TR',{maximumF
 
 /* ---- konum ---- */
 /* ---- IP listesi (menüde ve iş emrinin içinde). m: mobil, s: sabit, t: operatöre göre, x: NII, firma kodu gibi ekler ---- */
-let ipQ='';const ipF=s=>fold(s).replace(/[^a-z0-9]/g,''),ipBul=L=>{const K=L.map(ipF).filter(Boolean);return TS_BANK_IP.find(b=>K.some(k=>new RegExp(b[0]).test(k)))||null};
-const ipBanka=j=>{const k=String(j.mc||'').split(/[_ -]/).pop();return ipBul([BANKS[bankaKod(j)],j.mus,ipF(k)==='ing'?'':k])};
+let ipQ='';const ipF=s=>fold(s).replace(/[^a-z0-9]/g,''),ipBul=L=>{for(const v of L){const k=ipF(v),b=k&&TS_BANK_IP.find(b=>new RegExp(b[0]).test(k));if(b)return b}return null};
+// Kurulacak banka müşteridir. Cihazın kodu çoğu kez ana bankaya aittir.
+const ipBanka=j=>{const k=String(j.mc||'').split(/[_ -]/).pop();return ipBul([j.mus,BANKS[bankaKod(j)],ipF(k)==='ing'?'':k])};
+const bkBanka=s=>ipBanka({mus:s[0],mc:''});
+function bkSec(j){
+  const b=ipBanka(j),L=Array.isArray(j.bk)?j.bk.filter(x=>Array.isArray(x)&&x.length===4&&x[0]):[],s=b&&L.find(x=>bkBanka(x)===b);
+  const kod=String(j.mc||'').split(/[_ -]/).pop(),ana=ipF(kod)==='ing'?null:ipBul([kod]);
+  const bekle=!s&&b&&j.op&&(L.length||ana&&ana!==b||/ilave/.test(ipF(j.tip)));
+  return {b,s,L:s?[s,...L.filter(x=>x!==s)]:L,uno:s?s[2]:bekle?'':j.uno,trm:s?s[3]:bekle?'':j.trm,bekle};
+}
 const ipTip=j=>{const t=ipF((j.mc||'')+' '+cihazAd(j)).toUpperCase(),k=Object.keys(TS_DEV_TYPE).sort((a,b)=>b.length-a.length).find(k=>t.includes(k));return k?TS_DEV_TYPE[k]:''};
 const ipSatir=(ad,v)=>{const m=String(v).match(/^([\d.-]+):(\d+)$/),dg=(x,ne,s='')=>`<button data-kopya="${esc(x)}"${s} aria-label="${esc(ad+' '+ne)} kopyala: ${esc(x)}">${ne==='port'?'<small>Port</small>':''}${esc(x)}</button>`;return `<div class="ipr${m?'':' ipx'}"><span>${esc(ad)}</span>${m?dg(m[1],'IP')+dg(m[2],'port',' class="ipp"'):dg(v,'',' class="ipt"')}</div>`};
 const ipEk=([ad,v])=>ad==='Destek'?`<a href="tel:${v.replace(/ /g,'')}"><small>Destek, ara</small>${esc(v)}</a>`:`<button data-kopya="${esc(v)}" aria-label="${esc(ad)} kopyala: ${esc(v)}"><small>${esc(ad)}</small>${esc(v)}</button>`;
@@ -224,9 +232,31 @@ const ipSatirlar=(b,t='')=>{const {m,s,t:c,x}=b[2],e=(x||[]).filter(([ad])=>t===
 const ipRozet=b=>`<span class="rz" style="background:${b[2].r};color:${b[2].r==='#ffcb29'?'#2a2000':'#fff'}">${esc(b[1])}</span>`;
 const ipKart=b=>`<section class="c ipk">${ipRozet(b)}${ipSatirlar(b)}</section>`;
 // Karttaki IP düğmesi: önce bu işin bankası (cihaz mobilse yalnız mobil IP), altında bütün bankalar.
+const bkNum=(b,uno,trm)=>{
+  const n=(ad,v)=>v&&/\d/.test(v)?`<button data-kopya="${esc(v)}" aria-label="${esc(b+' '+ad)} numarasını kopyala"><small>${ad}${I('kopya')}</small><b>${esc(v)}</b></button>`:'';
+  return uno||trm?`<div class="n3">${n('Üye',uno)}${n('Terminal',trm)}</div>`:'';
+};
 function ipIs(j){
-  const b=ipBanka(j),t=ipTip(j),k=(ad,v)=>v?`<button data-kopya="${esc(v)}" aria-label="${ad} numarasını kopyala: ${esc(sade(v))}"><small>${ad}${I('kopya')}</small><b>${esc(sade(v))}</b></button>`:'';
-  return `<section class="c ipk ipis"><p class="w el">${esc(j.ad)}</p><p class="l el">${esc([cihazAd(j),j.tip].filter(Boolean).join(', '))}</p>${j.uno||j.trm?`<div class="n3 n2">${k('Üye',j.uno)}${k('Terminal',j.trm)}</div>`:''}${b?`<div style="margin-top:9px">${ipRozet(b)}</div>`+ipSatirlar(b,t)+(t||!b[2].s?'':'<p class="l" style="margin-top:6px">Cihazın mobil mi sabit mi olduğu bilinmiyor, ikisi de yazıldı.</p>'):'<p class="l" style="margin-top:6px">Bu banka için IP bilgisi yok.</p>'}</section>`;
+  const {b,s,uno,trm,bekle}=bkSec(j),t=ipTip(j);
+  return `<section class="c ipk ipis"><p class="w el">${esc(j.ad)}</p><p class="l el">${esc([cihazAd(j),j.tip].filter(Boolean).join(', '))}</p>
+  ${b?`<div class="bkbas">${ipRozet(b)}${s?.[1]?`<span class="l">${esc(s[1])}</span><span class="bkhedef">İşin bankası</span>`:''}</div>`:''}
+  ${bekle?'<p class="l bkw">Bu bankanın üye ve terminal bilgisi henüz gelmedi.</p>':bkNum(b?.[1]||'',uno,trm)}
+  ${b?ipSatirlar(b,t)+(t||!b[2].s?'':'<p class="l bkw">Cihazın bağlantı tipi bilinmiyor.</p>'):'<p class="l bkw">Bu banka için IP bilgisi yok.</p>'}</section>`;
+}
+// Ortak POS işindeki bütün bankalar. j.bk: [banka, tip, üye, terminal].
+function ipDiger(j){
+  const {s,L}=bkSec(j),d=L.filter(x=>x!==s);
+  if(!j.op&&!d.length)return '';
+  const link=`<button class="${d.length?'bkl':'btk'}" data-g="bankalar" data-a="${esc(j.no)}">Tüm bankalar${L.length?' ('+L.length+')':''}</button>`;
+  if(!d.length)return link;
+  return '<section class="ob"><div class="obbas"><h2>Diğer bankalar</h2>'+link+'</div>'+d.map(x=>{
+    const b=bkBanka(x);
+    return `<details class="c obd"><summary>${b?ipRozet(b):'<b>'+esc(x[0])+'</b>'}<span class="l">${esc(x[1]||'')}</span></summary>${bkNum(b?.[1]||x[0],x[2],x[3])}${b?ipSatirlar(b,ipTip(j)):''}</details>`;
+  }).join('')+'</section>';
+}
+function bkSatir(j,s,ilk){
+  const [k,tip,uno,trm]=s,b=bkBanka(s),ad=b?.[1]||k;
+  return `<section class="c ipk tbk${ilk?' hedef':''}"><div class="bkbas">${b?ipRozet(b):`<b>${esc(k)}</b>`}${tip?`<span class="l">${esc(tip)}</span>`:''}${ilk?'<span class="bkhedef">İşin bankası</span>':''}</div>${bkNum(ad,uno,trm)}${b?`<details${ilk?' open':''}><summary>${I('ag')}IP</summary>${ipSatirlar(b,ipTip(j))}</details>`:''}</section>`;
 }
 const nrm=s=>String(s||'').toLocaleLowerCase('tr').replace(/ç/g,'c').replace(/ğ/g,'g').replace(/ı/g,'i').replace(/ö/g,'o').replace(/ş/g,'s').replace(/ü/g,'u').replace(/[âäà]/g,'a').replace(/î/g,'i').replace(/û/g,'u').replace(/[^a-z0-9]+/g,' ').trim();
 const MR=MAH.map(m=>[m,[nrm(m[0]),...(m[4]||[]).map(nrm)].map(a=>[new RegExp('(^| )'+a+' (mah|mahallesi|mh)( |$)'),new RegExp('(^| )'+a+'( |$)'),a.length])]);
@@ -498,9 +528,11 @@ function adrKutu(j){
 <div class="adx${ac?' a':''}"${ac?'':' inert'}><div><p class="ad">${esc(su?sube||'Cihaz bankada, şubesi belli değil':tam)||'Adres yazmıyor'}</p>${su?`<p class="l" style="margin-top:3px">İşyerinin adresi: ${esc(tam)||'yazmıyor'}</p>`:''}${p&&!p.k&&p.s?'<p class="l" style="margin-top:3px">Varınca kapı numarasına bak.</p>':''}${hep?'':yk}<div class="i2"><a class="btn g" href="${esc(yol(j,'google'))}">${I('nav')}Google</a><a class="btn y" href="${esc(yol(j,'yandex'))}">${I('nav')}Yandex</a></div></div></div>${hep?yk:''}</div>`;
 }
 function govde(j,tam){
-  const k=(t,v)=>v?`<button data-kopya="${esc(v)}" aria-label="${t} numarasını kopyala: ${esc(sade(v))}"><small>${t}${I('kopya')}</small><b>${esc(sade(v))}</b></button>`:'',ad=cihazAd(j),kod=j.mc&&j.mc!==ad?j.mc:'',cad=`<b>${esc(ad||'Cihaz')}</b>${kod?`<small>${esc(kod)}</small>`:''}`,ss=j.ss&&j.se>j.ss?Math.min(100,Math.max(0,(Date.now()-j.ss)/(j.se-j.ss)*100)):null,p=yer(j);
-  return `<div class="gv">${j.su?`<p class="not"><b>Cihazı işyerinden değil bankadan alacaksın.</b> ${j.su.ad?'Yol tarifi şubeye gider.':'Hangi şube olduğu açıklamada yazıyor olabilir.'}</p>`:''}<div class="n3">${k('İş emri',j.no)}${k('Üye',j.uno)}${k('Terminal',j.trm)}</div>
+  const bk=bkSec(j);
+  const k=(t,v)=>v?`<button data-kopya="${esc(v)}" aria-label="${t} numarasını kopyala: ${esc(t==='İş emri'?sade(v):v)}"><small>${t}${I('kopya')}</small><b>${esc(t==='İş emri'?sade(v):v)}</b></button>`:'',ad=cihazAd(j),kod=j.mc&&j.mc!==ad?j.mc:'',cad=`<b>${esc(ad||'Cihaz')}</b>${kod?`<small>${esc(kod)}</small>`:''}`,ss=j.ss&&j.se>j.ss?Math.min(100,Math.max(0,(Date.now()-j.ss)/(j.se-j.ss)*100)):null,p=yer(j);
+  return `<div class="gv">${j.su?`<p class="not"><b>Cihazı işyerinden değil bankadan alacaksın.</b> ${j.su.ad?'Yol tarifi şubeye gider.':'Hangi şube olduğu açıklamada yazıyor olabilir.'}</p>`:''}<div class="n3">${k('İş emri',j.no)}${k('Üye',bk.uno)}${k('Terminal',bk.trm)}</div>${bk.bekle?'<p class="l">'+esc(bk.b[1])+' üye ve terminal bilgisi bekleniyor.</p>':''}
 ${ad||j.sn||ipBanka(j)?`<div class="kt0">${tam||!j.sn?'':`<p class="dn0 el">${cad}</p>`}<div class="ds">${j.sn&&!tam?`<button class="sb f1" data-bk="${esc(j.sn)}" aria-label="Cihazın barkodunu aç, seri ${esc(j.sn)}">${I('bar')}${seriH(j.sn)}</button>`:`<p class="f1${tam?' el':' ns'}">${cad}</p>`}<button class="ipd" data-g="ip" data-a="${esc(j.no)}" aria-label="Bankaların IP listesi">${I('ag')}IP</button></div>${j.sn&&tam?`<button class="pp pk" data-bk="${esc(j.sn)}" aria-label="Barkodu büyüt, seri ${esc(j.sn)}">${barkod(j.sn,enP()-28)}${seriH(j.sn)}</button>`:''}</div>`:''}
+${j.op?`<button class="btk" data-g="bankalar" data-a="${esc(j.no)}">${I('banka')}Tüm bankalar${j.bk?` (${j.bk.length})`:''}</button>`:''}
 <div class="sk ${aciliyet(j)}"><div class="row"><span><small>${j.se?'Kalan':'SLA'}</small>${j.se?kalanH(j):'<b>Yok</b>'}</span><span class="tz">${j.ss?`Başlangıç <b>${tarihSaat(j.ss)}</b><br>`:j.ge?`Geldi <b>${geldi(j)}</b><br>`:''}${j.se?`Bitiş <b>${j.sa?tarihSaat(j.se):gun(j.se)+' gün sonu'}</b>`:''}</span></div>${ss!==null?`<span class="cb"><i style="width:${ss}%"></i></span>`:''}${j.rs?`<small style="margin-top:7px">Randevu girilebilecek son an: <b>${gun(j.rs)} ${saat(j.rs)}</b></small>`:''}</div>
 ${adrKutu(j)}
 ${j.w?.includes('adres')?'<p class="not"><b>Açıklamada başka bir adres yazıyor.</b> Yola çıkmadan açıklamanın tamamını oku.</p>':''}
@@ -518,7 +550,7 @@ const mahNe=j=>j.su?j.su.ad||'Şubesi belli değil':mahalle(j.adr+' '+j.ilce)?.[
 const secStok={t:'',d:'',b:'',y:'',g:'ad',q:'',ac:new Set()},secIs={k:'',u:'',q:''};let araQ='',secMod='';
 const LST={
 ip(){
-  const q=ipF(ipQ),L=TS_BANK_IP.filter(b=>!q||ipF(b[0]+' '+b[1]+' '+[b[2].m,b[2].s,b[2].t,b[2].x].flat(3).join(' ')).includes(q));
+  const q=ipF(ipQ),L=TS_BANK_IP.filter(b=>!q||ipF(b[0]+' '+b[1]+' '+[b[2].m,b[2].s,b[2].t,b[2].x].flat(3).map(v=>String(v)+' '+String(v).replace(/\b0+(?=\d)/g,'')).join(' ')).includes(q));
   return L.length?L.map(ipKart).join(''):bosSonuc('Bu adla banka yok');
 },
 hedef(){
@@ -1062,7 +1094,8 @@ hedef(){
   return bas('Hedef depo',L.length?`${L.length+1} depo ve teknisyen`:'')+islemKart('hedef')+(L.length?aramaKutu(hedefQ,'Ad, depo adı ya da depo kodu')+`<div id="lst">${LST.hedef()}</div>`:`<section class="gr">${hedefSatir('0778 Güneşli','0778')}</section><div class="c"><span class="w">Öteki depolar ve teknisyenler daha gelmedi</span><p class="l" style="margin-top:3px">Liste TeknoDesk'in stok transferi ekranından okunur. Mac'ten iste ya da o ekranı bir kez aç, liste bir iki dakika içinde burada görünür.</p></div>`)+
   (yol||D().ornek?'':`<button class="btn${L.length||MACNE[hm]?'':' p'}" data-basla="depolar">${I('cevir')}Listeyi Mac'ten ${L.length?'yenile':'iste'}</button><p class="l">${MACNE[hm]?`<span class="or">${MACNE[hm]}</span> `:''}${L.length?`Liste ${once(V.stok.depolar.t)} okundu. `:''}Mac formu açıp yalnız listeyi okur, bir şey seçmez ve göndermez.</p>`);
 },
-ip(no){const j=no&&bul(no),b=j&&ipBanka(j);return bas(b?b[1]+' IP':'Banka IP listesi','Dokununca kopyalanır')+(j?ipIs(j)+'<h2>Bütün bankalar</h2>':'')+aramaKutu(ipQ,'Banka adı ya da IP')+`<div id="lst">${LST.ip()}</div>`},
+bankalar(no){const j=bul(no),{s:hedef,L}=j?bkSec(j):{L:[]};return bas('Tüm bankalar',L.length?'Dokununca kopyalanır':'')+(j?`<div class="c"><p class="w el">${esc(j.ad)}</p><p class="l el">${esc([cihazAd(j),j.tip].filter(Boolean).join(', '))}</p></div>`:'')+(L.length?L.map(s=>bkSatir(j,s,s===hedef)).join(''):`<div class="c"><span class="w">${j?'Banka listesi daha gelmedi':'Bu iş artık açık değil'}</span>${j?"<p class=\"l\" style=\"margin-top:3px\">Mac, TeknoDesk'teki bankalar sayfasını okuyunca kendiliğinden gelir.</p>":''}</div>`)},
+ip(no){const j=no&&bul(no),b=j&&ipBanka(j);return bas(b?b[1]+' IP':'Banka IP listesi','Dokununca kopyalanır')+(j?ipIs(j)+ipDiger(j)+'<h2>IP rehberi</h2>':'')+aramaKutu(ipQ,'Banka adı ya da IP')+`<div id="lst">${LST.ip()}</div>`},
 ara(){return bas('Ara')+aramaKutu(araQ,'İş, seri no, terminal, adres')+`<div id="lst">${LST.ara()}</div>`},
 depo(){
   const L=depo(),n=L.filter(c=>hazir[c.s]).length,g=c=>yasGrup(yas(c)),B=[['Dün alınan',L.filter(c=>g(c)==='dun')],['Eski tarihli',L.filter(c=>g(c)==='eski')],['Bugün ya da günü belli olmayan',L.filter(c=>!g(c))]].filter(x=>x[1].length);

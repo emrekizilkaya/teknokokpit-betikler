@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Servis Formu
 // @namespace    teknodesk-aktar
-// @version      5.59.202612270259
+// @version      5.59.202612280850
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @description  Servis formu, dosya yükleme, fiş önizlemesi ve yazdırma.
@@ -322,7 +322,7 @@ ${H}{background:var(--c-bg)!important}
 ${H}::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--ts-cam)}
 ${H} body,${F}{background:none!important;color:var(--c-t)!important}
 ${F}{padding:12px 12px 28px!important}
-${H} #tdk-service-head{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 12px;margin:0 0 12px!important;padding:14px!important;background:var(--c-k)!important;border:1px solid var(--c-c)!important;border-radius:20px!important}
+${H} #tdk-service-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:2px 12px;margin:0 0 12px!important;padding:14px!important;background:var(--c-k)!important;border:1px solid var(--c-c)!important;border-radius:20px!important}
 ${H} #tdk-service-head small{grid-column:2;color:var(--c-m)!important;font:700 12px/1.2 system-ui!important}
 ${H} #tdk-service-head h1{grid-column:2;margin:0!important;color:var(--c-t)!important;font:750 22px/1.2 system-ui!important}
 ${H} #tdk-service-meta{grid-column:1/-1;margin-top:6px;color:var(--c-s)!important;font:600 15px/1.4 system-ui!important}
@@ -349,7 +349,8 @@ ${F} .tdk-service-action:has(#btnfileupload){--ik:url("data:image/svg+xml,%3Csvg
 ${F} .tdk-service-action:has(#btnformprint){--ik:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7z'/%3E%3C/svg%3E")}
 ${F} #tdk-service-caption{color:var(--c-t)!important}
 ${F} .tdk-preview-toggle{margin:-12px auto 16px!important;background:var(--c-k2)!important;color:var(--c-m)!important;border:1px solid var(--c-c)!important;border-top:0!important;border-radius:0 0 20px 20px!important}
-${H} #tdk-service-close{min-height:52px!important;margin:16px 0 6px!important;background:var(--c-k)!important;color:var(--c-kit)!important;border:1px solid var(--c-c)!important;border-radius:18px!important}
+${H} #tdk-service-close{grid-column:3;grid-row:1/span 2;justify-self:end;width:auto!important;min-height:45px!important;margin:0!important;padding:0 11px!important;gap:5px;background:var(--c-ki)!important;color:var(--c-kit)!important;border:1px solid var(--c-c)!important;border-radius:15px!important;font:700 14px system-ui!important}
+@media(max-width:390px){${H} #tdk-service-head{padding:10px!important;column-gap:7px}${H} #tdk-service-head h1{font-size:clamp(15px,4.9vw,19px)!important}${H} #tdk-service-close{padding:0 8px!important}}
 ${H} ${D}{background:var(--c-ac)!important;color:var(--c-t)!important;border:1px solid var(--c-c)!important;border-radius:22px!important}
 ${H} ${D} :is(h1,h2,h3,p,.swal2-title,.modal-title,.rwTitle,.rwTitlebar,.swal2-html-container,.rwAlertMessage,.rwAlertText){color:var(--c-t)!important}
 ${H} ${D} :is(button,.rwPopupButton,.swal2-confirm):not(.swal2-close):not(.swal2-cancel){background:var(--c-m)!important;color:var(--c-md)!important;border:0!important;border-radius:16px!important;min-height:50px!important}
@@ -504,9 +505,9 @@ ${H} :focus-visible{outline-color:var(--c-m)!important}
         if(locked||transferring){report('Aktarım sürüyor. Tamamlandığında menüyü açabilirsiniz.');return;}
         if(doc.dispatchEvent(new CustomEvent('ts-menu',{cancelable:true})))alert('Menü için 01 İş Emri Listesi modülünü güncelle.');
       };
-      const back=ui('button','tdk-service-close');back.type='button';back.textContent='Servis Formunu Kapat';
+      const back=ui('button','tdk-service-close');back.type='button';back.textContent='Kapat';back.setAttribute('aria-label','Servis Formunu Kapat');
       back.onclick=()=>{if(locked||transferring){report('Aktarım sürüyor. Tamamlandığında formu kapatabilirsiniz.');return;}returnFromServiceForm();};
-      head.append(menuButton,brand,title,meta);form.prepend(head);form.append(back);
+      head.append(menuButton,brand,title,back,meta);form.prepend(head);
     }
     var name=serviceValue(doc,/^Üye İş\s*yeri Adı\s*:$/i),number=serviceNumber(doc);
     var line=[name,number?'Bildirim No '+number:''].filter(Boolean).join(' · '),meta=head.querySelector('#tdk-service-meta');

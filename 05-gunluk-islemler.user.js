@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612280742
+// @version      5.59.202612280850
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -732,7 +732,7 @@ const esitBirlestir=(()=>{
     return{v:1,term:rows(a.term,b.term,TERM,now),bar:rows(a.bar,b.bar,BAR,now),
       ozet:top(a.ozet,b.ozet,time),kayit:each(a.kayit,b.kayit,device),okuma:each(a.okuma,b.okuma,(x,y)=>top(x,y,time)),
       kap,acik,form:only(each(a.form,b.form,()=>1),(v,k)=>nos.has(bare(k))),
-      banka:only(each(a.banka,b.banka,(x,y)=>top(x,y,r=>(r.v?1e14:0)+time(r))),r=>now-time(r)<=14*DAY),
+      banka:only(each(a.banka,b.banka,(x,y)=>top(x,y,r=>(r.b?.length?1e15:0)+(r.v?1e14:0)+time(r))),r=>now-time(r)<=14*DAY),
       // İş yeri: listeyi en son okuyan cihazınki geçerli; kapanan işin yeri tutulmaz. "Listeden kayboldu" kapanma sayılmaz: iş geri gelmiş olabilir, yeri silinirse haritada bir doğru bir yaklaşık görünür.
       yer:only(each(a.yer,b.yer,(x,y)=>top(x,y,time)),(r,no)=>now-time(r)<=14*DAY&&!bitti.has(bare(no))),
       canta:ca&&cb&&ca.d!==cb.d?(ca.d>cb.d?ca:cb):top(ca,cb,time)};
@@ -1294,6 +1294,7 @@ button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:dis
     }
     const yer={};for(const[no,v]of Object.entries(nes('ts-yer')))if(v&&typeof v.a==='number'&&typeof v.o==='number'&&v.a>40.7&&v.a<41.75&&v.o>27.4&&v.o<29.95)yer[no.replace(/^0+/,'')]=[v.a,v.o,v.s?1:0];
     const bilinen=nes('ts-known-jobs'),bz=Object.values(bilinen).map(sayi).filter(Boolean),ilkG=bz.length?Math.min(...bz):0,ilk=no=>{const t=sayi(bilinen[no]);return t&&(t!==ilkG||gun(ilkG)!==gun(simdi))?t:0},sube=nes('ts-sube'),yuv=x=>Math.round(x*1e6)/1e6;
+    const bnk={};for(const[no,v]of Object.entries(nes('ts-bank-idx')))if(v&&typeof v==='object'){const k=no.trim().replace(/^0+/,''),e=bnk[k],on=z=>(z.b?.length?1e15:0)+sayi(z.t);if(!e||on(v)>on(e))bnk[k]=v}
     const isler=acikO.map(o=>{
       const x=ozet.get(String(o.no))||{},w=[...new Set(x.w||[])].filter(k=>['adres','qnb','ykb','randevu'].includes(k)),no=String(o.no).trim(),tip=fold(o.tip);
       let geri=tip.replace(/ /g,'').includes('gerialim');if(geri&&/bankadan\s+randevulu/.test(fold(o.ac))){geri=false;o={...o,tip:'Arıza'}}
@@ -1303,7 +1304,8 @@ button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:dis
       if([sayi(o.ss),ilk(no)].some(t=>t&&gun(t)===gun(simdi)))r.ye=1;
       const ge=sayi(o.opened)||sayi(o.ss)||ilk(no);if(ge)r.ge=ge;if(o.op||/ortak\s*pos/.test(tip))r.op=1;
       const s=sube[no];if(s&&typeof s==='object'){r.su={ad:metin(s.ad,60),adr:adres(s.adr),ilce:metin(s.ilce,30)};r.w=w.filter(k=>k!=='adres')}
-      const p=yer[r.no.replace(/^0+/,'')];if(p)Object.assign(r,{a:yuv(p[0]),o:yuv(p[1]),m:p[2]});return r;
+      const p=yer[r.no.replace(/^0+/,'')];if(p)Object.assign(r,{a:yuv(p[0]),o:yuv(p[1]),m:p[2]});
+      const bk=bnk[no.replace(/^0+/,'')]?.b,bl=(Array.isArray(bk)?bk:[]).filter(s=>Array.isArray(s)&&s.length===4&&s[0]).slice(0,15).map(s=>s.map(x=>metin(x,20)));if(bl.length)r.bk=bl;return r;
     }).sort((a,b)=>(a.se||9e15)-(b.se||9e15)||(a.ad<b.ad?-1:a.ad>b.ad?1:0));
     // Kapananlar, son yedi gün ve dağılım
     const bugun=gun(simdi),G=Array.from({length:7},(_,i)=>gun(gunSaat(i-6,12,0))),say={},kapanan=[],tur={},banka={};let n=0,bos=0;
