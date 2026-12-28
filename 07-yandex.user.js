@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      5.59.202612280011
+// @version      5.59.202612280103
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -113,6 +113,8 @@
     // Şok bu şubeyi Yandex'e koymamış: adresteki bina kullanılır (kullanıcı isteği, 26.12.2026: "şubeyi bulamazsan direkt adres numarayı yaz").
     {isy:'ŞOK MARKETLER TİCARET ANONİM ŞİRKET',adr:'ABDULLAH GÜL CAD',q:'Abdullah Gül Cad., No:130, İmrahor Mah., Arnavutköy, İstanbul',title:'Abdullah Gül Cad., No:130',org:'/maps/107759/arnavutkoy/house/abdullah_gul_cad_no_130/ZkEYcQJgT0cBQFprfX5wcn1mYg==',point:{a:41.213156,o:28.750626}},
     {isy:'İÇTUR YİYECEK VE İÇECEK HİZ.TU',adr:'HAVALİMANI',q:'Terminal Cad., No:1, Tayakadın Mah., Arnavutköy, İstanbul',point:{a:41.2615,o:28.7436,street:true}},
+    // Ad yazılmaz, adresin kendisi yeter: "ASFAL TI CADDE CADDE" (kullanıcı doğrusunu gösterdi, 28.12.2026).
+    {adr:'ESKİ EDİRNE ASFAL TI CADDE CADDE No: 1348',q:'Eski Edirne Asfaltı Cad., No:1348A, Arnavutköy Merkez Mah., Arnavutköy, İstanbul',title:'Eski Edirne Asfaltı Cad., No:1348A',org:'/maps/103728/istanbul/house/eski_edirne_asfalti_cad_no_1348a/ZkEYcQNjTEMCQFprfX15c3xkYA==',point:{a:41.182074,o:28.743565}},
   ];
   // Derin aramanın bulduğu ya da kullanıcının telefonda seçtiği yerler bu cihazda LEARN gibi tutulur; aynı işyerinin sonraki işi doğrudan doğru yere düşer.
   const ogrenKey='tsY-ogren-v1',ogrenilen=()=>{try{const l=GM_getValue(ogrenKey,[]);return Array.isArray(l)?l:[]}catch{return []}};
@@ -164,26 +166,39 @@
   }
   // Yandex sorgusu: "<Cadde/Sokak> No:<kapı>" (mahalle adı Yandex'i başka ilçeye götürüyor: İstiklal Mah. → Beyoğlu). Kapıdan sonrası (daire, posta kodu, il, ilçe) atılır; ilçe yazılmaz (kullanıcı isteği).
   // Son yol adını tut. Aynı adreste önce cadde, sonra sokak yazılabiliyor.
+  // SAP adresi 40 harfte böler ("ASFAL TI"): iki harflik kopuk parça önceki kelimeye eklenir, bunlar gerçek kelimedir, eklenmez.
+  const IKI=new Set('ak ay az oz su as on ok at et el ev iz is un uc ag ac ip oy ve de da ki ar er uz'.split(' '));
   function roadParts(raw,back=0){
     const t=String(raw||'').replace(/\s+/g,' ').trim()
       .replace(/([\p{L}\d])(?=(?:sokak|soka[gğ][ıi]|sok|sk|caddes[iİ]|cadde|cad|cd|blv|bulvar[ıi]?)(?=[\s.,:]|$))/giu,'$1 ')
       .replace(/(\d+)\.(?=(?:sk|sok|cad|cd)\b)/giu,'$1. ')
       // "No:NO :130/A": iki kez yazılan "No" kapı numarasını gizlemesin.
       .replace(/((?:^|[\s.,:])(?:no|numara))\s*[.:]*\s*(?:no|numara)(?=\s*[.:]*\s*\d)/giu,'$1');
-    const roads=[...t.matchAll(/(?:^|\s)(soka[gğ][ıi]|sokak|sok|sk|caddes[iİ]|cadde|cad|cd|bulvar[ıi]?|blv)(?=[\s.,:]|$)/giu)];
+    const ham=[...t.matchAll(/(?:^|\s)(soka[gğ][ıi]|sokak|sok|sk|caddes[iİ]|cadde|cad|cd|bulvar[ıi]?|blv)(?=[\s.,:]|$)/giu)],roads=[];
+    // "ASFALTI CADDE CADDE": yan yana yazılan yol sözcükleri tek yoldur, yoksa adı boş kalıp adres hiç aranmıyordu (28.12.2026).
+    for(const x of ham){const y=roads.at(-1);if(y&&/^[\s.,]*$/.test(t.slice(y.son,x.index)))y.son=x.index+x[0].length;else roads.push({index:x.index,son:x.index+x[0].length,0:x[0],1:x[1]})}
     const m=roads.at(-1-back);
-    if(!m)return;
+    if(!m)return back?undefined:yolsuz(t);
     const prev=roads.at(-2-back);
-    const name=t.slice(prev?prev.index+prev[0].length:0,m.index)
+    const name=t.slice(prev?prev.son:0,m.index)
       .split(/(?:^|\s)(?:mahalles[iİ]|mahalle|mah|mh|köyü)(?:[.,\s]+)|[,;]/iu).pop()
-      .replace(/^[\s.:]+|[\s.]+$/g,'').replace(/(\p{L}{3,})\s+(\p{L})$/u,'$1$2').replace(/^[iİ]stanbul\s+(?:arnavutk[öo]y|[çc]atalca)\s+(?=\S)/iu,'');
+      .replace(/^[\s.:]+|[\s.]+$/g,'').replace(/(\p{L}{3,})\s+(\p{L})$/u,'$1$2').replace(/(\p{L}{3,})\s+(\p{L}{2})(?=\s|$)/gu,(x,a,b)=>IKI.has(norm(b))?x:a+b).replace(/^[iİ]stanbul\s+(?:arnavutk[öo]y|[çc]atalca)\s+(?=\S)/iu,'');
     if(!name||name.split(' ').length>6||/[\/:@]/.test(name))return;
-    const type=m[1], tail=back?'':t.slice(m.index+m[0].length);
+    const type=m[1], tail=back?'':t.slice(m.son);
     // Kapı no yolun hemen ardında ya da "NAR APT. NO:4A" gibi bina adından sonradır. 0532… telefonun başıdır.
     const door=(tail.match(/^[\s.,:]*(?:(?:d[ıi]ş\s*)?kap[ıi]\s*(?:no)?|numara|no|n)?\s*[:.]?\s*((?!0\d{2})\d{1,4}(?:\s*\/?\s*\p{L}(?![\p{L}\d:.]))?)(?![\p{L}\d])/iu)
       ||tail.match(/^[\s.,:]*[^\d,;:\/]{2,40}?\s(?:apt|apartman[ıi]?)[\s.,]+(?:(?:d[ıi]ş\s*)?kap[ıi]\s*(?:no)?|numara|no)\s*[:.]?\s*(\d{1,4}(?:\s*\/?\s*\p{L}(?![\p{L}\d:.]))?)(?![\p{L}\d])/iu))?.[1]?.replace(/\s/g,'')||'';
     const road=name+' '+type+(/^(?:sok|sk|cad|cd|blv)$/i.test(type)?'.':'');
-    return {road,street:key(name),type:canon(type).trim(),door:key(door),q:door?road+' No:'+door:''};
+    return {road,name,street:key(name),type:canon(type).trim(),door:key(door),q:door?road+' No:'+door:''};
+  }
+  // Cadde ya da sokak sözcüğü hiç yazılmamış adres: "… MAH. ESKİ EDİRNE ASFALTI NO:1348" ya da "Eski Edirne Asfaltı 1348". Türü bilinmez (type boş).
+  function yolsuz(t){
+    const x=/^(.*?)[\s,]+(?:no|numara|n)\s*[.:]*\s*((?!0\d{2})\d{1,4}(?:\s*\/?\s*\p{L}(?![\p{L}\d:.]))?)(?![\p{L}\d])/iu.exec(t)||/^(.*?(?:asfalt[ıi]|yolu|meydan[ıi]))[\s,]+((?!0\d{2})\d{1,4}(?:\s*\/?\s*\p{L}(?![\p{L}\d:.]))?)(?![\p{L}\d])/iu.exec(t);
+    if(!x)return;
+    const mah=/(?:^|[\s.])(?:mahalles[iİ]|mahalle|mah|mh|köyü)[.,\s]+/iu,ad=x[1].split(mah).pop().split(/[,;]/).pop().replace(/^[\s.:]+|[\s.]+$/g,'').replace(/(\p{L}{3,})\s+(\p{L}{2})(?=\s|$)/gu,(y,a,b)=>IKI.has(norm(b))?y:a+b),n=norm(ad);
+    if(!mah.test(x[1])&&!/(?:asfalti|yolu|meydani)$/.test(n)||n.replace(/ /g,'').length<5||ad.split(' ').length>5||/[\/:@]/.test(ad)||/\b(?:site|sitesi|sit|apt|apartmani|blok|plaza|avm|han|hani|merkezi|sanayi|osb|kat|daire|dukkan|kapi|parsel|ada)\b/.test(n))return;
+    const door=x[2].replace(/\s/g,'');
+    return {road:ad,name:ad,street:key(ad),type:'',door:key(door),q:ad+' No:'+door};
   }
   function cleanQ(raw){return roadParts(raw)?.q||''}
   function parts(s){
@@ -192,11 +207,12 @@
     const raw=(c.match(/ no ?([\d ]{1,6}\d)/)||[])[1]||'';
     return {mh,street,type,door,doorRaw:raw.replace(/ /g,'')};
   }
+  const ayniTur=(a,b)=>a.type===b.type||!a.type||!b.type;
   // Puan: mahalle 1, sokak/cadde 2, kapı no tam 2 / yakın (156↔"1 56", 156↔56) 1. full: sokak + tam kapı + (mahalle tutuyor ya da bir tarafta yok).
   function addrScore(jobAdr,cand){
     const a=parts(jobAdr),b=parts(cand);let sc=0;
     const mhOk=!a.mh||!b.mh||a.mh===b.mh;if(a.mh&&a.mh===b.mh)sc+=1;
-    const stOk=!!a.street&&a.street===b.street&&a.type===b.type;
+    const stOk=!!a.street&&a.street===b.street&&ayniTur(a,b);
     if(stOk)sc+=2;
     let door=0;if(a.door&&b.door){if(a.door===b.door)door=2;else if(a.doorRaw===b.door||a.door.endsWith(b.door)||b.door.endsWith(a.door))door=1;}
     sc+=door;
@@ -207,7 +223,7 @@
   const doorNo=d=>+(/^\d+/.exec(d)||[0])[0];
   function nearScore(jobAdr,cand){
     const a=parts(jobAdr),b=parts(cand),none={n:0,same:false,gap:1e4};
-    if(!a.street||!b.street||a.type!==b.type||a.mh&&b.mh&&a.mh!==b.mh)return none;
+    if(!a.street||!b.street||!ayniTur(a,b)||a.mh&&b.mh&&a.mh!==b.mh)return none;
     const same=a.street===b.street,x=doorNo(a.door),y=doorNo(b.door),n=x&&x===y?2:1;
     if(!same&&(n<2||Math.min(a.street.length,b.street.length)<5||!a.street.startsWith(b.street)&&!b.street.startsWith(a.street)))return none;
     return {n,same,gap:x&&y?Math.abs(x-y):1e3};
@@ -1137,8 +1153,10 @@
   function araSorgu(o,p){
     const full=String(p.learned||noteAdr(o.adr,o.ac)||o.adr||''),road=roadParts(full),yer=p.place,ad=p.name;
     const mh=(full.match(/([\p{L}\d.]+(?:\s+[\p{L}\d.]+){0,2})\s+(?:Mahalles[iİ]|Mahalle|Mah|Mh)(?![\p{L}])/iu)||[])[1]||'',kisa=ad.split(/\s+/).filter((w,i)=>!i||!EK.has(norm(w))).slice(0,4).join(' ');
-    return [...new Set([ad&&ad+' '+yer,road?.q&&(mh?mh+' Mah. ':'')+road.q+' '+yer,kisa&&road&&kisa+' '+road.road+' '+yer,kisa&&kisa!==ad&&kisa+' '+yer,kisa&&mh&&kisa+' '+mh+' '+yer,road?.road&&road.road+' '+yer,p.alt&&p.alt+' '+yer]
-      .filter(q=>q&&!contact(q)).map(q=>q.replace(/\s+/g,' ').trim().slice(0,140)))].slice(0,7);
+    // Yanlış yazılan adres için başka yazımlar: mahallesiz, "cadde/sokak" sözcüğü olmadan, 40. harfte bölünen kelime birleşik, bina adından sonraki numara.
+    const bol=full[40]===' '&&/\p{L}/u.test(full[39])&&/\p{L}/u.test(full[41]||'')?roadParts(full.slice(0,40)+full.slice(41)):null,bina=road&&!road.door&&/(?:^|[\s.,:])no\s*[.:]*\s*(\d{1,4})(?!\d)/iu.exec(full)?.[1];
+    return [...new Set([ad&&ad+' '+yer,road?.q&&(mh?mh+' Mah. ':'')+road.q+' '+yer,road?.door&&road.name+' '+road.door+' '+yer,bol?.q&&bol.street===road?.street&&bol.road!==road?.road&&bol.q+' '+yer,bina&&road.road+' No:'+bina+' '+yer,kisa&&road&&kisa+' '+road.road+' '+yer,kisa&&kisa!==ad&&kisa+' '+yer,kisa&&mh&&kisa+' '+mh+' '+yer,road?.road&&road.road+' '+yer,p.alt&&p.alt+' '+yer]
+      .filter(q=>q&&!contact(q)).map(q=>q.replace(/\s+/g,' ').trim().slice(0,140)))].slice(0,8);
   }
   // Bir sonucun işe uyumu. k: 2 kesin, 1 aday, 0 ilgisiz; n: kullanıcıya gösterilecek fark.
   function araPuan(p,c){
@@ -1174,18 +1192,20 @@
   }
   // Panelin haritasındaki arama (kullanıcı isteği, 2026-12-27): yazılan adres ya da işyeri aranır, hiçbir işe ve listeye yazılmaz.
   // k: 2 aynı sokakta aynı kapı (adres yoksa adı tutan ya da tek çıkan sonuç), 1 kullanıcının seçeceği aday.
-  async function adresAra(metin,active,adim){
+  // p: "Doğru adresi yaz" ile bir iş için aranıyorsa o işin planı; ilçesi eklenir, başka ilçedeki aynı kapı kesin sayılmaz.
+  async function adresAra(metin,active,adim,p){
     const s=String(metin||'').replace(/[^\p{L}\d\s.,:\/&'’()+-]/gu,' ').replace(/\s+/g,' ').trim().slice(0,100),yol=roadParts(s),L=[];
     if(s.length<2||contact(s))return {L,sorun:'Aranacak adres yazmıyor.'};
-    const Q=[...new Set([yol?.q,s].filter(Boolean))];let sorun='';
+    const yer=p?.place&&!(' '+norm(s)+' ').includes(' '+norm(p.place)+' ')?' '+p.place:'';
+    const Q=[...new Set([yol?.q&&yol.q+yer,s+yer,p&&yol?.door&&yol.name+' '+yol.door+yer].filter(Boolean))];let sorun='';
     for(const [i,q] of Q.entries()){
       if(!active())break;
       adim(i+1,Q.length);
       const r=await new Promise(ok=>sendJob({lookup:true,mode:'aday',q,name:q,dist:''},(message,data)=>ok({message,...data}),active)),R=(r.list||[]).filter(c=>mapPoint(c.point));
       if(!r.list&&/doğrulama istiyor|arama sınırı|açılamadı|Süre doldu|bağlantı/.test(r.message)){sorun=r.message;break}
       for(const c of R){
-        const adr=c.biz||norm(c.addr).includes(norm(c.title))?c.addr:c.title+' '+c.addr,y=yol?.q?nearScore(s,adr):null,tam=y?y.n===2&&y.same:R.length===1||nameOk(s,c.title);
-        const z={k:tam?2:1,p:(tam?4:0)+(y?y.n+(parts(adr).door===yol.door?2:0)-(c.biz?1:0):0),n:y&&!tam?y.same?'aynı sokak, kapı numarası farklı ya da yok':'adresi tutmuyor':''};
+        const adr=c.biz||norm(c.addr).includes(norm(c.title))?c.addr:c.title+' '+c.addr,y=yol?.q?nearScore(s,adr):null,ic=!p||inDist(c.title+' '+c.addr,p.dist),tam=ic&&(y?y.n===2&&y.same:p?false:R.length===1||nameOk(s,c.title));
+        const z={k:tam?2:1,p:(tam?4:0)+(ic?0:-3)+(y?y.n+(parts(adr).door===yol.door?2:0)-(c.biz?1:0):0),n:!ic?'ilçesi farklı ya da yazmıyor':y&&!tam?y.same?'aynı sokak, kapı numarası farklı ya da yok':'adresi tutmuyor':''};
         const e=L.find(x=>araUzak(x.point,c.point)<15&&key(x.title)===key(c.title));
         if(!e)L.push({...c,...z});else if(z.p>e.p)Object.assign(e,c,z);
       }
@@ -1203,13 +1223,13 @@
   }
   const araKey='ts-yer-ara',cevapKey='ts-yer-cevap',adayKey='tsY-aday-v1';
   const oku=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
-  // İstek Mac uygulamasından gelir: {id, t, no, sec?} ya da {id, t, adres}. sec: önceki aramanın adaylarından kullanıcının seçtiği. Cevap: {id, d: calisiyor|bitti, k: tamam|aday|yok|hata, m, l, yer}.
+  // İstek Mac uygulamasından gelir: {id, t, no, sec?}, {id, t, no, adres} ya da {id, t, adres}. sec: önceki aramanın adaylarından kullanıcının seçtiği; no ile adres: o işin kullanıcının yazdığı doğru adresi. Cevap: {id, d: calisiyor|bitti, k: tamam|aday|yok|hata, m, l, yer}.
   const araBekler=()=>{const q=oku(araKey);return q?.id&&Math.abs(Date.now()-q.t)<240000&&!(oku(cevapKey)?.id===q.id&&oku(cevapKey).d==='bitti')?q:null};
   async function derin(){
     const q=araBekler();if(!q)return;
     const cevap=x=>{if(oku(araKey)?.id===q.id)localStorage.setItem(cevapKey,JSON.stringify({id:q.id,t:Date.now(),...x}))},bitti=(k,m,x)=>cevap({d:'bitti',k,m,...x});
     try{
-      if(q.adres!==undefined){
+      if(q.adres!==undefined&&!q.no){
         const {L,sorun}=await adresAra(q.adres,()=>oku(araKey)?.id===q.id&&navigator.onLine!==false,(i,n)=>cevap({d:'calisiyor',a:"Yandex'te aranıyor"+(i>1?`, ${i}/${n}`:'')}));
         if(oku(araKey)?.id!==q.id)return;
         return L.length?bitti(L[0].k===2?'tamam':'aday','',{l:L.map(c=>({ad:c.title,adr:c.addr,n:c.n,k:c.k,yer:[+c.point.a.toFixed(6),+c.point.o.toFixed(6)]}))}):bitti(sorun?'hata':'yok',sorun||'Yandex bunu bulamadı.');
@@ -1227,7 +1247,9 @@
       const kesin=c=>{yerYaz(o,p,c);shareSpots(all);bitti('tamam',[c.title,c.addr].filter(Boolean).join(', '),{yer:[+c.point.a.toFixed(6),+c.point.o.toFixed(6)]})};
       const adaylar=GM_getValue(adayKey,{});
       if(q.sec!==undefined){const c=adaylar[bare(q.no)]?.l?.[+q.sec];return c?kesin(c):bitti('hata','Sonuçlar eskimiş. Yeniden ara.')}
-      const {tek,L,sorun}=await derinAra(o,p,()=>oku(araKey)?.id===q.id&&navigator.onLine!==false,(i,n)=>cevap({d:'calisiyor',a:`Yandex'te aranıyor, ${i}/${n}`}));
+      const suren=()=>oku(araKey)?.id===q.id&&navigator.onLine!==false,adim=(i,n)=>cevap({d:'calisiyor',a:`Yandex'te aranıyor, ${i}/${n}`});
+      const elle=async()=>{const {L,sorun}=await adresAra(q.adres,suren,adim,p),K=L.filter(c=>c.k===2);return {L:L.slice(0,5),sorun,tek:K.length&&K.every(c=>araUzak(c.point,K[0].point)<150)?K[0]:null}};
+      const {tek,L,sorun}=q.adres?await elle():await derinAra(o,p,suren,adim);
       if(oku(araKey)?.id!==q.id)return;
       if(tek)return kesin(tek);
       for(const k in adaylar)if(Date.now()-adaylar[k].t>86400000)delete adaylar[k];
