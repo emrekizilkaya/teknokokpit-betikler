@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612280850
+// @version      5.59.202612280906
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1656,6 +1656,7 @@ ${panel} [data-ts-service-go]{border-radius:999px!important;padding:0 22px!impor
   watch.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['data-ts-notices','class','style','aria-hidden','open','hidden']});
   check();
 })();
+if (serviceFormPath(location.pathname)) return;
 var detailRoute = /\/popup\/|\/(?:popup)?isemridetaypos(?:bankalar)?\.aspx$|\/[^/]*bankalar[^/]*\.aspx$/i.test(location.pathname);
 // Pages with independent layouts provide their own native-view control.
 if(!listPage&&!/\/(?:popup)?isemridetaypos(?:bankalar)?\.aspx$/i.test(location.pathname)&&!/^\/teknodesk\/login\.aspx$/i.test(location.pathname)&&!/popupposinfirmation\.aspx$/i.test(location.pathname)){
@@ -1675,7 +1676,7 @@ if(!listPage&&!/\/(?:popup)?isemridetaypos(?:bankalar)?\.aspx$/i.test(location.p
   if(document.readyState==='complete')setTimeout(fallbackToggle,0);else window.addEventListener('load',()=>setTimeout(fallbackToggle,0),{once:true});
   if(!preferredModeOn())return;
 }
-if (!listPage && (serviceFormPath(location.pathname) || detailRoute)) return;
+if (!listPage && detailRoute) return;
 var botStyle=document.createElement('style');
 botStyle.textContent=`
 :is([id*="teknobot" i],[class*="teknobot" i],[id*="chatbot" i],[class*="chatbot" i],
