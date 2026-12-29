@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612292301
+// @version      5.59.202612292302
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -2123,7 +2123,7 @@ function attachmentGrid(table){
      Türü, dosyayı ve kaydı yine sitenin kendi kutuları taşır, onlar görünmez durur. "Yükle", "Sil" ve "Hepsini indir" sitenin düğmesine bir kez basar, hiçbir adım kendiliğinden yinelenmez. */
   const cizim=(p,k)=>'<svg viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:'+(k||2)+'">'+p+'</svg>',
     SI={kam:cizim('<path d="M4 8h3l1.600-2.500h6.800L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.600"/>',1.9),yuk:cizim('<path d="M12 16V5m-4.500 4L12 4.500 16.500 9M5 19.500h14"/>',2.2),tik:cizim('<path d="m5 12.500 4.500 4.500L19 7.500"/>',3),
-      don:cizim('<path d="M4 9a8.500 8.500 0 1 1-.5 5M4 4v5h5"/>',2.4),arti:cizim('<path d="M12 5v14M5 12h14"/>',2.2),ok:cizim('<path d="m6 9 6 6 6-6"/>',2.4),kagit:cizim('<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>',1.8),ind:cizim('<path d="M12 4v11m-4.500-4.500L12 15l4.500-4.500M5 19.500h14"/>',2.2),uc:cizim('<path d="M5 12h.01M12 12h.01M19 12h.01"/>',4)};
+      don:cizim('<path d="M4 9a8.500 8.500 0 1 1-.5 5M4 4v5h5"/>',2.4),galeri:cizim('<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 3 3 5-6 5 6"/>',1.9),ok:cizim('<path d="m6 9 6 6 6-6"/>',2.4),kagit:cizim('<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>',1.8),ind:cizim('<path d="M12 4v11m-4.500-4.500L12 15l4.500-4.500M5 19.500h14"/>',2.2),uc:cizim('<path d="M5 12h.01M12 12h.01M19 12h.01"/>',4)};
   /* Kaydın türü (27.12.2026, canlı ekrandan): slibin adı "Dosya Adı"ndadır, "Dosya Tipi" image/jpeg yazar. Sitenin verdiği dosya adında da geçer (…_testslibi_2026…). */
   const hucre=(r,k)=>(r.querySelector('[data-tk-key='+k+']')?.textContent||'').trim();
   const slipCins=t=>/testsl/.test(t)?'#test':/(ykb|yapikredi).*akt|akt.*(ykb|yapikredi)/.test(t)?'#ykb':/(finans|fns|qnb).*akt|akt.*(finans|fns|qnb)/.test(t)?'#qnb':'';
@@ -2292,7 +2292,7 @@ function attachmentGrid(table){
     // Tür seçilmeden bekleyen dosya ya da sitenin "yükleme yapılamaz" uyarısı varsa sitenin kendi alanı açılır.
     const zorla=dosya&&!secili||!!pane.querySelector('.tk-file-warning');
     const cek=t=>(window.tsKamera?'<button type="button" class="ck" data-is="cek" aria-label="'+t+' çek">'+SI.kam+'Çek</button>':'')+
-      '<button type="button" class="ck" data-is="sec" aria-label="'+t+' için dosya seç">'+SI.arti+'Seç</button>';
+      '<button type="button" class="ck" data-is="sec" aria-label="'+t+' için dosya seç">'+SI.galeri+'Seç</button>';
     const yuk=t=>'<button type="button" class="yk" data-is="yukle" aria-label="'+t+' yükle">'+SI.yuk+'Yükle</button>',kacis=t=>t.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';');
     const satirYaz=function(kutu,i,sinif){let e=kutu.children[i];if(!e){e=document.createElement('div');e.className=sinif;e.innerHTML='<span class="o"></span><span class="y"><b></b><small></small></span><span class="d"></span>'+(sinif==='ts-ye'?'<span class="mn" hidden></span>':'');kutu.append(e);}return e;};
     const kirp=(kutu,n)=>{while(kutu.children.length>n)kutu.lastElementChild.remove();gizle(kutu,!n);};
@@ -7689,8 +7689,12 @@ if(detailPopup)(function tsCam(){
     ${B}#pwDosyalar#pwDosyalar #ts-dosya-alt .sc .tr{justify-content:space-between;height:48px!important;padding:0 14px 0 17px!important;border:1px solid var(--c-c)!important;border-radius:24px!important;background:var(--c-k2)!important;color:var(--c-t)!important;font:650 16px/1.2 system-ui!important}${B}#pwDosyalar .sc .tr span{min-width:0;overflow:hidden;text-overflow:ellipsis}
     ${B}#pwDosyalar#pwDosyalar .sc>.d :is(.ck,.yk){height:48px!important;min-width:104px!important}
     ${B}#pwDosyalar :is(.ts-sr,.sc)>.d:has(.ck+.ck){display:flex;gap:6px}
-    ${B}#pwDosyalar#pwDosyalar :is(.ts-sr,.sc)>.d:has(.ck+.ck) .ck{min-width:68px!important;padding:0 9px!important;gap:4px;font-size:15px!important}
-    ${B}#pwDosyalar :is(.ts-sr,.sc)>.d .ck svg{width:18px;height:18px}
+    ${B}#pwDosyalar#pwDosyalar :is(.ts-sr,.sc)>.d:has(.ck+.ck) .ck{min-width:68px!important;padding:0 8px!important;gap:4px!important;font-size:15px!important}
+    ${B}#pwDosyalar :is(#tk-slips,#ts-dosya-alt) .d .ck svg{width:18px;height:18px}
+    @media(max-width:360px){
+      ${B}#pwDosyalar#pwDosyalar #ts-dosya-alt .sc .tr{padding:0 8px 0 11px!important;gap:3px!important}
+      ${B}#pwDosyalar #ts-dosya-alt .sc .tr svg{width:18px;height:18px}
+    }
     ${B}#pwDosyalar #ts-dosya-alt>:is(.n,#tdk-upload-status:not(:empty)){margin:0!important;padding:10px 14px!important;border:0!important;border-radius:16px!important;background:var(--c-tu)!important;color:var(--c-tut)!important;-webkit-text-fill-color:currentColor!important;font:650 14.5px/1.35 system-ui!important}${B}#pwDosyalar #ts-dosya-alt>#tdk-upload-status:empty{display:none!important}
     ${B}#pwDosyalar#pwDosyalar #ts-dosya-alt>#ts-files-next{margin:0!important;min-height:46px!important;height:46px!important;padding:0 14px!important}
     @media(max-height:560px){${B}#pwDosyalar #ts-dosya-alt{position:static!important;margin:14px 0 0!important;padding:0!important;border:0;background:none}}
