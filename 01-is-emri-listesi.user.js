@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612292304
+// @version      5.59.202612292307
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -5631,7 +5631,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     const el=layer.querySelectorAll('.pin');
     pins.forEach((p,i)=>{ if (el[i]) put(el[i],{x:p.x,y:p.sel?p.ty-19.5:p.y}); });
     layer.querySelector('.lines path')?.setAttribute('d',pins.map(tether).join(''));
-    for (const [c,p] of [['.me',me&&flat(me)],['.yer',view.mark]]) { const e=root.querySelector(c); e.hidden=!p; if (p) put(e,scr(view.h,p)); }
+    for (const [c,p] of [['.me',me&&flat(me)],['.yer',view.mark],['.telefon',view.telefon]]) { const e=root.querySelector(c); e.hidden=!p; if (p) put(e,scr(view.h,p)); }
     const k=root.querySelector('.kuzey'); k.hidden=!view.h.r; k.style.setProperty('--r',view.h.r+'rad');
   }
   // Yandex'te adres araması: 07 ile aynı arama alanı. İlçe merkezine işaret koyma.
@@ -5733,11 +5733,17 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       #ts-map .lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;fill:var(--bag);stroke:var(--bag);stroke-width:1.4}
       #ts-map .tag{position:absolute;z-index:3;max-width:min(260px,72vw);transform:translate(-50%,-50%);padding:3px 9px;border-radius:9px;background:#fff;color:#17332b;font:700 12px/18px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 5px #0006;pointer-events:none}
       #ts-map .me,#ts-map .yer{position:absolute;left:0;top:0;pointer-events:none;width:18px;height:18px;margin:-9px;border-radius:50%;background:#3d8af5;border:3px solid #fff;box-shadow:0 0 0 7px #3d8af533}
+      #ts-map .telefon{position:absolute;left:0;top:0;pointer-events:none;background:#142523;border:3px solid #82efce;box-shadow:0 0 0 2px #142523;width:22px;height:34px;border-radius:7px;margin:-17px -11px;z-index:1}
+      #ts-map .telefon:after{content:"";position:absolute;bottom:3px;left:50%;margin-left:-2px;width:4px;height:4px;border-radius:50%;background:#82efce}
+      #ts-map .cihaz{background:#172527;color:#f1fffa;margin-top:6px;border-radius:15px;padding:7px 10px;max-width:390px}
+      #ts-map .cihaz button{padding:0 13px;min-height:44px;border-radius:11px;color:#fff;background:#324441;font:650 15px system-ui;margin-right:6px}
+      #ts-map .cihaz button[aria-pressed=true]{background:#82efce;color:#102825}
+      #ts-map .cihaz small{display:block;font:550 13px/1.45 system-ui;margin-top:4px}
       #ts-map .yer{width:28px;height:28px;margin:-14px;background:#98e4c533;border-color:var(--a);box-shadow:none}
       #ts-map .ic{flex:none;width:16px;height:20px;margin-right:6px;vertical-align:-5px;overflow:visible}
       #ts-map .ya-frame{position:absolute;inset:112px 0 62px;pointer-events:none}
       #ts-map .ya-frame iframe{display:block;border:0;width:100%;height:100%;background:#e9efe9}
-      #ts-map.cerceve .ya-frame{pointer-events:auto}#ts-map.cerceve :is(.yan,.kaynak,.pins,.me,.yer){display:none}
+      #ts-map.cerceve .ya-frame{pointer-events:auto}#ts-map.cerceve :is(.yan,.kaynak,.pins,.me,.yer,.telefon){display:none}
       #ts-map .ust{position:absolute;z-index:2;top:var(--ust);left:12px;right:12px;pointer-events:none}#ts-map .ust>*{pointer-events:auto}
       #ts-map .tools{display:flex;gap:8px}
       #ts-map .find{flex:1;width:0;min-width:0;height:46px;margin:0;padding:0 17px;border:0;border-radius:23px;background:var(--p);box-shadow:var(--gol);font-size:16px;font-weight:500;-webkit-appearance:none;appearance:none}
@@ -5880,7 +5886,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     root.querySelectorAll('[data-sort]').forEach(b=>b.setAttribute('aria-pressed',String(view.sort===b.dataset.sort)));
     root.querySelector('.sort').hidden=yerli.length<2;
     root.querySelector('.estimate').hidden=!me||!yerli.length;
-    const gps=me ? (me.accuracy?'Konum ±'+Math.ceil(me.accuracy)+' m':'Konum alındı') : meErr || 'Konum bekleniyor';
+    const gps=me ? (me.accuracy?'Konum ±'+Math.ceil(me.accuracy)+' m':'Konum alındı') : meErr || (view.cihaz?'Telefon haritası':'Konum bekleniyor');
     root.querySelector('.status').textContent=gps+' · '+all.filter(spot).length+'/'+all.length+' iş haritada';
     root.querySelector('.sayi').textContent=list.length+' iş';
     const chosen=list.find(o=>o.no===view.sel); update('.kart',chosen?kartHTML(chosen,now):''); root.classList.toggle('secili',!!chosen);
@@ -6023,10 +6029,10 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     return {no:best.no,m:Math.max(step,Math.round(best.m/step)*step),tam:best.tam};
   }
   window.tsNearest=nearest;
-  function open() {
+  function open(telefon) {
     if (root || !preferredModeOn()) return;
     css();
-    view={list:[],sel:null,jobs:jobs(),filter:'all',lookup:true,aim:'all',trigger:document.activeElement,
+    view={cihaz:telefon===true,list:[],sel:null,jobs:jobs(),filter:'all',lookup:true,aim:'all',trigger:document.activeElement,
       sort:localStorage.getItem('ts_map_sort')==='sla'?'sla':'near'};
     const hints=mapHints();
     view.jobs.forEach(o=>{
@@ -6036,7 +6042,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     root=document.createElement('div'); root.id='ts-map'; root.dataset.tsRdSkip=''; root.setAttribute('role','dialog');
     root.setAttribute('aria-modal','true'); root.setAttribute('aria-label','İş haritası');
     root.innerHTML=`
-      <div class="pane"><canvas class="land"></canvas><div class="pins"></div><span class="yer" hidden></span><span class="me" hidden></span><div class="ya-frame"></div>
+      <div class="pane"><canvas class="land"></canvas><div class="pins"></div><span class="yer" hidden></span><span class="telefon" hidden></span><span class="me" hidden></span><div class="ya-frame"></div>
         <div class="yan"><button type="button" class="sig" aria-label="Tüm işleri sığdır"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button type="button" class="loc" aria-label="Konumum"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.500"/><circle cx="12" cy="12" r="1.500" fill="currentColor"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3"/></svg></button><button type="button" class="kuzey" aria-label="Kuzeyi yukarı al" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500 15.800 12H8.200z" fill="#f56151" stroke="none"/><path d="M12 21.500 8.200 12h7.600z" fill="currentColor" stroke="none"/></svg></button></div>
         <a class="kaynak" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap, atlasbig.com.tr</a></div>
       <div class="ust"><div class="tools"><input type="search" class="find" autocomplete="off" enterkeyhint="search" spellcheck="false" aria-label="Haritada iş, sokak ya da mahalle ara" placeholder="İş, sokak, mahalle ara"><button type="button" class="x" aria-label="Kapat">×</button></div>
@@ -6088,7 +6094,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       }
     });
     document.addEventListener('keydown',onKey); window.addEventListener('resize',onResize);
-    render(); locate(); loadShapes();
+    render(); if(telefon!==true)locate(); loadShapes();
     view.timer=setInterval(render,30000);
     aborter=new AbortController();
     const signal=aborter.signal;
@@ -6110,6 +6116,65 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     if (changed) render();
     loadShapes();
   });
+  // Aynı panelin iki ayrı konum kanalı. Mac ve Samsung'da kayıt şifreli kalır.
+  async function telefonOku(ad){
+    const k=await window.tsGunSes();if(!k)return {};
+    const isim=ad==='iPhone'?'iphone':'samsung',son=isim==='iphone'?'j':'f',id='ts-bul-'+isim;
+    let p=null,m='',ok=false;
+    async function ekle(x){
+      if(!x||x.length>1024)return;
+      try{
+        const v=await k.ac(isim,x);
+        if(!v||![v.a,v.o,v.r,v.t].every(Number.isFinite)||Math.abs(v.a)>85||Math.abs(v.o)>180||v.r<0||v.t>Date.now()+60000||Date.now()-v.t>6048e5)return;
+        if(!p||v.t>p.t){p=v;m=x}
+      }catch{}
+    }
+    await ekle(localStorage.getItem(id));
+    await Promise.all(k.S.map(async s=>{
+      try{
+        const y=await fetch(s+'/'+k.konu+son+'/json?poll=1&since=all',{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(8000)});
+        if(!y.ok)return;
+        const L=(await y.text()).split('\n');ok=true;
+        for(const l of L){try{const j=JSON.parse(l);if(j.event==='message')await ekle(j.message)}catch{}}
+      }catch{}
+    }));
+    await ekle(localStorage.getItem(id));
+    if(m)localStorage.setItem(id,m);else localStorage.removeItem(id);
+    return {p,ok};
+  }
+  function telefonBul(){
+    const android=/Android/i.test(navigator.userAgent);
+    if(!localStorage.getItem('ts-panel-bag')){
+      const r=window.tsPencere('Telefonları bağla','iPhone panelinde Ayarlar → Mozilla’dan Git → Karekodu göster → Bağlantıyı kopyala.','<div class="c"><input type="password" autocomplete="off" placeholder="Bağlantıyı yapıştır" aria-label="Panel bağlantısı"><p class="h">Yalnız kendi cihazında kullan.</p></div><button class="d" type="button">Bağla</button>',(e,d)=>{
+        if(!e.target.closest('.d'))return;
+        const m=/#ts-panel=([\w-]{64})$/.exec(r.querySelector('input').value.trim());
+        if(!m){r.querySelector('.h').textContent='Panel bağlantısı geçersiz.';return}
+        localStorage.setItem('ts-panel-bag',JSON.stringify(m[1]));d.close();telefonBul();
+      });
+      return;
+    }
+    open(true);if(!root)return;
+    const alan=document.createElement('div');alan.className='cihaz';
+    alan.innerHTML='<div><button type="button">iPhone</button>'+(android?'':'<button type="button">Samsung</button>')+'</div><small role="status"></small>';
+    root.querySelector('.ust').append(alan);
+    const sonuc=alan.querySelector('small'),dugmeler=alan.querySelectorAll('button');
+    const yenile=document.createElement('button');yenile.type='button';yenile.textContent='Yenile';
+    yenile.onclick=()=>bul(alan.querySelector('[aria-pressed=true]')||dugmeler[0]);alan.firstChild.append(yenile);
+    let sira=0;
+    async function bul(b){
+      const s=++sira,ad=b.textContent;
+      dugmeler.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+      sonuc.textContent=ad+' aranıyor…';view.telefon=null;place();
+      const {p,ok}=await telefonOku(ad).catch(()=>({}));
+      if(s!==sira||!alan.isConnected)return;
+      if(!p){sonuc.textContent=ok?ad+' konumu yok. Telefonda Ayarlar → Konum paylaş seçeneğini aç.':'Bağlantı kurulamadı. Tekrar dokun.';return}
+      const nokta={lat:p.a,lon:p.o};
+      sonuc.textContent='Son konum · '+new Date(p.t).toLocaleString('tr-TR')+' · ±'+Math.ceil(p.r)+' m'+(ok?'':' · Çevrimdışı')+' · '+p.a.toFixed(5)+', '+p.o.toFixed(5);
+      reset();view.sel=null;view.mark=null;view.touched=true;view.telefon=flat(nokta);view.aim='';focus(nokta,17);render();
+    }
+    dugmeler.forEach(b=>b.onclick=()=>bul(b));bul(dugmeler[0]);
+  }
+  document.addEventListener('ts-telefon-bul',telefonBul);
   document.addEventListener('ts-map-open', open);
 })();
 // İş kartındaki harita düğmesi: İş haritası o işte açılır.
@@ -7561,7 +7626,7 @@ ${asistanH(ek)}
   }
   document.addEventListener('ts-acildi',e=>{
     if(!e.detail)return;let t='',ad='';try{[t,ad]=(sessionStorage.getItem('ts-acilis-is')||'').split(' ');sessionStorage.removeItem('ts-acilis-is');}catch{}
-    const f={harita,barkod:barcode,randevu:()=>window.tsRandevu?.()}[ad];if(f&&Date.now()-t<60000)setTimeout(f,250);
+    const f={harita,telefon:()=>document.dispatchEvent(new CustomEvent('ts-telefon-bul')),barkod:barcode,randevu:()=>window.tsRandevu?.()}[ad];if(f&&Date.now()-t<60000)setTimeout(f,250);
   });
   function harita(){if(!sonra('harita','Harita'))document.dispatchEvent(new CustomEvent('ts-map-open'));}
   function barcode(){
@@ -7753,7 +7818,7 @@ svg{display:block;flex:none;width:23px;height:23px;fill:none;stroke:currentColor
     const ray=el('div','ray'),ic=el('div','ic'),top=el('div','top','<h2 id="b"></h2>'),x=el('button','x',svg('kapat'));ray.setAttribute('role','tablist');ray.setAttribute('aria-orientation','vertical');body.setAttribute('role','tabpanel');
     x.setAttribute('aria-label','Menüyü kapat');x.onclick=()=>close(true);top.append(x);ic.append(top,body);
     const R=[],dugme=(icon,ad,cls,fn,tam)=>{const b=el('button','r'+cls,svg(icon)+'<span></span>');b.lastChild.textContent=ad;if(tam)b.setAttribute('aria-label',tam);b.onclick=fn;ray.append(b);return b;};
-    const sec=i=>{acik=i;R.forEach((b,n)=>b.setAttribute('aria-selected',String(n===i)));top.firstChild.textContent=i<BOLUM.length?BOLUM[i][1]:'Ayarlar';body.replaceChildren(...(i<BOLUM.length?BOLUM[i][2].map(t=>satir(t,O[t[0]])):[settings()]));body.scrollTop=0;};
+    const sec=i=>{acik=i;R.forEach((b,n)=>b.setAttribute('aria-selected',String(n===i)));top.firstChild.textContent=i<BOLUM.length?BOLUM[i][1]:'Ayarlar';body.replaceChildren(...(i<BOLUM.length?BOLUM[i][2].map(t=>satir(t,O[t[0]])):[settings()]));if(i===0)body.append(satir(['harita',window.tsSamsung?'iPhone’u bul':'Telefonları bul',()=>{if(!sonra('telefon','Telefonlar'))document.dispatchEvent(new CustomEvent('ts-telefon-bul'))}]));body.scrollTop=0;};
     const bolum=(icon,ad,cls)=>{const i=R.length,b=dugme(icon,ad,cls,()=>sec(i));b.setAttribute('role','tab');R.push(b);};
     BOLUM.forEach(([k,ad])=>bolum(k,ad,''));
     SABIT.forEach(([k,ad,fn,tam,c=''],i)=>dugme(k,ad,' sb'+(i?'':' ilk')+c,()=>{close();fn();},tam));

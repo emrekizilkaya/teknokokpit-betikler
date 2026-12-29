@@ -410,7 +410,7 @@ const simCizgi=()=>{const x=simler()[0];if(!x)return'';const b=kod128(x.s[0]);re
 const simYok='Yanında SIM görünmüyor';
 const simKutu=()=>{const S=simler();return `<div class="c sm"><button class="row sp" data-g="sim"><span><span class="w" style="font-size:16px">SIM barkodu</span><small>${S.length?'Bankaya dokun, ana telefona okut':simYok}</small></span>${simCizgi()}</button>${S.length?`<div class="bk">${bankalar(4)}</div>`:''}</div>`};
 const bankalar=n=>simler().slice(0,n).map(x=>`<button data-g="sim" data-a="${esc(x.k)}"><span class="el"><i class="sw" style="background:${renk(x.k)}"></i>${esc(simAd(x.k,1))}</span><small>${x.s.length} kart</small></button>`).join('');
-// Bulunduğun yer yalnız bellekte durur; kaydedilmez, hiçbir yere gönderilmez. 'ts-konum-izin': bir kez izin verdiysen ana sayfa kendisi sorar.
+// Haritadaki konum bellekte kalır. İsteğe bağlı cihaz paylaşımı web.js üzerinden ayrı ölçüm yapar. 'ts-konum-izin': bir kez izin verdiysen ana sayfa kendisi sorar.
 const KN={p:null,t:0,soru:0};
 const konumAl=(ok,yok,taze=30000)=>{
   if(!navigator.geolocation)return yok?.();

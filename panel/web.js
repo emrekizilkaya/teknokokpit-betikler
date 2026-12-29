@@ -244,6 +244,32 @@ const saat=t=>new Date(t).toLocaleTimeString('tr',{hour:'2-digit',minute:'2-digi
 const kart=()=>`<h2>Sürüm</h2><div class="c"><span class="w">Panel sürümü ${SURUM.slice(0,6)||'bilinmiyor'}</span><p class="l" style="margin:3px 0 10px">Yenisi çıkınca panel kendisi yenilenir.</p><button class="btn" data-tp="guncel">Şimdi denetle</button></div><h2>Bağlantı</h2><div class="c"><span class="w">${durum.t?'Son kontrol '+saat(durum.t):'Henüz bağlanmadı'}</span><p class="l" style="margin:3px 0 10px">${durum.hata?'Bağlantı kurulamadı, yeniden denenecek.':'Bir iki dakikada bir yenilenir.'}</p><button class="btn" data-tp="sil">Bu telefonun bağlantısını sil</button></div><p class="l" style="margin-top:8px">Ayarların bu telefonda saklanır.</p>`;
 // TeknoDesk'in açık olduğu telefona yalnız paneli yenileme yetkisi gider: notun kimliği ve anahtar. İşlem isteğinin adresi (i) verilmez.
 const iphone=/iPhone|iPad|iPod/.test(navigator.userAgent);
+const iphoneAcik=()=>!!bag&&al('tp-iphone-izin')===bag.p;
+let konumMesgul=false;
+async function iphoneGonder(elle=false){
+  if(konumMesgul||!iphoneAcik()||document.hidden||navigator.onLine===false||(!elle&&Date.now()-Number(al('tp-iphone-son'))<120000))return;
+  konumMesgul=true;
+  try{
+    const p=await new Promise((ok,hata)=>navigator.geolocation.getCurrentPosition(ok,hata,{enableHighAccuracy:true,timeout:15000,maximumAge:15000}));
+    if(!iphoneAcik()||document.hidden)return;
+    const {latitude:a,longitude:o,accuracy:r}=p.coords;
+    await gitYaz('j','iphone',{a,o,r,t:Math.floor(p.timestamp)});
+    yaz('tp-iphone-son',Date.now());
+  }catch(e){
+    if(e?.code===1)yaz('tp-iphone-izin',null);
+    if(elle)alert(e?.code===1?'Konum izni verilmedi, paylaşım kapatıldı.':'Konum gönderilemedi. Panel açıkken yeniden denenecek.');
+  }finally{konumMesgul=false;iphoneCiz()}
+}
+function iphoneKart(){
+  if(!bag||!iphone)return'';
+  const ac=iphoneAcik(),t=al('tp-iphone-son');
+  return `<h2>iPhone konumu</h2><div class="c"><p class="l">Panel ekranda açıkken yaklaşık iki dakikada bir Samsung ve Mac’e şifreli gönderilir. Son konum bu cihazlarda 7 güne kadar gösterilebilir.</p><button class="btn ${ac?'':'p'}" style="margin-top:10px" data-tp="iphone" aria-pressed="${ac}">${ac?'Paylaşımı kapat':'Konum paylaş'}</button>${ac?`<p class="l" style="margin-top:8px">${konumMesgul?'Gönderiliyor…':t?'Son gönderim '+new Date(t).toLocaleString('tr-TR'):'Konum bekleniyor'}</p>`:''}</div>`;
+}
+function iphoneCiz(){const e=$('#tpiphone');if(e)e.innerHTML=iphoneKart()}
+if(iphone){
+  const dene=()=>{if(iphoneAcik())iphoneGonder()};
+  document.addEventListener('visibilitychange',dene);setInterval(dene,60000);
+}
 const telBagla=(liste,ffde)=>{if(!bag)return'';const u=liste+'#ts-panel='+bag.tel,n=veri.panel?.nabiz;return`<h2>Mac'siz yenileme</h2><div class="c">${n?.tel?`<span class="w">Bilgiler telefondan geliyor</span>`:''}<p class="l">Mac kapalıyken, TeknoDesk'in iş listesi Android telefonunda Firefox'ta açıldıkça bu panel de yenilenir. Bir kez bağlamak yeter. O telefonda Cihaz eşitleme açık olmalı.</p>${iphone?'':`<a class="btn p" style="margin-top:10px" href="${ffde(u)}">TeknoDesk'i bağla</a>`}<button class="btn" style="margin-top:10px" data-tp="telkopya">Bağlantıyı kopyala</button><p class="l" style="margin-top:6px">${iphone?'Android telefonuna gönder, orada Firefox\'ta aç.':'TeknoDesk başka telefondaysa bağlantıyı orada, Firefox\'ta aç.'} Kimseyle paylaşma.</p></div>`};
 /* Karekod: bayt kipi, L düzeyi, sürüm 1-10 (271 karaktere kadar). */
 function kare(yazi){
@@ -271,11 +297,17 @@ const TD='https://teknodesk.teknosergroup.com/TEKNODESK/SAPCONTENT/Forms/SapIsEm
 let kareAcik=false;
 const bilKart=()=>al('tp-git')!==1?'':!bilVar()?(iphone?`<p class="l" style="margin-top:6px">Bildirim için panel ana ekrandan açılmalı ve iPhone en az iOS 16.4 olmalı.</p>`:''):`<button class="an" role="switch" aria-checked="${bilAcik()}" data-tp="bil" style="margin-top:6px"><span class="f1">Panel kapalıyken bildirim gelsin</span><i></i></button>${bilHata?`<p class="l" role="alert" style="margin:2px 0 6px;color:var(--r)">${bilHata}</p>`:''}`;
 const gitKart=()=>!bag?'':`<h2>Mozilla'dan Git</h2><div class="c"><p class="l">Android'deki iş kartında Git'e basınca navigasyon burada açılır. Burada işin içindeki + ise işi oradaki Mozilla'da açar. ${bilAcik()?'Panel kapalıysa bildirim gelir, dokununca açılır.':'Panel o sırada kapalıysa, on dakika içinde açınca gelir.'}</p>${bilKart()}${al('tp-git')==null?'':`<button class="an" role="switch" aria-checked="${al('tp-git')===1}" data-tp="git" style="margin-top:6px"><span class="f1">Mozilla'dan gelen Git</span><i></i></button>`}${kareAcik?`<p style="margin-top:10px">Android telefonunun kamerasıyla okut ve Firefox'ta aç. Kimseye gösterme.</p>${kareSvg(kare(TD+bag.tel))}<button class="btn" style="margin-top:12px" data-tp="telkopya">Bağlantıyı kopyala</button>`:''}<button class="btn${kareAcik?'':' p'}" style="margin-top:10px" data-tp="kare">${kareAcik?'Karekodu gizle':'Android\'i bağla: Karekodu göster'}</button></div>`;
-self.tpWeb={samsung,ayar:()=>`<div id="tpg">${gitKart()}</div><div id="tpk">${kart()}</div>`,kare,telBagla,mozAc,sesKaynak,tazele:()=>tur(true)};
+self.tpWeb={samsung,ayar:()=>`<div id="tpiphone">${iphoneKart()}</div><div id="tpg">${gitKart()}</div><div id="tpk">${kart()}</div>`,kare,telBagla,mozAc,sesKaynak,tazele:()=>tur(true)};
 document.addEventListener('click',async e=>{
   if($('#tpb'))setTimeout(()=>{if(self.tpWeb.bos?.()===false)$('#tpb')?.remove()},300);
   const d=e.target.closest('[data-tp]');if(!d)return;const k=d.dataset.tp;
   if(k==='kopya'){try{await navigator.clipboard.writeText(location.origin+location.pathname+'#b='+$('#tp').dataset.b);d.textContent='Kopyalandı'}catch{hata('Kopyalanamadı')}}
+  else if(k==='iphone'&&iphone&&bag){
+    if(iphoneAcik()){yaz('tp-iphone-izin',null);yaz('tp-iphone-son',null)}
+    else if(navigator.geolocation){yaz('tp-iphone-izin',bag.p);iphoneGonder(true)}
+    else alert('Bu cihazda konum desteklenmiyor.');
+    iphoneCiz();
+  }
   else if(k==='telkopya'){try{await navigator.clipboard.writeText(TD+bag.tel);if(al('tp-git')==null)yaz('tp-git',1);gitDinle();d.textContent='Kopyalandı'}catch{d.textContent='Kopyalanamadı'}}
   else if(k==='kare'||k==='git'){if(k==='kare'){kareAcik=!kareAcik;if(kareAcik&&al('tp-git')==null)yaz('tp-git',1)}else yaz('tp-git',al('tp-git')===1?0:1);const e=$('#tpg');if(e)e.innerHTML=gitKart();gitDinle()}
   else if(k==='bil'){const b=$('#tpb');if(b)d.disabled=true;if(!b&&bilAcik())await bilKapat();else await bilAc();b?.remove();if(b&&bilHata)alert(bilHata);bilCiz()}
@@ -284,13 +316,14 @@ document.addEventListener('click',async e=>{
   else if(k==='kapan')self.tpWeb.burada?.();
   else if(k==='burada')basla($('#tp').dataset.b);
   else if(k==='bagla'){const b=ayikla($('#tpb').value.trim());b?basla(b):hata('Bu bağlantı eksik ya da yanlış. Mac\'teki pencereden yeniden kopyala.')}
-  else if(k==='sil'){if(d.dataset.emin){if(bilAcik())await Promise.race([bilKapat(),bekle(3000)]);for(const x of['tp-bag','tp-samsung','tp-son','tp-islem','tp-ayar','tp-git','tp-git-son','tp-bil','tp-bil-anahtar'])yaz(x,null);location.replace(location.pathname)}else{d.dataset.emin=1;d.textContent='Emin misin? Bir daha bas'}}
+  else if(k==='sil'){if(d.dataset.emin){if(bilAcik())await Promise.race([bilKapat(),bekle(3000)]);for(const x of['tp-bag','tp-iphone-izin','tp-iphone-son','tp-samsung','tp-son','tp-islem','tp-ayar','tp-git','tp-git-son','tp-bil','tp-bil-anahtar'])yaz(x,null);location.replace(location.pathname)}else{d.dataset.emin=1;d.textContent='Emin misin? Bir daha bas'}}
 });
 async function basla(b){
   try{await bagla(b)}catch{return baglantiEkrani()}
   yaz('tp-bag',b);yaz('tp-gh',null);history.replaceState(null,'',location.pathname);ekran('');
   // Önce son bilgiler görünür, sonra yenisi gelir.
   const m=al('tp-son');if(m)try{const v=await coz(m),p=birlestir(v);if(p&&!veri.panel)koyPanel(m,v,p)}catch{yaz('tp-son',null)}
+  if(iphone&&iphoneAcik())iphoneGonder();
   tur(true);dokunulan();bilGonder().catch(()=>{});setTimeout(bilSor,1500);
 }
 self.claude={use:k=>k==='db'?hazir:Promise.resolve(null)};
