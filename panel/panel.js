@@ -1112,6 +1112,7 @@ function mnCiz(){
   $('.mry').innerHTML=M.map(([s,b],i)=>`<button role="tab" data-mb="${i}" aria-selected="${i===mnI}">${mS(s)}${b}</button>`).join('')+SABIT.map(([k,s,t,l,c=''],i)=>`<button class="syb${i?'':' ilk'}${c}" data-m="${k}"${l?` aria-label="${l}"`:''}>${mS(s)}${t}</button>`).join('')+`<button class="alt" data-m="ayar">${I('ayar')}Ayarlar</button><a href="${LISTE}">${I('dis')}TeknoDesk</a>`;
   $('#mnb').textContent=M[mnI][1];
   $('.mg').innerHTML=M[mnI][2].filter(([k])=>k!=='ozet'||ozVar()).map(([k,s,t,n,c])=>`<button class="mi0" data-m="${k}" ${k===ad?'aria-current="page"':''}>${mS(s)}<span>${t}${n?`<small class="${c||''}">${n}</small>`:''}</span></button>`).join('');
+  if(mnI===0)$('.mg').insertAdjacentHTML('beforeend',`<a class="mi0" style="color:inherit;text-decoration:none" href="https://samsungfind.samsung.com/" target="_blank" rel="noopener noreferrer">${I('dis')}<span>Samsung’u bul<small>Haritada gör veya çaldır</small></span></a>`);
 }
 // Alttaki çubuk menü açıkken de görünür; menü onun üstünde biter (kullanıcı isteği, 2026-12-27). Çubuğun gizli olduğu ekranda (navigasyon) menü tam boydur.
 function mnBoy(){const r=$('#nav').getBoundingClientRect(),v=r.height&&r.top<innerHeight&&getComputedStyle($('#nav')).visibility!=='hidden',c=v&&$('#nav').firstElementChild?.getBoundingClientRect();$('.mk').style.bottom=v?Math.round(innerHeight-Math.min(r.top,c?.top||r.top))+6+'px':''}
