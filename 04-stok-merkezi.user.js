@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Stok Merkezi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612271401
+// @version      5.59.202612290620
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/04-stok-merkezi.user.js
 // @description  Stok Merkezi için mobil görünüm.
@@ -274,14 +274,16 @@ function stockPanel(toolsOnly=false){
     {"key":"SUNMIP3","name":"Sunmi P3","type":"Mobil","source":"https://cdn.sunmi.com/public/generalfile/mgt_import/de5be4c4dd1c49319420ef394d69263c.pdf#page=2"}
   ];
 function tsBank(value){
-const key=String(value||'').trim().toLocaleLowerCase('tr').normalize('NFD').replace(/ı/g,'i').replace(/[\u0300-\u036f]/g,'').split(/\s+/)[0];
+const key=String(value||'').trim().toLocaleLowerCase('tr').normalize('NFD').replace(/ı/g,'i').replace(/[\u0300-\u036f]/g,'').replace(/^vak(?:if)?[ _-]*katilim/,'vaktl').split(/\s+/)[0];
 return [
-['gar garanti','Garanti BBVA','#08724b'],['ykb yapi','Yapı Kredi','#074593'],['den dnz denizbank','DenizBank','#0063a3'],['zrt ziraat','Ziraat Bankası','#b71933'],['halk halkbank hlb','Halkbank','#00658c'],['vak vakifbank vkf','VakıfBank','#ffcb29'],['isb is','İş Bankası','#124886'],['akb akbank','Akbank','#bd1226'],['qnb fns finansbank','QNB','#703578'],['teb','TEB','#007354'],['ingb','ING','#af4600'],['hsbc','HSBC','#b71830'],['citi citibank','Citibank','#095296'],['kvt kuveyt','Kuveyt Türk','#006558'],['albt albaraka','Albaraka Türk','#00736c']
+['gar garanti','Garanti BBVA','#08724b'],['ykb yapi','Yapı Kredi','#074593'],['den dnz denizbank','DenizBank','#0063a3'],['zrt ziraat','Ziraat Bankası','#b71933'],['halk halkbank hlb','Halkbank','#00658c'],['vaktl vkt','Vakıf Katılım','#25477b'],['vak vakifbank vkf','VakıfBank','#ffcb29'],['isb is','İş Bankası','#124886'],['akb akbank','Akbank','#bd1226'],['qnb fns finansbank','QNB','#703578'],['teb','TEB','#007354'],['ingb','ING','#af4600'],['hsbc','HSBC','#b71830'],['citi citibank','Citibank','#095296'],['kvt kuveyt','Kuveyt Türk','#006558'],['albt albaraka','Albaraka Türk','#00736c']
 ].find(a=>a[0].split(' ').includes(key))}
-  const banks={YKB:'Yapı Kredi',GAR:'Garanti BBVA',ZRT:'Ziraat Bankası',ZKTL:'Ziraat Katılım',ALBT:'Albaraka Türk',DNZ:'DenizBank',ENP:'Enpara',HALK:'Halkbank',INGB:'ING Bank',KVT:'Kuveyt Türk',SEK:'Şekerbank',TEB:'TEB',TFKB:'Türkiye Finans',VAKTL:'Vakıf Katılım',FNS:'QNB Finansbank',ISB:'İş Bankası',ING:'Ingenico ÖKC',YK:'Yurtiçi Kargo'};
+  const banks={YKB:'Yapı Kredi',GAR:'Garanti BBVA',ZRT:'Ziraat Bankası',ZKTL:'Ziraat Katılım',ALBT:'Albaraka Türk',DNZ:'DenizBank',ENP:'Enpara',HALK:'Halkbank',INGB:'ING Bank',KVT:'Kuveyt Türk',SEK:'Şekerbank',TEB:'TEB',TFKB:'Türkiye Finans',VAKTL:'Vakıf Katılım',VAK:'VakıfBank',FNS:'QNB Finansbank',ISB:'İş Bankası',ING:'Ingenico ÖKC',YK:'Yurtiçi Kargo'};
   const customer={101:'GAR',102:'ISB',105:'SEK',108:'TFKB',109:'YKB',111:'FNS',112:'DNZ',117:'INGB',119:'VAKTL',125:'ZRT',126:'HALK',127:'TEB',132:'ALBT',173:'ING',178:'KVT',186:'ZKTL',233:'ENP'};
   function classify(code,desc,group,client,model){
     let key=norm(code), description=norm(desc),suffix=norm(code.split(/[_ -]/).pop());
+    if(/(?:^|[_ -])(?:VKT|VAK(?:IF)?[ _-]*KATILIM)$/i.test(code.replace(/[İı]/g,'I')))suffix='VAKTL';
+    else if(/^(VKF|VAKIFBANK)$/.test(suffix))suffix='VAK';
     let bank=banks[suffix]?suffix:customer[client]||'';
     if(bank==='ING'&&!key.includes('OKC'))bank='';
     if(bank&&customer[client]&&customer[client]!==bank)bank='';
@@ -466,7 +468,7 @@ return [
 const SF_BANKS=[
   [/^(zrt|ziraat(?!katilim))/,'Ziraat Bankası','#d71920','#fff'],
   [/^halk/,'Halkbank','#0067b1','#fff'],
-  [/^(vakkatilim|vaktl|vakifkatilim)/,'Vakıf Katılım','#b8860b','#fff'],
+  [/^(vaktl|vkt|vak(?:if)?kat)/,'Vakıf Katılım','#25477b','#fff'],
   [/^(vak$|vkf|vakif)/,'Vakıfbank','#ffc20e','#14245c'],
   [/^(zkb|zktl|ziraatkatilim)/,'Ziraat Katılım','#8e1b2e','#fff'],
   [/^enpara/,'Enpara','#7b2cbf','#fff'],

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612280921
+// @version      5.59.202612290620
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -2704,7 +2704,7 @@ function attachClosePrint(manager) {
     ['kuveyt|^kvt|^kuv','Kuveyt Türk',{r:'#006558',m:'192.168.255.240:25252',s:'091.208.199.083:12345',x:[['APN','kuveytturk'],['APN','ORTAKPOS'],['Banka kodu','9999'],['Destek','444 0 123']]}],
     ['enpara|^enp','Enpara',{r:'#6a2aa8',m:'010.144.058.098:25252',s:'062.108.090.118:23232',x:[['Turkcell APN','tcelenpos'],['Vodafone APN','vdfenpos'],['T. Telekom APN','ttenpos']]}],
     ['ziraatkat|zktl|^zkb','Ziraat Katılım',{r:'#8e1b2e',m:'172.017.001.200:7557',s:'185.188.039.026:7777'}],
-    ['vakifkat|vaktl|^vkt','Vakıf Katılım',{r:'#806000',m:'185.152.021.249:2324',s:'185.188.039.026:7777'}],
+    ['vak(?:if)?kat|vaktl|^vkt','Vakıf Katılım',{r:'#25477b',m:'185.152.021.249:2324',s:'185.188.039.026:7777'}],
     ['turkiyefinans|^tf','Türkiye Finans',{r:'#1f6f43',m:'192.168.001.003:7777',s:'077.072.184.061:8888',x:[['NII','997']]}],
     ['seker|^sek','Şekerbank',{r:'#2b752f',m:'010.001.003.016:16000',s:'195.155.177.100:16000',x:[['Eski sabit','091.235.105.100:16000'],['APN','sekerpos'],['NII','0003']]}],
     ['albaraka|^alb','Albaraka Türk',{r:'#00736c',t:[['Parametre','193.037.135.033:8888'],['Yetki','193.037.135.033:8860']],x:[['APN','ALBPOS'],['Destek','0850 444 5 666']]}],
@@ -3118,7 +3118,7 @@ function attachClosePrint(manager) {
     t.split(/\s\/\s/).forEach(function (x, k) {
       var c = document.createElement('span'); c.textContent = x.trim();
       c.style.cssText = 'flex:none;white-space:nowrap;font:700 11px system-ui,sans-serif;padding:3px 9px;border-radius:999px;border:1px solid ' + (k === 0 ? '#d97757' : '#46453f') + ';background:' + (k === 0 ? '#d97757' : '#30302e') + ';color:' + (k === 0 ? '#fff' : '#f0eee6');
-      if (k === 0) { var BKX = { 'İŞB': ['İş Bankası', '#0b5cad'], 'ISB': ['İş Bankası', '#0b5cad'], 'GAR': ['Garanti BBVA', '#00a65a'], 'DEN': ['DenizBank', '#00a3e0'], 'ZKB': ['Ziraat Katılım', '#c8102e'], 'FNS': ['QNB Finansbank', '#7b2d8b'], 'ZRT': ['Ziraat Bankası', '#e30613'], 'YKB': ['Yapı Kredi', '#2b3990'], 'AKB': ['Akbank', '#e31e24'], 'VAK': ['VakıfBank', '#9c6b00'], 'HALK': ['Halkbank', '#d71920'], 'TEB': ['TEB', '#006b63'] }, bk = BKX[x.trim().toLocaleUpperCase('tr')]; if (bk) { c.textContent = bk[0]; c.style.setProperty('--bk', bk[1]); } }
+      if (k === 0) { var BKX = { 'İŞB': ['İş Bankası', '#0b5cad'], 'ISB': ['İş Bankası', '#0b5cad'], 'GAR': ['Garanti BBVA', '#00a65a'], 'DEN': ['DenizBank', '#00a3e0'], 'ZKB': ['Ziraat Katılım', '#c8102e'], 'FNS': ['QNB Finansbank', '#7b2d8b'], 'ZRT': ['Ziraat Bankası', '#e30613'], 'YKB': ['Yapı Kredi', '#2b3990'], 'AKB': ['Akbank', '#e31e24'], 'VAKTL': ['Vakıf Katılım', '#25477b'], 'VAK': ['VakıfBank', '#9c6b00'], 'HALK': ['Halkbank', '#d71920'], 'TEB': ['TEB', '#006b63'] }, bk = BKX[x.trim().toLocaleUpperCase('tr').replace(/^(VAKTL|VKT|VAK(?:[Iİ]F)?[ _-]*KAT).*$/,'VAKTL')]; if (bk) { c.textContent = bk[0]; c.style.setProperty('--bk', bk[1]); } }
       kay.appendChild(c);
     });
     dest.appendChild(box); jobHide(src);
@@ -5437,9 +5437,9 @@ setInterval(jobMaterialDefaults,850);
           box.append(b);
         });
       }
-      const BKC={GAR:'#00a65a',ISB:'#0b5cad',VAK:'#9c6b00',VKF:'#9c6b00',AKB:'#e31e24',YKB:'#2b3990',YK:'#0072aa',FNS:'#7b2d8b',QNB:'#7b2d8b',DEN:'#00a3e0',ZRT:'#e30613',ZKB:'#c8102e',HALK:'#d71920',HLK:'#d71920',TEB:'#006b63',ING:'#ff6200',KVT:'#00843d',ALB:'#c8102e',SEK:'#00599c',ODE:'#7a1b3e',FIB:'#e00034',VKT:'#b08400',EMK:'#5c2d91',TFK:'#1f6f43'};
-      const NM={GAR:'Garanti BBVA',ISB:'İş Bankası',VAK:'VakıfBank',AKB:'Akbank',YKB:'Yapı Kredi',FNS:'QNB Finansbank',DEN:'DenizBank',ZRT:'Ziraat Bankası',HALK:'Halkbank',TEB:'TEB'};
-      const code=t=>String(t||'').trim().toLocaleUpperCase('tr').replace(/İ/g,'I').replace(/Ş/g,'S');
+      const BKC={GAR:'#00a65a',ISB:'#0b5cad',VAK:'#9c6b00',VKF:'#9c6b00',AKB:'#e31e24',YKB:'#2b3990',YK:'#0072aa',FNS:'#7b2d8b',QNB:'#7b2d8b',DEN:'#00a3e0',ZRT:'#e30613',ZKB:'#c8102e',HALK:'#d71920',HLK:'#d71920',TEB:'#006b63',ING:'#ff6200',KVT:'#00843d',ALB:'#c8102e',SEK:'#00599c',ODE:'#7a1b3e',FIB:'#e00034',VAKTL:'#25477b',EMK:'#5c2d91',TFK:'#1f6f43'};
+      const NM={GAR:'Garanti BBVA',ISB:'İş Bankası',VAKTL:'Vakıf Katılım',VAK:'VakıfBank',AKB:'Akbank',YKB:'Yapı Kredi',FNS:'QNB Finansbank',DEN:'DenizBank',ZRT:'Ziraat Bankası',HALK:'Halkbank',TEB:'TEB'};
+      const code=t=>String(t||'').trim().toLocaleUpperCase('tr').replace(/İ/g,'I').replace(/Ş/g,'S').replace(/^(VAKTL|VKT|VAK(?:IF)?[ _-]*KAT).*$/,'VAKTL');
       for(const b of box.querySelectorAll('button')){const c=BKC[code(b.textContent)];if(c&&b.style.getPropertyValue('--bk')!==c)b.style.setProperty('--bk',c);}
       const chosen=Array.from(other.selectedOptions).filter(o=>o.value&&!/^(seciniz|secim)/.test(authFold(o.text)));
       let cur=box.previousElementSibling?.classList?.contains('ts-bank-cur')?box.previousElementSibling:null;
@@ -5524,12 +5524,12 @@ setInterval(jobMaterialDefaults,850);
     'html[data-ts-theme=light] body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]::after{background:#ffffffcc!important}',
     'html body #pwBankalar#pwBankalar#pwBankalar#pwBankalar>.header-pos[data-tdk-bank-title]:active{transform:scale(.985)}'
   ].join('\n');
-  var TDK_BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#c8102e'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'YK':['Yurtiçi Kargo','#0072aa'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#b08400'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
+  var TDK_BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#c8102e'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'YK':['Yurtiçi Kargo','#0072aa'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VAKTL':['Vakıf Katılım','#25477b'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
   function bankColor(row){
     var cell=row.querySelector('[data-tdk-bank-cell="Banka"]');if(!cell)return;
     var inp=cell.querySelector('input[type=text],select');
     var code=((inp&&inp.value)||cell.textContent||'').replace(/\s+/g,'').toLocaleUpperCase('tr');
-    var bk=TDK_BK[code]||TDK_BK[code.slice(0,3)]||null;
+    var bk=/^(VAKTL|VKT|VAK(?:[Iİ]F)?KAT)/.test(code)?TDK_BK.VAKTL:TDK_BK[code]||TDK_BK[code.slice(0,3)]||null;
     if(!bk){row.removeAttribute('data-tdk-bk');return;}
     set(row,'data-tdk-bk',code);set(cell,'data-tdk-bk-name',bk[0]);
     if(row.style.getPropertyValue('--bk')!==bk[1])row.style.setProperty('--bk',bk[1]);
@@ -5558,7 +5558,7 @@ setInterval(jobMaterialDefaults,850);
     return '';
   }
   function bfRenk(t){
-    var c=String(t||'').replace(/\s+/g,'').toLocaleUpperCase('tr'),r=TDK_BK[c];if(r)return{ad:r[0],renk:r[1],kod:r[0]!==String(t).trim()};
+    var c=String(t||'').replace(/\s+/g,'').toLocaleUpperCase('tr'),r=/^(VAKTL|VKT|VAK(?:[Iİ]F)?KAT)/.test(c)?TDK_BK.VAKTL:TDK_BK[c];if(r)return{ad:r[0],renk:r[1],kod:r[0]!==String(t).trim()};
     var f=sade(t).replace(/ /g,''),en='';
     Object.keys(TDK_BK).forEach(function(k){var a=authFold(TDK_BK[k][0]).replace(/ /g,''),q=a.replace(/(bankasi|bank|bbva)$/,'');if(q.length<4)q=a;if(q.length>en.length&&f.includes(q)){en=q;r=TDK_BK[k];}});
     return r?{ad:r[0],renk:r[1]}:null;
@@ -6494,7 +6494,7 @@ onLayout(()=>{
 });
 // İşlem bilgileri: "Müdahale edilen banka" boşsa iş emrinin bankası kendiliğinden seçilir (elle seçim korunur).
 const tsBankTokens=[['ziraatkatilim','ziraatkatilim'],['vakifkatilim','vakifkatilim'],['emlakkatilim','emlakkatilim'],['kuveyt','kuveyt'],['albaraka','albaraka'],['turkiyefinans','turkiyefinans'],['garanti','garanti'],['deniz','deniz'],['ziraat','ziraat'],['isbank','is(bank|bankasi)'],['yapikredi','(yapikredi|ykb)'],['ykb','(yapikredi|ykb)'],['akbank','akbank'],['vakif','vakif'],['halk','halk'],['qnb','(qnb|finans)'],['finans','(qnb|finans)'],['teb','teb'],['ing','^ing'],['hsbc','hsbc'],['seker','seker'],['fiba','fiba'],['odea','odea']];
-const tsBankCodes={gar:'garanti',den:'deniz',zrt:'ziraat',zkb:'ziraatkatilim',isb:'isbank',ykb:'yapikredi',yk:'yapikredi',akb:'akbank',vak:'vakif',vkf:'vakif',hlk:'halk',halk:'halk',fns:'finans',qnb:'qnb',teb:'teb',kvt:'kuveyt',kuv:'kuveyt',alb:'albaraka',sek:'seker',fib:'fiba',ode:'odea',vkt:'vakifkatilim',emk:'emlakkatilim',tfk:'turkiyefinans'};
+const tsBankCodes={gar:'garanti',den:'deniz',zrt:'ziraat',zkb:'ziraatkatilim',isb:'isbank',ykb:'yapikredi',yk:'yapikredi',akb:'akbank',vak:'vakif',vkf:'vakif',hlk:'halk',halk:'halk',fns:'finans',qnb:'qnb',teb:'teb',kvt:'kuveyt',kuv:'kuveyt',alb:'albaraka',sek:'seker',fib:'fiba',ode:'odea',vaktl:'vakifkatilim',vkt:'vakifkatilim',vakkatilim:'vakifkatilim',vakifkatilim:'vakifkatilim',emk:'emlakkatilim',tfk:'turkiyefinans'};
 // Liste kodlarla (GAR, VAK…) gelir. Banka ana listede yoksa önce "Diğer" seçilir (sayfa yenilenir), sonra Diğer bankalar'dan seçilir.
 // Her adım iş emri başına bir kez yapılır; kullanıcı bankayla ilgili bir seçim yaparsa otomatik seçim durur.
 // Başlık şeridi yenileme sırasında kısa süre yok olabilir; sayfadaki iş değişmediği için son görülen değer kullanılır.
@@ -6523,7 +6523,7 @@ function tsBankaPlan(){
   const empty=x=>{const t=faultKey(x?.selectedOptions[0]?.text);return !x?.value||!t||/^(seciniz|seciminiz|secim)/.test(t);};
   const hdr=tsHdr();
   let k=faultKey(hdr.raw.split(/\s\/\s/)[0]);
-  k=tsBankCodes[k]||faultKey(hdr.ad)||k;if(tsBankCodes[k])k=tsBankCodes[k];
+  k=/^(?:vaktl|vkt|vak(?:if)?kat)/.test(k)?'vakifkatilim':tsBankCodes[k]||faultKey(hdr.ad)||k;if(tsBankCodes[k])k=tsBankCodes[k];
   const tok=tsBankTokens.find(t=>k.includes(t[0]));if(!tok)return;
   const re=new RegExp(tok[1]),kat=/katilim/.test(tok[0]);
   const match=x=>[...x.options].filter(o=>{let t=faultKey(o.text);t=tsBankCodes[t]||t;return o.value&&!o.disabled&&re.test(t)&&(kat||!/katilim/.test(t));});
@@ -7956,8 +7956,8 @@ function bankEditor(){
         });
         if(!bankTd)return;
         var code=(bankTd.textContent||'').replace(/\s+/g,' ').trim(),key=code.toLocaleUpperCase('tr').replace(/\s/g,'');
-        var BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#c8102e'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'YK':['Yurtiçi Kargo','#0072aa'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#b08400'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
-        var bk=BK[key]||BK[key.slice(0,3)]||null;
+        var BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#c8102e'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'YK':['Yurtiçi Kargo','#0072aa'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VAKTL':['Vakıf Katılım','#25477b'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
+        var bk=/^(VAKTL|VKT|VAK(?:[Iİ]F)?KAT)/.test(key)?BK.VAKTL:BK[key]||BK[key.slice(0,3)]||null;
         row.dataset.bankCard='1';
         row.style.setProperty('--bk',bk?bk[1]:'#6b7d86');
         bankTd.dataset.bankCell=bk?bk[0]:'Banka';
