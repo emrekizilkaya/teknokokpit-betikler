@@ -1112,7 +1112,7 @@ function mnCiz(){
   $('.mry').innerHTML=M.map(([s,b],i)=>`<button role="tab" data-mb="${i}" aria-selected="${i===mnI}">${mS(s)}${b}</button>`).join('')+SABIT.map(([k,s,t,l,c=''],i)=>`<button class="syb${i?'':' ilk'}${c}" data-m="${k}"${l?` aria-label="${l}"`:''}>${mS(s)}${t}</button>`).join('')+`<button class="alt" data-m="ayar">${I('ayar')}Ayarlar</button><a href="${LISTE}">${I('dis')}TeknoDesk</a>`;
   $('#mnb').textContent=M[mnI][1];
   $('.mg').innerHTML=M[mnI][2].filter(([k])=>k!=='ozet'||ozVar()).map(([k,s,t,n,c])=>`<button class="mi0" data-m="${k}" ${k===ad?'aria-current="page"':''}>${mS(s)}<span>${t}${n?`<small class="${c||''}">${n}</small>`:''}</span></button>`).join('');
-  if(mnI===0)$('.mg').insertAdjacentHTML('beforeend',`<a class="mi0" style="color:inherit;text-decoration:none" href="https://samsungfind.samsung.com/" target="_blank" rel="noopener noreferrer">${I('dis')}<span>Samsung’u bul<small>Haritada gör veya çaldır</small></span></a>`);
+  if(mnI===0&&WEB?.samsung)$('.mg').insertAdjacentHTML('beforeend',`<button class="mi0" data-samsung>${mS('harita')}<span>Samsung’u bul<small>Son konumu göster</small></span></button>`);
 }
 // Alttaki çubuk menü açıkken de görünür; menü onun üstünde biter (kullanıcı isteği, 2026-12-27). Çubuğun gizli olduğu ekranda (navigasyon) menü tam boydur.
 function mnBoy(){const r=$('#nav').getBoundingClientRect(),v=r.height&&r.top<innerHeight&&getComputedStyle($('#nav')).visibility!=='hidden',c=v&&$('#nav').firstElementChild?.getBoundingClientRect();$('.mk').style.bottom=v?Math.round(innerHeight-Math.min(r.top,c?.top||r.top))+6+'px':''}
@@ -1165,7 +1165,7 @@ ${secim.gizli?`<button class="btn" data-simal="${esc(secim.gizli)}">Sonu ${esc(s
 nav(a){return navVar()?navi().sayfa(a):bas('Navigasyon')+'<div class="c"><span class="w">Navigasyon yalnız web panelinde çalışır</span></div>'},
 harita(){
   const n=isler().filter(j=>yer(j)).length,b=isler().length-n;
-  return `<svg id="hr" role="application" aria-label="İşlerin haritası, sürükle, yakınlaştır ve iki parmakla döndür"><g id="hb"><use href="#taban"/></g><g id="hs" class="hs"></g><g id="hy" class="hy"></g><g id="hm"></g><g id="hp"></g><circle id="hara" class="hara" r="13" style="display:none"/><circle id="hben" class="kon" r="8" style="display:none"/></svg><div class="hu"><label class="as">${I('ara')}<input id="harq" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${n} iş, sokak, mahalle ara" aria-label="Haritada iş, sokak ya da mahalle ara"><button class="ib" data-hart aria-label="Aramayı temizle" hidden>${I('x')}</button></label><button class="ib" data-hkapat aria-label="Kapat">${I('x')}</button></div><div class="hz"><button class="ib" data-hz="0" aria-label="Tüm işleri sığdır">${I('sig')}</button><button class="ib" data-konum aria-label="Konumum">${I('ben')}</button><button class="ib" id="hpus" data-hkuzey aria-label="Kuzeyi yukarı al" hidden>${PUS}</button></div>${WEB?`<button class="hkn" id="hkn" data-yan="" hidden>${I('map')}Kapı numaraları</button>`:''}<div id="har" class="har" hidden></div><p class="hk">${b?b+' işin yeri bilinmiyor. ':''}© OpenStreetMap, atlasbig.com.tr</p><div class="ha" id="hk"></div><div class="hks" id="hks"></div>`;
+  return `<svg id="hr" role="application" aria-label="İşlerin haritası, sürükle, yakınlaştır ve iki parmakla döndür"><g id="hb"><use href="#taban"/></g><g id="hs" class="hs"></g><g id="hy" class="hy"></g><g id="hm"></g><g id="hp"></g><circle id="hara" class="hara" r="13" style="display:none"/><circle id="hben" class="kon" r="8" style="display:none"/><g id="htel" style="display:none;pointer-events:none"><path d="M0 0L-7 -12H7Z" fill="#122824"/><rect x="-17" y="-46" width="34" height="36" rx="11" fill="#122824" stroke="#79f3c8" stroke-width="2"/><rect x="-7" y="-39" width="14" height="22" rx="3" stroke="#79f3c8" stroke-width="2" fill="none"/><circle cy="-21" r="1.5" fill="#79f3c8"/></g></svg><div class="hu"><label class="as">${I('ara')}<input id="harq" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${n} iş, sokak, mahalle ara" aria-label="Haritada iş, sokak ya da mahalle ara"><button class="ib" data-hart aria-label="Aramayı temizle" hidden>${I('x')}</button></label><button class="ib" data-hkapat aria-label="Kapat">${I('x')}</button></div><div class="hz"><button class="ib" data-hz="0" aria-label="Tüm işleri sığdır">${I('sig')}</button><button class="ib" data-konum aria-label="Konumum">${I('ben')}</button><button class="ib" id="hpus" data-hkuzey aria-label="Kuzeyi yukarı al" hidden>${PUS}</button></div>${WEB?`<button class="hkn" id="hkn" data-yan="" hidden>${I('map')}Kapı numaraları</button>`:''}<div id="har" class="har" hidden></div><p class="hk">${b?b+' işin yeri bilinmiyor. ':''}© OpenStreetMap, atlasbig.com.tr</p><div class="ha" id="hk"></div><div class="hks" id="hks"></div>`;
 },
 stok(){if(!V.stok?.env)return bas('Stoktaki cihazlar',stokZaman())+stokEski()+bekliyor()+aksesuar();return bas('Stoktaki cihazlar',stokZaman())+stokEski()+aramaKutu(secStok.q,'Seri no, model, banka ya da kod')+`<div id="lst">${LST.stok()}</div>`+(secMod?`<div style="height:70px"></div><div class="sbar"><div><b id="secn">${sepetL().length}</b><button class="btn" data-g="tur">Türü değişecek</button><button class="btn p" data-g="gonder">Gönderilecek</button></div></div>`:'')},
 hedef(){
@@ -1283,6 +1283,8 @@ document.addEventListener('click',async e=>{
   if(d.g)return git(d.g,d.a);
   if('menu'in d)return mnAc();
   if(d.mb){mnI=+d.mb;return mnCiz()}
+  if('samsung'in d){if(b.closest('#mn'))git('harita');return samsungBul()}
+  if('samsungkapat'in d){H.sira++;H.tel=null;$('#hk').innerHTML='';return haritaCiz()}
   if(d.m==='irs')return location.assign(FORM+'StockReportEIrsaliye.aspx?opentype=new');
   if(d.m)return d.m==='ayar'?git('ayar'):git(d.m,undefined,true);
   if('mx' in d)return kapa(null,'kapat');
@@ -1453,7 +1455,7 @@ addEventListener('pagehide',gezYaz);
 // Haritanın noktası (p) ekranda: (H.x, H.y) + k · döndürülmüş p. r: saat yönünde radyan, 0 kuzey yukarı.
 const PUS='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500 15.800 12H8.200z" fill="#f56151" stroke="none"/><path d="M12 21.500 8.200 12h7.600z" fill="#c4d2cd" stroke="none"/></svg>';
 const hEk=(x,y)=>{const c=Math.cos(H.r),s=Math.sin(H.r);return[H.x+(x*c-y*s)*H.k,H.y+(x*s+y*c)*H.k]},hOrta=(x,y,cx,cy)=>{H.x=H.y=0;const[a,b]=hEk(x,y);H.x=cx-a;H.y=cy-b};
-const H={k:1,x:0,y:0,r:0,no:null,var:false,ben:null,ara:null};
+const H={sira:0,tel:null,k:1,x:0,y:0,r:0,no:null,var:false,ben:null,ara:null};
 /* Haritada arama: açık işler, mahalleler ve sokaklar. Bunlar telefonda aranır, dışarıya soru gitmez. En alttaki satır yazılanı Mac'teki Yandex aramasına sorar. */
 const yolSade=s=>nrm(s).replace(/\b(?:soka\w*|sok|sk)\b/g,'sk').replace(/\b(?:cadd\w*|cad|cd)\b/g,'cd').replace(/\b(?:bulvar\w*|blv)\b/g,'blv');
 // "düldül 3", "2371 sokak no:3/A": sondaki kapı numarası sokaktan ayrılır.
@@ -1552,10 +1554,25 @@ async function mozAc(b){
   setTimeout(()=>{b.disabled=false;y.textContent="Mozilla'da aç"},4000);
 }
 const YAKIN=13; // harita konumunda sokak adları okunacak yakınlıkta açılır, telefonun eni yaklaşık 800 metre (kullanıcı isteği, 2026-12-27)
+async function samsungBul(){
+  const hr=$('#hr'),kart=$('#hk');if(!hr||!kart||!WEB?.samsung)return;
+  const s=++H.sira;H.no=null;H.dok=0;H.yakin=0;H.tel=null;haritaCiz();
+  const bilgi=(ad,alt)=>{kart.innerHTML=`<div class="c"><div class="row sp"><b>${ad}</b><button class="ib" data-samsungkapat aria-label="Kapat">${I('x')}</button></div><p class="l">${alt}</p><button class="btn" data-samsung>Yenile</button></div>`};
+  bilgi('Samsung','Son konum aranıyor…');
+  const e=kart.firstChild,{p,ok}=await WEB.samsung().catch(()=>({}));
+  if(hr!==$('#hr')||s!==H.sira||e!==kart.firstChild)return;
+  if(H.dok){kart.innerHTML='';return}
+  if(!p)return bilgi('Konum bulunamadı',ok?'Samsung’da Menü → Ayarlar → Konum paylaş aç ve Firefox’a izin ver. TeknoDesk açıkken güncellenir.':'Bağlantıyı kontrol edip yeniden dene.');
+  H.tel=duz(p.a,p.o);H.k=17;H.r=0;
+  const r=hr.getBoundingClientRect();hOrta(H.tel.x,H.tel.y,r.width/2,r.height*.36);
+  haritaCiz();
+  bilgi('Samsung · Son konum',`${new Date(p.t).toLocaleString('tr-TR')} · ±${Math.ceil(p.r)} m${ok?'':' · Çevrimdışı'}<br>${p.a.toFixed(5)}, ${p.o.toFixed(5)}`);
+}
 function haritaSifir(){
+  H.sira++;H.tel=null;
   Object.assign(H,{no:null,ara:null,r:0,var:false,dok:0});BLN=BA=TSL=null;H.yakin=KN.p?1/YAKIN:0;
   if(!WEB||!navigator.geolocation||!kay.al('ts-konum-izin',0)||KN.p&&Date.now()-KN.t<15000)return;
-  konumAl(()=>{const e=$('#hr');if(!e||H.dok||H.no||BA||BLN)return;const r=e.getBoundingClientRect();H.k=YAKIN;H.r=0;hOrta(KN.p.x,KN.p.y,r.width/2,r.height*.45);haritaCiz()});
+  konumAl(()=>{const e=$('#hr');if(!e||H.tel||H.dok||H.no||BA||BLN)return;const r=e.getBoundingClientRect();H.k=YAKIN;H.r=0;hOrta(KN.p.x,KN.p.y,r.width/2,r.height*.45);haritaCiz()});
 }
 function haritaKur(ilk,no){
   $('#hp').innerHTML=isler().concat(yerler()).map(j=>[j,yer(j)]).filter(e=>e[1]).sort((a,b)=>a[1].y-b[1].y).map(([j,p])=>`<g class="pn" data-no="${esc(j.no)}" data-x="${p.x}" data-y="${p.y}">${igne(j,p.k)}</g>`).join('');
@@ -1570,6 +1587,7 @@ function haritaCiz(){
   const don=H.r*180/Math.PI,ek=e=>hEk(+e.dataset.x,+e.dataset.y);$('#hb').setAttribute('transform',`translate(${H.x} ${H.y}) rotate(${don}) scale(${H.k})`);{const b=$('#hpus');b.hidden=!H.r;b.firstChild.style.transform=`rotate(${don}deg)`;const n=$('#hkn');if(n)n.hidden=H.k<14};$('#hr').style.cssText=`--yk:${Math.min(2,.6+H.k*.35).toFixed(2)};--yb:${Math.min(1,Math.max(.3,H.k*.5)).toFixed(2)}`;
   for(const g of $('#hp').children){const[x,y]=ek(g);g.setAttribute('transform',`translate(${x-15.6} ${y-39}) scale(1.2)`);g.classList.toggle('sc',g.dataset.no===H.no)}
   sokakCiz();
+  const tel=$('#htel');tel.style.display=H.tel?'':'none';if(H.tel)tel.setAttribute('transform',`translate(${hEk(H.tel.x,H.tel.y)})`);
   const bn=$('#hben');bn.style.display=H.ben?'':'none';if(H.ben){const[x,y]=hEk(H.ben.x,H.ben.y);bn.setAttribute('cx',x);bn.setAttribute('cy',y)}
   const ar=$('#hara');ar.style.display=H.ara?'':'none';if(H.ara){const[x,y]=hEk(H.ara.x,H.ara.y);ar.setAttribute('cx',x);ar.setAttribute('cy',y)}
   // Mahalle adı iğnenin, arama kutusunun ve düğmelerin altında kalmaz.

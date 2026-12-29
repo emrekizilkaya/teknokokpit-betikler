@@ -126,6 +126,32 @@ async function tur(zorla){
 let gitE=[],gitN=0,sonDok2={};
 const ozet64=async s=>onalti(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))),gitKonu=async()=>'tg'+(await ozet64('teknoser-git:'+onalti(coz64(bag.tel).slice(16)))).slice(0,40);
 // Gün özetinin sesi (gun.js): yeri panelin notundaki gs.txt'te, eksik cümle Mac'ten şifreli istenir
+// Cihazdan gelen son geçerli ölçüm. Çevrimdışı kullanım için yalnız şifreli mesaj saklanır.
+async function samsung(){
+  if(!bag)return {};
+  let en=null,mesaj='',ok=false;
+  async function ekle(m){
+    if(!m||m.length>1024)return;
+    try{
+      const p=await ac('samsung',m);
+      if(!p||![p.a,p.o,p.t,p.r].every(Number.isFinite)||Math.abs(p.a)>85||Math.abs(p.o)>180||p.r<0||p.t>Date.now()+60000||Date.now()-p.t>6048e5)return;
+      if(!en||p.t>en.t){en=p;mesaj=m}
+    }catch{}
+  }
+  const once=al('tp-samsung');await ekle(once);
+  const k=await gitKonu();
+  await Promise.all(AKTARMA.map(async s=>{
+    try{
+      const r=await fetch(s+'/'+k+'f/json?poll=1&since=all',{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(8000)});
+      if(!r.ok)return;
+      const satir=(await r.text()).split('\n').reverse();ok=true;
+      for(const l of satir){try{const j=JSON.parse(l);if(j.event==='message')await ekle(j.message)}catch{}}
+    }catch{}
+  }));
+  await ekle(al('tp-samsung'));
+  if(mesaj!==once)yaz('tp-samsung',mesaj||null);
+  return {p:en,ok};
+}
 const sesKaynak=async()=>bag&&{p:bag.p,ac,kilitle,konu:await gitKonu(),S:AKTARMA,iste:s=>gitYaz('s','ses-iste',{t:Date.now(),s})};
 const gitYaz=async(son,ad,o)=>{const m=await kilitle(ad,o),k=await gitKonu();return Promise.any(AKTARMA.map(async s=>{const r=await fetch(s+'/'+k+son,{method:'POST',body:m,signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('aktarma '+r.status)}))};
 // Tersi: panelde + işi Android'deki Mozilla'da açar (01). Cevap: acildi, soruldu, bekliyor (Firefox arkada; on dakika içinde öne gelirse açılır), gitmedi, bag (hiç bağlanmamış).
@@ -245,7 +271,7 @@ const TD='https://teknodesk.teknosergroup.com/TEKNODESK/SAPCONTENT/Forms/SapIsEm
 let kareAcik=false;
 const bilKart=()=>al('tp-git')!==1?'':!bilVar()?(iphone?`<p class="l" style="margin-top:6px">Bildirim için panel ana ekrandan açılmalı ve iPhone en az iOS 16.4 olmalı.</p>`:''):`<button class="an" role="switch" aria-checked="${bilAcik()}" data-tp="bil" style="margin-top:6px"><span class="f1">Panel kapalıyken bildirim gelsin</span><i></i></button>${bilHata?`<p class="l" role="alert" style="margin:2px 0 6px;color:var(--r)">${bilHata}</p>`:''}`;
 const gitKart=()=>!bag?'':`<h2>Mozilla'dan Git</h2><div class="c"><p class="l">Android'deki iş kartında Git'e basınca navigasyon burada açılır. Burada işin içindeki + ise işi oradaki Mozilla'da açar. ${bilAcik()?'Panel kapalıysa bildirim gelir, dokununca açılır.':'Panel o sırada kapalıysa, on dakika içinde açınca gelir.'}</p>${bilKart()}${al('tp-git')==null?'':`<button class="an" role="switch" aria-checked="${al('tp-git')===1}" data-tp="git" style="margin-top:6px"><span class="f1">Mozilla'dan gelen Git</span><i></i></button>`}${kareAcik?`<p style="margin-top:10px">Android telefonunun kamerasıyla okut ve Firefox'ta aç. Kimseye gösterme.</p>${kareSvg(kare(TD+bag.tel))}<button class="btn" style="margin-top:12px" data-tp="telkopya">Bağlantıyı kopyala</button>`:''}<button class="btn${kareAcik?'':' p'}" style="margin-top:10px" data-tp="kare">${kareAcik?'Karekodu gizle':'Android\'i bağla: Karekodu göster'}</button></div>`;
-self.tpWeb={ayar:()=>`<div id="tpg">${gitKart()}</div><div id="tpk">${kart()}</div>`,kare,telBagla,mozAc,sesKaynak,tazele:()=>tur(true)};
+self.tpWeb={samsung,ayar:()=>`<div id="tpg">${gitKart()}</div><div id="tpk">${kart()}</div>`,kare,telBagla,mozAc,sesKaynak,tazele:()=>tur(true)};
 document.addEventListener('click',async e=>{
   if($('#tpb'))setTimeout(()=>{if(self.tpWeb.bos?.()===false)$('#tpb')?.remove()},300);
   const d=e.target.closest('[data-tp]');if(!d)return;const k=d.dataset.tp;
@@ -258,7 +284,7 @@ document.addEventListener('click',async e=>{
   else if(k==='kapan')self.tpWeb.burada?.();
   else if(k==='burada')basla($('#tp').dataset.b);
   else if(k==='bagla'){const b=ayikla($('#tpb').value.trim());b?basla(b):hata('Bu bağlantı eksik ya da yanlış. Mac\'teki pencereden yeniden kopyala.')}
-  else if(k==='sil'){if(d.dataset.emin){if(bilAcik())await Promise.race([bilKapat(),bekle(3000)]);for(const x of['tp-bag','tp-son','tp-islem','tp-ayar','tp-git','tp-git-son','tp-bil','tp-bil-anahtar'])yaz(x,null);location.replace(location.pathname)}else{d.dataset.emin=1;d.textContent='Emin misin? Bir daha bas'}}
+  else if(k==='sil'){if(d.dataset.emin){if(bilAcik())await Promise.race([bilKapat(),bekle(3000)]);for(const x of['tp-bag','tp-samsung','tp-son','tp-islem','tp-ayar','tp-git','tp-git-son','tp-bil','tp-bil-anahtar'])yaz(x,null);location.replace(location.pathname)}else{d.dataset.emin=1;d.textContent='Emin misin? Bir daha bas'}}
 });
 async function basla(b){
   try{await bagla(b)}catch{return baglantiEkrani()}

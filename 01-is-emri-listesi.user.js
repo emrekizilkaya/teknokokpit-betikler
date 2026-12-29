@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612290620
+// @version      5.59.202612292304
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -170,6 +170,43 @@
   // Gün özetinin doğal sesi (11 gun.js): panel bağlıysa Mac'in okuduğu şifreli kayıtlar çalınır.
   window.tsGunSes=async()=>{let bag='';try{bag=JSON.parse(localStorage.getItem('ts-panel-bag'))||'';}catch(e){}if(!/^[\w-]{64}$/.test(bag))return null;const a=await itme.anahtar(bag),p=[...atob(bag.replace(/-/g,'+').replace(/_/g,'/'))].slice(0,16).map(c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
     return{p,konu:a.konu,S:itme.S,ac:(ad,m)=>itme.ac(a.k,ad,m),kilitle:(ad,o)=>itme.kilit(a.k,ad,o),iste:async s=>{const m=await itme.kilit(a.k,'ses-iste',{t:Date.now(),s});return Promise.any(itme.S.map(x=>fetch(x+'/'+a.konu+'s',{method:'POST',body:m})));}};};
+  // Konum paylaşımı yalnız bu Android'de, izin verilen panel bağlantısı için çalışır.
+  if(window===window.top&&/Android/i.test(navigator.userAgent)){
+    const izin='ts-samsung-izin',son='ts-samsung-son';
+    const bag=()=>{try{const b=JSON.parse(localStorage.getItem('ts-panel-bag'));return /^[\w-]{64}$/.test(b)?b:''}catch{return''}};
+    const acik=()=>!!bag()&&localStorage.getItem(izin)===bag().slice(0,21);
+    const uygun=()=>acik()&&!document.hidden&&navigator.onLine!==false&&sessionStorage.getItem('tdk_tab_mode_557')!=='off'&&!document.getElementById('txtPassword');
+    let mesgul=false;
+    async function paylas(elle=false){
+      if(mesgul||!uygun()||(!elle&&Date.now()-Number(localStorage.getItem(son))<120000))return;
+      const ilk=bag();mesgul=true;
+      try{
+        const p=await new Promise((ok,hata)=>navigator.geolocation.getCurrentPosition(ok,hata,{enableHighAccuracy:true,timeout:15000,maximumAge:15000}));
+        const {latitude:a,longitude:o,accuracy:r}=p.coords,k=await window.tsGunSes();
+        if(!k||!uygun()||ilk!==bag())return;
+        const m=await k.kilitle('samsung',{a,o,r,t:Math.floor(p.timestamp)});
+        if(!uygun()||ilk!==bag())return;
+        await Promise.any(k.S.map(async s=>{
+          const y=await fetch(s+'/'+k.konu+'f',{method:'POST',body:m,credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)});
+          if(!y.ok)throw Error();
+        }));
+        localStorage.setItem(son,String(Date.now()));
+        if(elle)alert('Konum iPhone paneline gönderildi.');
+      }catch(e){
+        if(e?.code===1)localStorage.removeItem(izin);
+        if(elle)alert(e?.code===1?'Firefox’ta konum izni gerekli. Paylaşım kapatıldı.':'Konum gönderilemedi. TeknoDesk açıkken yeniden denenecek.');
+      }finally{mesgul=false}
+    }
+    window.tsSamsung={acik,degistir(){
+      if(acik()){localStorage.removeItem(izin);return}
+      if(!bag())return alert('Önce bir iş kartında Git ile iPhone panelini bağla.');
+      if(!navigator.geolocation)return alert('Konum desteklenmiyor.');
+      if(!confirm('TeknoDesk ekranda açıkken yaklaşık iki dakikada bir konumun şifrelenerek bağlı panele gönderilsin mi? Kapatınca yeni konum gönderilmez. Son konum panelde 7 güne kadar gösterilebilir.'))return;
+      localStorage.setItem(izin,bag().slice(0,21));paylas(true);
+    }};
+    const dene=()=>{if(acik())paylas().catch(()=>{})};
+    document.addEventListener('visibilitychange',dene);setTimeout(dene,5000);setInterval(dene,60000);
+  }
   // Panelde + (kullanıcı isteği, 2026-12-27: "iPhone'da artıya basınca Mozilla'da işi açacak"). Git'in tersi: yalnız iş numarası gelir, o da şifreli.
   // İş listesindeyken iş kendisi açılır. Firefox yeni sekmeye izin vermezse ya da başka bir ekran açıksa sorulur; yarım kalan iş kapanmaz.
   (function(){
@@ -7695,6 +7732,7 @@ svg{display:block;flex:none;width:23px;height:23px;fill:none;stroke:currentColor
       if(v){try{localStorage.setItem('ts-bark',v);}catch{}tsBark(v,'✅ TEKNOSER · Deneme','iPhone bildirimi açıldı');}
       else if(t.trim())alert('Bark adresi tanınmadı. Yalnız anahtarı yaz: api.day.app/ sonrasındaki harf-rakam dizisi. Girilen: '+t.trim().slice(0,60));
     });
+    if(window.tsSamsung)set('Konum paylaş',window.tsSamsung.acik,()=>{close();window.tsSamsung.degistir()});
     if(window.tsEsitle)set('Eşitleme',()=>window.tsEsitle.on(),()=>{close();window.tsEsitle.open();});
     return box;
   }
