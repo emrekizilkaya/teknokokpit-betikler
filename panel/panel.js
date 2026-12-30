@@ -1171,6 +1171,17 @@ const satir=(j,sag)=>{const[a,c]=kalanS(j);return`<button class="job" data-g="is
 const etiket=j=>(j.su?'<span class="tg or">Bankadan alınacak</span>':'')+(j.w||[]).map(w=>({adres:['or','Farklı adres'],randevu:['mi','Randevu önerisi'],qnb:['','Öncelikli'],ykb:['','Öncelikli']})[w]).filter(Boolean).map(([c,t])=>`<span class="tg ${c}">${t}</span>`).join('');
 const st=(n,l,e,o,c='')=>`<button class="c stt" data-g="${o}"><b>${n}</b><span>${l}</span><em class="${c}">${e}</em></button>`;
 const tazelik=()=>{const n=V.nabiz||{},t=Number(n.t)||0,d=Date.now()-t,k=n.tel?'Telefondan':"Mac'ten";return D().ornek?'Örnek veri':!t?'':d>2*36e5?`<span class="or">${n.tel?'Telefondan':'Mac'} ${once(t)} ${n.tel?'geldi':'sustu'}, bilgiler eski</span>`:d>20*DK?`<span class="or">${k} ${once(t)} geldi</span>`:`${k} ${once(t)} geldi`};
+async function barkodOkut(b){
+  const e=$('#bck');if(!e||b.disabled)return;
+  const once=e.value;b.disabled=true;
+  try{
+    const t=await tsKameraAc('barkod',{ad:'Barkod okut',ham:true,sure:550});
+    if(!t||!e.isConnected||e.value!==once)return;
+    if(t.length>40||/[^ -~]/.test(t)||!t.trim())return bildir('Bu kod gösterilemiyor. En fazla 40 standart karakter kullanılabilir.');
+    e.value=t;barkodYaz(t);
+  }catch{if(e.isConnected)bildir('Kamera açılamadı. Tekrar dene veya kodu yaz.')}
+  finally{b.disabled=false}
+}
 function barkodYaz(t){
   const kutu=$('#bcson');
   $('[data-bcsil]').hidden=!t;
@@ -1181,6 +1192,7 @@ function barkodYaz(t){
 }
 const E={
 uret(){return bas('Barkod oluştur','Code 128')+`<div class="as">${I('bar')}<input id="bck" type="text" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Seri numarası veya kod" aria-label="Barkod metni"><button class="ib" data-bcsil aria-label="Kodu temizle" hidden>${I('x')}</button></div>
+${okutVar()?`<button class="btn p" data-bcoku>${I('okut')}Barkod okut</button>`:''}
 <div id="bcson" aria-live="polite" hidden></div>
 <button class="btn" data-g="sim">${I('bar')}SIM barkodları${I('go')}</button>`},
 panel(){
@@ -1357,6 +1369,7 @@ document.addEventListener('click',async e=>{
 
 
 
+  if('bcoku'in d)return barkodOkut(b);
   if('bcsil'in d){const e=$('#bck');e.value='';barkodYaz('');return e.focus()}
   if(d.bk)return barkodAc([d.bk]);
   if(d.sira)return barkodAc(d.sira.split('|'));

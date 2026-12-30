@@ -35,7 +35,9 @@ const tsKodTur=(t,stok)=>stok?.has(tsSeriSade(t))?3:/\s|:|\/\//.test(t)||t.lengt
 // Klavyedeki okuyucunun kuralı: 713-108-114 ve 713108114 → 713*108*114 (SAP'taki yazılışı).
 const tsSeriYaz=t=>t.replace(/^(\d{3})[-*]?(\d{3})[-*]?(\d{3})$/,'$1*$2*$3');
 // Okunan kodlar → {t,tur,p}. Karekodun içinde alt alta yazan bilgilerden yalnız seri alınır.
-function tsKodlar(L,stok){
+function tsKodlar(L,stok,ham=false){
+  // Oluşturucuda barkodun kendisini kopyala. Seri ayıklama ve OCR burada kullanılmaz.
+  if(ham)return L.filter(r=>r.isValid&&r.text?.trim()).map(r=>({t:r.text,p:r.position,f:r.format,kez:r.kez||2,tur:3,ham:true}));
   return L.filter(r=>r.isValid).map(r=>{
     const S=r.text.split(/[\u0000-\u001f\u007f]+/).map(x=>x.trim()).filter(Boolean),t=S.length>1?S.find(x=>tsKodTur(x,stok)===3)||'':S[0]||'';
     return{t,p:r.position,f:r.format,kez:r.kez||2,tur:t?tsKodTur(t,stok):0};
@@ -46,7 +48,7 @@ function tsKodlar(L,stok){
 function tsKodSec(K,orta){
   const u=Math.max(0,...K.map(k=>k.tur));if(!u)return{ne:K.length?'degil':'yok'};
   const y=k=>[k.p.topLeft.y,k.p.topRight.y,k.p.bottomLeft.y,k.p.bottomRight.y],ustte=k=>Math.min(...y(k))-4<=orta&&Math.max(...y(k))+4>=orta,uzak=k=>Math.abs(y(k).reduce((a,b)=>a+b)/4-orta);
-  const A=K.filter(k=>k.tur===u).sort((a,b)=>uzak(a)-uzak(b)),T=[...new Map(A.map(k=>[tsSeriSade(k.t),k])).values()],sec=A.find(ustte)||(T.length===1&&u===3?A[0]:null);
+  const A=K.filter(k=>k.tur===u).sort((a,b)=>uzak(a)-uzak(b)),T=[...new Map(A.map(k=>[k.ham?k.t:tsSeriSade(k.t),k])).values()],sec=A.find(ustte)||(T.length===1&&u===3?A[0]:null);
   return sec?{ne:'sec',sec}:{ne:T.length>1?'cok':'sor',L:T};
 }
 const TS_KOD_AYAR={formats:['Code128','Code39','Code93','ITF','Codabar','DataMatrix','QRCode'],tryHarder:true,tryRotate:false,tryInvert:false,maxNumberOfSymbols:8};
@@ -292,13 +294,14 @@ function tsTarayici(){
   return T;
 }
 // Harici kamerayla çekilen fotoğraftan okuma: önce tamamı, çıkmazsa şerit şerit (uzaktan çekilmiş ya da çizik etiket ancak yakından okunuyor), en son aydınlatılmış hali.
-async function tsFotoOku(Z,kaynak,W,H,stok){
+const tsKodAyar=ham=>ham?{...TS_KOD_AYAR,formats:[...TS_KOD_AYAR.formats,'EAN13','EAN8','UPCA','UPCE']}:TS_KOD_AYAR;
+async function tsFotoOku(Z,kaynak,W,H,stok,ham=false){
   const k=Math.min(1,2600/Math.max(W,H)),w=Math.round(W*k),h=Math.round(H*k),c=document.createElement('canvas');c.width=w;c.height=h;
   const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(kaynak,0,0,w,h);
-  const bak=async(g,ek)=>tsKodlar(await Z.readBarcodes(g,{...TS_KOD_AYAR,...ek}),stok).filter(r=>r.tur);
-  const tek=L=>[...new Map(L.map(r=>[tsSeriSade(r.t),r])).values()],iyi=L=>{const s=L.filter(r=>r.tur===3);return tek(s.length?s:L);},var3=L=>L.some(r=>r.tur===3);
+  const bak=async(g,ek)=>tsKodlar(await Z.readBarcodes(g,{...tsKodAyar(ham),...ek}),stok,ham).filter(r=>r.tur);
+  const tek=L=>[...new Map(L.map(r=>[ham?r.t:tsSeriSade(r.t),r])).values()],iyi=L=>{const s=L.filter(r=>r.tur===3);return tek(s.length?s:L);},var3=L=>L.some(r=>r.tur===3);
   let L=await bak(x.getImageData(0,0,w,h),{tryRotate:true,tryInvert:true});if(var3(L))return iyi(L);
-  const T=tsTarayici();T.al(kaynak,0,0,W,H,2600);const Y=T.yerler();for(const q of Y)L=L.concat(tsKodlar(await T.oku(Z,q),stok).filter(r=>r.tur));if(var3(L))return iyi(L);
+  const T=tsTarayici();T.al(kaynak,0,0,W,H,2600);const Y=T.yerler();for(const q of Y)L=L.concat(tsKodlar(await T.oku(Z,q),stok,ham).filter(r=>r.tur));if(var3(L))return iyi(L);
   const b=Math.round(h*.16);
   for(const en of [.5,.8])for(let y=0;y+b<=h;y+=Math.round(b*.5)){
     const e=Math.round(w*en);L=L.concat(await bak(x.getImageData(Math.round((w-e)/2),y,e,b),{tryInvert:y%2===1}));if(var3(L))return iyi(L);
@@ -307,6 +310,7 @@ async function tsFotoOku(Z,kaynak,W,H,stok){
   if(k<1){const e=Math.min(W,2600),f=Math.min(H,1400);c.width=e;c.height=f;x.drawImage(kaynak,(W-e)/2,(H-f)/2,e,f,0,0,e,f);L=L.concat(await bak(x.getImageData(0,0,e,f),{tryRotate:true}));if(var3(L))return iyi(L);c.width=w;c.height=h;x.drawImage(kaynak,0,0,w,h);}
   L=L.concat(await bak(tsKareSik(x.getImageData(0,0,w,h)),{}));if(var3(L))return iyi(L);
   L=L.concat(await bak(tsKareAc(x.getImageData(0,0,w,h)),{tryRotate:true}));if(var3(L))return iyi(L);
+  if(ham)return iyi(L);
   // Barkod okunmuyorsa yazısı: stoktaki bir numarayla aynıysa doğrudan, değilse sorularak (tur 1).
   const R=[];for(const q of Y.slice(0,3))for(const yan of[1,-1])for(const ters of Math.abs(q.ux)<.8?[false,true]:[false]){const r=T.yazi(q,yan,ters,stok);if(r&&(r.stok||r.en>.6))R.push({t:r.t,tur:r.stok?3:1});}
   return iyi(R.concat(L));
@@ -446,7 +450,7 @@ function tsKameraAc(tur,o){
       }
     }
     let akis=null,iz=null,bitti=false,zaman=0,nesil=0,ses=null,disari=false;
-    const stok=barkod?tsStokSeri():null,isik=$('[data-is=isik]'),harici=$('[data-is=harici]'),dosya=$('input'),dokunmatik=navigator.maxTouchPoints>0;
+    const ham=barkod&&!!o.ham,stok=ham?new Set():barkod?tsStokSeri():null,isik=$('[data-is=isik]'),harici=$('[data-is=harici]'),dosya=$('input'),dokunmatik=navigator.maxTouchPoints>0;
     const yaz=(t,k)=>{if(not.textContent!==t)not.textContent=t;not.hidden=!t;not.dataset.k=k||'';};
     const sondur=()=>{nesil++;clearTimeout(zaman);akis?.getTracks().forEach(t=>t.stop());akis=null;};
     const kaldir=()=>{boyut?.disconnect();document.removeEventListener('visibilitychange',arka);removeEventListener('pagehide',cik);{const s=ses;ses=null;if(s)setTimeout(()=>s.close().catch(()=>{}),450);}if(d.open)d.close();host.remove();};
@@ -487,7 +491,7 @@ function tsKameraAc(tur,o){
       // Kamera kapanınca görüntü kaybolmasın diye son kare tuvale alınır.
       const kare=!!(v.srcObject&&v.videoWidth);if(kare)try{tsKareAl(v,tuval,zoom);tuval.hidden=false;}catch(e){}
       try{v.pause();}catch(e){}sondur();
-      const no=tsSeriYaz(t);cevap(o.liste?tsSeriSade(no):no);
+      const no=ham?t:tsSeriYaz(t);cevap(o.liste?tsSeriSade(no):no);
       try{navigator.vibrate?.([70,40,70]);}catch(e){}
       bip('yeni');
       $('.h').hidden=false;$('.iz').replaceChildren();
@@ -529,7 +533,7 @@ function tsKameraAc(tur,o){
     let okuyucu=barkod?tsOkuyucu():null;okuyucu?.catch(()=>{});
     const dg=(t,is,c)=>{const y=document.createElement('button');y.type='button';y.className=c;y.dataset.is=is;y.textContent=t;return y;};
     // Seçenekler: her numara bir düğme, son üç hanesi belirgin.
-    const sorCiz=(L,son,is)=>{$('.q').replaceChildren(...L.slice(0,4).map(t=>{const no=tsSeriYaz(t),y=dg(no.slice(0,-3),'sec','d m'),e=document.createElement('b');e.textContent=no.slice(-3);y.append(e);y.dataset.no=t;return y;}),dg(son,is,'d'));$('.q').hidden=false;};
+    const sorCiz=(L,son,is)=>{$('.q').replaceChildren(...L.slice(0,4).map(t=>{const no=ham?t:tsSeriYaz(t),y=dg(no.slice(0,-3),'sec','d m'),e=document.createElement('b');e.textContent=no.slice(-3);y.append(e);y.dataset.no=t;return y;}),dg(son,is,'d'));$('.q').hidden=false;};
     // Kamera açıkken soru: görüntü okunmayı sürdürür, barkod okunursa soru kendiliğinden kapanır.
     const sor=(L,t)=>{L=L.filter(x=>!red.has(tsSeriSade(x)));if(!L.length||soru||bitti)return;soru=true;$('.h').dataset.h='cok';yaz(t,'degil');sorCiz(L,L.length>1?'Hiçbiri':'Hayır','degil');};
     const canli=t=>{disari=false;soru=false;$('.q').hidden=true;if(t)sus=performance.now()+4500;ac();if(t)yaz(t,'hata');};
@@ -537,13 +541,13 @@ function tsKameraAc(tur,o){
     dosya?.addEventListener('change',async()=>{
       const f=dosya.files[0];if(!f||bitti)return;disari=false;sondur();v.srcObject=null;$('.h').hidden=true;yaz('Fotoğraf okunuyor…');
       let L=null;
-      try{const Z=await(okuyucu=okuyucu.catch(()=>tsOkuyucu())),b=await createImageBitmap(f);L=await tsFotoOku(Z,b,b.width,b.height,stok);b.close?.();}catch(e){}
+      try{const Z=await(okuyucu=okuyucu.catch(()=>tsOkuyucu())),b=await createImageBitmap(f);L=await tsFotoOku(Z,b,b.width,b.height,stok,ham);b.close?.();}catch(e){}
       if(bitti)return;
       const S=(L||[]).filter(r=>r.tur===3);
       // Listeyle okutmada bir fotoğraftaki bütün seriler sırayla sorulur; seçilen yine alttaki listede görünür.
       if(o.seri&&S.length){for(const r of S.slice(0,8))okundu(r.t);return;}
       if(S.length===1&&L.length===1)return okundu(S[0].t);
-      if(!L?.length)return canli(L?'Fotoğrafta seri barkodu bulunamadı. Yaklaşıp yeniden çek.':'Fotoğraf okunamadı. Yeniden dene.');
+      if(!L?.length)return canli(L?'Fotoğrafta barkod bulunamadı. Yaklaşıp yeniden çek.':'Fotoğraf okunamadı. Yeniden dene.');
       yaz(L.length>1?'Birkaç numara çıktı, doğrusunu seç':'Bu numara mı?');
       sorCiz(L.map(r=>r.t),'Hiçbiri','canli');
     });
@@ -581,14 +585,14 @@ function tsKameraAc(tur,o){
             const {s,ox,oy,gx,gy,gw,gh}=tsGorunen(W,H,vr,zoom);
             const ek=q=>[vr.left+ox+(gx+q.x)*s,vr.top+oy+(gy+q.y)*s],orta=(hr.top+hr.height/2-vr.top-oy)/s-gy;
             T.al(v,gx,gy,gw,gh,1920);const Y=T.yerler();let K=[];
-            for(const q of Y.slice(0,4)){K.push(...tsKodlar(await T.oku(Z,q),stok));if(performance.now()-t0>160||K.some(r=>r.tur===3))break;}
+            for(const q of Y.slice(0,4)){K.push(...tsKodlar(await T.oku(Z,q),stok,ham));if(performance.now()-t0>160||K.some(r=>r.tur===3))break;}
             for(const r of K)r.p=Object.fromEntries(Object.entries(r.p).map(([a,q])=>[a,{x:q.x/T.oran,y:q.y/T.oran}]));
             if(!K.some(r=>r.tur===3)){
               // Karekodlar ve okuyucunun kendi yolu. Dönüşümlü: bütün genişlik, ortası kendi çözünürlüğünde (küçük kod), ters renkli, yan duran. Karanlıkta görüntü aydınlatılır.
               const tip=++sira%4,yakin=tip%2===1&&gw>1500,sw=yakin?1200:gw,sx=(W-sw)/2,sy=Math.max(gy,(hr.top-vr.top-oy)/s),sh=Math.min(gy+gh-sy,hr.height/s),k=Math.min(1,1400/sw,Math.sqrt(9e5/(sw*sh)));
               c.width=Math.round(sw*k);c.height=Math.round(sh*k);x.drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);
               let g=x.getImageData(0,0,c.width,c.height),dk=1;if(T.isik<80){if(tip<3){g=tsKareSik(g);dk=4;}else tsKareAc(g);}
-              for(const r of tsKodlar(await Z.readBarcodes(g,{...TS_KOD_AYAR,tryInvert:tip===2,tryRotate:tip===3}),stok)){r.p=Object.fromEntries(['topLeft','topRight','bottomRight','bottomLeft'].map(a=>[a,{x:sx+r.p[a].x/k-gx,y:sy+r.p[a].y*dk/k-gy}]));K.push(r);}
+              for(const r of tsKodlar(await Z.readBarcodes(g,{...tsKodAyar(ham),tryInvert:tip===2,tryRotate:tip===3}),stok,ham)){r.p=Object.fromEntries(['topLeft','topRight','bottomRight','bottomLeft'].map(a=>[a,{x:sx+r.p[a].x/k-gx,y:sy+r.p[a].y*dk/k-gy}]));K.push(r);}
             }
             const S=tsKodSec(K,orta),z=performance.now();
             if(bitti||benim!==nesil)return;
@@ -610,7 +614,7 @@ function tsKameraAc(tur,o){
             }else if(z-gordu>900){
               // Barkod görünmüyor ya da okunmuyor: sırayla altındaki ve üstündeki yazı, sonra çerçevenin içi.
               const n=ysira++,q=Y[(n>>1)%Math.max(1,Math.min(2,Y.length))],cerceve=!q||z-gordu>2500&&n%3===2;
-              const r=cerceve?T.yazi({x:(hr.left+hr.width/2-vr.left-ox)/s*T.oran-gx*T.oran,y:orta*T.oran,ux:1,uy:0,vx:0,vy:1,en:hr.width/s*T.oran,boy:hr.height/s*T.oran,a0:0,a1:1},0,false,stok):T.yazi(q,n%2?-1:1,Math.abs(q.ux)<.8&&(n>>2)%2===1,stok);
+              const r=ham?null:cerceve?T.yazi({x:(hr.left+hr.width/2-vr.left-ox)/s*T.oran-gx*T.oran,y:orta*T.oran,ux:1,uy:0,vx:0,vy:1,en:hr.width/s*T.oran,boy:hr.height/s*T.oran,a0:0,a1:1},0,false,stok):T.yazi(q,n%2?-1:1,Math.abs(q.ux)<.8&&(n>>2)%2===1,stok);
               const no=r&&(r.stok?r.ort>.6&&r.t:r.yakin?r.yakin:r.en>.7&&r.t);
               if(no&&ayni(no,9000)){sonG=z;gordu=z;}
               else if(no&&!red.has(tsSeriSade(no))){
