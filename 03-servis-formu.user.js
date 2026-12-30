@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Servis Formu
 // @namespace    teknodesk-aktar
-// @version      5.59.202612280850
+// @version      5.59.202612300755
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @description  Servis formu, dosya yükleme, fiş önizlemesi ve yazdırma.
@@ -431,6 +431,9 @@ ${H} :focus-visible{outline-color:var(--c-m)!important}
     if(nativeButton)nativeButton.hidden=false;
     returnButton?.remove();returnButton=null;nativeButton=null;
   }
+  function serviceError(text){
+    return /hata(?!sız|siz|\s+yok)|başarısız|geçersiz|okunamadı|doğrulanamadı|uyuşmuyor|eşleşmiyor|error/i.test(text.toLocaleLowerCase('tr'));
+  }
   function offerReturn(box){
     if(returnButton?.parentNode && box.contains(returnButton))return;
     const buttons=[...box.querySelectorAll('button,input[type=button],input[type=submit],a')].filter(b=>b.getClientRects().length && /^(tamam|ok)$/i.test((b.value||b.textContent).trim()));
@@ -440,7 +443,7 @@ ${H} :focus-visible{outline-color:var(--c-m)!important}
     nativeButton.after(returnButton);nativeButton.hidden=true;
     // "İş Emrine Dön" = "Servis Formunu Kapat": yeni sekmede açıldıysa sekme kapanır. Sitenin Tamam düğmesine basılmaz:
     // o, formu yeniden gönderip bu sayfayı baştan yüklüyor, dönüş yarıda kalıyordu (test/don.test.cjs).
-    returnButton.onclick=e=>{e.preventDefault();e.stopPropagation();if(/(başarısız|hata|error)/i.test(box.innerText))return;returnFromServiceForm();};
+    returnButton.onclick=e=>{e.preventDefault();e.stopPropagation();if(serviceError(box.innerText))return;returnFromServiceForm();};
     returnButton.focus();
   }
   function notice(){
@@ -452,9 +455,9 @@ ${H} :focus-visible{outline-color:var(--c-m)!important}
     lastNotice=box;lastText=text;locked=false;transferring=false;
     var walker=doc.createTreeWalker(box,NodeFilter.SHOW_TEXT),found=false;
     while(walker.nextNode()){if(walker.currentNode.textContent.trim()===success && visible(walker.currentNode.parentElement))found=true;}
-    if(!found || /hata|başarısız|geçersiz|error/i.test(text))clearReturnButton();
+    if(serviceError(text)){clearReturnButton();report('Yükleme tamamlanmadı.','error');return;}
+    if(!found)clearReturnButton();
     if(/yüklemek istediğiniz servis formu eklidir/i.test(text)){rememberServiceAdded();report('Yükleme başarılı. Servis Formu zaten ekli.','success');}
-    else if(/hata|başarısız|geçersiz|okunamadı|doğrulanamadı|uyuşmuyor|eşleşmiyor|error/i.test(text))report('Yükleme tamamlanmadı.','error');
     else if(found){rememberServiceAdded();report(success,'success');offerReturn(box);}
     else report('Sunucu yanıtı doğrulanmadı.');
   }

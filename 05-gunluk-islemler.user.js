@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612300747
+// @version      5.59.202612300755
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -859,13 +859,20 @@ const esitBirlestir=(()=>{
     throw fail('sunucu',r.status===409?5000:6e4);
   }
   // Not hesapta aranır, yoksa bir kez oluşturulur. İki cihaz aynı anda oluşturursa ikisi de en eskisini kullanır.
-  async function find(t){
+  async function find(t,retry){
     const look=async()=>{
       const r=await call(t,'/gists?per_page=100'),sc=r.headers.get('x-oauth-scopes');
       if(sc!=null){const a=sc.split(',').map(x=>x.trim()).filter(Boolean);if(!a.includes('gist'))throw fail('izin',36e5);if(a.length>1)throw fail('fazla',36e5);}
       return(await r.json()).filter(g=>g.description===NOTE&&g.files?.[FILE]).sort((x,y)=>x.created_at<y.created_at?-1:x.created_at>y.created_at?1:x.id<y.id?-1:1)[0]?.id;
     };
     const id=await look();if(id)return id;
+    // Önceki POST işlenip yanıtı kaybolduysa not ilk listede henüz görünmeyebilir.
+    if(retry){
+      await new Promise(ok=>setTimeout(ok,1000));
+      if(token()!==t)throw fail('iptal');
+      const late=await look();if(late)return late;
+      if(token()!==t)throw fail('iptal');
+    }
     const n=await(await call(t,'/gists',{method:'POST',body:{description:NOTE,public:false,files:{[FILE]:{content:'-'}}}})).json();
     // Yeni not listeye geç düşebilir; bulunamazsa oluşturulan kullanılır.
     for(let i=0;i<3;i++){const x=await look();if(x)return x;await new Promise(ok=>setTimeout(ok,1500));}
@@ -873,7 +880,7 @@ const esitBirlestir=(()=>{
   }
   async function run(t,fresh){
     const s=await secret(t);let d=state();
-    if(!d.g)note({g:await find(t),e:'',h:''});
+    if(!d.g){const g=await find(t,d.ag);if(token()!==t)return;note({g,e:'',h:''});}
     d=state();
     const r=await call(t,'/gists/'+d.g,{etag:!fresh&&hash(str(local()))===d.h?d.e:''});
     if(r.status===304)return note({ok:Date.now(),err:'',wait:0,ag:0});

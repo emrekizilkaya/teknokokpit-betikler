@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      5.59.202612292302
+// @version      5.59.202612300755
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -921,32 +921,36 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
   window.addEventListener('pageshow',dropLeave);
   // Durum Detay değişince (arka plan postback + yeniden çizim) perde hemen gelir; güncelleme bitip düzen oturunca kalkar.
   // Böylece ara durumdaki eski düzen, koyu kartlar ve düğme kaymaları görünmez. Sayfa tamamen yenilenirse yeni sayfanın perdesi devralır.
-  let ddClose=null,ddTimer=0,ddMo=null,ddPending=false,ddBegun=0,ddLeaving=false;
-  const ddOff=()=>{clearTimeout(ddTimer);ddPending=false;if(ddMo){ddMo.disconnect();ddMo=null;}if(ddClose){ddClose();ddClose=null;}};
+  let ddClose=null,ddTimer=0,ddMo=null,ddFrame=0,ddWait=0,ddBegun=0,ddLeaving=false;
+  // Önceki adımın gecikmiş kapanışı yeni perdeyi kaldırmasın.
+  const ddCancel=()=>{
+    clearTimeout(ddWait);cancelAnimationFrame(ddFrame);
+    if(ddMo){ddMo.disconnect();ddMo=null;}
+  };
+  const ddOff=()=>{clearTimeout(ddTimer);ddCancel();if(ddClose){ddClose();ddClose=null;}};
   const ddOn=()=>{
-    if(!modeOn())return;ddPending=true;
+    if(!modeOn())return;ddCancel();
     if(!ddClose&&!document.getElementById('ts-job-opening')){try{ddClose=tsBusy(true);}catch(_){return;}}
     clearTimeout(ddTimer);ddTimer=setTimeout(ddOff,10000);
   };
   const ddSettle=()=>{
-    if(!ddClose)return;ddPending=false;
+    if(!ddClose)return;ddCancel();
     let quiet=performance.now();const t0=quiet;
-    if(ddMo)ddMo.disconnect();
     ddMo=new MutationObserver(m=>{if(m.some(x=>x.type==='childList'||x.type==='attributes'))quiet=performance.now();});
     try{ddMo.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','open']});}catch(_){}
     const step=()=>{
-      if(!ddClose||ddPending)return;
+      if(!ddClose)return;
       const now=performance.now();
       const laid=!document.documentElement.hasAttribute('data-tdk-loading')&&(!tsNeedSummary()||!!document.getElementById('tdk-job-summary-v535'));
       // Bir uyarı/onay penceresi açıldıysa (ör. banka adımı kontrolü) perde hemen kalkar; pencere örtülmez.
       if(document.querySelector('dialog[open],[role=alertdialog],.tdk-uyari,.swal2-popup,.sweet-alert[style*="block"],.rwWindowContent')){ddOff();return;}
-      if((laid&&now-quiet>=50)||now-t0>800){requestAnimationFrame(ddOff);return;}
-      requestAnimationFrame(step);
+      if((laid&&now-quiet>=50)||now-t0>800){ddFrame=requestAnimationFrame(ddOff);return;}
+      ddFrame=requestAnimationFrame(step);
     };
-    requestAnimationFrame(step);
+    ddFrame=requestAnimationFrame(step);
   };
   // Seçim postback başlatmazsa (istek yok, sayfa gitmiyor) perde 700 ms sonra düzen oturunca kalkar.
-  const ddStart=()=>{const t=Date.now();ddOn();setTimeout(()=>{if(ddClose&&!ddLeaving&&ddBegun<t)ddSettle();},700);};
+  const ddStart=()=>{const t=Date.now();ddOn();if(ddClose)ddWait=setTimeout(()=>{if(ddClose&&!ddLeaving&&ddBegun<t)ddSettle();},700);};
   // Durum Detay seçiminde (Başarılı, Sorunlu...) de aynı yükleniyor perdesi üst alanın altında gösterilir.
   document.addEventListener('change',e=>{if(e.target&&e.target.id==='ddlDurumDetay_pwDurumDetay'){ddAt=Date.now();ddStart();}},true);
   // İleri / Geri (betiğin ve sitenin düğmeleri): adım değişimi de aynı perdeyle gizlenir. Pasif düğmede perde açılmaz.
@@ -958,13 +962,13 @@ if(detailPopup&&modeOn()&&/\/(?:popup)?isemridetaypos\.aspx$/i.test(location.pat
   },true);
   window.addEventListener('beforeunload',()=>{ddLeaving=true;});
   window.addEventListener('pageshow',()=>{ddLeaving=false;});
-  window.addEventListener('pagehide',()=>{clearTimeout(ddTimer);});
+  window.addEventListener('pagehide',ddOff);
   let prmHooked=false;
   const hookPrm=()=>{
     if(prmHooked)return;let prm=null;try{prm=window.Sys&&Sys.WebForms&&Sys.WebForms.PageRequestManager&&Sys.WebForms.PageRequestManager.getInstance();}catch(_){}
     if(!prm||typeof prm.add_endRequest!=='function')return;prmHooked=true;
     prm.add_beginRequest((_,a)=>{let el=null;try{el=a.get_postBackElement();}catch(_){}if(el&&el.closest&&el.closest('#ddlDurumDetay_pwDurumDetay,'+NAV)){ddBegun=Date.now();ddOn();}else if(ddClose)ddBegun=Date.now();});
-    prm.add_endRequest((_,a)=>{if(a?.get_error?.())cancelShortcut();if(ddClose)setTimeout(ddSettle,0);});
+    prm.add_endRequest((_,a)=>{if(a?.get_error?.())cancelShortcut();if(ddClose){ddCancel();ddWait=setTimeout(ddSettle,0);}});
     // Açık tema koruması: içerik açık temada ters çevrilerek gösteriliyorsa, kısmi yenilemede yerleşim toparlanana
     // kadar (ters çevirme yeniden tutana kadar) içerik görünmez kalır; koyu hâli bir an bile görünmez. En çok 2 sn.
     const paneNow=()=>[...document.querySelectorAll('#sap_incident_screen [id^=pw]:not([id^=pw_])')].find(p=>p.getClientRects().length);

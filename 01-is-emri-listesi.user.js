@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612300753
+// @version      5.59.202612300755
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -2872,9 +2872,11 @@ function openCardJob(no) {
         return true;
       }
       if(!S.cmp||!t.closest('.k-bas'))return false;
-      o=kBul(k);if(!o){render();return true}
       var ac=!c.classList.contains('k-ac');
-      if(ac){EXP[k]=1;c.insertAdjacentHTML('beforeend',kIc(o))}else{delete EXP[k];c.lastElementChild.remove()}
+      if(ac){
+        o=kBul(k);if(!o){render();return true}
+        EXP[k]=1;c.insertAdjacentHTML('beforeend',kIc(o))
+      }else{delete EXP[k];c.lastElementChild.remove()}
       c.classList.toggle('k-ac',ac);c.querySelector('.k-ad').setAttribute('aria-expanded',ac);
       return true;
     }
@@ -2944,7 +2946,7 @@ html[data-ts-theme=light] #list .k-ac{background-color:#fff}
 /* Geliş günü simgenin altında, kartın sol kenarında (kullanıcı isteği, 2026-12-27); açıklama yoksa simgeye binmesin diye boşluk artar. */
 .k-al{margin:3px 0 0 -46px;font-size:var(--f1);line-height:15px;color:var(--k-s)}.k-bi+.k-al{margin-top:13px}
 .k-ac :is(.k-on,.k-al){display:none}
-.k-gl{margin:0 2px;font-size:var(--f1);color:var(--k-s)}.k-ge{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.k-g1{color:var(--k-o)}.k-g2{color:var(--k-q)}
+.k-gl{margin:0 2px;font-size:var(--f1);color:var(--k-s)}.k-ge{font-weight:650;white-space:normal;overflow-wrap:anywhere}.k-g1{color:var(--k-o)}.k-g2{color:var(--k-q)}
 .k-sl{border-radius:8px;padding:2px 8px;font-size:var(--f1);line-height:16px;font-weight:550;white-space:nowrap;font-variant-numeric:tabular-nums}.k-sl b{font-weight:760}
 .k-iyi{background:var(--k-iy);color:var(--k-iyt)}.k-tur{background:var(--k-tu);color:var(--k-tut)}.k-kir{background:var(--k-ki);color:var(--k-kit)}.k-yok{background:var(--k-k2);color:var(--k-s)}
 /* Bitiş kutusu iki düğmenin üstünde, onlarla aynı genişlikte (kullanıcı isteği, 2026-12-27). */
@@ -7805,7 +7807,13 @@ svg{display:block;flex:none;width:23px;height:23px;fill:none;stroke:currentColor
     if(own||mode)set('TEKNOSER',()=>own?own.on():mode.getAttribute('aria-checked')!=='false',()=>{close();own?own.toggle():mode.click();});
     // iPhone bildirimi (Bark): anahtar yalnız bu cihazda saklanır, betikte yok.
     set('Bildirim',()=>!!raw('ts-bark'),()=>{
-      if(raw('ts-bark')){if(confirm('iPhone bildirimi bu cihazda kapatılsın mı?'))try{localStorage.removeItem('ts-bark');}catch{}return;}
+      if(raw('ts-bark')){
+        if(confirm('iPhone bildirimi bu cihazda kapatılsın mı?'))try{
+          localStorage.removeItem('ts-bark');
+          if(raw('ts-bark-sira'))localStorage.setItem('ts-bark-sira','[]');
+        }catch{}
+        return;
+      }
       const t=prompt('Bark adresini yapıştır (https://api.day.app/...):','');if(t==null)return;
       const v=tsBarkKey(t);
       if(v){try{localStorage.setItem('ts-bark',v);}catch{}tsBark(v,'✅ TEKNOSER · Deneme','iPhone bildirimi açıldı');}
