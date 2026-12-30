@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612301357
+// @version      5.59.202612301541
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1220,14 +1220,15 @@ function tsYakinlik(tur,ad){
 function tsAnaArka(L){
   // Telefon lensleri ayırt etmiyorsa tarayıcının arka kamera tercihini koru.
   const adaylar=L.filter(x=>x.kind==='videoinput'&&x.deviceId&&/back|rear|environment|arka/i.test(x.label)&&
-    !/front|ön kamera|ultra|telephoto|macro|makro|depth|0[.,][56]\s*[×x]/i.test(x.label));
+    !/front|ön kamera|ultra|tele|dual|triple|çift|üçlü|macro|makro|depth|0[.,][56]\s*[×x]/i.test(x.label));
   return adaylar.find(x=>/\b(main|primary|ana|1[.,]0x|1x)\b/i.test(x.label))||
+    adaylar.find(x=>/\bwide\b|geni[şs]/i.test(x.label))||
     adaylar.find(x=>/\bcamera(2 )?\s*0\b|^(back|rear) camera$|^arka kamera$/i.test(x.label));
 }
-async function tsKameraAkis(barkod,ana,aktif){
+async function tsKameraAkis(barkod,aktif){
   const m=navigator.mediaDevices,ac=id=>m.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:barkod?1920:2560},height:{ideal:barkod?1080:1440},...id&&{deviceId:{exact:id}}}});
   const s=await ac();
-  if(!ana||!aktif()||!m.enumerateDevices)return s;
+  if(barkod||!aktif()||!m.enumerateDevices)return s;
   let id;
   try{
     const iz=s.getVideoTracks()[0],a=tsAnaArka(await m.enumerateDevices());
@@ -1371,7 +1372,7 @@ function tsKameraAc(tur,o){
       yaz(L.length>1?'Birkaç numara çıktı, doğrusunu seç':'Bu numara mı?');
       sorCiz(L.map(r=>r.t),'Hiçbiri','canli');
     });
-    const ac=()=>{const benim=++nesil;yaz('Kamera açılıyor…');tsKameraAkis(barkod,zoom===1.2,()=>!bitti&&benim===nesil).then(async s=>{
+    const ac=()=>{const benim=++nesil;yaz('Kamera açılıyor…');tsKameraAkis(barkod,()=>!bitti&&benim===nesil).then(async s=>{
       if(bitti||benim!==nesil){s.getTracks().forEach(t=>t.stop());return;}
       akis=s;iz=s.getVideoTracks()[0];iz.addEventListener('ended',()=>{if(!bitti&&benim===nesil)hata('Kamera kapandı. Pencereyi kapatıp yeniden aç.');});
       v.srcObject=s;try{await v.play();}catch(e){}
