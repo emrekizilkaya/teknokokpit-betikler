@@ -566,6 +566,19 @@ const mahNe=j=>j.su?j.su.ad||'Şubesi belli değil':mahalle(j.adr+' '+j.ilce)?.[
 
 /* ---- arama yazılırken yalnız bu bölümler yenilenir ---- */
 const secStok={t:'',d:'',b:'',y:'',g:'ad',q:'',ac:new Set()},secIs={k:'',u:'',q:''};let araQ='',secMod='';
+const isUyarilari=(now=Date.now())=>[['doldu','k','SLA doldu',j=>j.se&&j.se<=now],['az','t','Süresi az kalan',j=>j.sa&&j.se>now&&j.se-now<=A.esik*DK],['yeni','b','Yeni iş',j=>j.ye],['oncelik','r','QNB, YKB Kurulum',j=>j.w?.includes('qnb')||j.w?.includes('ykb')],['banka','r','Bankadan alınacak',j=>j.su],['adres','m','Farklı adres',j=>j.w?.includes('adres')],['randevu','m','Randevu önerisi',j=>j.w?.includes('randevu')]];
+function haritadanIs(no){
+  const j=isler().find(x=>x.no===no);
+  if(!j)return bildir('Bu iş artık açık değil');
+  // Yalnız seçilen işi gizleyen süzgeçleri kaldır.
+  if(secIs.k&&(secIs.k==='p')!==!!j.pr)secIs.k='';
+  if(secIs.q&&!isAra(secIs.q)(j))secIs.q='';
+  if(secIs.u&&!isUyarilari().find(u=>u[0]===secIs.u)?.[3](j))secIs.u='';
+  secim.acik=no;
+  git('isler',no);
+  $('#lst .kr.ac')?.scrollIntoView({block:'start'});
+  gezYaz();
+}
 const LST={
 ip(){
   const q=ipF(ipQ),L=TS_BANK_IP.filter(b=>!q||ipF(b[0]+' '+b[1]+' '+[b[2].m,b[2].s,b[2].t,b[2].x].flat(3).map(v=>String(v)+' '+String(v).replace(/\b0+(?=\d)/g,'')).join(' ')).includes(q));
@@ -581,7 +594,7 @@ hedef(){
   return n?`<section class="gr">${g.join('')}${B.slice(0,60).map(x=>hedefSatir(x[0])).join('')}</section>${B.length>60?`<p class="l">${B.length-60} kişi ya da depo daha var. Adın devamını yaz.</p>`:''}`:'<div class="c l">Bu adla depo ya da teknisyen yok. Listeyi aşağıdan yenileyebilirsin.</div>';
 },
 isler(){
-  const now=Date.now(),U=[['doldu','k','SLA doldu',j=>j.se&&j.se<=now],['az','t','Süresi az kalan',j=>j.sa&&j.se>now&&j.se-now<=A.esik*DK],['yeni','b','Yeni iş',j=>j.ye],['oncelik','r','QNB, YKB Kurulum',j=>j.w?.includes('qnb')||j.w?.includes('ykb')],['banka','r','Bankadan alınacak',j=>j.su],['adres','m','Farklı adres',j=>j.w?.includes('adres')],['randevu','m','Randevu önerisi',j=>j.w?.includes('randevu')]];
+  const U=isUyarilari();
   const Tm=isler(),k=secIs.k,L0=Tm.filter(j=>!k||(k==='p')===!!j.pr).filter(isAra(secIs.q)),UL=U.map(u=>[...u,L0.filter(u[3]).length]).filter(u=>u[4]);
   if(!UL.some(u=>u[0]===secIs.u))secIs.u='';
   const u=UL.find(x=>x[0]===secIs.u),L=yeniUst(u?L0.filter(u[3]):L0),kut=(v,n,t)=>`<button class="tk" data-ik="${v}" aria-pressed="${k===v}"><b>${n}</b>${t}</button>`,pr=Tm.filter(j=>j.pr).length;
@@ -1310,7 +1323,9 @@ function ciz(){
 function lstCiz(){const ad=G[G.length-1][0],y=[...$('#lst').querySelectorAll('.cp')].map(e=>e.scrollLeft);$('#lst').innerHTML=LST[ad]();$('#lst').querySelectorAll('.cp').forEach((e,i)=>{e.scrollLeft=y[i]||0})}
 function cubuk(){
   const sekmeler=A.g==='cam'?NAV.filter(([k])=>k!=='sim'):NAV;
-  const c=$('#nav div'),ad=sekmeler.some(n=>n[0]===G[G.length-1][0])?G[G.length-1][0]:G.length>1&&sekmeler.some(n=>n[0]===G[1][0])?G[1][0]:'panel',s=sekmeler.findIndex(n=>n[0]===ad),y=say('yeni');
+  // Haritadan açılan listenin alt ekranları da İşler sekmesinde kalır.
+  const kok=G.some(([ad,no])=>ad==='isler'&&no)?'isler':G[1]?.[0],son=G[G.length-1][0];
+  const c=$('#nav div'),ad=sekmeler.some(n=>n[0]===son)?son:sekmeler.some(n=>n[0]===kok)?kok:'panel',s=sekmeler.findIndex(n=>n[0]===ad),y=say('yeni');
   if(c.childElementCount!==sekmeler.length+1)c.innerHTML=`<span class="nv" style="width:${100/sekmeler.length}%"></span>`+sekmeler.map(([k,i,t])=>`<button data-g="${k}">${I(i)}${t}</button>`).join('');
   c.style.setProperty('--s',s);c.querySelectorAll('button').forEach((b,i)=>{i===s?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
   const b=c.querySelector('[data-g="isler"]'),e=b.querySelector('i');if(!y)e?.remove();else if(e)e.textContent=y;else b.insertAdjacentHTML('beforeend',`<i>${y}</i>`);
@@ -1319,6 +1334,7 @@ function git(ad,a,bastan){
   blKapat();mnKapat();ypKapat();const son=G[G.length-1];if(son[0]===ad&&son[1]===a&&['ayar','ara','is'].includes(ad))return;son[2]=scrollY;if(son[0]==='harita')golge=[...$('#gor').childNodes].map(n=>n.cloneNode(true));
   // Harita ve navigasyon bulunulan sayfanın üstüne açılır, × oraya döner. Eski hedef geçmişte kalmaz.
   if(ad==='harita'||ad==='nav')G=[...G.filter(e=>e[0]!==ad),[ad,a]];
+  else if(ad==='isler'&&a)G=[...G.filter(e=>e[0]!=='isler'||!e[1]),[ad,a]];
   else if(bastan||(a===undefined&&NAV.some(n=>n[0]===ad))){G=ad==='panel'?[['panel']]:[['panel'],[ad,a]];if(ad!=='stok')secMod=''}
   else G.push([ad,a]);
   secim.gizli='';if(ad==='sim'&&a)secim.sim={k:a,i:0};
@@ -1357,6 +1373,7 @@ document.addEventListener('click',async e=>{
   // Şüpheli düğmesinin süzgeci yalnız o açılış içindir: Stok'a sonradan basınca liste yine tam açılır.
   if('supheli'in d){Object.assign(secStok,{t:'cihaz',d:'1',b:'',y:'',q:'',ev:1});secStok.ac.clear();return git('stok')}
   if(d.g==='stok'&&secStok.ev){Object.assign(secStok,{t:'',d:'',ev:0});secStok.ac.clear()}
+  if(d.isKart)return haritadanIs(d.isKart);
   if(d.g)return git(d.g,d.a);
   if('menu'in d)return mnAc();
   if(d.mb){mnI=+d.mb;return mnCiz()}
@@ -1560,7 +1577,7 @@ function harSec(v){
   const[t,a,b,c]=v.split('|');$('#harq').blur();$('#har').hidden=true;if(a!=='bul')adresBirak();
   if(t==='y')return adresBul(a);
   if(t==='a')return adresBul(c,{x:+a,y:+b});
-  if(t==='i'){H.ara=null;return yer(bul(a)||{})?haritaSec(a,true):git('is',a)}
+  if(t==='i'){H.ara=null;return yer(bul(a)||{})?haritaSec(a,true):haritadanIs(a)}
   const r=$('#hr').getBoundingClientRect();H.ara=t==='s'?{x:+a,y:+b}:null;H.k=t==='s'?15:4.5;hOrta(+a,+b,r.width/2,r.height*.45);haritaSec(null);
 }
 /* ---- Nokta atışı adres (kullanıcı isteği, 2026-12-27: "düldül 3 yazınca bulmuyor"). Sıra: telefonda bilinen kapılar (kapi.json, OpenStreetMap; daha önce bulunanlar), sonra Mac'teki Yandex araması.
@@ -1813,7 +1830,7 @@ function haritaSec(no,yaklas){
   if(!eski&&j)kk.animate([az?{opacity:0}:{opacity:0,transform:'translateY(40px)'},{}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});
   if(j?.ev){kk.innerHTML=evKart(j);return}
   if(j&&yzA.no===j.no&&document.activeElement?.id==='yadr'&&kk.contains(document.activeElement))return;
-  kk.innerHTML=j?`<div class="c"><button class="row" data-g="is" data-a="${esc(j.no)}">${pin(j).replace('class="pn"','class="pn" width="30" height="38" style="flex:none"')}<span class="f1"><span class="w el">${esc(j.ad)}</span><span class="l el">${esc(j.tip)}${j.se?', SLA '+esc(slaYazi(j)):''}</span>${p?.k?'':`<span class="l el or">${p?.s?'Adresi şüpheli':'Yeri kesin değil'}</span>`}</span>${I('go')}</button><a class="btn ${yolS(j)}" style="margin-top:10px" href="${esc(yol(j))}">${I('nav')}${yolYazi(j)}</a>${A.yol==='panel'?'':navDug(j)}${yerKart(j,1)}</div>`:'';
+  kk.innerHTML=j?`<div class="c"><button class="row" data-is-kart="${esc(j.no)}" aria-label="${esc(j.ad)}, İşler listesinde aç">${pin(j).replace('class="pn"','class="pn" width="30" height="38" style="flex:none"')}<span class="f1"><span class="w el">${esc(j.ad)}</span><span class="l el">${esc(j.tip)}${j.se?', SLA '+esc(slaYazi(j)):''}</span>${p?.k?'':`<span class="l el or">${p?.s?'Adresi şüpheli':'Yeri kesin değil'}</span>`}</span>${I('go')}</button><a class="btn ${yolS(j)}" style="margin-top:10px" href="${esc(yol(j))}">${I('nav')}${yolYazi(j)}</a>${A.yol==='panel'?'':navDug(j)}${yerKart(j,1)}</div>`:'';
 }
 // Claude uygulaması sayfaya konum vermezse Yandex veya Google, kullanıcının konumundan başlayan rotayla açılır.
 function konumum(){
