@@ -1133,7 +1133,7 @@ const MENU=()=>{const n=(x,b)=>x?x+' '+b:'',k=Number(D().say?.form)||0,rn=(uyari
   ['stok','Stok',[['stok','stok','Stok listele',n(env().length,'cihaz ve SIM')],['cek','cek','Seriyi depona çek'],['tur','tur','Stok türü değiştir'],['giden','giden','Gönderilmiş onay bekleyen'],['eksik','canta','Yanına al',n(eksikN(),'eksik'),'or'],['depo','kutu','Depoya verilecekler',n(depo().length,'adet'),'or']]],
   ['randevu','Takip',[['rndl','randevu','Randevu önerisi',n(rn,'iş'),'or'],['irs','irsaliye','E-İrsaliye'],['uyarilar','zil','Uyarılar',n(uyarilar().length,'uyarı')],['ist','graf','İstatistikler']]]]};
 // Şeritte sabit duranlar: hangi bölümde olunursa olunsun tek dokunuş (kullanıcı isteği, 2026-12-27).
-const SABIT=[['sim','barkod','Barkod'],['ip','ag','IP','IP listesi',' ip']],mS=s=>MS[s]?`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${MS[s]}</svg>`:I(s);
+const SABIT=[['uret','barkod','Barkod'],['ip','ag','IP','IP listesi',' ip']],mS=s=>MS[s]?`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${MS[s]}</svg>`:I(s);
 let mnI=0;
 function mnCiz(){
   const ad=G[G.length-1][0],M=MENU();
@@ -1171,7 +1171,18 @@ const satir=(j,sag)=>{const[a,c]=kalanS(j);return`<button class="job" data-g="is
 const etiket=j=>(j.su?'<span class="tg or">Bankadan alınacak</span>':'')+(j.w||[]).map(w=>({adres:['or','Farklı adres'],randevu:['mi','Randevu önerisi'],qnb:['','Öncelikli'],ykb:['','Öncelikli']})[w]).filter(Boolean).map(([c,t])=>`<span class="tg ${c}">${t}</span>`).join('');
 const st=(n,l,e,o,c='')=>`<button class="c stt" data-g="${o}"><b>${n}</b><span>${l}</span><em class="${c}">${e}</em></button>`;
 const tazelik=()=>{const n=V.nabiz||{},t=Number(n.t)||0,d=Date.now()-t,k=n.tel?'Telefondan':"Mac'ten";return D().ornek?'Örnek veri':!t?'':d>2*36e5?`<span class="or">${n.tel?'Telefondan':'Mac'} ${once(t)} ${n.tel?'geldi':'sustu'}, bilgiler eski</span>`:d>20*DK?`<span class="or">${k} ${once(t)} geldi</span>`:`${k} ${once(t)} geldi`};
+function barkodYaz(t){
+  const kutu=$('#bcson');
+  $('[data-bcsil]').hidden=!t;
+  const hata=t.length>40?'En fazla 40 karakter gir.':/[^ -~]/.test(t)?'İngilizce harf, rakam veya standart işaret kullan.':'';
+  kutu.className=hata?'c':'pp';
+  kutu.hidden=!t.trim();
+  kutu.innerHTML=hata||(!t.trim()?'':barkod(t,Math.min(innerWidth,470)-28)+'<p>'+esc(t)+'</p>');
+}
 const E={
+uret(){return bas('Barkod oluştur','Code 128')+`<div class="as">${I('bar')}<input id="bck" type="text" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Seri numarası veya kod" aria-label="Barkod metni"><button class="ib" data-bcsil aria-label="Kodu temizle" hidden>${I('x')}</button></div>
+<div id="bcson" aria-live="polite" hidden></div>
+<button class="btn" data-g="sim">${I('bar')}SIM barkodları${I('go')}</button>`},
 panel(){
   if(!V.ozet&&hal==='bekle')return bas('Bilgiler alınıyor','',0)+`<div class="isk" aria-hidden="true">${[72,85,75,150,110].map((y,i)=>`<span style="height:${y}px"></span>`).join('')}</div>`;
   if(!V.ozet)return bas({bekle:'Bilgiler alınıyor',bos:'Mac henüz göndermedi',yok:'Bilgilere ulaşılamıyor'}[hal],'',0)+`<div class="c">${{bekle:'Birkaç saniye sürebilir.',bos:WEB?"Mac'te TEKNOSER uygulaması açık olmalı. Bilgiler gelince burada görünür.":"Bu sayfayı Mac'te Claude uygulamasında aç ve uygulama olarak yükle. Mac'in izin sorusuna izin verince işlerin buraya kendiliğinden gelir.",yok:WEB?'İnternetini kontrol et. Bağlantı gelince kendiliğinden yenilenir.':'İnternetini kontrol et. Sayfa Claude hesabın açıkken çalışır.'}[hal]}</div>`;
@@ -1268,6 +1279,7 @@ function ciz(){
   if(ad==='nav'&&$('#nc')&&naviE?.NV.no===a)return cubuk();naviE?.kapat();
   // Arama kutusuna yazılırken kutu yerinde kalır, yalnız sonuçlar değişir.
   if(kim===sonEkran&&V.ozet&&LST[ad]&&$('#lst')&&document.activeElement?.id==='ara'){lstCiz();return cubuk()}
+  if(kim===sonEkran&&ad==='uret'&&$('#bck'))return cubuk();
   if(kim===sonEkran&&document.activeElement?.id==='yadr'&&yzA.no)return cubuk();
   g.className=(ad==='harita'||ad==='nav'&&navVar()&&bul(a)&&yer(bul(a)))&&V.ozet?'tam':'';g.innerHTML=(V.ozet?E[ad]:E.panel)(a);sonEkran=kim;
   g.querySelectorAll('.cp').forEach((e,i)=>{if(y[i])e.scrollLeft=y[i]});
@@ -1345,6 +1357,7 @@ document.addEventListener('click',async e=>{
 
 
 
+  if('bcsil'in d){const e=$('#bck');e.value='';barkodYaz('');return e.focus()}
   if(d.bk)return barkodAc([d.bk]);
   if(d.sira)return barkodAc(d.sira.split('|'));
   if('ypk'in d)return ypKapat();
@@ -1429,9 +1442,9 @@ function ayarBas(k){
 addEventListener('keydown',e=>{if(e.key!=='Escape'||blKapat(true)||mnKapat(true)||ypKapat())return;if(G.length>1)geri()});
 function araYaz(q){const ad=G[G.length-1][0];if(ad==='isler')secIs.q=q;else if(ad==='hedef')hedefQ=q;else if(ad==='ip')ipQ=q;else if(ad==='stok'){secStok.q=q;secStok.ac.clear()}else araQ=q;$('[data-temiz]').hidden=!q;lstCiz()}
 document.addEventListener('change',e=>{const v=e.target.value;if(e.target.id==='rdg'&&/^\d{4}-\d\d-\d\d$/.test(v)){RD.gun=v;ciz()}else if(e.target.id==='rds'&&/^\d\d:\d\d/.test(v)){RD.saat=v.slice(0,5);ciz()}});
-document.addEventListener('input',e=>{if(e.target.id==='ara')araYaz(e.target.value);else if(e.target.id==='harq')harAra(e.target.value);else if(e.target.id==='srk'){srQ=e.target.value;$('[data-srsil]').hidden=!srQ}else if(e.target.id==='psbq'){psbQ=e.target.value;$('#psbl').innerHTML=psBankaL()}else if(e.target.id==='yadr')yzA.m=e.target.value;else if(e.target.id==='psk'){psQ=e.target.value;$('[data-pssil]').hidden=!psQ}else if(e.target.dataset?.isad)isaretYaz(e.target.dataset.isad,{ad:e.target.value.trim().slice(0,40)})});
+document.addEventListener('input',e=>{if(e.target.id==='bck')barkodYaz(e.target.value);else if(e.target.id==='ara')araYaz(e.target.value);else if(e.target.id==='harq')harAra(e.target.value);else if(e.target.id==='srk'){srQ=e.target.value;$('[data-srsil]').hidden=!srQ}else if(e.target.id==='psbq'){psbQ=e.target.value;$('#psbl').innerHTML=psBankaL()}else if(e.target.id==='yadr')yzA.m=e.target.value;else if(e.target.id==='psk'){psQ=e.target.value;$('[data-pssil]').hidden=!psQ}else if(e.target.dataset?.isad)isaretYaz(e.target.dataset.isad,{ad:e.target.value.trim().slice(0,40)})});
 document.addEventListener('focusin',e=>{if(e.target.id==='harq'&&e.target.value)harAra(e.target.value)});
-document.addEventListener('keydown',e=>{if(e.target.id==='harq'&&e.key==='Enter')$('#har .cr')?.click();else if(e.target.dataset?.isad&&e.key==='Enter')e.target.blur()});
+document.addEventListener('keydown',e=>{if(e.target.id==='bck'&&e.key==='Enter')e.target.blur();else if(e.target.id==='harq'&&e.key==='Enter')$('#har .cr')?.click();else if(e.target.dataset?.isad&&e.key==='Enter')e.target.blur()});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ara')e.target.blur();if(e.key==='Enter'&&e.target.id==='yadr'){e.preventDefault();adrAra(yzA.no)}if(e.key==='Enter'&&/^(srk|psk)$/.test(e.target.id)){e.preventDefault();e.target.blur();e.target.id==='srk'?srAra(srQ):psAra(psQ)}});
 // Menü sola kaydırınca, barkod penceresi başlığından aşağı çekince kapanır.
 /* ---- soldan sağa çekme: içerideki sayfada geri döner, ana sayfada menüyü açar ----
@@ -1815,7 +1828,7 @@ function haritaDinle(s){
   s.onpointercancel=e=>{bsBit();p.delete(e.pointerId);if(!p.size)kon=false;ar=null;don=false};
   s.onwheel=e=>{e.preventDefault();const y=n(e);yakinlas(Math.exp(-e.deltaY/350),y[0],y[1])};
 }
-addEventListener('resize',()=>{const a=G[G.length-1][0];if(a==='harita'&&$('#hr'))haritaCiz();else if(a==='sim')ciz()});
+addEventListener('resize',()=>{const a=G[G.length-1][0];if(a==='harita'&&$('#hr'))haritaCiz();else if(a==='sim')ciz();else if(a==='uret'&&$('#bck'))barkodYaz($('#bck').value)});
 // Klavye açıldığında adres ve Bul düğmesi alt menünün arkasında kalmasın.
 (window.visualViewport||window).addEventListener('resize',()=>{
   if(document.activeElement?.id!=='yadr')return;
