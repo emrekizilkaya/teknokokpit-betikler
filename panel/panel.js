@@ -433,6 +433,15 @@ function minik(w,h,pay,boy,c=''){
 const supheliN=()=>V.stok?.env?env().filter(c=>c.tur==='cihaz'&&c.d===1).length:null;
 const hizli=()=>`<div class="cmh"><button class="ib" data-g="ara" aria-label="Ara">${I('ara')}</button>${WEB&&navigator.geolocation?`<button class="ib" data-evkonum="1" aria-label="Konumumu yenile">${I('ben')}</button>`:''}</div>`;
 const camKisa=()=>`<div class="c cmk">${[['pos','pos','POS sorgu'],['ip','ag','IP listesi'],['seri','seri','Seri sorgu'],['gonder','transfer','Transfer']].map(([k,i,t])=>`<button data-g="${k}">${mS(i)}${t}</button>`).join('')}</div>`;
+function slaOneri(u){
+  if(!uyAc('randevu'))return '';
+  const son=kay.al('ts-rd-son',{}),now=Date.now();
+  const liste=(u.find(x=>x.k==='randevu')?.l||[]).filter(j=>j.sa&&j.se>now&&j.se-now<=60*DK&&!(son[j.no]&&rdT(son[j.no].g,son[j.no].s)>now)).sort((a,b)=>a.se-b.se);
+  if(!liste.length)return '';
+  return `<section class="c sla-rd" aria-label="SLA randevu önerileri">${liste.map(j=>`<div>
+    <button class="det" data-g="is" data-a="${esc(j.no)}"><small class="or">Randevu önerisi · ${kalanH(j)}</small><span class="w el">${esc(j.ad)}</span><span class="l el">${esc([BANKS[bankaKod(j)]||j.mus,j.tip].filter(Boolean).join(' · '))}</span></button>
+    <button class="btn p" data-g="rnd" data-a="${esc(j.no)}" aria-label="Randevu gir · ${esc(j.ad)}">Randevu gir</button></div>`).join('')}</section>`;
+}
 function camTakip(u){
   const sat=(d,i,t,n)=>`<button ${d}>${mS(i)}${t}<b>${n??'–'}</b>${I('go')}</button>`;
   return `<div class="c cmt">${uyAc('randevu')?sat('data-g="rndl"','randevu','Randevu önerileri',u.find(x=>x.k==='randevu')?.n||0):''}${sat('data-supheli','bag','Şüpheli cihazlar',supheliN())}</div>`;
@@ -489,7 +498,7 @@ cam:{ad:'Cam',b:['harita','hizli','sayi','oran','depo','malzeme','uyari'],ciz(){
   return ust()+
   (ac('harita')?minik(enP()-28,196,[29,30,10,30],.95,'cm3'):'')+
   (ac('sayi')||ac('oran')?`<div class="c cm5">${ac('sayi')?t(say('toplam'),'açık','isler')+t(say('yeni'),'yeni','isler','bl')+t(say('kapama'),'kapandı','kapanan','mi'):''}${ac('oran')?t(v==null?'-':yuzde(Math.round(v)),'başarı','ist'):''}</div>`:'')+
-  (ac('hizli')?camKisa():'')+(ac('uyari')?camTakip(u):'')+
+  (ac('uyari')?slaOneri(u):'')+(ac('hizli')?camKisa():'')+(ac('uyari')?camTakip(u):'')+
   (ac('depo')||ac('malzeme')||ac('uyari')?`<div class="cp">${ac('depo')&&depo().length?`<button data-g="depo"><b class="or">${depo().length}</b>depoya verilecek</button>`:''}${ac('malzeme')?`<button data-g="stok"><b>${topla(s.cihaz)}</b>cihaz stokta</button>${eksikN()?`<button data-g="eksik"><b class="or">${eksikN()}</b>eksik</button>`:''}`:''}${ac('uyari')?u.filter(x=>x.k!=='malzeme'&&x.k!=='randevu').map(x=>`<button data-g="uyarilar"><b class="${x.c}">${x.n}</b>${x.t}</button>`).join(''):''}</div>`:'');
 }},
 };
@@ -1887,7 +1896,13 @@ function telefon(){
     if(!s.docs.length&&s.metadata?.fromCache)return;
     clearTimeout(z);const n={};s.docs.forEach(d=>n[d.id]=d.data());
     if(n.ozet?.ornek)n.ozet=ornek(n.ozet);
-    V=n;yerIsle();koptu=0;hal=n.ozet?'var':'bos';ciz();if(!$('#yp').hidden)ypCiz();if(V.ozet&&bekleyenY){const y=bekleyenY;bekleyenY=0;scrollTo(0,y)}
+    V=n;yerIsle();
+    if(WEB?.bildirimNo&&V.ozet){
+      const no=WEB.bildirimNo;WEB.bildirimNo='';
+      const j=isler().find(x=>String(x.no).replace(/^0+/,'')===no.replace(/^0+/,''));
+      if(G.length===1&&G[0][0]==='panel')G.push(['is',j?.no||no]);
+    }
+    koptu=0;hal=n.ozet?'var':'bos';ciz();if(!$('#yp').hidden)ypCiz();if(V.ozet&&bekleyenY){const y=bekleyenY;bekleyenY=0;scrollTo(0,y)}
   },()=>{clearTimeout(z);if(!V.ozet){hal='yok';ciz()}else if(!koptu){koptu=1;bildir('Bağlantı koptu, yeniden bağlanılıyor')}});
   const birakI=dinle('islem',s=>{
     const n={};s.docs.forEach(d=>n[d.id]=d.data());
@@ -2009,7 +2024,7 @@ async function macKarti(m){
 }
 
 A=ayarSuz(kay.al('ts-panel-ayar',null));uygula();$('[data-blk]').innerHTML=I('x');$('[data-mx]').innerHTML=I('x');
-{const k={malzeme:'stok'}[location.hash.slice(1)]||location.hash.slice(1);if(!gezOku(k)&&k!=='panel'&&k!=='is'&&Object.hasOwn(E,k))G=[['panel'],[k]]}
+{const k={malzeme:'stok'}[location.hash.slice(1)]||location.hash.slice(1);if(!WEB?.widget&&!gezOku(k)&&k!=='panel'&&k!=='is'&&Object.hasOwn(E,k))G=[['panel'],[k]]}
 ciz();
 (async()=>{
   const al=k=>self.claude?.use?Promise.resolve(self.claude.use(k)).catch(()=>null):Promise.resolve(null);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612300755
+// @version      5.59.202612300840
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -75,7 +75,8 @@
   // Yuvarlak simge türü söyler: 'is' mint, 'sla' kırmızı (sesli), 'uyari' sarı. icon verilirse işin Yandex listesindeki simge (tsListIcon) kullanılır; SLA'da aynı simge kırmızı zeminde.
   // Dosyalar simgeler/ klasöründen yayinla.sh ile çıkar. Renk adın içindedir: Bark resmi adresine göre sakladığı için renk değişince ad da değişmeli.
   const TS_SIMGE='https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/simge-';
-  function tsBark(key,title,body,kind,icon,sira){try{if(!key)return;const u='/'+encodeURIComponent(title)+'/'+encodeURIComponent(body||' ')+'?group=TEKNOSER&icon='+encodeURIComponent(TS_SIMGE+(icon||(kind==='banka'?'is':kind||'is'))+'.png')+(kind==='sla'?'&level=timeSensitive&sound=alarm':kind==='banka'?'&level=timeSensitive&sound=bell':'&sound=alarm');
+  function tsBark(key,title,body,kind,icon,sira,no){try{if(!key)return;const u='/'+encodeURIComponent(title)+'/'+encodeURIComponent(body||' ')+'?group=TEKNOSER&icon='+encodeURIComponent(TS_SIMGE+(icon||(kind==='banka'?'is':kind||'is'))+'.png')+(kind==='sla'?'&level=timeSensitive&sound=alarm':kind==='banka'?'&level=timeSensitive&sound=bell':'&sound=alarm')+
+      (no===undefined?'':'&url='+encodeURIComponent('scriptable:///run/TEKNOSER%20Widget?panel=1'+(/^\d{1,20}$/.test(no)?'&is='+no:'')));
     // Mac'te TEKNOSER uygulaması aynı bildirimi zaten gönderir. Oradaki Firefox göndermez, sıraya yazar; uygulama kapalıysa 09 widget-sunucu.py gönderir (çift bildirim, 2026-12-26).
     if(sira&&tsMacFirefox()){let q=[];try{q=JSON.parse(localStorage.getItem('ts-bark-sira'))||[];}catch(e){}q.push({t:Date.now(),p:u});localStorage.setItem('ts-bark-sira',JSON.stringify(q.slice(-20)));return;}
     const i=new Image();i.referrerPolicy='no-referrer';i.src='https://api.day.app/'+encodeURIComponent(key)+u;}catch(e){}}
@@ -6697,7 +6698,14 @@ body :is(div,form,table){min-height:0!important}`;
   function ask(){try{if(window.Notification&&Notification.permission==='default')Notification.requestPermission();}catch(e){}}
   document.addEventListener('click',ask,{once:true,capture:true});
   // Bark: üye işyeri adı, iş türü ve SLA süresi gider (ad yoksa bildirim no). Anahtar yoksa hiçbir şey gönderilmez.
-  window.tsPush=function(title,message,kind,icon){var t='';try{t=localStorage.getItem('ts-bark')||'';}catch(e){}if(!t)return;tsBark(t,title,message,kind,icon,true);};
+  window.tsPush=function(title,message,kind,icon,no){var t='';try{t=localStorage.getItem('ts-bark')||'';}catch(e){}if(!t)return;tsBark(t,title,message,kind,icon,true,no);};
+  function notify(title,options,no){
+    try{
+      if(window.Notification?.permission!=='granted')return;
+      const n=new Notification(title,options);
+      n.onclick=()=>{n.close();window.focus();if(/^\d{1,20}$/.test(no))window.__tdkOpen?.(no);};
+    }catch(e){}
+  }
   // Firefox ve Bark aynı kısa özeti gösterir. İş yeri adı yalnız bir kez yazılır.
   function shortName(n){
     n=String(n||'').trim().replace(/\s+/g,' ');
@@ -6730,9 +6738,9 @@ body :is(div,form,table){min-height:0!important}`;
   function sundayNotice(l,last){
     if(!l.length)return;
     var why='🛑 Yarın Pazar, çalışmıyorsun',top=last?'⏰ ':'📅 ',one=l.length===1&&l[0];
-    try{if(window.Notification&&Notification.permission==='granted')new Notification('Randevu gir · Yarın Pazar',{body:l.map(appointmentLine).join('\n'),tag:'ts-pazar',renotify:true});}catch(e){}
-    if(one)window.tsPush(top+'Randevu gir',appointmentLine(one)+'\n'+why,'uyari');
-    else for(var i=0;i<l.length;i+=6)window.tsPush(top+l.length+' iş · Randevu gir',why+'\n'+l.slice(i,i+6).map(function(r){return '⏳ '+appointmentLine(r);}).join('\n'),'uyari');
+    notify('Randevu gir · Yarın Pazar',{body:l.map(appointmentLine).join('\n'),tag:'ts-pazar',renotify:true},one?.id);
+    if(one)window.tsPush(top+'Randevu gir',appointmentLine(one)+'\n'+why,'uyari',undefined,one.id);
+    else for(var i=0;i<l.length;i+=6)window.tsPush(top+l.length+' iş · Randevu gir',why+'\n'+l.slice(i,i+6).map(function(r){return '⏳ '+appointmentLine(r);}).join('\n'),'uyari',undefined,null);
     try{navigator.vibrate&&navigator.vibrate([250,120,250]);}catch(e){}
   }
   function appointmentNotice(rows,last){
@@ -6746,10 +6754,10 @@ body :is(div,form,table){min-height:0!important}`;
       var one=fresh.length===1&&fresh[0];
       var body=one?noticeLine(one.job,false)+'\n⏳ SLA '+one.when+(one.okc?'\n💳 '+one.okc:''):fresh.map(line).join('\n');
       if(one)title=noticeTitle(title,one.job);
-      try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body:body,tag:'ts-appointment-'+fresh[0].id});}catch(e){}
+      notify(title,{body:body,tag:'ts-appointment-'+fresh[0].id},one?.id);
       // Bark GET adresi uzamasın. Hiçbir işi özetten düşürme.
-      if(one)window.tsPush('📅 '+title,body,'uyari');
-      else for(var i=0;i<fresh.length;i+=6)window.tsPush('📅 '+title+' · '+fresh.length+' iş',fresh.slice(i,i+6).map(function(r){return '⏳ '+line(r);}).join('\n'),'uyari');
+      if(one)window.tsPush('📅 '+title,body,'uyari',undefined,one.id);
+      else for(var i=0;i<fresh.length;i+=6)window.tsPush('📅 '+title+' · '+fresh.length+' iş',fresh.slice(i,i+6).map(function(r){return '⏳ '+line(r);}).join('\n'),'uyari',undefined,null);
     }
     appointmentStrip();
   }
@@ -6804,9 +6812,9 @@ body :is(div,form,table){min-height:0!important}`;
     if(!rows.length)return;
     var title='TEKNOSER · ÖKC randevu '+th+' dk',head='Randevu girişi '+left+' dk sonra kapanıyor (20:00)';
     var lines=rows.map(function(r){return noticeLine(r.job)+' · SLA '+r.when;});
-    try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body:head+'\n'+lines.join('\n'),tag:'ts-okc-close',renotify:true});}catch(e){}
+    notify(title,{body:head+'\n'+lines.join('\n'),tag:'ts-okc-close',renotify:true},rows.length===1?rows[0].id:null);
     var top=rows.length===1?'🚨 ÖKC randevu '+th+' dk':'🚨 '+rows.length+' ÖKC işi · Randevu '+th+' dk';
-    for(var i=0;i<lines.length;i+=6)window.tsPush(top,'🔒 '+head+'\n'+lines.slice(i,i+6).map(function(l){return '💳 '+l;}).join('\n'),'sla',jobIcon(rows.map(function(r){return r.job;}),true));
+    for(var i=0;i<lines.length;i+=6)window.tsPush(top,'🔒 '+head+'\n'+lines.slice(i,i+6).map(function(l){return '💳 '+l;}).join('\n'),'sla',jobIcon(rows.map(function(r){return r.job;}),true),rows.length===1?rows[0].id:null);
     try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400]);}catch(e){}
     toast(head+' · '+rows.length+' ÖKC işi: '+rows.map(function(r){return r.name;}).join(', '));
   }
@@ -6840,8 +6848,8 @@ body :is(div,form,table){min-height:0!important}`;
       fired[k]=now;changed=true;
       var top=noticeTitle(({60:'⏰ ',30:'⚠️ ',5:'🚨 '}[th]||'🚨 ')+'SLA '+Math.ceil(left)+' dk',o);
       var msg=noticeLine(o,false)+(okc&&waiting&&!okcOpen(now)?'\n💳 '+okcText(end,now):'');
-      try{if(window.Notification&&Notification.permission==='granted')new Notification(top,{body:msg,tag:'ts-sla-'+(o.no||id),renotify:true});}catch(e){}
-      window.tsPush(top,msg,'sla',jobIcon([o],true));
+      notify(top,{body:msg,tag:'ts-sla-'+(o.no||id),renotify:true},o.no);
+      window.tsPush(top,msg,'sla',jobIcon([o],true),o.no);
       try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400]);}catch(e){}
       toast(top+' · '+msg);
     });
@@ -6879,7 +6887,7 @@ body :is(div,form,table){min-height:0!important}`;
     var title=add.length>1?add.length+' yeni iş':noticeTitle('Yeni iş',add[0]);
     var newLine=function(o,withBank){return [noticeLine(o,withBank),other(o)].filter(Boolean).join(' · ');};
     var body=add.slice(0,4).map(function(o){return newLine(o,add.length>1);}).join('\n');
-    try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body:body,tag:'ts-new-'+now,renotify:true});}catch(e){}
+    notify(title,{body:body,tag:'ts-new-'+now,renotify:true},add.length===1?add[0].no:null);
     // Bankadan gerialım ayrı ve farklı sesle bildirilir: cihaz işyerinden değil şubeden alınır.
     // Tür yalnız "Gerialım" olup şube açıklamada yazıyorsa da bankadandır (kullanıcı isteği, 2026-12-25).
     var fromBank=function(o){var t=String(o.tip||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');return /bankadan\s*geri\s*alim/.test(t)||/geri\s*alim/.test(t)&&!!tsSube(o);};
@@ -6888,10 +6896,10 @@ body :is(div,form,table){min-height:0!important}`;
       return r&&r.branch?'📍 '+r.branch:'❔ şube belli değil, açıklamaya bak';
     };
     var bank=add.filter(fromBank);add=add.filter(function(o){return !fromBank(o);});
-    if(bank.length===1)window.tsPush(noticeTitle('🏦 Bankadan gerialım',bank[0]),noticeName(bank[0])+'\n'+branchName(bank[0]),'banka',jobIcon(bank));
-    else if(bank.length)window.tsPush('🏦 '+bank.length+' bankadan gerialım',bank.slice(0,8).map(function(o){return [noticeBank(o),noticeName(o),branchName(o)].filter(Boolean).join(' · ');}).join('\n')+(bank.length>8?'\n➕ '+(bank.length-8)+' iş daha':''),'banka',jobIcon(bank));
-    if(add.length===1)window.tsPush(noticeTitle('📦 Yeni iş',add[0]),newLine(add[0],false),'is',jobIcon(add));
-    else if(add.length)window.tsPush('📦 '+add.length+' yeni iş',add.slice(0,8).map(function(o){return newLine(o,true);}).join('\n')+(add.length>8?'\n➕ '+(add.length-8)+' iş daha':''),'is',jobIcon(add));
+    if(bank.length===1)window.tsPush(noticeTitle('🏦 Bankadan gerialım',bank[0]),noticeName(bank[0])+'\n'+branchName(bank[0]),'banka',jobIcon(bank),bank[0].no);
+    else if(bank.length)window.tsPush('🏦 '+bank.length+' bankadan gerialım',bank.slice(0,8).map(function(o){return [noticeBank(o),noticeName(o),branchName(o)].filter(Boolean).join(' · ');}).join('\n')+(bank.length>8?'\n➕ '+(bank.length-8)+' iş daha':''),'banka',jobIcon(bank),null);
+    if(add.length===1)window.tsPush(noticeTitle('📦 Yeni iş',add[0]),newLine(add[0],false),'is',jobIcon(add),add[0].no);
+    else if(add.length)window.tsPush('📦 '+add.length+' yeni iş',add.slice(0,8).map(function(o){return newLine(o,true);}).join('\n')+(add.length>8?'\n➕ '+(add.length-8)+' iş daha':''),'is',jobIcon(add),null);
     try{navigator.vibrate&&navigator.vibrate([250,120,250]);}catch(e){}
     toast(title+' — '+body.replace(/\n/g,' | '));
   }

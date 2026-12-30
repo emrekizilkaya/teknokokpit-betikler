@@ -351,9 +351,14 @@ function buradaBasla(){
   if(acan){iste();z=setInterval(iste,500)}
   setTimeout(()=>{if(geldi)return;clearInterval(z);if(eski)return kur(eski);don('İş bilgisi gelmedi','TeknoDesk\'e dönüp iş kartında Burada düğmesine yeniden bas.')},acan?6000:0);
 }
+// Scriptable paneli: bağlantı anahtarı dışarıdan alınmaz, yalnız iş numarası okunur.
+const bildirim=/^#is=(\d{1,20})$/.exec(location.hash);
+if(bildirim||location.hash==='#widget'){
+  self.tpWeb.widget=true;self.tpWeb.bildirimNo=bildirim?.[1]||'';
+}
 const gelen=ayikla(location.hash),kayitli=ayikla(al('tp-bag'));
 // index.html açılışta adresteki bölümü okur; anahtar orada bölüm sanılmasın.
-if(location.hash==='#burada'||!gelen&&bOku())addEventListener('DOMContentLoaded',buradaBasla);
+if(location.hash==='#burada'||!self.tpWeb.widget&&!gelen&&bOku())addEventListener('DOMContentLoaded',buradaBasla);
 else if(gelen&&tamEkran||!gelen&&kayitli){const b=gelen||kayitli;if(gelen)history.replaceState(null,'',location.pathname);basla(b)}
 else addEventListener('DOMContentLoaded',()=>gelen?eklemeEkrani(gelen):baglantiEkrani());
 // Sayfa açıkken karekod okutulursa Safari yalnız adresin sonunu değiştirir, sayfa yeniden yüklenmez.
