@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      5.59.202612290620
+// @version      5.59.202612300747
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -3011,6 +3011,7 @@ ${cam} #ts-pick button{border-radius:14px!important;background:var(--c-k)!import
 ${cam} #ts-pick div button{color:var(--c-kit)!important;background:none!important;border:1px solid var(--c-c)!important;border-radius:11px!important}
 ${cam}.ts-cards form tr.rgGroupHeader p{margin:0!important}
 ${cam} :is(#ts-next,#ts-send):not([hidden]){position:fixed!important;inset:auto 12px calc(69px + env(safe-area-inset-bottom,0px))!important;width:auto!important;max-width:466px!important;margin:0 auto!important;min-height:52px!important;border-radius:18px!important;font:780 16px/1.2 system-ui!important;box-shadow:0 8px 22px #0006!important}
+${cam}.ts-assign #ts-send:not([hidden]){bottom:calc(65px + var(--ts-cubuk-pay,env(safe-area-inset-bottom,0px)))!important;max-width:440px!important}
 ${cam} :is(#ts-next,#ts-send):disabled{background:var(--c-ac)!important;color:var(--c-s)!important;border:1px solid var(--c-c)!important;opacity:1!important}
 html[data-ts-yaz].tk-ops :is(#ts-next,#ts-send){visibility:hidden}
 ${cam}:is(.ts-desk,.ts-assign).ts-ops-page form{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
@@ -3203,7 +3204,7 @@ ${cam}:is(.ts-desk,.ts-assign).ts-ops-page form{padding-bottom:calc(76px + env(s
     const anchor=grid?.closest('.RadGrid')||grid||form.querySelector('.RadGrid');
     const controls=[...form.querySelectorAll('[data-tk-action]')];
     const action=re=>controls.find(b=>re.test(norm(b.value||b.textContent||b.title)));
-    const add=action(/^stoktanmalzemeekle$/),send=action(/^sapgonder$/);
+    const add=action(/^stoktanmalzemeekle$/),send=action(/^sapa?gonder$/);
     const remove=action(/^secil.*sil$/),clear=action(/^listeyitemizle$/);
     const disabled=b=>!b||pending||!!b.closest(':disabled,.rtbDisabled,.rtbItemDisabled,[aria-disabled=true],[hidden]');
     for(const el of form.querySelectorAll('td,div,span,section,nav')){
@@ -3212,7 +3213,9 @@ ${cam}:is(.ts-desk,.ts-assign).ts-ops-page form{padding-bottom:calc(76px + env(s
     }
     if(!anchor||!add){
       document.getElementById('ts-pick')?.remove();
-      document.getElementById('ts-send')?.remove();
+      // Telerik pencere dönüşünde önce araçları, sonra tabloyu yenileyebilir.
+      const sap=document.getElementById('ts-send');
+      if(sap){sap.disabled=true;sap.onclick=null;}
       form.querySelectorAll('[data-ts-original],[data-ts-bar]').forEach(n=>{delete n.dataset.tsOriginal;delete n.dataset.tsBar;});
       return;
     }
@@ -3252,7 +3255,9 @@ ${cam}:is(.ts-desk,.ts-assign).ts-ops-page form{padding-bottom:calc(76px + env(s
       sap=document.createElement('button');sap.id='ts-send';sap.type='button';
       sap.textContent="SAP’a gönder";document.body.append(sap);
     }
-    bind(sap,send);sap.disabled ||= empty||!!qtyJob;
+    if(send)bind(sap,send);
+    else{sap.disabled=true;sap.onclick=null;}
+    sap.disabled ||= empty||!!qtyJob;
     for(const bar of form.querySelectorAll('.RadToolBar')){
       const items=bar.querySelectorAll('.rtbItem');
       bar.toggleAttribute('data-ts-bar',!!items.length&&[...items].every(n=>n.hasAttribute('data-ts-original')||n.matches('.rtbSeparator')));
@@ -3284,7 +3289,7 @@ ${cam}:is(.ts-desk,.ts-assign).ts-ops-page form{padding-bottom:calc(76px + env(s
     for(const b of form.querySelectorAll('input[type=submit],input[type=button],button,.rtbWrap,a[onclick],a[href^="javascript:"]')){
       if(b.closest('#ts-pick'))continue;
       const label=norm(b.value||b.textContent||b.title);
-      if(!/^(ara|listele|stoklistele|stoktanmalzemeekle|sapgonder|kabul(?:et)?|redd?et|secilerisil|secililerisil|secilenlerisil|listeyitemizle|nakilisleminedevamet|stokdeponacek|seriyideponacek|eirsaliyegonder|eirsaliyetarihcesi|onayla|getir|sorgula)$/.test(label))continue;
+      if(!/^(ara|listele|stoklistele|stoktanmalzemeekle|sapa?gonder|kabul(?:et)?|redd?et|secilerisil|secililerisil|secilenlerisil|listeyitemizle|nakilisleminedevamet|stokdeponacek|seriyideponacek|eirsaliyegonder|eirsaliyetarihcesi|onayla|getir|sorgula)$/.test(label))continue;
       b.dataset.tkAction=/sil|temizle|redd?et/.test(label)?'remove':/gonder|kabul|onayla|deponacek/.test(label)?'commit':'query';
     }
     for(const f of form.querySelectorAll('input[type=text],select,.RadComboBox,input[type=tel]')){
@@ -3379,6 +3384,13 @@ ${cam}:is(.ts-desk,.ts-assign).ts-ops-page form{padding-bottom:calc(76px + env(s
   }
   if(file==='stockassign'){
     document.addEventListener('visibilitychange',ekleBak);addEventListener('focus',ekleBak);addEventListener('pageshow',ekleBak);
+    const geriDon=()=>{
+      if(document.hidden||!root.classList.contains('tk-ops'))return;
+      if(!document.activeElement?.matches('input,textarea,[contenteditable=true]'))root.removeAttribute('data-ts-yaz');
+      schedule();
+    };
+    document.addEventListener('visibilitychange',geriDon);
+    addEventListener('focus',geriDon);addEventListener('pageshow',geriDon);
     addEventListener('storage',e=>{if(e.key===EKLE&&e.newValue)ekleBak();});
   }
   function tidyOps(form){
@@ -3518,7 +3530,7 @@ const paged=[...tables].some(t=>(t.closest('.RadGrid')||t).querySelector('.rgPag
     if(assign&&!b&&event.isTrusted&&event.target.closest?.('#ts-pick button,[data-tk-action],td[data-ts-role=control] :is(a,input[type=image],img)')){markSent(false);giden=null;}
     if(!b)return;
     if(pending){event.preventDefault();event.stopImmediatePropagation();return;}
-    if(norm(b.value||b.textContent)==='sapgonder'){
+    if(/^sapa?gonder$/.test(norm(b.value||b.textContent||b.title))){
       if(assign){markSent(true);if(file==='stockassign')gidenHazir();}
       else status.textContent='Sonucu tablodan kontrol et.';
     }
