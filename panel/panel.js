@@ -1816,6 +1816,16 @@ function haritaDinle(s){
   s.onwheel=e=>{e.preventDefault();const y=n(e);yakinlas(Math.exp(-e.deltaY/350),y[0],y[1])};
 }
 addEventListener('resize',()=>{const a=G[G.length-1][0];if(a==='harita'&&$('#hr'))haritaCiz();else if(a==='sim')ciz()});
+// Klavye açıldığında adres ve Bul düğmesi alt menünün arkasında kalmasın.
+(window.visualViewport||window).addEventListener('resize',()=>{
+  if(document.activeElement?.id!=='yadr')return;
+  requestAnimationFrame(()=>{
+    const e=document.querySelector('.sup-adr #yadr:focus');if(!e)return;
+    const v=window.visualViewport,ust=v?.offsetTop||0,alt=Math.min(ust+(v?.height||innerHeight),$('#nav').getBoundingClientRect().top||innerHeight);
+    const y=e.getBoundingClientRect().top,son=e.closest('.yrk').getBoundingClientRect().bottom;
+    if(son>alt||y<ust)scrollBy(0,y-ust-Math.max(8,(alt-ust-(son-y))/2));
+  });
+});
 
 /* ---- navigasyondaki sonraki işlerin sırası (Günün rotası sayfası kaldırıldı, kullanıcı isteği 2026-12-27): sokak.json'daki yollardan kavşaklı bir ağ kurulur, duraklar arası yol ve süre onun üstünde aranır.
    Koordinat 1/20 harita birimi (1,34 metre). Tek yön ve trafik bilinmez; süreler bu yüzden "yaklaşık" yazılır. ---- */
