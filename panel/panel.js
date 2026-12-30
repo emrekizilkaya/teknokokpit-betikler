@@ -444,7 +444,7 @@ function slaOneri(u){
 }
 function camTakip(u){
   const sat=(d,i,t,n)=>`<button ${d}>${mS(i)}${t}<b>${n??'–'}</b>${I('go')}</button>`;
-  return `<div class="c cmt">${uyAc('randevu')?sat('data-g="rndl"','randevu','Randevu önerileri',u.find(x=>x.k==='randevu')?.n||0):''}${sat('data-supheli','bag','Şüpheli cihazlar',supheliN())}</div>`;
+  return `<div class="c cmt">${uyAc('randevu')?sat('data-g="rndl"','randevu','Randevu önerileri',u.find(x=>x.k==='randevu')?.n||0):''}${sat('data-g="supadr"','igne','Şüpheli adresler',supheliAdresler().length)}${sat('data-supheli','bag','Şüpheli cihazlar',supheliN())}</div>`;
 }
 const evCiz=()=>{for(const e of document.querySelectorAll('[data-evh]')){const[w,h,b,c]=e.dataset.evh.split(',');e.outerHTML=minik(+w,+h,[29,30,10,30],+b,c)}};
 function evKonum(){
@@ -672,9 +672,13 @@ function yerAra(no,sec,adres){
 // Bulunan yer hemen kullanılır; Mac kendi kaydını gönderince bu kopyaya gerek kalmaz. Adres değişirse eski yer geçmez.
 function yerIsle(){
   const c=IS.durum,q=IS.istek,B=kay.al('ts-yerler',{});
-  if(q?.is==='yer'&&c?.id===q.id&&c.d==='bitti'&&c.k==='tamam'&&Array.isArray(c.yer)&&c.yer.every(Number.isFinite)){const j=isler().find(x=>sadeNo(x.no)===sadeNo(q.no));if(j&&B[j.no]?.t!==c.t){for(const k in B)if(Date.now()-B[k].t>2*864e5)delete B[k];B[j.no]={a:c.yer[0],o:c.yer[1],adr:j.adr,t:c.t,...(q.adres||q.sec!==undefined?{el:1}:{})};kay.yaz('ts-yerler',B)}}
+  if(q?.is==='yer'&&c?.id===q.id&&c.d==='bitti'&&c.k==='tamam'&&Array.isArray(c.yer)&&c.yer.every(Number.isFinite)){const j=isler().find(x=>sadeNo(x.no)===sadeNo(q.no));if(j&&B[j.no]?.t!==c.t){
+    if(j.m&&!j.su&&G[G.length-1][0]==='supadr')bildir('Konum düzeltildi · '+j.ad);
+    for(const k in B)if(Date.now()-B[k].t>2*864e5)delete B[k];B[j.no]={a:c.yer[0],o:c.yer[1],adr:j.adr,t:c.t,...(q.adres||q.sec!==undefined?{el:1}:{})};kay.yaz('ts-yerler',B)}}
   for(const j of isler()){const y=B[j.no];if(y&&!j.su&&y.adr===j.adr&&(y.el||j.m||!j.a)){j.a=y.a;j.o=y.o;delete j.m;delete j.s}}
 }
+// Yalnız haritada şüpheli işaretlenen işyerleri. Şube konumu ayrı yönetilir.
+const supheliAdresler=()=>isler().filter(j=>!j.su&&j.m&&j.a&&j.o);
 function yerKart(j,har){
   if(j.su||!db&&!V.ozet?.ornek)return'';const n=yerNe(j.no),k=yer(j)?.k,dg=(y,s='')=>`<button class="btn yrd" data-yer="${esc(j.no)}"${s}>${I('ara')}${y}</button>`;
   const yz=(y,s='')=>`<button class="btn yrd${s}" data-yaz="${esc(j.no)}">${I('igne')}${y}</button>`;
@@ -1070,6 +1074,21 @@ function psIslem(is,i){
   if(yol){const a=document.createElement('a');a.href=FORM.replace(/Forms\/$/i,'popup/pages/')+yol;a.target='_blank';a.rel='noopener';a.click()}
 }
 function posSayfa(){return bas('POS terminal sorgulama')+`<div class="posx"><style>${psUI.css}</style>${psUI.form(psBankaD(),psQ,okutVar())}<div id="srs">${psSonuc()}</div></div><div id="psgl">${psGecmis()}</div><a class="btn" href="${FORM}SAPIncidentReportTerminalSearchPOS.aspx">${I('dis')}TeknoDesk'te aç</a>`}
+function supheliAdresSayfa(){
+  const L=supheliAdresler().sort((a,b)=>(a.se||Infinity)-(b.se||Infinity));
+  const baslik=bas('Şüpheli adresler',L.length?L.length+' iş':'');
+  if(!L.length)return baslik+'<div class="c">Şüpheli adres yok.</div>';
+  return baslik+`<p class="l">Haritadaki nokta kesin değil. Doğru yeri bul veya kapı numarasıyla adresi yaz. TeknoDesk kaydı değişmez.</p>`+L.map(j=>{
+    const no=esc(j.no),ad=esc(j.ad||j.no),adres=[j.adr,j.ilce].filter(Boolean).join(', ');
+    return `<article class="c sup-adr">
+      <div class="row">
+        <button class="adr-is" data-g="is" data-a="${no}"><span class="f1"><b class="w">${ad}</b><small class="l">${esc([BANKS[bankaKod(j)]||j.mus,j.tip].filter(Boolean).join(' · '))}</small></span>${kalanH(j)}</button>
+        <button class="ib mi" data-g="harita" data-a="${no}" aria-label="${ad}, haritada göster">${I('map')}</button>
+      </div>
+      <p class="ad">${esc(adres||'Adres yazmıyor')}</p>${yerKart(j)}
+    </article>`;
+  }).join('');
+}
 function rndlSayfa(){const L=uyarilar().find(u=>u.k==='randevu')?.l||[];return bas('Randevu önerisi',L.length?L.length+' iş':'')+(L.length?L.map(j=>satir(j)).join('')+'<p class="l">İşi açınca "Randevu gir" düğmesi içindedir.</p>':'<div class="c">Şimdilik randevu girmen gereken iş yok.</div>')}
 const gdSor=(k,el)=>sorguIste(k,{},el);
 function onaySayfa(k){
@@ -1207,7 +1226,7 @@ depo(){
 },
 rnd(no){return rdSayfa(no)},
 gonder(){return islem('gonder')},tur(){return islem('tur')},
-seri(){return seriSayfa()},cek(){return seriSayfa(true)},pos(){return posSayfa()},giden(){return onaySayfa('giden')},gelen(){return onaySayfa('gelen')},rndl(){return rndlSayfa()},
+seri(){return seriSayfa()},cek(){return seriSayfa(true)},pos(){return posSayfa()},giden(){return onaySayfa('giden')},gelen(){return onaySayfa('gelen')},rndl(){return rndlSayfa()},supadr:supheliAdresSayfa,
 macsiz(){
   const h=macHal(),ok=h==='hazir';
   return bas('Mac ve bu telefon')+islemKart('macsiz')+`<div class="c"><span class="w">${ok?'Mac hazır':h==='eski'?'Mac açık':h==='uzak'?"Mac'ten haber yok":'Mac açık, işlem yapamıyor'}</span><p class="l" style="margin-top:3px">${MACNE[h]||(ok?'Telefondan cihaz gönderme, tür değiştirme ve randevu girme çalışır.':"Hazır olup olmadığını bildirmiyor. Mac'te TEKNOSER uygulamasını kapatıp yeniden aç.")}</p>${islemYolda()||D().ornek||!env().length?'':'<button class="btn" style="margin-top:10px" data-basla="dene">Bağlantıyı dene</button><p class="l" style="margin-top:6px">Mac formu ve stok listeni açıp kapatır. Hiçbir şey seçilmez ve gönderilmez.</p>'}</div>
