@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612301541
+// @version      5.59.202612301543
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -2817,11 +2817,17 @@ function openCardJob(no) {
         (o.ac?'<p class="k-on">'+esc(o.ac.slice(0,110))+'</p>':'')+(kGel(o)?'<p class="k-al" title="Geldiği gün">'+kGeldi(o)+'</p>':'')+'</div><div class="k-sag">'+kHap(o,Date.now())+
         (CAN_GO&&o.no?'<div class="k-dg"><button type="button" class="k-gi" data-git="'+esc(o.no)+'" aria-label="'+ad+', iPhone\'da navigasyonu aç">'+ki('git')+'<span aria-live="polite">Git</span></button><button type="button" class="k-git" data-act="goto" data-no="'+no+'" aria-label="'+ad+(son?', işe devam et':', iş emrine gir')+'">'+ki(son?'devam':'arti')+'</button></div>':'')+'</div></div>'+(a?kIc(o):'')+'</div>';
     }
-    // Telefon satırı: solda numara (dokununca kopyalanır), sağda WhatsApp ve Git ile aynı boyda, dolu renkli, telefon simgeli Ara (kullanıcı isteği, 2026-12-27: "buton şeklinde bile değil"). Sabit hatta WhatsApp çıkmaz.
-    // Kapalıyken yalnız ilk numara durur; başkası varsa yanındaki +1 düğmesi ötekileri açar (kullanıcı isteği, 2026-12-27).
+    // Ara her zaman ilk numarayı gösterir. Ek numaralar kendi arama ve WhatsApp bağlantılarıyla açılır.
+    function kNumara(p){return p.slice(0,4)+' '+p.slice(4,7)+' '+p.slice(7,9)+' '+p.slice(9)}
     function kTel(p,n,hep,ac){
-      var c=p.indexOf('05')===0;
-      return '<div class="k-tr"><button type="button" class="k-no" data-act="copy" data-c="'+p+'" title="Numarayı kopyala"><small>'+(c?'Cep telefonu':'Telefon')+'</small>'+ki('kopya')+'<b>'+p.slice(0,4)+' '+p.slice(4,7)+' '+p.slice(7,9)+' '+p.slice(9)+'</b></button>'+(!n&&hep&&hep.length>1?'<button type="button" class="k-tt" data-tt="1" aria-expanded="'+!!ac+'" aria-label="Öteki numaralar">+'+(hep.length-1)+ki('ok')+'</button>':'')+(c?'<a class="k-wa" target="_blank" rel="noopener" href="https://wa.me/90'+p.slice(1)+'" aria-label="WhatsApp">'+WAI+'</a>':'')+'<a class="k-ara" target="_top" href="tel:'+p+'" aria-label="Telefonla ara"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 15.400c-1.200 0-2.400-.200-3.500-.600a1 1 0 0 0-1 .200l-1.600 2c-2.800-1.400-5.500-3.900-6.900-6.800l2-1.700c.200-.300.300-.700.200-1-.400-1.100-.600-2.300-.600-3.500 0-.600-.400-1-1-1H4.200C3.600 3 3 3.200 3 4c0 9.300 7.700 17 17 17 .700 0 1-.600 1-1.200v-3.400c0-.600-.400-1-1-1z"/></svg><span>Ara</span></a></div>';
+      var tel=kNumara(p);
+      return '<div class="k-tr"><a class="k-ara" target="_top" href="tel:'+p+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 15.400c-1.200 0-2.400-.200-3.500-.600a1 1 0 0 0-1 .200l-1.600 2c-2.800-1.400-5.500-3.900-6.900-6.800l2-1.700c.200-.300.300-.700.200-1-.400-1.100-.600-2.300-.600-3.500 0-.600-.400-1-1-1H4.200C3.600 3 3 3.200 3 4c0 9.300 7.700 17 17 17 .700 0 1-.600 1-1.200v-3.400c0-.600-.400-1-1-1z"/></svg><span>Ara</span><b>'+tel+'</b></a>'+
+        (p.indexOf('05')===0?'<a class="k-wa" target="_blank" rel="noopener" href="https://wa.me/90'+p.slice(1)+'" aria-label="WhatsApp '+tel+'">'+WAI+'</a>':'')+
+        (!n&&hep&&hep.length>1?'<button type="button" class="k-tt" data-tt="1" aria-expanded="'+!!ac+'" aria-label="Öteki numaralar">+'+(hep.length-1)+ki('ok')+'</button>':'')+'</div>';
+    }
+    function kTelKopya(p){
+      var tel=kNumara(p);
+      return '<button type="button" class="k-tkop" data-act="copy" data-c="'+p+'" aria-label="'+tel+' numarasını kopyala"><span><small>'+(p.indexOf('05')===0?'Cep telefonu':'Telefon')+'</small><b>'+tel+'</b></span>'+ki('kopya')+'</button>';
     }
     // Kapalı adres satırı: küçük yazıda mahalle, altında sokak ve kapı numarası. Çözülemeyen adresin yalnız başı görünür.
     function kKisa(a,ilce){
@@ -2834,9 +2840,12 @@ function openCardJob(no) {
     function kYol(q,label,ad,org){
       return '<i class="arow" hidden></i><div class="k-yol"><a class="k-goo" target="_blank" rel="noopener" href="'+esc(gl(q))+'">'+ki('git')+'Google</a><a class="k-yan yc" data-c="'+esc(ad||'')+'" target="_blank" rel="noopener" href="'+esc(org||yl(tsPosYandexStreet(label||q,q)))+'">'+ki('git')+'Yandex</a></div>';
     }
-    // Açılan bölüm: numaralar, cihaz ile IP (seri yoksa aynı satırda), SLA, adres ile yol düğmeleri, açıklama, telefonlar (kullanıcı isteği, 2026-12-28). Açıklamanın başı, adresin kısası görünür; dokununca tamamı, küçük harita ve yol düğmeleri açılır. Git hep sağda durur.
+    // Arama başlığın altında, numarayı kopyalama açıklamanın altında kalır.
     function kIc(o0){
-      var y=kYer(o0),o=y.sube?Object.assign({},o0,{adr:y.sube[2],ilce:y.sube[3]}):o0,K=ky(o0),h=kGel(o0)?'<p class="k-gl">Geldiği gün: '+kGeldi(o0)+'</p>':'',ml=malOf(o0);
+      var y=kYer(o0),o=y.sube?Object.assign({},o0,{adr:y.sube[2],ilce:y.sube[3]}):o0,K=ky(o0),ph=y.tel,acTel=!!OPEN['tel'+K];
+      var h=ph.length?'<div class="k-tl'+(acTel?' k-tx':'')+'">'+ph.map(function(p,n){return kTel(p,n,ph,acTel)}).join('')+'</div>':'';
+      var ml=malOf(o0);
+      h+=kGel(o0)?'<p class="k-gl">Geldiği gün: '+kGeldi(o0)+'</p>':'';
       function kut(ad,v){return v?'<button type="button" data-act="copy" data-c="'+esc(v)+'" aria-label="'+ad+' numarasını kopyala"><small>'+ad+'</small>'+ki('kopya')+'<b>'+esc(ad==='İş emri'?String(v).replace(/^0+(?=\d)/,''):v)+'</b></button>':''}
       var bk=isOrtak(o)&&parent.tsIpSec?parent.tsIpSec(Object.assign({},o,{op:1})):o,u=kut('İş emri',o.no)+kut('Üye',bk.uno)+kut('Terminal',bk.trm);if(u)h+='<div class="k-n3">'+u+'</div>';
       if(bk.bekle)h+='<small>'+esc(bk.b[1])+' üye ve terminal bilgisi bekleniyor.</small>';
@@ -2851,10 +2860,10 @@ function openCardJob(no) {
         h+='<div class="k-kx" data-kx="adr">'+uy+'<div class="k-xb"><button type="button" class="k-xt" aria-expanded="false"><small><span>'+esc(ks[0])+'</span>'+ki('ok')+'</small><span class="k-xm">'+esc(ks[1])+'</span></button>'+(o0.no&&parent.tsGit?'<button type="button" class="k-bu" data-burada="'+esc(o0.no)+'" aria-label="Navigasyonu bu telefonda aç">'+ki('tel')+'<span>Burada</span></button><button type="button" class="k-gt" data-git="'+esc(o0.no)+'" aria-label="Navigasyonu iPhone\'da aç">'+ki('git')+'<span>Git</span></button>':'')+'</div><div class="k-xd"><p class="k-ta">'+esc(yz)+(o.ilce&&fold(yz).indexOf(fold(o.ilce))<0?', '+esc(o.ilce):'')+'</p>'+kYol(q,yz,o.isy,y.sube&&y.sube[6])+'</div></div>';
       }
       if(o.ac){
-        var ph=y.tel,dt='',m=ACR.exec(o.ac),ac=!!OPEN[K];
+        var dt='',m=ACR.exec(o.ac),ac=!!OPEN[K];
         if(m&&!y.sube&&!y.not)dt+='<div class="k-alt"><b>'+(y.banka?'Banka ya da şube adresi':'Açıklamadaki adres')+'</b>'+esc(m[0])+kYol(sorgu(m[0],o.ilce),m[0],'')+'</div>';
         if(y.banka&&!y.sube){var sb=subeAdi(o.ac),q2=(bankaAdi(o.mus)+' '+(sb||o.ilce)+' Şubesi İstanbul').replace(/\s+/g,' ').trim();dt+='<div class="k-alt"><b>Şube araması</b>'+esc(q2)+(sb?'':' (şube adı bulunamadı, ilçe kullanıldı)')+kYol(q2,q2,'')+'</div>'}
-        h+='<div class="k-kx'+(ac?' k-ax':'')+'" data-kx="ac"><div class="k-xb"><button type="button" class="k-xt" aria-expanded="'+ac+'"><small>Açıklama'+ki('ok')+'</small><span class="k-xm">'+esc(o.ac)+'</span></button>'+'</div>'+(dt?'<div class="k-xd">'+dt+'</div>':'')+'</div>'+(ph.length?'<div class="k-tl'+(OPEN['tel'+K]?' k-tx':'')+'">'+ph.map(function(p,n){return kTel(p,n,ph,OPEN['tel'+K])}).join('')+'</div>':'');
+        h+='<div class="k-kx'+(ac?' k-ax':'')+'" data-kx="ac"><div class="k-xb"><button type="button" class="k-xt" aria-expanded="'+ac+'"><small>Açıklama'+ki('ok')+'</small><span class="k-xm">'+esc(o.ac)+'</span></button>'+'</div>'+(dt?'<div class="k-xd">'+dt+'</div>':'')+'</div>'+ph.map(kTelKopya).join('');
       }
       return '<div class="k-ic">'+h+'</div>';
     }
@@ -2870,7 +2879,13 @@ function openCardJob(no) {
         if(t.closest('[data-ip]')){var z=kBul(k);parent.tsIpAc(z&&isOrtak(z)?Object.assign({},z,{op:1}):z);return true}
         if(x=t.closest('[data-bar]')){o=kBul(k)||{};parent.__tdkOpenBc({ser:x.dataset.bar,model:[o.mk,o.md].filter(Boolean).join(' ')||o.mc||''});return true}
       }catch(err){return true}
-      if(x=t.closest('[data-tt]')){var tl=x.closest('.k-tl').classList.toggle('k-tx');x.setAttribute('aria-expanded',tl);if(o=kBul(k)){if(tl)OPEN['tel'+ky(o)]=1;else delete OPEN['tel'+ky(o)]}return true}
+      if(x=t.closest('[data-tt]')){
+        var telListe=x.closest('.k-tl'),tl=telListe.classList.toggle('k-tx');
+        x.setAttribute('aria-expanded',tl);
+        if(o=kBul(k)){if(tl)OPEN['tel'+ky(o)]=1;else delete OPEN['tel'+ky(o)]}
+        if(tl)telListe.querySelector('.k-tr+.k-tr')?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+        return true;
+      }
       if(x=t.closest('.k-xt')){
         var b=x.closest('.k-kx'),a=b.classList.toggle('k-ax');b.querySelector('.k-xt').setAttribute('aria-expanded',a);o=kBul(k);
         if(b.dataset.kx==='ac'){if(o){if(a)OPEN[ky(o)]=1;else delete OPEN[ky(o)]}}
@@ -2884,6 +2899,7 @@ function openCardJob(no) {
         EXP[k]=1;c.insertAdjacentHTML('beforeend',kIc(o))
       }else{delete EXP[k];c.lastElementChild.remove()}
       c.classList.toggle('k-ac',ac);c.querySelector('.k-ad').setAttribute('aria-expanded',ac);
+      if(ac)c.querySelector('.k-tr')?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
       return true;
     }
     // ---- Uyarı şeridi: yan yana, sağa kaydırılır; dokununca liste o işlere iner. ----
@@ -2994,10 +3010,15 @@ html[data-ts-theme=light] #list .k-ac{background-color:#fff}
 #list .k-xb .k-gt{flex:none;display:flex;align-items:center;justify-content:center;gap:7px;width:104px;height:48px;border-radius:14px;background:var(--k-m);color:var(--k-md);font-size:var(--f3);font-weight:760}.k-gt .k-i{width:19px;height:19px}
 #list .k-xb .k-bu{flex:none;display:grid;place-items:center;align-content:center;gap:2px;width:54px;height:48px;border-radius:14px;background:var(--k-k);box-shadow:inset 0 0 0 1px var(--k-c);color:var(--k-m);font-size:var(--f1);font-weight:720;line-height:1.1}.k-bu .k-i{width:19px;height:19px}[data-kx=adr] .k-xb{gap:7px}@media(max-width:389px){#list .k-xb .k-gt{width:90px}}@media(max-width:350px){#list .k-xb .k-gt{width:78px}#list .k-xb .k-bu{width:48px}}
 [data-kx=adr] .k-xt small span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#list [data-kx=adr] .k-xm{font-size:var(--f3);font-weight:680;line-height:1.3}.k-ta{margin:0;font-size:var(--f2);line-height:1.45;overflow-wrap:anywhere}
-#list .k-tr a,#list .k-tt{flex:none;display:grid;place-items:center;width:46px;height:48px;border-radius:14px}#list .k-tr .k-wa{background:var(--k-wa);color:var(--k-wat)}.k-tr a svg{width:23px;height:23px}#list .k-tr .k-ara{display:flex;align-items:center;justify-content:center;gap:7px;width:82px;background:var(--k-m);color:var(--k-md);font-size:15px;font-weight:760;text-decoration:none}#list .k-tr .k-ara svg{width:21px;height:21px}#list .k-tr .k-ara:active{opacity:.7}#list .k-tt{display:flex;align-items:center;justify-content:center;width:34px;padding:0;background:none;color:var(--k-s);font-size:var(--f2);font-weight:720}.k-tt .k-i{width:17px;height:17px;transition:transform .16s}.k-tx .k-tt .k-i{transform:rotate(180deg)}.k-tl:not(.k-tx) .k-tr+.k-tr{display:none}
+#list .k-tr a,#list .k-tt{flex:none;display:flex;align-items:center;justify-content:center;width:46px;min-height:50px;border-radius:14px;text-decoration:none}
+#list .k-tr .k-wa{background:var(--k-wa);color:var(--k-wat)}.k-tr a svg{flex:none;width:23px;height:23px}
+#list .k-tr .k-ara{flex:1;min-width:0;flex-wrap:wrap;gap:1px 7px;padding:4px 3px;background:var(--k-m);color:var(--k-md);font-size:16px;font-weight:760}
+#list .k-tr .k-ara svg{width:20px;height:20px}.k-ara b{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#list .k-tt{padding:0;background:var(--k-k2);color:var(--k-t);font-size:14px;font-weight:720}.k-tt .k-i{width:17px;height:17px}.k-tx .k-tt .k-i{transform:rotate(180deg)}.k-tl:not(.k-tx) .k-tr+.k-tr{display:none}
 .k-xd{display:none}.k-ax .k-xd{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-.k-tl{background:var(--k-k2);border-radius:15px;padding:5px 6px 5px 10px}.k-tr{display:flex;align-items:center;gap:4px}.k-tr+.k-tr{border-top:1px solid var(--k-c);margin-top:5px;padding-top:5px}
-#list .k-tr .k-no{flex:1;min-width:0;min-height:44px;display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:1px 5px;padding:0;background:none}.k-no small{color:var(--k-s);font-size:var(--f0);font-weight:600}.k-no .k-i{width:13px;height:13px;color:var(--k-s)}.k-no b{flex:0 0 100%;font-size:15px;font-weight:740;letter-spacing:-.1px;white-space:nowrap}@media(max-width:350px){.k-no b{font-size:14.5px}#list .k-tr .k-wa{width:42px}#list .k-tr .k-ara{width:50px}.k-ara span{display:none}#list .k-tt{width:30px}.k-tr{gap:3px}}@media(min-width:390px){.k-no b{font-size:18px}#list .k-tr .k-wa{width:50px}#list .k-tr .k-ara{width:96px}#list .k-tt{width:36px}.k-tr{gap:6px}}
+.k-tr{display:flex;align-items:stretch;gap:6px;scroll-margin-block:10px 92px}.k-tr+.k-tr{margin-top:6px}
+#list .k-tkop{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:5px 12px;background:var(--k-k2);border-radius:13px}
+.k-tkop small{display:block;color:var(--k-s);font-size:var(--f0)}.k-tkop b{font-size:15px;font-weight:650}.k-tkop .k-i{width:18px;height:18px;color:var(--k-m)}
 #list .k-kart .arow{display:none!important}.k-xd>.k-yol{margin:0}.k-uy span{display:none}.k-ax>.k-uy span{display:block}
 .k-alt{border-top:1px solid var(--k-c);padding-top:9px;font-size:var(--f2)}.k-alt>b{display:block;color:var(--k-m);font-size:var(--f1)}
 .k-uy{margin:0 0 8px;padding:9px 11px;border-radius:12px;background:var(--k-tu);color:var(--k-tut);font-size:var(--f1);line-height:1.4}.k-uy b{display:block}#list .k-uy a{color:inherit;font-weight:750}
