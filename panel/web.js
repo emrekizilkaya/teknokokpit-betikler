@@ -69,12 +69,12 @@ function birlestir(v){
 }
 const koyPanel=(m,v,p)=>{sonM=m;Object.assign(HAMB,v);veri.panel=p;goster('panel')};
 async function panelOku(){
-  const n=await oku(bag.p,BOL.map(k=>k+'.txt'));durum.t=Date.now();durum.hata='';if(!n)return;
-  const m=Object.fromEntries(BOL.map(k=>[k,n[k+'.txt']||'']));if(BOL.every(k=>m[k]===sonM[k]))return;
-  const v=await coz(m),p=birlestir(v);if(!p)return;
+  const n=await oku(bag.p,BOL.map(k=>k+'.txt'));durum.t=Date.now();durum.hata='';if(!n)return 'ayni';
+  const m=Object.fromEntries(BOL.map(k=>[k,n[k+'.txt']||'']));if(BOL.every(k=>m[k]===sonM[k]))return 'ayni';
+  const v=await coz(m),p=birlestir(v);if(!p){delete etag[bag.p];return 'hata';}
   // Beş dakikalık kopya, elimizdekinden eskiyse gösterilmez.
   if((veri.panel?.nabiz?.t||0)>(p.nabiz.t||0))return;
-  yaz('tp-son',m);koyPanel(m,v,p);
+  yaz('tp-son',m);koyPanel(m,v,p);return 'yeni';
 }
 /* ---- telefondan işlem: şifreli istek gider, Mac'in cevapları canlı dinlenir ---- */
 const suren=()=>{const q=veri.islem?.istek,d=veri.islem?.durum;return!!q&&Date.now()-q.t<24e5&&!(d?.id===q.id&&d.d==='bitti')&&!(q.onay==='vazgec'&&d?.id!==q.id)};
@@ -117,8 +117,10 @@ function zilCaldi(){
 }
 let sonP=0,zam=0;
 async function tur(zorla){
-  clearTimeout(zam);if(mesgul||document.hidden||!bag)return;mesgul=true;
-  try{zilDinle();if(zorla===true||zilCaldi()||Date.now()-sonP>=(zilAcik()?24e4:75000)){sonP=Date.now();bakis.push(sonP);await panelOku()}aktarmaDinle();gitDinle()}
+  if(mesgul)return 'mesgul';
+  if(document.hidden||!bag)return;
+  clearTimeout(zam);mesgul=true;let sonuc;
+  try{zilDinle();if(zorla===true||zilCaldi()||Date.now()-sonP>=(zilAcik()?24e4:75000)){sonP=Date.now();bakis.push(sonP);sonuc=await panelOku()}aktarmaDinle();gitDinle();return sonuc}
   catch(e){durum.hata=String(e?.message||e).slice(0,60)}
   finally{mesgul=false;zam=setTimeout(tur,10000)}
 }

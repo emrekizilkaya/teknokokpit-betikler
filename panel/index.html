@@ -24,7 +24,10 @@ main{max-width:470px;margin:0 auto;padding:calc(12px + var(--ut)) 14px calc(92px
 .gv{display:flex;flex-direction:column;gap:8px}#arka .tam{position:fixed;inset:var(--ut) 0 0;display:block;background:#212c31}
 #app.ck{position:relative;z-index:1;min-height:100dvh;background:var(--bg);box-shadow:-10px 0 34px #000a}#app.ck .sbar{visibility:hidden}
 @media(prefers-reduced-motion:reduce){#gor{animation:none}}
-.hd{display:flex;align-items:center;gap:10px;min-height:48px}.hd>div{flex:1}h1{font-size:21px;font-weight:750;letter-spacing:-.2px;line-height:1.2}.hd small{color:var(--s);font-size:13px;display:block}
+.hd{display:flex;align-items:center;gap:10px;min-height:48px}.hd>div{flex:1;min-width:0}
+.hd [data-liste-yenile]{color:var(--m)}
+@media(prefers-reduced-motion:no-preference){[data-liste-yenile]:disabled svg{animation:listeDon 1s linear infinite}@keyframes listeDon{to{transform:rotate(360deg)}}}
+h1{font-size:21px;font-weight:750;letter-spacing:-.2px;line-height:1.2}.hd small{color:var(--s);font-size:13px;display:block}
 .ib{width:44px;height:44px;border-radius:50%;background:var(--k);display:grid;place-items:center;flex:none}
 h2{font-size:15px;font-weight:700;margin:12px 2px 0}
 .c{background:var(--k);border-radius:18px;padding:13px 14px;position:relative;overflow:hidden;display:block;width:100%}
@@ -255,9 +258,9 @@ nav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max
 <div id="mn" hidden><aside class="mk" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="mnb"><div class="mry" role="tablist" aria-orientation="vertical"></div><div class="mic"><div class="mbas"><div class="w" id="mnb"></div><button class="ib" data-mx aria-label="Menüyü kapat"></button></div><div class="mg" role="tabpanel"></div></div></aside></div>
 <div id="yp" hidden><section class="yk" tabindex="-1" role="dialog" aria-modal="true" aria-label="Cihaz barkodu"></section></div>
 <div class="tst" role="status"></div>
-<script src="harita.js?8829403a3e52"></script>
-<script src="web.js?8829403a3e52"></script>
-<script src="gun.js?8829403a3e52"></script>
-<script src="nav.js?8829403a3e52"></script>
-<script src="kamera.js?8829403a3e52"></script>
-<script src="panel.js?8829403a3e52"></script></body></html>
+<script src="harita.js?ce2c9706ba94"></script>
+<script src="web.js?ce2c9706ba94"></script>
+<script src="gun.js?ce2c9706ba94"></script>
+<script src="nav.js?ce2c9706ba94"></script>
+<script src="kamera.js?ce2c9706ba94"></script>
+<script src="panel.js?ce2c9706ba94"></script></body></html>

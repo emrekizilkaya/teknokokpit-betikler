@@ -80,7 +80,7 @@ function simAd(k,kisa){
 const renk=k=>COLOR[parse(k).bank]||'#4d6470';
 
 /* ---- çizim parçaları ---- */
-const P={okut:'<path d="M3 8V5a1 1 0 0 1 1-1h3M17 4h3a1 1 0 0 1 1 1v3M21 16v3a1 1 0 0 1-1 1h-3M7 20H4a1 1 0 0 1-1-1v-3M7 8.500v7M10.500 8.500v7M13.500 8.500v7M17 8.500v7"/>',cikan:'<path d="M6 15 17 4M9 4h8v8M4 20h16"/>',mik:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',oku:'<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>',kyt:'<path d="M7 4h10v16l-5-4-5 4z"/>',takvim:'<rect x="4" y="5.500" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/>',ag:'<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c3.200 2.400 3.200 14.600 0 17M12 3.500c-3.200 2.400-3.200 14.600 0 17"/>',zil:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',ayar:'<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',map:'<path d="M9 4 3 6.500v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13"/>',bar:'<path d="M4 6v12M7.500 6v12M10 6v12M14 6v12M16.500 6v12M20 6v12"/>',home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',banka:'<path d="M4 9.500 12 5l8 4.500zM6 12.500v4.500M10 12.500v4.500M14 12.500v4.500M18 12.500v4.500M4 20h16"/>',bag:'<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>',go:'<path d="m9 6 6 6-6 6"/>',geri:'<path d="m15 6-6 6 6 6"/>',nav:'<path d="M20 4 4 11l7 2 2 7z"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',dis:'<path d="M14 5h5v5M19 5l-8 8M11 6H6v12h12v-5"/>',arti:'<path d="M12 5v14M5 12h14"/>',eksi:'<path d="M5 12h14"/>',menu:'<path d="M4 9h16M4 15h10"/>',ara:'<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>',kopya:'<path d="M9 9h11v11H9zM15 9V4H4v11h5"/>',igne:'<path d="M12 21s-7-6.500-7-11.500a7 7 0 0 1 14 0C19 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',tik:'<path d="m5 12.500 4.500 4.500L19 7.500"/>',graf:'<path d="M5 20v-7M12 20V5M19 20v-10"/>',kutu:'<path d="M4 8 12 4l8 4v8.500L12 20l-8-3.500zM4 8l8 4 8-4M12 12v8"/>',eksik:'<path d="M12 4 3 19h18zM12 10v4M12 16.500h.01"/>',cevir:'<path d="M4 9h13l-3.500-3.500M20 15H7l3.500 3.500"/>',kamyon:'<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7.500" cy="17.500" r="1.800"/><circle cx="17" cy="17.500" r="1.800"/>',ben:'<circle cx="12" cy="12" r="3.500"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',sig:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'};
+const P={yenile:'<path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/>',okut:'<path d="M3 8V5a1 1 0 0 1 1-1h3M17 4h3a1 1 0 0 1 1 1v3M21 16v3a1 1 0 0 1-1 1h-3M7 20H4a1 1 0 0 1-1-1v-3M7 8.500v7M10.500 8.500v7M13.500 8.500v7M17 8.500v7"/>',cikan:'<path d="M6 15 17 4M9 4h8v8M4 20h16"/>',mik:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',oku:'<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>',kyt:'<path d="M7 4h10v16l-5-4-5 4z"/>',takvim:'<rect x="4" y="5.500" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/>',ag:'<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c3.200 2.400 3.200 14.600 0 17M12 3.500c-3.200 2.400-3.200 14.600 0 17"/>',zil:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',ayar:'<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',map:'<path d="M9 4 3 6.500v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13"/>',bar:'<path d="M4 6v12M7.500 6v12M10 6v12M14 6v12M16.500 6v12M20 6v12"/>',home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',banka:'<path d="M4 9.500 12 5l8 4.500zM6 12.500v4.500M10 12.500v4.500M14 12.500v4.500M18 12.500v4.500M4 20h16"/>',bag:'<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>',go:'<path d="m9 6 6 6-6 6"/>',geri:'<path d="m15 6-6 6 6 6"/>',nav:'<path d="M20 4 4 11l7 2 2 7z"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',dis:'<path d="M14 5h5v5M19 5l-8 8M11 6H6v12h12v-5"/>',arti:'<path d="M12 5v14M5 12h14"/>',eksi:'<path d="M5 12h14"/>',menu:'<path d="M4 9h16M4 15h10"/>',ara:'<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>',kopya:'<path d="M9 9h11v11H9zM15 9V4H4v11h5"/>',igne:'<path d="M12 21s-7-6.500-7-11.500a7 7 0 0 1 14 0C19 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',tik:'<path d="m5 12.500 4.500 4.500L19 7.500"/>',graf:'<path d="M5 20v-7M12 20V5M19 20v-10"/>',kutu:'<path d="M4 8 12 4l8 4v8.500L12 20l-8-3.500zM4 8l8 4 8-4M12 12v8"/>',eksik:'<path d="M12 4 3 19h18zM12 10v4M12 16.500h.01"/>',cevir:'<path d="M4 9h13l-3.500-3.500M20 15H7l3.500 3.500"/>',kamyon:'<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7.500" cy="17.500" r="1.800"/><circle cx="17" cy="17.500" r="1.800"/>',ben:'<circle cx="12" cy="12" r="3.500"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',sig:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'};
 const I=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
 // Simgenin iç rengi: ÖKC'nin sarı zemininde koyu (01 ICI ile aynı).
 const ICI=ad=>ad==='atm'?'#2b2410':'#fff';
@@ -1131,7 +1131,23 @@ function mnKapat(odak){if($('#mn').hidden)return false;$('#mn').hidden=true;ortu
 function ortu(){const a=['#mn','#yp','#bl'].some(s=>!$(s).hidden);$('#app').inert=a;$('#nav').inert=a&&['#yp','#bl'].some(s=>!$(s).hidden);$('#nav').classList.toggle('ust',!$('#mn').hidden);document.documentElement.style.overflow=a?'hidden':''}
 
 /* ---- ekranlar ---- */
-const bas=(t,a='',geri=1)=>`<header class="hd">${menuD()}<div><h1>${esc(t)}</h1>${a?`<small>${a}</small>`:''}</div>${geri?`<button class="ib" data-geri aria-label="Geri dön">${I('x')}</button>`:''}</header>`;
+let listeBekle=false;
+const listeDugme=()=>WEB?.tazele?`<button class="ib" data-liste-yenile aria-label="Açık işleri yenile" aria-busy="${listeBekle}" ${listeBekle?'disabled':''}>${I('yenile')}</button>`:'';
+async function listeYenile(){
+  if(listeBekle||!WEB?.tazele)return;
+  listeBekle=true;
+  const durum=()=>{const b=$('[data-liste-yenile]');if(b){b.disabled=listeBekle;b.setAttribute('aria-busy',String(listeBekle));const s=$('#liste-zaman');if(s)s.innerHTML=listeBekle?'Yenileniyor…':tazelik()}};
+  durum();
+  let mesaj='Yenilenemedi. Tekrar dene.';
+  try{
+    const sonuc=await WEB.tazele();
+    if(sonuc==='yeni')mesaj='Açık işler yenilendi';
+    if(sonuc==='ayni')mesaj='Yeni veri yok';
+    if(sonuc==='mesgul')mesaj='Liste zaten yenileniyor';
+  }catch{}finally{listeBekle=false;durum()}
+  if($('[data-liste-yenile]'))bildir(mesaj);
+}
+const bas=(t,a='',geri=1,eylem='')=>`<header class="hd">${menuD()}<div><h1>${esc(t)}</h1>${a?`<small>${a}</small>`:''}</div>${eylem}${geri?`<button class="ib" data-geri aria-label="Geri dön">${I('x')}</button>`:''}</header>`;
 const satir=(j,sag)=>{const[a,c]=kalanS(j);return`<button class="job" data-g="is" data-a="${esc(j.no)}">${pin(j)}<span class="f1"><span class="w el">${esc(j.ad)}</span><span class="l el">${esc([j.tip,j.mus].filter(Boolean).join(', '))}</span>${etiket(j)}</span><span class="sg ${c}">${sag??`${esc(j.se?a:'')}<small>${j.se&&j.sa&&a!==slaYazi(j)?'SLA '+esc(slaYazi(j)):''}</small>`}</span></button>`};
 const etiket=j=>(j.su?'<span class="tg or">Bankadan alınacak</span>':'')+(j.w||[]).map(w=>({adres:['or','Farklı adres'],randevu:['mi','Randevu önerisi'],qnb:['','Öncelikli'],ykb:['','Öncelikli']})[w]).filter(Boolean).map(([c,t])=>`<span class="tg ${c}">${t}</span>`).join('');
 const st=(n,l,e,o,c='')=>`<button class="c stt" data-g="${o}"><b>${n}</b><span>${l}</span><em class="${c}">${e}</em></button>`;
@@ -1155,7 +1171,7 @@ ${navVar()?`<h2>Navigasyonda</h2><div class="ag">${navi().ayarlar().map(([k,t,a]
 },
 asistan(){return bas('Asistan',tazelik())+(ozVar()?`<style>${tsGun.CSS}</style>`+tsGun.asistan(ozVeri(),ozEk()):'<div class="c">Asistan yalnız web panelinde çalışır.</div>')},
 ozet(){return bas('Gün özeti',tazelik())+(ozVar()?`<style>${tsGun.CSS}</style>`+tsGun.html(ozVeri(),ozEk()):'<div class="c">Gün özeti yalnız web panelinde çalışır.</div>')},
-isler(){return bas('Açık işler',tazelik())+aramaKutu(secIs.q,'İşyeri, adres, terminal, açıklama')+`<div id="lst">${LST.isler()}</div><a class="btn" href="${LISTE}">${I('dis')}TeknoDesk'te aç</a>`},
+isler(){return bas('Açık işler',`<span id="liste-zaman">${listeBekle?'Yenileniyor…':tazelik()}</span>`,1,listeDugme())+aramaKutu(secIs.q,'İşyeri, adres, terminal, açıklama')+`<div id="lst">${LST.isler()}</div><a class="btn" href="${LISTE}">${I('dis')}TeknoDesk'te aç</a>`},
 is(no){
   const j=bul(no);if(!j)return bas('İş listeden çıkmış')+'<div class="c">Kapanmış ya da başka birine geçmiş olabilir.</div>';
   const p=yer(j),rs=kay.al('ts-rd-son',{})[j.no];
@@ -1279,6 +1295,7 @@ document.addEventListener('click',async e=>{
   if(e.target.id==='bl')return blKapat(true);if(e.target.id==='mn')return kapa(null,'kapat');if(e.target.id==='yp')return ypKapat();
   const nb=e.target.closest('a[href^="#nav-"]');if(nb){e.preventDefault();return git('nav',nb.getAttribute('href').slice(5))}
   const b=e.target.closest('button,a[data-tel]');if(!b||b.disabled)return;const d=b.dataset;
+  if('listeYenile'in d)return listeYenile();
   if('zil'in d)return blAc();
   if('blk'in d)return blKapat(true);
   if(d.ay)return ayarBas(d.ay);
