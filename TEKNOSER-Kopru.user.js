@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER Köprü
 // @namespace    teknodesk-aktar
-// @version      5.59.202612260918
+// @version      1.0.0
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/TEKNOSER-Kopru.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/TEKNOSER-Kopru.user.js
 // @description  Panelden seçilen cihazları TeknoDesk stok formuna ekler. Mac gerekmez, SAP'a gönder'e sen basarsın.

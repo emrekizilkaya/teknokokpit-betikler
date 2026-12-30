@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      5.59.202612301543
+// @version      1.0.0
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1221,9 +1221,9 @@ function tsAnaArka(L){
   // Telefon lensleri ayırt etmiyorsa tarayıcının arka kamera tercihini koru.
   const adaylar=L.filter(x=>x.kind==='videoinput'&&x.deviceId&&/back|rear|environment|arka/i.test(x.label)&&
     !/front|ön kamera|ultra|tele|dual|triple|çift|üçlü|macro|makro|depth|0[.,][56]\s*[×x]/i.test(x.label));
-  return adaylar.find(x=>/\b(main|primary|ana|1[.,]0x|1x)\b/i.test(x.label))||
+  return adaylar.find(x=>/\b(main|primary|ana)\b|(?:^|[^\w.,])1(?:[.,]0)?\s*[x×](?!\w)/i.test(x.label))||
     adaylar.find(x=>/\bwide\b|geni[şs]/i.test(x.label))||
-    adaylar.find(x=>/\bcamera(2 )?\s*0\b|^(back|rear) camera$|^arka kamera$/i.test(x.label));
+    adaylar.find(x=>/\bcamera(2 )?\s*0\b(?![.,]\d)|^(back|rear) camera$|^arka kamera$/i.test(x.label));
 }
 async function tsKameraAkis(barkod,aktif){
   const m=navigator.mediaDevices,ac=id=>m.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:barkod?1920:2560},height:{ideal:barkod?1080:1440},...id&&{deviceId:{exact:id}}}});
