@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      1.0.2
+// @version      1.0.3
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1216,10 +1216,7 @@ svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-wi
 @media(orientation:landscape){.h{top:46%;height:58%}}
 @media print{:host{display:none!important}}`;
 // Mozilla ve panel aynı kadrajı kullanır. Kamera donanımı zoom bildirmese de kaydedilen alan önizlemeyle eşleşir.
-function tsYakinlik(tur,ad){
-  const k=String(ad||'').toLocaleLowerCase('tr').replace(/ı/g,'i').replace(/[^a-z]/g,'');
-  return tur==='barkod'?1.3:k.includes('testsl')?1.2:k.startsWith('servisform')?1.1:1;
-}
+const TS_KADRAJ=1.3;
 function tsArkaLensler(L){
   return L.filter(x=>x.kind==='videoinput'&&x.deviceId&&/back|rear|environment|arka/i.test(x.label)&&
     !/front|ön kamera|depth/i.test(x.label));
@@ -1232,7 +1229,7 @@ function tsAnaArka(L){
     adaylar.find(x=>/^(back|rear) camera$|^arka kamera$/i.test(x.label));
 }
 async function tsKameraAkis(barkod,aktif,secim={},elle){
-  const m=navigator.mediaDevices,ac=id=>m.getUserMedia({audio:false,video:{...(!id?{facingMode:{ideal:'environment'}}:{deviceId:{exact:id}}),width:{ideal:barkod?1920:2560},height:{ideal:barkod?1080:1440}}});
+  const m=navigator.mediaDevices,ac=id=>m.getUserMedia({audio:false,video:{...(!id?{facingMode:{ideal:'environment'}}:{deviceId:{exact:id}}),width:{ideal:1920},height:{ideal:1080}}});
   if(barkod)return ac();
   const anahtar='ts-foto-lens',kimlik=s=>s.getVideoTracks()[0]?.getSettings?.().deviceId;
   let s,id=elle;
@@ -1247,9 +1244,13 @@ async function tsKameraAkis(barkod,aktif,secim={},elle){
     if(!aktif())return s;
     let kayit;
     try{kayit=localStorage.getItem(anahtar);}catch{}
-    id=(secim.liste.find(x=>x.deviceId===kayit)||tsAnaArka(secim.liste))?.deviceId;
-    if(!id||kimlik(s)===id){
-      if(!id&&/ultra|0[.,][56]\s*[×x]/i.test(s.getVideoTracks()[0]?.label))secim.uyari='Ana lens bulunamadı. Lens menüsünden telefon kamerasını aç.';
+    // Barkod okuyucunun açtığı akışı koru. Benzer etiketler lens değiştirmek için yeterli değil.
+    const mevcut=kimlik(s),etiket=[s.getVideoTracks()[0]?.label,secim.liste.find(x=>x.deviceId===mevcut)?.label].join(' ');
+    const ultra=/ultra|0[.,][56]\s*[×x]/i.test(etiket);
+    id=secim.liste.find(x=>x.deviceId===kayit)?.deviceId;
+    if(!id&&ultra)id=tsAnaArka(secim.liste.filter(x=>x.deviceId!==mevcut))?.deviceId;
+    if(!id||mevcut===id){
+      if(!id&&ultra)secim.uyari='Ana lens bulunamadı. Lens menüsünden telefon kamerasını aç.';
       return s;
     }
     s.getTracks().forEach(t=>t.stop());
@@ -1285,7 +1286,7 @@ function tsKameraAc(tur,o){
       '<div class="u"><b></b><button type="button" class="y" data-is="isik" aria-label="Flaş" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"/></svg></button><button type="button" class="y" data-is="kapat" aria-label="Kapat"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>'+
       '<div class="a"><div class="n" role="status">Kamera açılıyor…</div>'+(barkod?'<div class="q" hidden></div><button type="button" class="d g" data-is="harici" hidden><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>Harici Kamera</button><input type="file" accept="image/*" capture="environment" hidden>'+(o.seri?'<div class="tp"><div class="rl"></div><button type="button" class="d" data-is="kapat">Kapat</button></div>':''):'<div class="s" hidden><button type="button" class="d" data-is="dosya">Dosya seç</button><button type="button" class="c" data-is="cek" aria-label="Fotoğraf çek"></button><button type="button" class="d" data-is="lens">Lens</button></div><div class="lensler" hidden></div><input class="telefon" type="file" accept="image/*" capture="environment" hidden><div class="o" hidden><button type="button" class="d" data-is="tekrar">Tekrar çek</button><button type="button" class="d m" data-is="kullan">Kullan</button></div>')+'</div></dialog>';
     const $=s=>kok.querySelector(s),d=$('dialog'),v=$('video'),tuval=$('canvas'),not=$('.n');$('.u b').textContent=o.ad||(barkod?'Barkod okut':'Fotoğraf çek');
-    const zoom=tsYakinlik(tur,o.ad);
+    const zoom=TS_KADRAJ;
     let boyut;
     if(zoom>1){
       v.style.transform='scale('+zoom+')';
