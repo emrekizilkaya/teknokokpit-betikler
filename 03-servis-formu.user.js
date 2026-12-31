@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Servis Formu
 // @namespace    teknodesk-aktar
-// @version      1.0.0
+// @version      1.0.4
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @description  Servis formu, dosya yükleme, fiş önizlemesi ve yazdırma.
@@ -159,9 +159,17 @@ function serviceNumber(doc) {
 }
 function setupServiceForm() {
   var doc=document, success='Servis Formu Başarılı Şekilde Yüklenmiştir.';
-  function serviceRememberKey(){var n=serviceNumber(doc);return n?'tdk_service_form_added_559_'+n:'';}
-  function rememberServiceAdded(){var k=serviceRememberKey();if(k)try{localStorage.setItem(k,'1');}catch(e){}}
-  function serviceIsRemembered(){var k=serviceRememberKey();if(!k)return false;try{return localStorage.getItem(k)==='1';}catch(e){return false}}
+  var formQuery=new URLSearchParams(location.search),urlNumber=formQuery.get('bildirimno')||formQuery.get('BildirimNo')||'';
+  function serviceKeys(number=serviceNumber(doc)){
+    var n=(number||urlNumber).replace(/^0+/,'');
+    if(!/^\d+$/.test(n)||urlNumber&&urlNumber.replace(/^0+/,'')!==n)return [];
+    // 01 sıfırsız numarayı da okur. Eski veya eşitlenen kayıtlarda SAP numarası 12 haneli olabilir.
+    return [...new Set([n,number,urlNumber,n.padStart(12,'0')])].filter(Boolean).map(no=>'tdk_service_form_added_559_'+no);
+  }
+  function rememberServiceAdded(){var k=serviceKeys()[0];if(k)try{localStorage.setItem(k,'1');}catch(e){}}
+  function serviceIsRemembered(number){
+    try{return serviceKeys(number).some(k=>localStorage.getItem(k)==='1');}catch(e){return false}
+  }
   var sheet=doc.createElement('style');
   sheet.textContent=`
 @media screen {
@@ -432,6 +440,8 @@ ${H} :focus-visible{outline-color:var(--c-m)!important}
     returnButton?.remove();returnButton=null;nativeButton=null;
   }
   function serviceError(text){
+    // Site, zaten ekli yanıtını da "HATA!" başlığıyla gösterir. Ek açıklama varsa başlığı yok sayma.
+    if(/^(?:teknoser\s*)?hata\s*!\s*yüklemek istediğiniz servis formu eklidir\.?\s*(?:tamam|ok|iş emrine dön)?$/.test(text.replace(/\s+/g,' ').trim().toLocaleLowerCase('tr')))return false;
     return /hata(?!sız|siz|\s+yok)|başarısız|geçersiz|okunamadı|doğrulanamadı|uyuşmuyor|eşleşmiyor|error/i.test(text.toLocaleLowerCase('tr'));
   }
   function offerReturn(box){
@@ -448,18 +458,26 @@ ${H} :focus-visible{outline-color:var(--c-m)!important}
   }
   function notice(){
     var visible=n=>n.getClientRects().length && getComputedStyle(n).visibility!=='hidden';
-    var boxes=Array.from(doc.querySelectorAll('.sweet-alert,.swal2-popup,dialog[open],[role=alertdialog],[role=dialog],[role=alert]')).filter(visible);
+    var boxes=Array.from(doc.querySelectorAll('.sweet-alert,.swal2-popup,.rwDialog,.modal.show .modal-content,dialog[open],[role=alertdialog],[role=dialog],[role=alert]')).filter(visible);
     var box=boxes.find(n=>!boxes.some(other=>other!==n&&other.contains(n)));
+    if(!box)box=Array.from(doc.querySelectorAll('#divServisForm .alert,#divServisForm [role=status]:not(#tdk-service-status)'))
+      .find(n=>visible(n)&&/yüklemek istediğiniz servis formu eklidir/i.test(n.innerText.replace(/\s+/g,' ')));
     if(!box){clearReturnButton();lastNotice=null;lastText='';return;}
     var text=box.innerText.replace(/\s+/g,' ').trim();if(!text||box===lastNotice&&text===lastText)return;
     lastNotice=box;lastText=text;locked=false;transferring=false;
     var walker=doc.createTreeWalker(box,NodeFilter.SHOW_TEXT),found=false;
     while(walker.nextNode()){if(walker.currentNode.textContent.trim()===success && visible(walker.currentNode.parentElement))found=true;}
-    if(serviceError(text)){clearReturnButton();report('Yükleme tamamlanmadı.','error');return;}
-    if(!found)clearReturnButton();
-    if(/yüklemek istediğiniz servis formu eklidir/i.test(text)){rememberServiceAdded();report('Yükleme başarılı. Servis Formu zaten ekli.','success');}
-    else if(found){rememberServiceAdded();report(success,'success');offerReturn(box);}
-    else report('Sunucu yanıtı doğrulanmadı.');
+    if(serviceError(text)){clearTimeout(autoSend);clearReturnButton();report('Yükleme tamamlanmadı.','error');return;}
+    var added=/yüklemek istediğiniz servis formu eklidir(?=$|[.!\s])/.test(text.toLocaleLowerCase('tr'));
+    if(added||found){
+      if(added){
+        for(const title of box.querySelectorAll('h1,h2,h3,.swal2-title,.modal-title,.rwTitle')){
+          if(!title.children.length&&/^(?:teknoser\s*)?hata\s*!$/i.test(title.textContent.trim()))title.textContent='Form zaten ekli';
+        }
+      }
+      clearTimeout(autoSend);rememberServiceAdded();report(added?'Servis Formu zaten ekli.':success,'success');offerReturn(box);
+      lastText=box.innerText.replace(/\s+/g,' ').trim();
+    }else{clearReturnButton();report('Sunucu yanıtı doğrulanmadı.');}
   }
   var autoSend=0;
   function bind(controlNow){
@@ -554,7 +572,7 @@ ${H} :focus-visible{outline-color:var(--c-m)!important}
     if(!form.querySelector('#tdk-service-status')){
       var out=ui('div','tdk-service-status');out.setAttribute('role','status');head.after(out);paint();
     }
-    if(serviceIsRemembered()&&!state)report('Servis Formu bu iş emrine ekli.','success');
+    if(!state&&serviceIsRemembered(number))report('Servis Formu bu iş emrine ekli.','success');
     var prm=window.Sys&&Sys.WebForms&&Sys.WebForms.PageRequestManager&&Sys.WebForms.PageRequestManager.getInstance();
     if(prm&&!manager){
       manager=prm;

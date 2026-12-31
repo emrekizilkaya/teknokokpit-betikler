@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      1.0.3
+// @version      1.0.4
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -2820,7 +2820,7 @@ function openCardJob(no) {
       if(!o.se)return {c:'yok',b:'SLA yok'};
       var son=o.he?o.se:o.se+86399000,k=son-now,d=new Date(o.se),s=o.he?p2(d.getHours())+':'+p2(d.getMinutes()):'',bug=d.toDateString()===new Date(now).toDateString(),g=bug?'Bugün':tsDf('short').format(d);
       if(k<=0)return {c:'kir',a:'',b:'SLA doldu',s:'',l:g+' '+s};
-      if(k<=108e5){var t=Math.floor(k/1000),h=Math.floor(t/3600);return {c:k<36e5?'kir':'tur',a:'Kalan',b:(h?h+':':'')+p2(Math.floor(t/60)%60)+':'+p2(t%60),s:'',say:1,l:'Kalan'}}
+      if(k<=108e5){var t=Math.ceil(k/1000),h=Math.floor(t/3600);return {c:k<36e5?'kir':'tur',a:'Kalan',b:(h?h+':':'')+p2(Math.floor(t/60)%60)+':'+p2(t%60),s:'',say:1,l:'Kalan'}}
       return {c:earlyEnd(o,now)?'tur':'iyi',a:'Bitiş',b:bug?s||'Bugün':g,s:bug?'':s,l:'SLA bitişi'};
     }
     function kVeri(o){return ' data-sla="'+[o.ss||0,o.se||0,o.he?1:0,o.hs?1:0].join('|')+'"'}
@@ -2919,7 +2919,7 @@ function openCardJob(no) {
       if(o.adr||y.not){
         var uy=y.not?'<p class="k-uy"><b>Açıklamada farklı adres</b>'+(o.adr?'<span>Kayıtlı: '+esc(o.adr)+'</span>':'')+'</p>':y.ipucu?'<p class="k-uy"><b>Açıklamada farklı adres olabilir'+(y.ipucu.ilce?', '+esc(y.ipucu.ilce):'')+'</b><span>'+esc(y.ipucu.txt)+' <a target="_blank" rel="noopener" href="https://yandex.com.tr/maps/?text='+encodeURIComponent(y.ipucu.txt+(y.ipucu.ilce?' '+y.ipucu.ilce:'')+' İstanbul')+'">Bu adresi haritada ara</a></span></p>':'';
         var yz=y.not||o.adr,q=y.sube?y.sube[2]:sorgu(yz,o.ilce,o.isy),ks=kKisa(yz,o.ilce);
-        h+='<div class="k-kx" data-kx="adr">'+uy+'<div class="k-xb"><button type="button" class="k-xt" aria-expanded="false"><small><span>'+esc(ks[0])+'</span>'+ki('ok')+'</small><span class="k-xm">'+esc(ks[1])+'</span></button>'+(o0.no&&parent.tsGit?'<button type="button" class="k-bu" data-burada="'+esc(o0.no)+'" aria-label="Navigasyonu bu telefonda aç">'+ki('tel')+'<span>Burada</span></button><button type="button" class="k-gt" data-git="'+esc(o0.no)+'" aria-label="Navigasyonu iPhone\'da aç">'+ki('git')+'<span>Git</span></button>':'')+'</div><div class="k-xd"><p class="k-ta">'+esc(yz)+(o.ilce&&fold(yz).indexOf(fold(o.ilce))<0?', '+esc(o.ilce):'')+'</p>'+kYol(q,yz,o.isy,y.sube&&y.sube[6])+'</div></div>';
+        h+='<div class="k-kx" data-kx="adr">'+uy+'<div class="k-xb"><button type="button" class="k-xt" aria-expanded="false"><small><span>'+esc(ks[0])+'</span>'+ki('ok')+'</small><span class="k-xm">'+esc(ks[1])+'</span></button>'+(o0.no&&parent.tsGit?'<button type="button" class="k-bu" data-burada="'+esc(o0.no)+'" aria-label="Navigasyonu bu telefonda aç">'+ki('tel')+'<span>Burada</span></button><button type="button" class="k-gt" data-git="'+esc(o0.no)+'" aria-label="Navigasyonu iPhone\'da aç">'+ki('git')+'<span>Git</span></button>':'')+'</div><div class="k-xd"><p class="k-tam-adres">'+esc(yz)+(o.ilce&&fold(yz).indexOf(fold(o.ilce))<0?', '+esc(o.ilce):'')+'</p>'+kYol(q,yz,o.isy,y.sube&&y.sube[6])+'</div></div>';
       }
       if(o.ac){
         var dt='',m=ACR.exec(o.ac),ac=!!OPEN[K];
@@ -2986,6 +2986,34 @@ function openCardJob(no) {
     }
     // ---- Uyarı şeridi: yan yana, sağa kaydırılır; dokununca liste o işlere iner. ----
     var KSR='',KNE=null,KRN='';
+    // Yatay filtrelerden bağımsız, en yakın bitiş önce. Düğme mevcut iş açma yolunu kullanır.
+    function kUyariCiz(near){
+      var alan=$('k-sla');
+      if(!alan){
+        if(!near.length)return;
+        alan=document.createElement('div');alan.id='k-sla';alan.setAttribute('role','group');alan.setAttribute('aria-label','Yaklaşan SLA süreleri');
+        $('k-serit').before(alan);
+      }
+      alan.replaceChildren();
+      near.forEach(function(o){
+        var b=document.createElement('button');b.type='button';b.job=o;
+        var bilgi=[kBanka(o.mus)||o.mus,etip(o)].filter(Boolean).join(' · ');
+        b.innerHTML='<span><strong>'+esc(o.isy||o.no||'İş ayrıntıları')+'</strong><small>'+esc(bilgi)+'</small></span><span><small></small><b></b></span>';
+        alan.appendChild(b);
+      });
+    }
+    function kUyariSaat(sec){
+      var seviye=sec<=300?'son':sec<=SLA_HOT*60?'acil':'yakin';
+      return [seviye,seviye==='son'?'Son 5 dk':seviye==='acil'?'Acil SLA':'SLA',p2(Math.floor(sec/60))+':'+p2(sec%60)];
+    }
+    function kUyariGuncelle(now){
+      var alan=$('k-sla');if(!alan)return;
+      for(var b of alan.children){
+        var t=kUyariSaat(remaining(b.job,now)),s=b.lastElementChild;
+        if(b.dataset.seviye!==t[0]){b.dataset.seviye=t[0];s.firstElementChild.textContent=t[1]}
+        if(s.lastElementChild.textContent!==t[2])s.lastElementChild.textContent=t[2];
+      }
+    }
     function warningBars(all,yeni,ilave){
       alertPool=all.filter(function(o){return o.st!=='done'});
       var now=Date.now(),L=[['sla','t','Süresi az kalan',function(o){return remaining(o,now)}],['branch','b','Bankadan alınacak',isBank],['install','r','QNB, YKB Kurulum',installJob],['alt','m','Farklı adres',function(o){return kYer(o).not||altAdr(o)}]],h='',rnd=0,cnt='',frm=0;
@@ -3001,12 +3029,14 @@ function openCardJob(no) {
       if(frm)h=hap('k','data-kap="1"',frm,'Form yüklenmedi',0)+h;
       if(cnt)h='<span class="k-u k-uk"><button type="button" data-cnt="1">'+esc(cnt)+'</button><button type="button" data-cntx="1" aria-label="Bugün gizle">'+ki('x')+'</button></span>'+h;
       if(ilave)h+=hap('g','data-ilave="1"',ilave,S.hideIlave?'Ortak POS İlave gizli':'Ortak POS İlave',S.hideIlave);
+      kUyariCiz(KNE);
       var s=$('k-serit');if(h!==KSR){var x=s.scrollLeft;s.innerHTML=KSR=h;s.scrollLeft=x}s.hidden=!h;KRN=rnd+cnt+frm;updateUrgent(true);
     }
     function updateUrgent(ilk){
       var now=Date.now(),near=alertPool.filter(function(o){return remaining(o,now)}),st=near.sort(function(a,b){return a.se-b.se}).map(function(o){return o.no+'-'+o.se}).join('|'),dis=KRN;
       try{dis=(parent.tsRandevuSay||0)+(parent.tsCanta||'')+(parent.tsFormSay||0)}catch(e){}
       if(!ilk&&(st!==alertStamp||dis!==KRN)){render();return}
+      kUyariGuncelle(now);
       var e=$('k-az');if(e&&near[0]){var t=Math.ceil((near[0].se-now)/6e4)+' dk';if(e.textContent!==t)e.textContent=t}
     }
   }
@@ -3091,7 +3121,7 @@ html[data-ts-theme=light] #list .k-ac{background-color:#fff}
 .k-ax .k-xm{display:block;white-space:pre-line}
 #list .k-xb .k-gt{flex:none;display:flex;align-items:center;justify-content:center;gap:7px;width:104px;height:48px;border-radius:14px;background:var(--k-m);color:var(--k-md);font-size:var(--f3);font-weight:760}.k-gt .k-i{width:19px;height:19px}
 #list .k-xb .k-bu{flex:none;display:grid;place-items:center;align-content:center;gap:2px;width:54px;height:48px;border-radius:14px;background:var(--k-k);box-shadow:inset 0 0 0 1px var(--k-c);color:var(--k-m);font-size:var(--f1);font-weight:720;line-height:1.1}.k-bu .k-i{width:19px;height:19px}[data-kx=adr] .k-xb{gap:7px}@media(max-width:389px){#list .k-xb .k-gt{width:90px}}@media(max-width:350px){#list .k-xb .k-gt{width:78px}#list .k-xb .k-bu{width:48px}}
-[data-kx=adr] .k-xt small span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#list [data-kx=adr] .k-xm{font-size:var(--f3);font-weight:680;line-height:1.3}.k-ta{margin:0;font-size:var(--f2);line-height:1.45;overflow-wrap:anywhere}
+[data-kx=adr] .k-xt small span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#list [data-kx=adr] .k-xm{font-size:var(--f3);font-weight:680;line-height:1.3}.k-tam-adres{margin:0;min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:var(--f2);font-weight:620;line-height:1.45;color:var(--k-t)}
 #list .k-tr a,#list .k-tt{flex:none;display:flex;align-items:center;justify-content:center;width:46px;min-height:50px;border-radius:14px;text-decoration:none}
 #list .k-tr .k-wa{background:var(--k-wa);color:var(--k-wat)}.k-tr a svg{flex:none;width:23px;height:23px}
 #list .k-tr .k-ara{flex:1;min-width:0;flex-wrap:wrap;gap:1px 7px;padding:4px 3px;background:var(--k-m);color:var(--k-md);font-size:16px;font-weight:760}
@@ -3107,6 +3137,11 @@ html[data-ts-theme=light] #list .k-ac{background-color:#fff}
 .k-yol{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:9px}
 #list .k-yol>*{display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;border-radius:13px;font-size:var(--f2);font-weight:720;text-decoration:none}.k-yol .k-i{width:18px;height:18px}
 #list .k-goo{background:var(--r3);color:var(--r3t)}#list .k-yan{background:var(--r4);color:var(--r4t)}
+#k-sla button{appearance:none;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:56px;box-sizing:border-box;margin:6px 0 0;padding:8px 12px;border-radius:14px;border:1px solid var(--k-o);border-inline-start-width:5px;background:var(--k-tu);color:var(--k-tut);text-align:left;font:inherit;line-height:1.3;box-shadow:none}
+#k-sla button[data-seviye=acil]{background:var(--k-ki);border-color:var(--k-q);color:var(--k-kit)}
+#k-sla button[data-seviye=son]{background:#ad1926;border-color:#ad1926;color:white}
+#k-sla span{min-width:0}#k-sla strong,#k-sla small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:var(--f3);font-weight:750}
+#k-sla small{font-size:var(--f1);font-weight:600}#k-sla span:last-child{flex:none;text-align:right}#k-sla b{display:block;font-size:20px;font-variant-numeric:tabular-nums;line-height:1.1}
 .k-serit{display:flex;gap:6px;margin:8px -12px;padding:0 12px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}.k-serit[hidden]{display:none}.k-serit::-webkit-scrollbar{display:none}
 .k-serit .k-u{flex:none;display:flex;align-items:center;gap:6px;min-height:36px;border-radius:18px;padding:0 13px;font-weight:600;font-size:var(--f1);white-space:nowrap}
 /* Üstteki font:inherit düğmenin kendi boyunu ezdiği için yazı burada verilir. */
@@ -6642,7 +6677,7 @@ body :is(div,form,table){min-height:0!important}`;
     try{var mq=window.matchMedia('print');mq.addListener&&mq.addListener(function(e){if(!e.matches)mark();});}catch(e){}
   }
   // Yükleme bilgisi 03 Servis Formu modülünün hatırladığı anahtardan okunur (bildirim no, sıfırlı/sıfırsız).
-  function uploaded(no){try{return [no,no.replace(/^0+/,'')].some(function(n){return localStorage.getItem('tdk_service_form_added_559_'+n)==='1';});}catch(e){return false;}}
+  function uploaded(no){try{return [no,no.replace(/^0+/,''),no.padStart(12,'0')].some(function(n){return localStorage.getItem('tdk_service_form_added_559_'+n)==='1';});}catch(e){return false;}}
   // Kapanış türü: Durum Detay metninden. Olumsuz ifade varsa sorunlu; durum bilinmiyorsa (listeden kaybolan) belirsiz.
   function kind(r){var d=String(r.durum||'').toLocaleLowerCase('tr');if(!d)return '';return /iptal|yapılama|yapilama|ulaşılama|ulasilama|olumsuz|başarısız|basarisiz|red|ret\b|eksik|arıza|ariza|kabul etme|istemiyor|bulunama|kapalı|kapali|sorun/.test(d)?'sorunlu':'basarili';}
   // Form istemeyen sorunlu kapama (02 tsFormless): nf artıysa form gerekmez, eksik form sayılmaz.
@@ -6696,6 +6731,8 @@ body :is(div,form,table){min-height:0!important}`;
       b.style.borderColor=st.unup?'#f87171':'#36484a';
     };
     setTimeout(chip,1500);setInterval(chip,30000);
+    window.addEventListener('storage',function(e){if(e.key&&e.key.startsWith('tdk_service_form_added_559_'))chip()});
+    window.addEventListener('pageshow',function(e){if(e.persisted)chip()});
     // TEKNOSER ON iken: ON/OFF düğmesi havada değil, iş listesinin en altında (liste bitince). Günlük uyarı düğmesi yüzen kalır.
     var tail=function(){
       var box=document.getElementById('tdk-box'),fr=box&&box.querySelector('iframe'),doc=null;

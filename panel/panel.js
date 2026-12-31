@@ -468,7 +468,23 @@ const oranKutu=()=>{const v=oran()?.v.b;return `<button class="c" data-g="ist"><
 const depoKutu=()=>{const L=depo(),dn=L.filter(c=>yasGrup(yas(c))==='dun').length;return `<button class="c" data-g="depo"><span class="bs0"><span class="w">Depoya ver</span>${I('go')}</span>${V.stok?.env?`<span class="bv"><b class="bu ${L.length?'or':'mi'}">${L.length}</b><small>${L.length?dn?dn+' tanesi dün':'cihaz':'Verilecek yok'}</small></span>`:'<span class="l">Mac\'ten bekleniyor</span>'}</button>`};
 const oranDepo=()=>iki('od',ac('oran')&&oranKutu(),ac('depo')&&depoKutu());
 const bagKutu=()=>{const s=stok();return `<button class="c bag" data-g="stok"><span class="w">Stokta</span><span><b>${topla(s.cihaz)}</b> cihaz</span><span><b>${simN()}</b> SIM</span><span><b>${topla(s.adp)}</b> adaptör</span>${eksikYazi()}</button>`};
-const kapSatir=k=>`<div class="job">${pin(k)}<span class="f1"><span class="w el">${esc(k.ad||k.no)}</span><span class="l el">${esc([k.tip,k.mus].filter(Boolean).join(', '))}</span></span><span class="sg">${saat(k.t)}</span></div>`;
+// Güncelleme ve geri dönüşte kartı sıra yerine iş numarasıyla açık tut. Yalnız bellekte.
+const kapAcik=new Set();
+function kapHatirla(ad){
+  if(ad!=='kapanan'&&ad!=='panel')return;
+  kapAcik.clear();
+  for(const e of document.querySelectorAll('#gor .kap[open]'))kapAcik.add(e.dataset.kap);
+}
+function kapSatir(k){
+  // Kesin kapanış liste yenilenmeden gelebilir. Ek alanları yalnız aynı işten al.
+  const no=sade(k.no),j=no&&isler().find(x=>sade(x.no)===no),mus=k.mus||j?.mus,tip=k.tip||j?.tip;
+  const bk=j?bkSec(j):{},t=k.t>0&&Number.isFinite(+new Date(+k.t))?+k.t:0;
+  const sat=(ad,v,uzun=false)=>v?`<div${uzun?' class="uzun"':''}><dt>${ad}</dt><dd>${esc(v)}</dd></div>`:'';
+  return `<details class="job kap" data-kap="${esc(k.no)}"${kapAcik.has(String(k.no))?' open':''}><summary>${pin(k)}<span class="f1"><span class="w el">${esc(k.ad||j?.ad||k.no||'İşyeri adı yok')}</span><span class="l el">${esc([tip,mus].filter(Boolean).join(', '))}</span></span><span class="sg">${t?saat(t):''}</span>${I('go')}</summary>
+<dl class="onz">${sat('İş emri',k.no)}${sat('Kapanış',t?tarihSaat(t):'Bilinmiyor')}${sat('Sonuç',k.durum)}${sat('İş türü',tip)}${sat('Banka',Object.hasOwn(BANKS,mus)?BANKS[mus]:mus)}
+${sat('Cihaz',cihazAd({mc:k.mc||j?.mc}))}${sat('Seri no',k.sn||j?.sn)}${sat('Üye no',k.uno||bk.uno)}${sat('Terminal',k.trm||bk.trm)}
+${sat('Adres',[k.adr||j?.adr,k.ilce||j?.ilce].filter(Boolean).join(', '),true)}${sat('Açıklama',k.ac||j?.ac,true)}</dl></details>`;
+}
 // Ayarlardan eklenen bölümler; görünümün kendi yerleşiminde olmayanlar altına gelir
 function ekler(){
   const v=k=>ac(k)&&!GOR[A.g].b.includes(k),n=GOR[A.g].b.includes('is')&&ac('is')&&sonraki(),L=v('sira')?isler().filter(j=>j.se>Date.now()&&j!==n).slice(0,3):[],K=v('son')?(D().kapanan||[]).slice(0,3):[];
@@ -1334,7 +1350,10 @@ function ciz(){
   if(kim===sonEkran&&V.ozet&&LST[ad]&&$('#lst')&&document.activeElement?.id==='ara'){lstCiz();return cubuk()}
   if(kim===sonEkran&&ad==='uret'&&$('#bck'))return cubuk();
   if(kim===sonEkran&&document.activeElement?.id==='yadr'&&yzA.no)return cubuk();
+  if(kim===sonEkran)kapHatirla(ad);
+  const odak=kim===sonEkran&&document.activeElement?.closest('.kap')?.dataset.kap;
   g.className=(ad==='harita'||ad==='nav'&&navVar()&&bul(a)&&yer(bul(a)))&&V.ozet?'tam':'';g.innerHTML=(V.ozet?E[ad]:E.panel)(a);sonEkran=kim;
+  if(odak)[...g.querySelectorAll('.kap')].find(e=>e.dataset.kap===odak)?.querySelector('summary').focus({preventScroll:true});
   g.querySelectorAll('.cp').forEach((e,i)=>{if(y[i])e.scrollLeft=y[i]});
   if(ad==='nav'&&$('#nc'))navi().ac(a);
   if(ad==='harita'&&V.ozet){haritaKur(true,a);G[G.length-1][1]=undefined}
@@ -1352,6 +1371,7 @@ function cubuk(){
 }
 function git(ad,a,bastan){
   blKapat();mnKapat();ypKapat();const son=G[G.length-1];if(son[0]===ad&&son[1]===a&&['ayar','ara','is'].includes(ad))return;son[2]=scrollY;if(son[0]==='harita')golge=[...$('#gor').childNodes].map(n=>n.cloneNode(true));
+  kapHatirla(son[0]);
   // Harita ve navigasyon bulunulan sayfanın üstüne açılır, × oraya döner. Eski hedef geçmişte kalmaz.
   if(ad==='harita'||ad==='nav')G=[...G.filter(e=>e[0]!==ad),[ad,a]];
   else if(ad==='isler'&&a)G=[...G.filter(e=>e[0]!=='isler'||!e[1]),[ad,a]];

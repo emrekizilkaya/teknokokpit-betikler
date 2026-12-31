@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      1.0.0
+// @version      1.0.4
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -1371,7 +1371,11 @@ button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:dis
     for(const[no,c]of Object.entries(nes('ts-closed-mine'))){
       if(c?.src==='kayboldu'&&acikNo.has(yalin(no)))continue;
       const t=c&&typeof c==='object'?sayi(c.t):0;if(!t)continue;const g=gun(t);say[g]=(say[g]||0)+1;
-      if(g===bugun)kapanan.push({no:metin(no,20),ad:metin(c.name,60),mus:metin(c.bank,30),tip:metin(c.tip,40),t});
+      if(g===bugun){
+        const r={no:metin(no,20),ad:metin(c.name,80),mus:metin(c.bank,30),tip:metin(c.tip,40),t};
+        for(const[k,v]of Object.entries({trm:metin(c.term,20),mc:metin(c.mc,40),durum:aciklama(c.durum).slice(0,80)}))if(v)r[k]=v;
+        kapanan.push(r);
+      }
       if(gun(t)>=gun(simdi-6*GUN)){n++;const a=metin(c.tip,40),b=metin(c.bank,30);if(a)tur[a]=(tur[a]||0)+1;else bos++;if(b)banka[b]=(banka[b]||0)+1}
     }
     say[bugun]=Math.max(say[bugun]||0,sayi(d.kapama));
