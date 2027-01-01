@@ -543,7 +543,7 @@ function acikKutu(j){
   return`<div class="ak uz${a?' a':''}"><button data-akn="${esc(j.no)}" aria-expanded="${a}"><b>Açıklama</b>${I('go')}</button><p>${esc(t)}</p></div>`;
 }
 // Adres kısa görünür, dokununca tam adres ile Google ve Yandex açılır. Git hep aynı satırdadır (kullanıcı isteği, 2026-12-27).
-const sokakNe=a=>{const m=/^.*?\bMAH(?:ALLES[İI]|\.)?(?=[\s,])[\s,]*(.+)$/i.exec(String(a||''));return m?m[1]:String(a||'')};
+const sokakNe=a=>{const m=/^.*?\bM(?:AH(?:ALLES[İI])?|H)(?:\.|(?=[\s,]))[\s,]*(.+)$/i.exec(String(a||''));return m?m[1]:String(a||'')};
 function adrKutu(j){
   const p=yer(j),su=j.su,ac=secim.adr===j.no,tam=[j.adr,j.ilce].filter(Boolean).join(', '),sube=su?.ad?[su.ad,su.adr,!nrm(su.adr).includes(nrm(su.ilce))&&su.ilce].filter(Boolean).join(', '):'',yk=yerKart(j),hep=yk&&yerNe(j.no),alt=su?su.ad?su.adr:'Şubeyi açıklamadan bul':sokakNe(j.adr)||'Adres yazmıyor',nere=A.yol==='google'?'google':'yandex';
   return `<div class="kt0"><div class="adr"><button class="adk" data-adk="${esc(j.no)}" aria-expanded="${ac}">${I('igne')}<span class="f1"><b class="el">${esc(mahNe(j))}</b><small class="el">${esc(alt)}</small>${p&&!p.k?`<small class="or">${p.s?'Adresi şüpheli':'Yeri yaklaşık'}</small>`:''}</span>${I('go')}</button>${navDug(j)||`<a class="btn ${yolS(j,nere)}" href="${esc(yol(j,nere))}" aria-label="${yolYazi(j)}">${I('nav')}Git</a>`}</div>
@@ -562,7 +562,7 @@ ${ad||j.sn||ipBanka(j)?`<div class="kt0">${tam||!j.sn?'':`<p class="dn0 el">${ca
 ${j.op?`<button class="btk" data-g="bankalar" data-a="${esc(j.no)}">${I('banka')}Tüm bankalar${j.bk?` (${j.bk.length})`:''}</button>`:''}
 ${slaKutu(j)}
 ${adrKutu(j)}
-${j.w?.includes('adres')?'<p class="not"><b>Açıklamada başka bir adres yazıyor.</b> Yola çıkmadan açıklamanın tamamını oku.</p>':''}
+${notKutu(j)}
 ${acikKutu(j)}</div>`;
 }
 // Kapalı iş kartı; İşler'de ve haritada seçilen işte aynıdır (kullanıcı isteği, 2027-01-01). dk: karta, hr: harita düğmesine basınca ne olacağı.
@@ -694,11 +694,110 @@ const yerAranan=()=>{const q=IS.istek;return q?.is==='yer'&&yerNe(q.no)?.d==='ar
 const yerCiz=()=>{if(G[G.length-1][0]==='harita'&&$('#hk')){haritaKur(false);const j=H.no&&bul(H.no),p=j&&yer(j);if(j)haritaSec(H.no,!!p?.k&&H.sy!==p.x+'|'+p.y)}else ciz()};
 // "Doğru adresi yaz" (kullanıcı isteği, 2026-12-28): bulunan seçenekler yanlışsa kullanıcı adresi kendisi yazar, Mac o adresi Yandex'te arar ve işin yeri o olur.
 // Kutu işin adresiyle dolu gelir: yinelenen "cadde cadde", bölünmüş kelime, posta kodu ve ilçe atılmıştır.
+// Açıklamadaki adresi bulan kural Mozilla'dakinin (01) aynısıdır, orada değişince burada da değişir (not-adres.test.cjs farkı yakalar).
+  function tsAdrSon(t,bas){
+    t=String(t||'').normalize('NFC').replace(/\s+/g,' ').trim();
+    var fd=function(s){return s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');},f=fd(t);if(f.length!==t.length)t=f;
+    var N='Küçükçekmece,Büyükçekmece,Gaziosmanpaşa,Bahçelievler,Zeytinburnu,Sultanbeyli,Beylikdüzü,Sancaktepe,Başakşehir,Bayrampaşa,Arnavutköy,Eyüpsultan,Sultangazi,Kağıthane,Ataşehir,Ümraniye,Beşiktaş,Bakırköy,Çekmeköy,Esenyurt,Bağcılar,Güngören,Avcılar,Esenler,Kadıköy,Sarıyer,Silivri,Üsküdar,Maltepe,Beyoğlu,Çatalca,Adalar,Beykoz,Kartal,Pendik,Tuzla,Fatih,Şişli,Eyüp,Şile'.split(','),D=N.map(fd);
+    var Y='(?:caddesi|cadde|cad|cd|sokagi|sokak|sok|sk|bulvari|bulv|blv)(?![a-z])',M='(?:mahallesi|mahalle|mah|mh)(?![a-z])',IL='('+D.join('|')+')(?=[^a-z]|$|istanbul)(?! ?(?:'+Y+'|'+M+'|yolu|asfalti))';
+    var ara=function(r,s){return new RegExp(r).exec(s)},ilk=ara('(?:^|[^a-z])(?:'+Y+'|'+M+')',f);
+    if(!ilk)return {a:'',i:''};
+    var s=ilk.index+(/[^a-z]/.test(ilk[0][0])?1:0),b=0,e,k,m,i='',x;
+    // Kapı: "no:17" ya da yol sözcüğünün hemen ardındaki sayı ("Cad. 12"; "3. Sok." kapı değildir).
+    var r=f.slice(s,s+120).split(';')[0],n1=ara('(?:[^a-z])(?:no|numara|n)\\s*[.:]*\\s*(?:no\\s*[.:]*\\s*)?\\d{1,4}(?!\\d)',r),n2=ara('(?:^|[^a-z])'+Y+'[\\s.,:]*\\d{1,4}(?!\\d)(?!\\s*[.]?\\s*'+Y+')',r);
+    k=[n1,n2].filter(Boolean).map(function(q){return q.index+q[0].length}).sort(function(p,q){return p-q})[0];
+    if(k){
+      e=s+k;
+      if(m=ara('^(?:\\s*[/\\-]\\s*(?:\\d{1,4}|[a-z])(?![a-z0-9]))*(?:[a-z](?![a-z0-9]|\\s*[.:]+\\s*\\d)|\\s[a-z](?=\\s*(?:[,/;)]|$)))?',f.slice(e)))e+=m[0].length;
+      for(x=0;x<5&&(m=ara('^[\\s.,:/()\\-]*(?:(?:(?:(?:ic|dis)\\s*)?kapi|daire|kat|blok|dukkan|magaza|d|k)\\s*(?:no|numara)?\\s*[.:]*\\s*\\d{1,4}(?!\\d)(?:\\s*[/\\-]\\s*[a-z0-9]{1,3}(?![a-z0-9]))?|(?:zemin|bodrum|giris)\\s*kat(?![a-z])|[a-z]\\s*blok(?![a-z]))',f.slice(e)));x++)e+=m[0].length;
+    }else{
+      if(!bas)return {a:'',i:''};
+      e=s;while((m=ara('^.{0,40}?(?:^|[^a-z])(?:'+Y+'|'+M+')',f.slice(e)))&&m[0].length)e+=m[0].length;
+    }
+    if(m=ara('^[\\s.,:/()\\-]*(?:\\d{5}[\\s.,/\\-]*)?(?:[a-z]+ (?:'+M+'|koyu(?![a-z]))[\\s.,/\\-]*)?(?:[a-z]+[\\s.,/\\-]+)?'+IL,f.slice(e))){e+=m[0].length;i=N[D.indexOf(m[1])]}
+    if(!bas){
+      // Adresin başı: mahalle ya da yol adından önceki en çok üç sözcük; cümlenin sözcükleri alınmaz.
+      b=s;
+      for(x=0;x<3&&(m=/\S+\s*$/.exec(f.slice(0,b)));x++){
+        var h=m[0].trim();if(x&&/[;|*!?():,"]$|[a-z]{5,}\.$/.test(h))break;
+        h=h.replace(/[,.]+$/,'');var c=h.search(/[^;|*!?():,"]*$/),n=/^.*[a-z]{3}\.(?=[a-z])/.exec(h.slice(c));if(n)c+=n[0].length;
+        var y=h.slice(c).replace(/[^a-z0-9]/g,'');
+        if(!y||/^\d{5,}$/.test(y)||/^(?:ile|ve|veya|icin|yeni|yeri|eski|guncel|dogru|acik|adres.*|isyeri.*|musteri.*|cihaz.*|pos|terminal.*|lutfen|olarak|sube.*|banka.*|yerine|yerinde|montaj.*|kurulum.*|burasi|bu|su|o|olan|tasin.*|gorus.*|bulun.*|git.*|gid.*|hanim|bey|sam|kart.*)$|(?:ildi|uldu|ecek|acak|mistir|iniz)$/.test(y))break;
+        b=m.index+c;if(c)break;
+      }
+      if(b===s)return {a:'',i:''};
+    }
+    // İlçe sonda yazmıyorsa başta olabilir: "Eyüpsultan Merkez Mah. …". "Fatih Sultan Mehmet Cad." ilçe değildir.
+    if(!i&&(m=ara('^'+IL+'(?! sultan mehmet)(?:\\s*[,/\\-]| (?:[a-z]+ ){1,3}'+M+')',f.slice(b,e))))i=N[D.indexOf(m[1])];
+    return {a:t.slice(b,e).replace(/^[\s:,.\-\/]+|[\s,;:\-\/.(]+$/g,'').slice(0,140),i:i};
+  }
+  function tsNoteAdr(adr,ac){
+    var note=String(ac||''),address=String(adr||'');if(!note)return '';
+    var fd=function(s){return String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');};
+    var f=fd(note),src0=f.length===note.length?note:f,k=function(s){return fd(s).replace(/[^a-z0-9]/g,'');},a=k(address);
+    var r=/adres(?:i)?\s*[:\-]\s*/g,x;
+    var stop=/[;\n|]|\btel\d*\s*[:\-]|telefon|\bgsm\b|cep\s*tel|irtibat|yetkili|en\s+guncel|versiyon|mudahale|(?:\+?90|0)?\s*\(?5\d{2}\)?[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}/;
+    while((x=r.exec(f))){
+      var st=x.index+x[0].length,rest=f.slice(st),cut=rest.search(stop),len=Math.min(cut>=0?cut:rest.length,160);
+      var out=src0.slice(st,st+len).replace(/^[\s:,.\-\/]+|[\s,;:\-\/.]+$/g,''),fa=fd(out),c=k(out);
+      if(out.length<12||!/\d/.test(fa)||!/\b(?:mahallesi|mahalle|mah|mh)\b|(?:sokak|sokagi|sok|sk|caddesi|cadde|cad|cd|bulvari|blv)\b/.test(fa)||/\?|belki|olabilir|teyit|iptal/.test(fa))continue;
+      if(a&&(a.indexOf(c)>=0||c.indexOf(a)>=0))continue;
+      return tsAdrSon(out,1).a||out;
+    }
+    return '';
+  }
+  function tsNoteHint(adr,ilce,ac){
+    // E-postadaki ilçe adı adres değildir ("zeytinburnu…@…").
+    var note=String(ac||'').replace(/[\w.+\-]+@[\w.\-]+?\.(?:com|net|org|gov|edu|[a-z]{2})(?:\.tr)?/gi,' ');if(!note)return null;
+    var fd=function(s){return String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');};
+    var N='Küçükçekmece,Büyükçekmece,Gaziosmanpaşa,Bahçelievler,Zeytinburnu,Sultanbeyli,Beylikdüzü,Sancaktepe,Başakşehir,Bayrampaşa,Arnavutköy,Eyüpsultan,Sultangazi,Kağıthane,Ataşehir,Ümraniye,Beşiktaş,Bakırköy,Çekmeköy,Esenyurt,Bağcılar,Güngören,Avcılar,Esenler,Kadıköy,Sarıyer,Silivri,Üsküdar,Maltepe,Beyoğlu,Çatalca,Adalar,Beykoz,Kartal,Pendik,Tuzla,Fatih,Şişli,Eyüp,Şile'.split(','),D=N.map(function(x){return fd(x).replace(/[^a-z]/g,'');});
+    var home=fd(ilce).replace(/[^a-z]/g,'')||'arnavutkoy',ha=fd(adr).replace(/[^a-z0-9]/g,'');
+    var phone=/(?:\+?90|0)?\s*\(?5\d{2}\)?[\s.\-]?\d{3}[\s.\-]?\d{2}[\s.\-]?\d{2}/g;
+    var segs=note.split(/[;\n|]+/);
+    for(var i=0;i<segs.length;i++){
+      var seg=segs[i],s=fd(seg);
+      if(/^\s*(?:tel\d*|telefon|gsm|cep|irtibat|yetkili|e-?posta|mail)\b/.test(s))continue;
+      var sp=s.replace(phone,' ').replace(/[^a-z0-9]+/g,' ').trim(),g=sp.replace(/ /g,''),hit='';
+      for(var j=0;j<D.length&&!hit;j++){
+        var d=D[j];
+        if(d===home||home.indexOf(d)>=0||ha.indexOf(d)>=0)continue;
+        var found=d.length>=7?g.indexOf(d)>=0:new RegExp('(?:^| )'+d+'(?: |$)').test(sp);
+        if(found&&!new RegExp(d+' ?(?:mahallesi|mah|mh|caddesi|cad|cd|sokagi|sokak|sok|sk|bulvari|blv)\\b').test(sp))hit=d;
+      }
+      var m=sp.match(/([a-z0-9]{3,}) (?:caddesi|cadde|cad|cd|sokagi|sokak|sok|sk|bulvari|blv) (?:no )?\d+/);
+      var other=m&&ha.indexOf(m[1])<0&&!/^\d+$/.test(m[1]);
+      if(!hit&&!other)continue;
+      var txt=seg.replace(phone,' ').replace(/\s+/g,' ').replace(/^[\s:,.\-\/]+|[\s,;:\-\/.]+$/g,'');
+      if(txt.length>140)txt=txt.slice(0,140)+'…';
+      if(txt.length<8)continue;
+      var bul=tsAdrSon(seg.replace(phone,' '));
+      return {txt:txt,ilce:hit?N[D.indexOf(hit)]:'',adr:ha.indexOf(fd(bul.a).replace(/[^a-z0-9]/g,''))<0?bul.a:''};
+    }
+    return null;
+  }
+// Açıklamada yazan başka adres (kullanıcı isteği, 2027-01-01). a: okunacak hali, m: aranacak hali, kesin: "adres:" diye yazılmış. Adres okunamadıysa a boştur.
+function notYer(j){
+  if(!j?.w?.includes('adres')||j.su)return null;
+  const k=tsNoteAdr(j.adr,j.ac),h=k?null:tsNoteHint(j.adr,j.ilce,j.ac),a=k||h?.adr||'';if(!a)return{a,m:'',i:h?.ilce||''};
+  const i=tsAdrSon(a,1).i,m=adrDuz(a);return{a,i,kesin:!!k,m:i&&nrm(i)!==nrm(j.ilce)&&!nrm(m).endsWith(nrm(i))?m.slice(0,80)+', '+i:m};
+}
+const yerYazilir=j=>!j.su&&!!(db||V.ozet?.ornek);
+function notKutu(j){
+  const n=notYer(j);if(!n)return'';
+  if(!n.a)return`<p class="not"><b>Açıklamada başka bir adres${n.i?` olabilir: ${esc(n.i)}.</b>`:' yazıyor.</b>'} Yola çıkmadan açıklamanın tamamını oku.</p>`;
+  return`<section class="not nta"><b>Açıklamada başka bir adres ${n.kesin?'yazıyor':'olabilir'}</b><p>${esc(n.a)}</p>${yerYazilir(j)&&yzA.no!==j.no?`<button class="btn" data-yaz="${esc(j.no)}" data-yzn>${I('igne')}Bu adresi kullan</button>`:''}</section>`;
+}
 let yzA={no:'',m:''};
-const adrDuz=a=>{const Y='cadde(?:s[iİ])?|cad|cd|sokak|soka[gğ][ıi]|sok|sk',t=sokakNe(a).replace(/\s+/g,' ').trim().replace(new RegExp('((?:^|[\\s.])(?:'+Y+')\\.?)(?:\\s+(?:'+Y+')\\.?)+(?=[\\s,:]|$)','giu'),'$1').replace(/(\p{L}{3,})\s+(T[Iİ]|S[Iİ]|L[Iİ]|R[Iİ]|N[Iİ]|D[Iİ]|LAR|LER)(?=[\s,.]|$)/gu,'$1$2');return adrHarf((t.match(/^.*?(?:^|[\s.,:])(?:no|numara|n)\s*[.:]*\s*\d{1,4}(?:\s*\/?\s*\p{L})?(?![\p{L}\d])/iu)||[t])[0])};
+const adrDuz=a=>{const Y='cadde(?:s[iİ])?|cad|cd|sokak|soka[gğ][ıi]|sok|sk',t=sokakNe(a).replace(/\s+/g,' ').trim().replace(new RegExp('((?:^|[\\s.])(?:'+Y+')\\.?)(?:\\s+(?:'+Y+')\\.?)+(?=[\\s,:]|$)','giu'),'$1').replace(/(\p{L}{3,})\s+(T[Iİ]|S[Iİ]|L[Iİ]|R[Iİ]|N[Iİ]|D[Iİ]|LAR|LER)(?=[\s,.]|$)/gu,'$1$2');return adrHarf((t.match(/^.*?(?:^|[\s.,:])(?:no|numara|n)\s*[.:]*\s*\d{1,4}(?:\s*\/?\s*\p{L}(?!\s*[.:]+\s*\d))?(?![\p{L}\d])/iu)||[t])[0])};
 const adrHarf=a=>String(a).replace(/[^\p{L}\d .,:/&'’()+-]/gu,' ').replace(/\s+/g,' ').trim().slice(0,100);
-const adrForm=j=>`<section class="c is0 yrk"><b class="w">Doğru adresi yaz</b><p class="l">Cadde ya da sokak ile kapı numarası yeter.</p><textarea id="yadr" rows="2" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="100" aria-label="İşin doğru adresi">${esc(yzA.m)}</textarea><div class="i2"><button class="btn" data-yzkap>Vazgeç</button><button class="btn p" data-yzara="${esc(j.no)}">${I('ara')}Bul</button></div></section>`;
-function adrAc(no){const j=bul(no);if(!j)return;yzA={no:j.no,m:adrDuz(j.adr)};yerCiz();const e=$('#yadr');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);e.scrollIntoView({block:'center'})}}
+// Açıklamada adres yazıyorsa kutu onunla dolu gelir, kayıtlı adres tek dokunuştur. × kutuyu boşaltır (kullanıcı isteği, 2027-01-01: "hepsini silmek zorunda kalıyorum").
+const yzHazir=j=>{const n=notYer(j)?.m;return n?[['Açıklamadaki',n],['Kayıtlı',adrDuz(j.adr)]].filter(e=>e[1]):[]};
+const adrForm=j=>{const H=yzHazir(j);return `<section class="c is0 yrk"><b class="w">Doğru adresi yaz</b><p class="l">Cadde ya da sokak ile kapı numarası yeter.</p>${H.length>1?`<div class="yzs" role="group" aria-label="Hazır adresler">${H.map(([y,m])=>`<button data-yzs="${esc(m)}" aria-pressed="${m===yzA.m}">${y}</button>`).join('')}</div>`:''}<div class="yzk"><textarea id="yadr" rows="2" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="100" aria-label="İşin doğru adresi">${esc(yzA.m)}</textarea><button class="ib" data-yzsil aria-label="Adresi sil" ${yzA.m?'':'hidden'}>${I('x')}</button></div><div class="i2"><button class="btn" data-yzkap>Vazgeç</button><button class="btn p" data-yzara="${esc(j.no)}">${I('ara')}Bul</button></div></section>`};
+// Kutudaki yazı değişince × ile hazır adres düğmeleri ona uyar.
+const yzBoy=e=>{if(e?.style){e.style.height='auto';e.style.height=e.scrollHeight+'px'}}; // uzun adres kesilmesin
+function yzYaz(m,kutu){yzA.m=m;const e=$('#yadr');if(kutu&&e)e.value=m;yzBoy(e);const x=$('[data-yzsil]');if(x)x.hidden=!m;document.querySelectorAll('[data-yzs]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.yzs===m))}
+// oku: uyarıdaki "Bu adresi kullan"; adres hazır olduğu için klavye açılmaz, Bul'a basmak yeter.
+function adrAc(no,oku){const j=bul(no);if(!j)return;yzA={no:j.no,m:notYer(j)?.m||adrDuz(j.adr)};if(oku)secim.adr=j.no;yerCiz();const e=$('#yadr');if(!e)return;yzBoy(e);if(!oku){e.focus();e.setSelectionRange(e.value.length,e.value.length)}e.scrollIntoView({block:'center',behavior:oku&&!azHar()?'smooth':'auto'})}
 function adrAra(no){const m=adrHarf($('#yadr')?.value??yzA.m);if(m.replace(/[^\p{L}]/gu,'').length<3)return bildir('Cadde ya da sokak adını yaz');if(yerAra(no,undefined,m)){yzA.no='';yerCiz()}}
 function yerAra(no,sec,adres){
   const j=bul(no),n=sadeNo(no);if(!j||n.length<3)return;
@@ -1164,6 +1263,7 @@ function ypKapat(){if($('#yp').hidden)return false;$('#yp').hidden=true;soldur($
 /* Yenilikler (kullanıcı isteği ve seçimi B, 2027-01-01: "güncelleme gelince bana bildirilse, ekranda çıksa"): yeni sürüm inince panel boştayken bir kez çıkar, Tamam'a basana kadar durur.
    Kullanıcının göreceği her değişiklikte başa bir satır eklenir: [tarih saat, kısa cümle]. Satır yoksa kart çıkmaz. Mozilla: 01 TS_YENILIK. */
 const YENILIK=[
+['2027-01-01 23:58','Açıklamadaki farklı adres uyarıda yazıyor, tek dokunuşla kutuya geliyor. Adres kutusunda hepsini silen × var'],
 ['2027-01-01 23:57','Yeni sürüm gelince haritada ve cihaz gönderirken Güncelle düğmesi çıkıyor, öteki ekranlar kendisi yenileniyor'],
 ['2027-01-01 23:55','Süresi azalan işin kartı renkleniyor: 2 saat sarı, 1 saat turuncu, 10 dakika kırmızı'],
 ['2027-01-01 23:54','Haritadan açılan iş ekranın ortasında geliyor'],
@@ -1495,7 +1595,9 @@ document.addEventListener('click',async e=>{
   if(d.rnbas)return rdBasla(d.rnbas);
   if(d.basla)return islemBasla(d.basla,d.tur);
   if(d.isl)return islemCevap(d.isl);
-  if(d.yaz)return adrAc(d.yaz);
+  if(d.yaz)return adrAc(d.yaz,'yzn'in d);
+  if('yzsil'in d){yzYaz('',1);$('#yadr').focus();return}
+  if(d.yzs)return yzYaz(d.yzs,1);
   if('yzkap'in d){yzA.no='';return yerCiz()}
   if(d.yzara)return adrAra(d.yzara);
   if(d.yer){yerAra(d.yer,d.yers);return}
@@ -1552,7 +1654,7 @@ function ayarBas(k){
 addEventListener('keydown',e=>{if(e.key!=='Escape'||ynKapat(1)||blKapat(true)||mnKapat(true)||ypKapat())return;if(G.length>1)geri()});
 function araYaz(q,kod=''){const ad=G[G.length-1][0];if(ad==='isler')secIs.q=q;else if(ad==='hedef')hedefQ=q;else if(ad==='ip')ipQ=q;else if(ad==='stok'){secStok.q=q;secStok.kod=kod;secStok.ac.clear()}else araQ=q;$('[data-temiz]').hidden=!q;lstCiz()}
 document.addEventListener('change',e=>{const v=e.target.value;if(e.target.id==='rdg'&&/^\d{4}-\d\d-\d\d$/.test(v)){RD.gun=v;ciz()}else if(e.target.id==='rds'&&/^\d\d:\d\d/.test(v)){RD.saat=v.slice(0,5);ciz()}});
-document.addEventListener('input',e=>{if(e.target.id==='bck')barkodYaz(e.target.value);else if(e.target.id==='ara')araYaz(e.target.value);else if(e.target.id==='harq')harAra(e.target.value);else if(e.target.id==='srk'){srQ=e.target.value;$('[data-srsil]').hidden=!srQ}else if(e.target.id==='psbq'){psbQ=e.target.value;$('#psbl').innerHTML=psBankaL()}else if(e.target.id==='yadr')yzA.m=e.target.value;else if(e.target.id==='psk'){psQ=e.target.value;$('[data-pssil]').hidden=!psQ}else if(e.target.dataset?.isad)isaretYaz(e.target.dataset.isad,{ad:e.target.value.trim().slice(0,40)})});
+document.addEventListener('input',e=>{if(e.target.id==='bck')barkodYaz(e.target.value);else if(e.target.id==='ara')araYaz(e.target.value);else if(e.target.id==='harq')harAra(e.target.value);else if(e.target.id==='srk'){srQ=e.target.value;$('[data-srsil]').hidden=!srQ}else if(e.target.id==='psbq'){psbQ=e.target.value;$('#psbl').innerHTML=psBankaL()}else if(e.target.id==='yadr')yzYaz(e.target.value);else if(e.target.id==='psk'){psQ=e.target.value;$('[data-pssil]').hidden=!psQ}else if(e.target.dataset?.isad)isaretYaz(e.target.dataset.isad,{ad:e.target.value.trim().slice(0,40)})});
 document.addEventListener('focusin',e=>{if(e.target.id==='harq'&&e.target.value)harAra(e.target.value)});
 document.addEventListener('keydown',e=>{if(e.target.id==='bck'&&e.key==='Enter')e.target.blur();else if(e.target.id==='harq'&&e.key==='Enter')$('#har .cr')?.click();else if(e.target.dataset?.isad&&e.key==='Enter')e.target.blur()});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ara')e.target.blur();if(e.key==='Enter'&&e.target.id==='yadr'){e.preventDefault();adrAra(yzA.no)}if(e.key==='Enter'&&/^(srk|psk)$/.test(e.target.id)){e.preventDefault();e.target.blur();e.target.id==='srk'?srAra(srQ):psAra(psQ)}});
