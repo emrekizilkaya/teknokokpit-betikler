@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      6.0.12
+// @version      6.0.13
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -3460,10 +3460,10 @@ function slaSt(o,now){
     if (!o.se && !o.ss) return { c: 'yok', say: 0, b: 'SLA yok', h: '<b class="ts-bos">SLA yok</b>' };
     var hm = function (d) { return p2(d.getHours()) + ':' + p2(d.getMinutes()); }, x = { c: 'yok', say: 0, b: 'SLA yok', l: '' }, son = o.he ? o.se : o.se + 86399000;
     if (o.se) {
-      var k = son - now, d = new Date(o.se), gece = function (t) { return new Date(t).setHours(0, 0, 0, 0); }, bug = gece(o.se) === gece(now), g = bug ? 'Bugün' : SGN.format(d), s = o.he ? hm(d) : '';
+      var k = son - now, d = new Date(o.se), gece = function (t) { return new Date(t).setHours(0, 0, 0, 0); }, bug = gece(o.se) === gece(now), erken = o.he && d.getHours() < 11 && Math.round((gece(o.se) - gece(now)) / 864e5) <= 1 ? 'tur' : 'iyi', g = bug ? 'Bugün' : SGN.format(d), s = o.he ? hm(d) : '';
       if (k <= 0) x = { c: 'kir', say: 0, b: 'SLA doldu', l: '' };
-      else if (k <= 108e5) { var t = Math.ceil(k / 1000), h = Math.floor(t / 3600); x = { c: k < 36e5 ? 'kir' : 'tur', say: 1, b: (h ? h + ':' : '') + p2(Math.floor(t / 60) % 60) + ':' + p2(t % 60), l: 'Kalan' }; }
-      else x = { c: o.he && d.getHours() < 11 && Math.round((gece(o.se) - gece(now)) / 864e5) <= 1 ? 'tur' : 'iyi', say: 0, b: bug ? s || 'Bugün' : g, l: 'SLA bitişi' };
+      else if (k <= 108e5) { var t = Math.ceil(k / 1000), h = Math.floor(t / 3600); x = { c: k <= 6e5 ? 'kir' : k <= 36e5 ? 'tur' : k <= 72e5 ? 'sar' : erken, say: 1, b: (h ? h + ':' : '') + p2(Math.floor(t / 60) % 60) + ':' + p2(t % 60), l: 'Kalan' }; }
+      else x = { c: erken, say: 0, b: bug ? s || 'Bugün' : g, l: 'SLA bitişi' };
     }
     var z = function (v, saat) { var d = new Date(v); return SGN.format(d) + (saat ? ' ' + hm(d) : ''); };
     x.h = '<div><span><small>' + x.l + '</small><b>' + x.b + '</b></span><span class="ts-tz">' + (o.ss ? 'Başlangıç <b>' + z(o.ss, o.hs) + '</b>' : '') + (o.se ? '<br>Bitiş <b>' + z(o.se, o.he) + '</b>' : '') + '</span></div>' +
@@ -7584,6 +7584,7 @@ if(detailPopup)(function tsCam(){
     /* Randevu ekranındaki SLA kartı: iş listesindeki kutuyla aynı ölçü ve renk (01 .k-sk) */
     ${B}#ts-rnd-sla{--z:var(--c-ye,#d5efe3);--y:var(--c-yet,#14503a);display:block!important;clear:both!important;box-sizing:border-box!important;margin:0 5px 12px!important;padding:10px 13px 12px!important;border:0!important;border-radius:15px!important;
       background:var(--z)!important;color:var(--y)!important;box-shadow:none!important;font:400 13px/1.35 system-ui!important}
+    ${B}#ts-rnd-sla.ts-sar{--z:var(--c-sa,#fff0b3);--y:var(--c-sat,#5c4a00)}
     ${B}#ts-rnd-sla.ts-tur{--z:var(--c-tu,#fbe6c4);--y:var(--c-tut,#6b4300)}
     ${B}#ts-rnd-sla.ts-kir{--z:var(--c-ki,#fadcd8);--y:var(--c-kit,#8f1d15)}
     ${B}#ts-rnd-sla.ts-yok{--z:var(--c-k2,#fff);--y:var(--c-s,#4a6a62)}

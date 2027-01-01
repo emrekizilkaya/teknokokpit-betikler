@@ -138,10 +138,10 @@ function kalan(j){
   if(!j.se)return['','',''];
   if(d<=0)return['Doldu','','kr g'];
   if(!j.sa||dk>=1440)return[gun(j.se),'','g'];
-  return dk<60?[dk,'dk',dk<=30?'kr':'']:[Math.floor(dk/60)+':'+String(dk%60).padStart(2,'0'),'sa',''];
+  return dk<60?[dk,'dk',dk<=10?'kr':'']:[Math.floor(dk/60)+':'+String(dk%60).padStart(2,'0'),'sa',''];
 }
 const kalanH=j=>{const[a,b,c]=kalan(j);return`<span class="cd ${c}" data-kalan="${esc(j.no)}"><b>${esc(a)}</b> ${b}</span>`};
-const kalanS=j=>{const[a,b,c]=kalan(j),d=j.se-Date.now();return[a+(b?' '+b:''),c.includes('kr')?'re':j.sa&&d<72e5?'or':'']};
+const kalanS=j=>{const[a,b,c]=kalan(j);return[a+(b?' '+b:''),c.includes('kr')?'re':j.sa&&{tur:'or',sar:'sri'}[acil(j)]||'']};
 
 /* ---- veri ---- */
 let V={},hal='bekle',G=['panel'],secim={},db=null;
@@ -419,8 +419,8 @@ if(WEB&&typeof tsGun==='object')tsGun.kaynak(()=>tpWeb.sesKaynak());
 const ozVar=()=>!!WEB&&typeof tsGun==='object',ozVeri=()=>({ozet:D(),stok:V.stok}),
   ozEk=()=>({yakin:()=>KN.p?isler().map(j=>[j,yer(j)]).filter(e=>e[1]&&!e[1].s).map(([j,p])=>[j,Math.hypot(p.x-KN.p.x,p.y-KN.p.y)*BIRIM]).sort((a,b)=>a[1]-b[1]):[]});
 const ust=()=>`<header class="hd">${menuD()}<div><h1>${tarih()}</h1><small id="taze">${tazelik()}</small></div>${dugme()}</header>`;
-// Kalan süreye göre renk: 30 dakikada kırmızı, 2 saatte turuncu, ötesi vurgu rengi
-const acil=j=>{const d=j?j.se-Date.now():9e9;return d<=18e5?'kir':d<=72e5?'tur':'min'};
+// Kalan süreye göre renk (kullanıcı isteği, 2027-01-01): 10 dakikada kırmızı, 1 saatte turuncu, 2 saatte sarı, ötesi vurgu rengi. 01 kSla ile aynı.
+const acil=j=>{const d=j?j.se-Date.now():9e9;return d<=6e5?'kir':d<=36e5?'tur':d<=72e5?'sar':'min'};
 const sonraki=()=>isler().find(j=>j.se>Date.now());
 const eksikN=()=>(D().eksik||[]).reduce((a,e)=>a+ +e.n,0),simN=()=>simler().reduce((a,x)=>a+x.s.length,0);
 const enP=()=>Math.min(innerWidth,470);
@@ -520,11 +520,13 @@ cam:{ad:'Cam',b:['harita','hizli','sayi','oran','depo','malzeme','uyari'],ciz(){
 }},
 };
 // Cam görünümünün parçaları
-const hava=n=>document.documentElement.style.setProperty('--hv',`var(--${{kir:'r',tur:'o',min:'m'}[acil(n)]})`);
+const hava=n=>document.documentElement.style.setProperty('--hv',`var(--${{kir:'r',tur:'o',sar:'sr',min:'m'}[acil(n)]})`);
 /* ---- iş kartı ---- */
 const aciliyet=j=>j.se?acil(j):'yok';
 // Karttaki SLA: gün ve saat, son 3 saatte kalan süre (Mozilla listesiyle aynı).
-const slaKisa=j=>{const d=j.se-Date.now(),a=aciliyet(j);return `<span class="ks1 ${a}">${!j.se?'SLA yok':d<=0?'<b>SLA doldu</b>':j.sa&&d<=108e5?'Kalan '+kalanH(j):`${gun(j.se)}${j.sa?` <b>${saat(j.se)}</b>`:''}`}</span>`};
+// u1 sarı, u2 turuncu, u3 kırmızı: kartın sağ üstünden vuran ışık rengini buradan alır (kullanıcı seçimi A, 2027-01-01). Süresi dolan iş ışıksızdır.
+const isikNo=j=>j.sa&&j.se>Date.now()?{sar:' u1',tur:' u2',kir:' u3'}[acil(j)]||'':'';
+const slaKisa=j=>{const d=j.se-Date.now(),a=aciliyet(j);return `<span class="ks1 ${a}${isikNo(j)}" data-sk="${esc(j.no)}">${!j.se?'SLA yok':d<=0?'<b>SLA doldu</b>':j.sa&&d<=108e5?'Kalan '+kalanH(j):`${gun(j.se)}${j.sa?` <b>${saat(j.se)}</b>`:''}`}</span>`};
 const tarihSaat=t=>new Date(t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})+' '+saat(t);
 const sade=n=>String(n||'').replace(/^0+(?=\d)/,'');
 // Uzun açıklamanın iki satırı görünür, dokununca tamamı açılır (kullanıcı isteği, 2026-12-27). Açıkken yazı seçilip kopyalanabilir.
@@ -2066,6 +2068,7 @@ function telefon(){
     if(islemNe()?.d!==isSon&&islemEkran()){isSon=islemNe()?.d;return ciz()}
     if(yerIz()!==yerSon){yerSon=yerIz();return yerCiz()}
     for(const k of document.querySelectorAll('#gor [data-kalan]')){const j=bul(k.dataset.kalan);if(j&&j.se>Date.now())k.outerHTML=kalanH(j);else if(j&&k.innerText.trim()!=='Doldu'){ciz();break}}
+    for(const k of document.querySelectorAll('#gor [data-sk]')){const j=bul(k.dataset.sk),h=j&&slaKisa(j);if(h&&k.outerHTML!==h)k.outerHTML=h}
   },20000);
   // Web paneli açıkken bankanın yanından geçilirse bekleyen gerialım söylenir (nav.js)
   const gozle=()=>{if(V.ozet&&navVar())navi().gozle()};setTimeout(gozle,2500);setInterval(gozle,20000);setInterval(kisaSure,15000);document.addEventListener('visibilitychange',gozle);

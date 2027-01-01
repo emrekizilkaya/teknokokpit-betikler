@@ -367,7 +367,7 @@ const navUzak=e=>NV.k?navHip(e.x-NV.k.x,e.y-NV.k.y)*NM*1.3:null,navKis=(t,n)=>t.
 // Kısa SLA: son 2 saatte kalan süre, bugünse saat, sonrasında gün. r: renk sınıfı
 function navSla(j){
   if(j?.ev)return{t:'',r:''};
-  if(!j?.se)return{t:'SLA yok',r:''};const d=j.se-Date.now(),a=aciliyet(j),r=a==='kir'?'re':a==='tur'&&j.sa?'or':'',[x,b]=kalan(j);
+  if(!j?.se)return{t:'SLA yok',r:''};const d=j.se-Date.now(),a=aciliyet(j),r=a==='kir'?'re':j.sa&&{tur:'or',sar:'sri'}[a]||'',[x,b]=kalan(j);
   return d<=0?{t:'SLA doldu',r:'re'}:j.sa&&d<=72e5?{t:`${x} ${b}`,r}:{t:gun(j.se)==='Bugün'?j.sa?'SLA '+saat(j.se):'SLA bugün':`SLA ${gun(j.se)}`,r:''};
 }
 // Sıradaki en çok üç durak, panelin rota hesabından. 30 saniyede bir yenilenir.
