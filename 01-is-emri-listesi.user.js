@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      6.0.11
+// @version      6.0.12
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1605,10 +1605,9 @@ window.tsKamera=navigator.mediaDevices?.getUserMedia?{yukle:tsFotoYukle,barkod:o
 const TS_BANK_IP=[
   ['ziraat(?!kat)|^zrt','Ziraat Bankası',{r:'#b71933',m:'002.071.051.066:25252',s:'195.177.206.034:42007',x:[['APN','ORTAKPOS'],['APN','ZIRAAT'],['Firma kodu','11111'],['Destek','0850 202 35 00']]}],
   ['garanti|^gar','Garanti BBVA',{r:'#08724b',m:'010.024.160.151:8351',s:'194.029.211.040:8501',x:[['Destek','444 0 339']]}],
-  ['akbank|^akb','Akbank',{r:'#bd1226',m:'010.129.000.024:26002',s:'217.169.192.099:26090',x:[['APN','ORTAKPOS'],['Saha kodu','04'],['Kısayol:','25-AY-GÜN-767'],['Destek','444 28 28']]}],
   ['isbank|^is$|^isb','İş Bankası',{r:'#124886',m:'010.200.040.075:7000',s:'213.161.144.089:7000',get x(){const d=new Date();return [['Yılın günü',String((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(d.getFullYear(),0,0))/864e5)],['APN','isbank'],['APN','isbankgprs'],['Saha kodu','77'],['Destek','0850 724 7 767']]}}],
   ['yapikredi|^ykb|^yapi','Yapı Kredi',{r:'#074593',m:'192.168.202.199:4153',s:'193.254.228.149:4153',x:[['APN','ORTAKPOS'],['Saha kodu','73'],['Destek','0850 222 04 48']]}],
-  ['vakif(?!kat)|^vkf|^vak$','VakıfBank',{r:'#ffcb29',m:'172.031.040.020:25252',s:'195.142.246.030:23232',x:[['APN','VAKIFBANK'],['Turkcell APN','VAKIF'],['Destek','0216 724 34 34']]}],
+  ['akbank|^akb','Akbank',{r:'#bd1226',m:'010.129.000.024:26002',s:'217.169.192.099:26090',x:[['APN','ORTAKPOS'],['Saha kodu','04'],['Kısayol:','25-AY-GÜN-767'],['Destek','444 28 28']]}],
   ['qnb|finansbank|^fns','QNB',{r:'#703578',m:'010.081.060.154:25252',s:'062.108.064.138:23232',x:[['APN','ORTAKPOS'],['Destek','0850 222 19 00']]}],
   ['halk|^hlb|^hlk','Halkbank',{r:'#00658c',m:'192.168.048.247:25252',s:'193.108.213.169:12345',x:[['APN','HALKBANK'],['APN','ORTAKPOS'],['Firma kodu','88889'],['Destek','0212 365 75 85']]}],
   ['deniz|^dnz|^den','DenizBank',{r:'#0063a3',m:'010.000.002.192:25252',s:'093.094.192.082:33270',x:[['APN','DENIZBANK'],['APN','ORTAKPOS'],['Destek','0850 222 08 02']]}],
@@ -1618,6 +1617,7 @@ const TS_BANK_IP=[
   ['ziraatkat|zktl|^zkb','Ziraat Katılım',{r:'#8e1b2e',m:'172.017.001.200:7557',s:'185.188.039.026:7777'}],
   ['vak(?:if)?kat|vaktl|^vkt','Vakıf Katılım',{r:'#25477b',m:'185.152.021.249:2324',s:'185.188.039.026:7777'}],
   ['turkiyefinans|^tf','Türkiye Finans',{r:'#1f6f43',m:'192.168.001.003:7777',s:'077.072.184.061:8888',x:[['NII','997']]}],
+  ['vakif(?!kat)|^vkf|^vak$','VakıfBank',{r:'#ffcb29',m:'172.031.040.020:25252',s:'195.142.246.030:23232',x:[['APN','VAKIFBANK'],['Turkcell APN','VAKIF'],['Destek','0216 724 34 34']]}],
   ['seker|^sek','Şekerbank',{r:'#2b752f',m:'010.001.003.016:16000',s:'195.155.177.100:16000',x:[['Eski sabit','091.235.105.100:16000'],['APN','sekerpos'],['NII','0003']]}],
   ['albaraka|^alb','Albaraka Türk',{r:'#00736c',t:[['Parametre','193.037.135.033:8888'],['Yetki','193.037.135.033:8860']],x:[['APN','ALBPOS'],['Destek','0850 444 5 666']]}],
   ['^ing(b|bank)?$','ING',{r:'#af4600',m:'010.110.105.206:9998',s:'085.158.100.253:9999',x:[['APN','INGPOS'],['NII','0444'],['Eski NII','997'],['Destek','0850 222 0 767']]}]
