@@ -1012,7 +1012,7 @@ function tsPosUI(){
 .posx .pxwait{font-weight:630;display:grid;gap:10px;padding:16px 3px;color:var(--m)}.posx .pxwait:after{content:"";background:linear-gradient(90deg,var(--c) 20%,var(--m),var(--c) 80%) 100% 0/230% 100%;height:4px;border-radius:9px;animation:pxrun 1.1s ease-in-out infinite alternate}@keyframes pxrun{to{background-position:0 0}}@media(prefers-reduced-motion:reduce){.posx .pxwait:after{animation:none}}
 @media(max-width:350px){.posx .pxbox,.posx .pxblock{padding:10px}.posx .pxrow,.posx .pxact{gap:6px}.posx :is(button,a){padding:6px;font-size:13px;gap:5px}}
 `;
-  const banka=(ad,kod,renk)=>`<button type="button" data-psbanka aria-haspopup="dialog">${simge('banka')}<span>${esc(ad||'Banka seç')}</span>${kod&&/^#[a-f0-9]{3,8}$/i.test(renk)?`<strong class="pxbank" style="background:${renk}">${esc(kod)}</strong>`:''}${simge('asagi')}</button>`;
+  const banka=(ad,kod,renk)=>`<button type="button" data-psbanka aria-haspopup="dialog">${simge('banka')}<span>${esc(ad||'Banka seç')}</span>${kod&&/^#[a-f0-9]{3,8}$/i.test(renk)?`<strong class="pxbank" style="background:${renk};color:${renk==='#ffcb29'?'#2b2100':'#fff'}">${esc(kod)}</strong>`:''}${simge('asagi')}</button>`;
   const form=(b,no,kamera)=>`<div class="pxbox"><div id="psb">${b}</div><div class="pxfield">${simge('ara')}<input id="psk" type="text" enterkeyhint="search" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Terminal veya seri no" aria-label="Terminal veya seri numarası" value="${esc(no)}"><button type="button" data-pssil aria-label="Numarayı sil" ${no?'':'hidden'}>${simge('x')}</button></div><div class="${kamera?'pxrow':'pxaction'}"><button type="button" class="pxmint" data-psara>${simge('ara')}Sorgula</button>${kamera?`<button type="button" data-psok>${simge('kod')}Barkod okut</button>`:''}</div></div>`;
   const bekle=t=>`<div class="pxwait" role="status">${esc(t||'Kayıtlar aranıyor')}</div>`;
   const sonuc=(L,bank)=>{
@@ -1029,14 +1029,14 @@ function tsPosUI(){
     if(!/^\d{6,14}$/.test(no))return '';
     return {detail:'popupisemridetaypos.aspx?opentype=inform&BildirimNo='+no,banks:'popupisemridetayposbankalar.aspx?opentype=new&bildirimno='+no.padStart(12,'0')+'&banktip=Y&callbackfunc=Y',print:'popupPrintServiceForm.aspx?bildirimno='+no}[is]||'';
   };
-  return {css,banka,form,sonuc,bekle,yol};
+  return {css,simge,banka,form,sonuc,bekle,yol};
 }
 // POS ortak görünüm sonu
 const psUI=tsPosUI();
 /* POS terminal sorgulama: terminal ya da seri numarasıyla TeknoDesk'in kendi sorgusu. Site bankasız aramaz (kullanıcı, 2026-12-28); bankalar panelde hazır durur, seçerken Mac'e sorulmaz (kullanıcı, 2026-12-28); ad, sitenin kutuda yazdığı addır.
    Seçilen banka bu telefonda durur, sonuç yalnız ekrandadır. */
 // Üstte duran bankalar ve sırası 05'teki tabloyla aynıdır (pos.test.cjs farkı yakalar). PS_DIGER sitenin kutusundan alındı (28.12.2026); orada olmayan ad, site listeyi geri verince eklenir.
-const TS_POS_BANKA=[['GAR','Garanti BBVA','#00a65a'],['İŞB','İş Bankası','#0b5cad'],['VAK','VakıfBank','#9c6b00'],['AKB','Akbank','#e31e24'],['YKB','Yapı Kredi','#2b3990'],['FNS','QNB Finansbank','#7b2d8b'],['DEN','DenizBank','#00a3e0'],['VAKKATILIM','Vakıf Katılım','#25477b'],['ZRT','Ziraat Bankası','#e30613'],['HALK','Halkbank','#d71920'],['TEB','TEB','#006b63'],['ALBARAKA','Albaraka Türk','#c8102e'],['HUGIN','HUGIN','#475569'],['ZKB','Ziraat Katılım','#c8102e'],['VERYURTICI','Veryurtiçi','#0f766e'],['INGENI-OKC','INGENICO-OKC','#4b5563'],['KUVEYT','Kuveyt Türk','#00843d'],['TFKB','Türkiye Finans','#1f6f43'],['SEKERBANK','Şekerbank','#3a8f3a'],['INGBANK','ING','#ff6200']];
+const TS_POS_BANKA=[['GAR','Garanti BBVA','#08724b'],['İŞB','İş Bankası','#124886'],['VAK','VakıfBank','#ffcb29'],['AKB','Akbank','#bd1226'],['YKB','Yapı Kredi','#074593'],['FNS','QNB','#703578'],['DEN','DenizBank','#0063a3'],['VAKKATILIM','Vakıf Katılım','#25477b'],['ZRT','Ziraat Bankası','#b71933'],['HALK','Halkbank','#00658c'],['TEB','TEB','#007354'],['ALBARAKA','Albaraka Türk','#00736c'],['HUGIN','HUGIN','#475569'],['ZKB','Ziraat Katılım','#8e1b2e'],['VERYURTICI','Veryurtiçi','#0f766e'],['INGENI-OKC','INGENICO-OKC','#4b5563'],['KUVEYT','Kuveyt Türk','#006558'],['TFKB','Türkiye Finans','#1f6f43'],['SEKERBANK','Şekerbank','#2b752f'],['INGBANK','ING','#af4600']];
 const PS_DIGER='METRO GROS|INGENICO|OPET|TÜRKIYE HA|POAŞ|CITI|PROSIS|TSK|BURGAN|E-KENT|PTTBANK|MEDIMARKT|POLISAN|TRKCL|GTECH|PERKON-EGM|H&M|REAL|KKTCTLSM|SUPERONLIN|AÇIKKART|TEKSTIL|MULTINET|BANKPOZITI|ABANK|KKTCELL|AMEX|PROVUS|FIBA|ODEABANK|OLCSAN|WİRE CARD|FATURA VİZ|OTOVINN|VERVPLATFO|INFOTEKS|APPLE|MALIYE|TELEKOM|PETLINE|AMVG|IKTISATBAN|P&G-2NOKTA|DECATHLON|ID ODEME|BARKODES|ZUBIZU|HOPI|BKM|MAVIUCAK|EDENRED|UNMAŞ|GÖSAŞ|SHELLTURCA|ESKO|SHELLPETRO|BIOTEKNO|NKOLAY|TURKNET|ŞEKERHASAT|SURATKARGO|KOOPBANK|OTOMISYON|PANAROMA|LUKOIL|Z_AVEA_PAK|Z_AVEA_KON|Z_AVEA_FAT|Z_AVEA_MNP|Z_AVEA_TAL|Z_AVEA_TRA|İŞB-İMECEK|YKB-MARKET|YKB-WCARD|YKB-DKV|YKB-METRO|YKB-KONTUR|TFKBHIZNOK|SODEXO|NETSER|PAYPORT|ECHO|BANKSOFT|METROPOL|TJK|SEKERSERI|METRO OTS|METRO TICK|HALK-UNIVE|ANADOLUBAN|INTERPAY|PAYCELLVAS|VODAFONE|SETCARD|PAYCELLPF|ENPARA|PAVOEKENT|PAYNET|PAYE|AYMARKA|NKOLAYULAS';
 let psL=kay.al('ts-pos-bankalar',null),psB=kay.al('ts-pos-banka',''),psBekle='';
 const PSK={isb:'ISB',gar:'GAR',den:'DNZ',dnz:'DNZ',zkb:'ZKTL',fns:'FNS',qnb:'FNS',zrt:'ZRT',ykb:'YKB',akb:'AKB',vak:'VAK',vkf:'VAK',halk:'HALK',hlk:'HALK',teb:'TEB',ing:'INGB',kvt:'KVT',kuv:'KVT',alb:'ALBT',sek:'SEK',vkt:'VAKTL',vaktl:'VAKTL',tfk:'TFKB',tfkb:'TFKB',ingbank:'INGB',kuveyt:'KVT'};
@@ -1047,11 +1047,12 @@ const psBankaD=()=>psUI.banka(psB?psAd(psB):'',psB,psUst(psB)?.[2]||COLOR[psKod(
 // Önce bilinen bankalar ve yazarkasa markaları, kalanı aramalı "Diğer"de.
 let psbQ='';
 function psBankaL(){
-  const q=fold(psbQ).split(/\s+/).filter(Boolean),L=psSira(),T=yp?.hep?L.filter(t=>q.every(w=>(fold(t)+' '+fold(psAd(t))+(psKod(t)==='VAKTL'?' vaktl vkt':'')).includes(w))):L.filter(t=>psUst(t)||t===psB);
+  const q=fold(psbQ).split(/\s+/).filter(Boolean),L=psSira(),T=yp?.hep?L.filter(t=>q.every(w=>(fold(t)+' '+fold(psAd(t))+({VAKTL:' vaktl vkt',FNS:' finansbank'}[psKod(t)]||'')).includes(w))):L.filter(t=>psUst(t)||t===psB);
   return T.length?`<div class="st2">${T.map(t=>`<button data-psb="${esc(t)}" ${psBoya(t)} aria-pressed="${t===psB}"><span class="el">${esc(psAd(t))}</span>${psKisa(t)?`<small>${esc(t)}</small>`:''}</button>`).join('')}</div>`:'<p class="l">Bu adla kayıt yok.</p>';
 }
 function psBankaAc(no=''){psBekle=no;psbQ='';ypAc({pos:1},'Banka seç')}
 function psBankaCiz(){
+  $('.yk').classList.toggle('tum',!!yp.hep);
   const n=sorguNe('pos'),ara=n?.d==='ara'&&!n.q.seri,kotu=n&&!n.q.seri&&!['ara','tamam','yok','banka'].includes(n.d);
   $('.yk').innerHTML=`<header><div class="f1"><h2>Hangi banka?</h2></div><button class="ib" data-ypk aria-label="Banka listesini kapat">${I('x')}</button></header>`+
     (yp.hep?`<label class="as">${I('ara')}<input id="psbq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Banka ya da firma ara" aria-label="Banka ya da firma ara" value="${esc(psbQ)}"></label>`:'')+`<div id="psbl">${psBankaL()}</div>`+
@@ -1146,6 +1147,7 @@ const barkodAc=(L,i=0)=>ypAc({L,i},'Cihaz barkodu');
 // Bankaların yeri kart sayısına göre değişmez; sıra BANKS tablosundan gelir.
 const simBoya=(k,c='')=>`class="${c}${parse(k).bank==='VAK'?' ko':''}" style="--bk:${renk(k)}"`,simSira=()=>{const B=Object.keys(BANKS),n=x=>{const i=B.indexOf(parse(x.k).bank);return i<0?99:i};return simler().sort((a,b)=>n(a)-n(b)||a.k.length-b.k.length||(a.k<b.k?-1:1))};
 function ypCiz(){
+  $('.yk').classList.remove('tum');
   if(yp.pos)return psBankaCiz();
   if(yp.sim){
     const S=simSira();if(!S.length)return ypKapat();

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      6.0.2
+// @version      6.0.4
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -3743,7 +3743,7 @@ function tsPosUI(){
 .posx .pxwait{font-weight:630;display:grid;gap:10px;padding:16px 3px;color:var(--m)}.posx .pxwait:after{content:"";background:linear-gradient(90deg,var(--c) 20%,var(--m),var(--c) 80%) 100% 0/230% 100%;height:4px;border-radius:9px;animation:pxrun 1.1s ease-in-out infinite alternate}@keyframes pxrun{to{background-position:0 0}}@media(prefers-reduced-motion:reduce){.posx .pxwait:after{animation:none}}
 @media(max-width:350px){.posx .pxbox,.posx .pxblock{padding:10px}.posx .pxrow,.posx .pxact{gap:6px}.posx :is(button,a){padding:6px;font-size:13px;gap:5px}}
 `;
-  const banka=(ad,kod,renk)=>`<button type="button" data-psbanka aria-haspopup="dialog">${simge('banka')}<span>${esc(ad||'Banka seç')}</span>${kod&&/^#[a-f0-9]{3,8}$/i.test(renk)?`<strong class="pxbank" style="background:${renk}">${esc(kod)}</strong>`:''}${simge('asagi')}</button>`;
+  const banka=(ad,kod,renk)=>`<button type="button" data-psbanka aria-haspopup="dialog">${simge('banka')}<span>${esc(ad||'Banka seç')}</span>${kod&&/^#[a-f0-9]{3,8}$/i.test(renk)?`<strong class="pxbank" style="background:${renk};color:${renk==='#ffcb29'?'#2b2100':'#fff'}">${esc(kod)}</strong>`:''}${simge('asagi')}</button>`;
   const form=(b,no,kamera)=>`<div class="pxbox"><div id="psb">${b}</div><div class="pxfield">${simge('ara')}<input id="psk" type="text" enterkeyhint="search" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Terminal veya seri no" aria-label="Terminal veya seri numarası" value="${esc(no)}"><button type="button" data-pssil aria-label="Numarayı sil" ${no?'':'hidden'}>${simge('x')}</button></div><div class="${kamera?'pxrow':'pxaction'}"><button type="button" class="pxmint" data-psara>${simge('ara')}Sorgula</button>${kamera?`<button type="button" data-psok>${simge('kod')}Barkod okut</button>`:''}</div></div>`;
   const bekle=t=>`<div class="pxwait" role="status">${esc(t||'Kayıtlar aranıyor')}</div>`;
   const sonuc=(L,bank)=>{
@@ -3760,7 +3760,7 @@ function tsPosUI(){
     if(!/^\d{6,14}$/.test(no))return '';
     return {detail:'popupisemridetaypos.aspx?opentype=inform&BildirimNo='+no,banks:'popupisemridetayposbankalar.aspx?opentype=new&bildirimno='+no.padStart(12,'0')+'&banktip=Y&callbackfunc=Y',print:'popupPrintServiceForm.aspx?bildirimno='+no}[is]||'';
   };
-  return {css,banka,form,sonuc,bekle,yol};
+  return {css,simge,banka,form,sonuc,bekle,yol};
 }
 // POS ortak görünüm sonu
 // POS terminal sorgulama: kompakt form üstte, sonuçlar kaydırılabilir okunur kartlar, sayfa serbest kayar, açık/koyu tema.
@@ -3925,7 +3925,7 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
   // Klavye yalnız 🔍 ile açılır. Seçim sitenin kendi kutusuna (RadComboBox veya select) aktarılır.
   const BK={'İŞB':['İş Bankası','#0b5cad'],'ISB':['İş Bankası','#0b5cad'],'GAR':['Garanti BBVA','#00a65a'],'DEN':['DenizBank','#00a3e0'],'ZKB':['Ziraat Katılım','#c8102e'],'FNS':['QNB Finansbank','#7b2d8b'],'QNB':['QNB','#7b2d8b'],'ZRT':['Ziraat Bankası','#e30613'],'YKB':['Yapı Kredi','#2b3990'],'AKB':['Akbank','#e31e24'],'VAK':['VakıfBank','#9c6b00'],'VKF':['VakıfBank','#9c6b00'],'HALK':['Halkbank','#d71920'],'HLK':['Halkbank','#d71920'],'TEB':['TEB','#006b63'],'ING':['ING','#ff6200'],'KVT':['Kuveyt Türk','#00843d'],'KUV':['Kuveyt Türk','#00843d'],'HSBC':['HSBC','#db0011'],'ALB':['Albaraka','#c8102e'],'ODE':['Odeabank','#7a1b3e'],'SEK':['Şekerbank','#00599c'],'FIB':['Fibabanka','#e00034'],'VKT':['Vakıf Katılım','#25477b'],'VAKTL':['Vakıf Katılım','#25477b'],'EMK':['Emlak Katılım','#5c2d91'],'TFK':['Türkiye Finans','#1f6f43']};
   // Üstte duran bankalar, bu sırayla. Ad, sitenin kutuda yazdığı addır (site 10 harfte kesiyor: INGENI-OKC). 11'deki tabloyla aynıdır (pos.test.cjs farkı yakalar).
-  const TS_POS_BANKA=[['GAR','Garanti BBVA','#00a65a'],['İŞB','İş Bankası','#0b5cad'],['VAK','VakıfBank','#9c6b00'],['AKB','Akbank','#e31e24'],['YKB','Yapı Kredi','#2b3990'],['FNS','QNB Finansbank','#7b2d8b'],['DEN','DenizBank','#00a3e0'],['VAKKATILIM','Vakıf Katılım','#25477b'],['ZRT','Ziraat Bankası','#e30613'],['HALK','Halkbank','#d71920'],['TEB','TEB','#006b63'],['ALBARAKA','Albaraka Türk','#c8102e'],['HUGIN','HUGIN','#475569'],['ZKB','Ziraat Katılım','#c8102e'],['VERYURTICI','Veryurtiçi','#0f766e'],['INGENI-OKC','INGENICO-OKC','#4b5563'],['KUVEYT','Kuveyt Türk','#00843d'],['TFKB','Türkiye Finans','#1f6f43'],['SEKERBANK','Şekerbank','#3a8f3a'],['INGBANK','ING','#ff6200']];
+  const TS_POS_BANKA=[['GAR','Garanti BBVA','#08724b'],['İŞB','İş Bankası','#124886'],['VAK','VakıfBank','#ffcb29'],['AKB','Akbank','#bd1226'],['YKB','Yapı Kredi','#074593'],['FNS','QNB','#703578'],['DEN','DenizBank','#0063a3'],['VAKKATILIM','Vakıf Katılım','#25477b'],['ZRT','Ziraat Bankası','#b71933'],['HALK','Halkbank','#00658c'],['TEB','TEB','#007354'],['ALBARAKA','Albaraka Türk','#00736c'],['HUGIN','HUGIN','#475569'],['ZKB','Ziraat Katılım','#8e1b2e'],['VERYURTICI','Veryurtiçi','#0f766e'],['INGENI-OKC','INGENICO-OKC','#4b5563'],['KUVEYT','Kuveyt Türk','#006558'],['TFKB','Türkiye Finans','#1f6f43'],['SEKERBANK','Şekerbank','#2b752f'],['INGBANK','ING','#af4600']];
   const bankaYeri=t=>{const k=norm(t),f=/^(vaktl|vkt|vak(?:if)?kat)/.test(k)?'vakkatilim':k,i=TS_POS_BANKA.findIndex(b=>norm(b[0])===f);return i<0?99:i;};
   const bankInfo=t=>{const u=TS_POS_BANKA[bankaYeri(t)];if(u)return[u[1],u[2]];const k=String(t||'').trim().toLocaleUpperCase('tr').replace(/\s+/g,'');if(BK[k])return BK[k];const f=norm(t);if(/^ingenicookc$/.test(f))return['INGENICO-OKC','#4b5563'];if(/^hugin/.test(f))return['HUGIN','#475569'];if(/^ingenico.*okc/.test(f))return['INGENICO-OKC','#4b5563'];if(/^veryurtici/.test(f))return['Veryurtiçi','#0f766e'];if(/^albaraka/.test(f))return['Albaraka Türk','#c8102e'];if(/^vak(?:if)?katilim/.test(f))return['Vakıf Katılım','#25477b'];return null;};
   const bankSource=form=>tsBankaKutu(form,window);
@@ -4264,22 +4264,28 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
   (document.head||root).append(stil);
   let sonuc=[],bag=new Map(),gosterilen='',aranan='',sonBanka='',sonForm,sonucBanka='',yuk=false,gecikme;
   const bankaAd=t=>bankInfo(t)?.[0]||t;
-  function bankaAc(){
+  // Banka penceresi iPhone panelindekiyle aynıdır (11 psBankaCiz): bilinenler üstte, kalanı aramalı "Diğer"de.
+  let tum=false;
+  const bankaKapat=()=>{const p=bul('dialog');if(!p.open||p.inert)return;if(matchMedia('(prefers-reduced-motion:reduce)').matches)return p.close();p.inert=true;p.animate([{},{transform:'translateY(45%)',opacity:0}],{duration:180,easing:'ease-in'}).finished.catch(()=>{}).then(()=>{p.inert=false;p.close();});};
+  function bankaDoldur(){
     const sec=bankSource(document.querySelector('form'));if(!sec)return;
-    const dialog=bul('dialog'),k=bul('dialog input'),liste=bul('.pxbankalar');
-    function doldur(){
-      const f=norm(k.value);liste.replaceChildren();
-      const L=sec.items().filter(x=>!/^((lutfen|bir|banka)*sec(in|iniz)?)?$/.test(norm(x.text))).sort((a,b)=>bankaYeri(a.text)-bankaYeri(b.text));
-      for(const it of L){
-        const t=it.text,ad=bankaAd(t);
-        if(f&&!norm(t+ad).includes(f))continue;
-        const b=document.createElement('button');b.type='button';b.textContent=ad;
-        b.style.background=bankInfo(t)?.[1]||'#435966';b.style.color='#fff';
-        b.onclick=()=>{dialog.close();aranan=bul('#psk').value;sessionStorage.setItem('ts-pos-girdi',aranan);it.pick();later();};
-        liste.append(b);
-      }
+    const f=norm(bul('dialog input').value),simdi=norm(sec.current()),liste=bul('.pxbankalar');liste.replaceChildren();
+    bul('dialog').classList.toggle('tum',tum);bul('.pxara').hidden=!tum;bul('[data-pxdiger]').hidden=tum;
+    const L=sec.items().filter(x=>!/^((lutfen|bir|banka)*sec(in|iniz)?)?$/.test(norm(x.text))).sort((a,b)=>bankaYeri(a.text)-bankaYeri(b.text));
+    for(const it of L){
+      const t=it.text,ad=bankaAd(t),renk=bankInfo(t)?.[1]||'#4d6470';
+      if(tum?f&&!norm(t+ad+(t==='FNS'?'finansbank':'')).includes(f):bankaYeri(t)===99&&norm(t)!==simdi)continue;
+      const b=document.createElement('button'),y=document.createElement('span');b.type='button';y.textContent=ad;b.append(y);
+      if(ad!==t&&t.length<5){const k=document.createElement('small');k.textContent=t;b.append(k);}
+      b.style.background=renk;b.style.color=renk==='#ffcb29'?'#2b2100':'#fff';b.setAttribute('aria-pressed',String(norm(t)===simdi));
+      b.onclick=()=>{bul('dialog').close();aranan=bul('#psk').value;sessionStorage.setItem('ts-pos-girdi',aranan);it.pick();later();};
+      liste.append(b);
     }
-    k.oninput=doldur;k.value='';doldur();dialog.showModal();
+    if(!liste.firstChild)liste.innerHTML='<p>Bu adla kayıt yok.</p>';
+  }
+  function bankaAc(){
+    if(!bankSource(document.querySelector('form')))return;
+    const p=bul('dialog');tum=false;bul('dialog input').value='';bankaDoldur();p.showModal();p.scrollTop=0;
   }
   function bekle(t){
     if(!pano.isConnected)return;
@@ -4302,7 +4308,8 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
     e.preventDefault();
     const d=btn.dataset;
     if('psbanka'in d)return bankaAc();
-    if('pxkapat'in d)return bul('dialog').close();
+    if('pxkapat'in d)return bankaKapat();
+    if('pxdiger'in d){tum=true;bankaDoldur();bul('dialog').scrollTop=0;return;}
     if('pssil'in d){yaz('');return bul('#psk').focus();}
     if('psara'in d)return ara();
     if('psok'in d){const n=await window.tsKamera?.barkod({ad:'POS seri numarasını okut',sure:700});if(n){yaz(n);ara()}return;}
@@ -4327,8 +4334,11 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
     if(!pano.isConnected){
       yerlestir();if(!pano.isConnected)form.before(pano);
       aranan=sessionStorage.getItem('ts-pos-girdi')||f.t.value||f.s.value||'';sessionStorage.removeItem('ts-pos-girdi');
-      ic.innerHTML='<style>'+ui.css+`dialog{color:var(--t);background:var(--f);border:1px solid var(--c);border-radius:20px;padding:14px;width:min(94%,440px);max-height:84vh}dialog::backdrop{background:#0008}dialog input{background:var(--k);border-radius:12px;padding:12px;flex:1}.pxbankalar{margin-top:10px}.pxbankalar button{overflow-wrap:anywhere}#pxdurum:not(:empty){margin-top:8px}</style><div class="posx">`+ui.form('',aranan,!!window.tsKamera?.barkod)+'<div id="pxdurum" role="status"></div><div id="pxson"></div><dialog aria-label="Banka seç"><div class="pxline"><input type="search" aria-label="Banka ara" placeholder="Banka ara"><button type="button" data-pxkapat autofocus>Kapat</button></div><div class="pxrow pxbankalar"></div></dialog></div>';
+      ic.innerHTML='<style>'+ui.css+`dialog{color:var(--t);background:#1b2226;border:0;border-radius:26px 26px 0 0;inset:auto 0 0;margin:0 auto;padding:12px 14px calc(16px + env(safe-area-inset-bottom,0px));width:100%;max-width:470px;max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain}.pday dialog{background:var(--f)}dialog[open]{display:flex;flex-direction:column;gap:9px;animation:pxyuk .2s cubic-bezier(.2,.8,.2,1)}dialog.tum{height:calc(100dvh - 40px)}dialog>*{flex:none}dialog::backdrop{background:#0b0d10b8}@keyframes pxyuk{from{transform:translateY(50%);opacity:.4}}@media(prefers-reduced-motion:reduce){dialog[open]{animation:none}}dialog header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}dialog h2{margin:0;font-size:20px;line-height:1.2;color:inherit}.posx dialog header button{width:44px;height:44px;border:0;border-radius:50%;padding:0;flex:none}.pxbankalar{display:grid;grid-template-columns:1fr 1fr;gap:7px}.pxbankalar p{margin:0;grid-column:1/-1;color:var(--s)}.posx .pxbankalar button{justify-content:space-between;text-align:left;min-height:50px;border:0;padding:0 13px;font-size:15.5px;line-height:1.15}.posx .pxbankalar button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pxbankalar small{flex:none;font-size:12px;font-weight:700}.posx .pxbankalar [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--m)}.posx [data-pxdiger]{min-height:48px;border:0;background:var(--k2,#ffffff14);font-size:15px}.posx.pday [data-pxdiger],.posx.pday dialog header button{background:#08674b14}.posx [data-pxdiger] svg{transform:rotate(-90deg)}#pxdurum:not(:empty){margin-top:8px}</style><div class="posx">`+ui.form('',aranan,!!window.tsKamera?.barkod)+'<div id="pxdurum" role="status"></div><div id="pxson"></div><dialog aria-label="Banka seç"><header><h2>Hangi banka?</h2><button type="button" data-pxkapat aria-label="Banka listesini kapat">'+ui.simge('x')+'</button></header><label class="pxfield pxara" hidden>'+ui.simge('ara')+'<input type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Banka ya da firma ara" placeholder="Banka ya da firma ara"></label><div class="pxbankalar"></div><button type="button" data-pxdiger>Diğer'+ui.simge('asagi')+'</button></dialog></div>';
       ic.addEventListener('click',tik);
+      bul('dialog input').oninput=bankaDoldur;
+      bul('dialog').onclick=e=>{if(e.target===e.currentTarget&&e.clientY<e.target.getBoundingClientRect().top)bankaKapat();};
+      bul('dialog').oncancel=e=>{e.preventDefault();bankaKapat();};
       bul('#psk').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();ara()}};
       bul('#psk').oninput=e=>{aranan=e.target.value;bul('[data-pssil]').hidden=!aranan};
     }
@@ -4342,7 +4352,17 @@ html[data-ts-theme=light].ts-term.tk-ops body form:not(#_t):not(#_u) [data-ts-te
       else gizle(el);
     }
     if(src.el.nextElementSibling?.matches('.ts-bp'))gizle(src.el.nextElementSibling);
-    const kutu=go.closest('[data-ts-term-form]');if(kutu&&!kutu.querySelector('.RadGrid,.rgMasterTable,.validator,.alert,.ts-th'))gizle(kutu);
+    const ICERIK='.RadGrid,.rgMasterTable,.validator,.alert,.ts-th',kap=(k,bos,ad)=>{if(!bos){if(k.getAttribute('data-ps-eski')===ad)k.removeAttribute('data-ps-eski');}else if(!k.hasAttribute('data-ps-eski'))k.setAttribute('data-ps-eski',ad);};
+    const kutular=new Set([go,src.el,f.t].map(x=>x.closest('[data-ts-term-form]')));kutular.delete(null);for(const k of kutular)kap(k,!k.querySelector(ICERIK),'kutu');
+    // İçi boşalan kap da gizlenir, yoksa kartın altında boş çubuk kalır. Sonradan içine sonuç ya da uyarı gelen kap geri açılır.
+    const GIR='input:not([type=hidden]),select,button,img',bosKap=k=>!k.querySelector(ICERIK)&&[...k.children].every(c=>c.hasAttribute('data-ps-eski')||/^(SCRIPT|STYLE)$/.test(c.tagName)||!c.textContent.trim()&&!c.matches(GIR)&&!c.querySelector(GIR));
+    for(const el of [src.el,f.t,f.s,go]){
+      let dolu=false;
+      for(let k=el.parentElement;k&&k!==form;k=k.parentElement){
+        if(k.closest('[data-ps-eski=""],[data-ps-eski=kutu]'))continue;
+        dolu||=!bosKap(k);kap(k,!dolu,'kap');
+      }
+    }
     const yeni=new Map(),tablo=tsPosTablo(document,yeni,true);
     if(tablo?.L){
       for(const {row} of yeni.values())gizle(row);
