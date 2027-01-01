@@ -178,23 +178,29 @@ async function gitGeldi(m){
   gitAc(d);
 }
 function gitAc(d){
-  $('#tpb')?.remove();yaz('tp-git-son',Math.max(d.t,al('tp-git-son')||0));sonDok2={t:d.t,z:Date.now()};const s=++gitN;
-  SW?.getRegistration?.().then(r=>r?.getNotifications?.()).then(l=>l?.forEach(n=>n.close())).catch(()=>{});
-  // Bildirimden açılınca sayfanın betiği (tpWeb.git) ve bilgiler biraz sonra hazır olur; o zamana kadar sık denenir.
-  const ARA=[60,120,240,900,900,900,900,900],dene=n=>{
+  $('#tpb')?.remove();yaz('tp-git-son',Math.max(d.t,al('tp-git-son')||0));sonDok2={t:d.t,z:Date.now()};
+  SW?.getRegistration?.().then(r=>r?.getNotifications?.()).then(l=>l?.forEach(n=>n.tag==='git'&&n.close())).catch(()=>{});
+  acDene('git',d.no);
+}
+// Bildirimden açılınca sayfanın betiği (tpWeb.git, tpWeb.is) ve bilgiler biraz sonra hazır olur; o zamana kadar sık denenir.
+function acDene(ad,no){
+  const s=++gitN,ARA=[60,120,240,900,900,900,900,900],dene=n=>{
     if(s!==gitN)return; // Beklerken yeni bir hedef geldiyse eskisini açma.
-    const son=n===ARA.length;if((self.tpWeb.git?self.tpWeb.git(d.no,son):false)===false&&!son){if(n===3)tur(true);setTimeout(dene,ARA[n],n+1)}
+    const son=n===ARA.length;if((self.tpWeb[ad]?self.tpWeb[ad](no,son):false)===false&&!son){if(n===3)tur(true);setTimeout(dene,ARA[n],n+1)}
   };dene(0);
 }
 // Bildirime dokunuldu (sw.js). Aynı iş aktarmadan da geldiyse ikinci kez açılmaz.
 async function dokunulan(){
   if(!bag||!self.caches)return;
   try{
-    const c=await caches.open('git'),r=await c.match('git');if(!r)return;const d=await r.json();if(!await c.delete('git'))return;
+    const c=await caches.open('git'),i=await c.match('is');
+    // İş bildirimi: kartı açılır, birkaç iş birlikteyse liste. Açılamadan kalmış eski dokunuş sonradan iş açmaz.
+    if(i){const d=await i.json();if(await c.delete('is')&&/^\d{0,20}$/.test(d.no)&&Date.now()-d.z<12e4)acDene('is',d.no)}
+    const r=await c.match('git');if(!r)return;const d=await r.json();if(!await c.delete('git'))return;
     if(/^\d{4,14}$/.test(d.no)&&!(sonDok2.t===d.t&&Date.now()-sonDok2.z<2e4))gitAc(d);
   }catch{}
 }
-/* ---- Git bildirimi: panel kapalıyken Android doğrudan bu iPhone'a bildirim gönderir (Web Push). Adresi yalnız Android'e, şifreli verilir; sunucular on iki saat saklar, panel açıldıkça yenilenir. ---- */
+/* ---- Git bildirimi: panel kapalıyken Android doğrudan bu iPhone'a bildirim gönderir (Web Push). İş bildirimlerini Mac aynı yoldan gönderir (09 `sifre it`); s:2 bu sayfanın onları tanıdığını söyler. Adresi yalnız Android'e ve Mac'e, şifreli verilir; sunucular on iki saat saklar, panel açıldıkça yenilenir. ---- */
 const bilVar=()=>tamEkran&&!!SW&&'PushManager'in self&&'Notification'in self,bilAcik=()=>bilVar()&&al('tp-bil')?.d===1&&Notification.permission==='granted';
 let bilHata='';
 async function bilAnahtar(){
@@ -204,8 +210,8 @@ async function bilAnahtar(){
 async function bilGonder(zorla){
   if(!bag||!bilAcik())return;const k=await bilAnahtar(),r=await SW.ready;let a=await r.pushManager.getSubscription();
   if(!a)a=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:new Uint8Array([4,...coz64(k.x),...coz64(k.y)])});
-  const s=al('tp-bil');if(!zorla&&s.e===a.endpoint&&Date.now()-(s.t||0)<108e5)return;
-  const t=Date.now(),j=a.toJSON().keys;await gitYaz('b','git-cihaz',{t,e:a.endpoint,p:j.p256dh,a:j.auth,...k});yaz('tp-bil',{d:1,t,e:a.endpoint});
+  const s=al('tp-bil');if(!zorla&&s.s===2&&s.e===a.endpoint&&Date.now()-(s.t||0)<108e5)return;
+  const t=Date.now(),j=a.toJSON().keys;await gitYaz('b','git-cihaz',{t,s:2,e:a.endpoint,p:j.p256dh,a:j.auth,...k});yaz('tp-bil',{d:1,t,s:2,e:a.endpoint});
 }
 async function bilAc(){
   bilHata='';
@@ -223,7 +229,7 @@ async function bilKapat(){
 function bilSor(){
   const e=$('#tpb');if(e||!bag||!bilVar()||al('tp-git')!==1||al('tp-bil')||Notification.permission==='denied'||!self.tpWeb.bos?.())return;
   const k=document.createElement('div');k.id='tpb';k.setAttribute('role','region');k.setAttribute('aria-label','Git bildirimi');
-  k.innerHTML='<b>Panel kapalıyken de haber vereyim mi?</b><p>Mozilla\'da Git\'e basınca bildirim gelir. Dokununca o işin navigasyonu açılır.</p><div><button class="btn" data-tp="bilyok">Gerek yok</button><button class="btn p" data-tp="bil">Bildirimi aç</button></div>';document.body.append(k);
+  k.innerHTML='<b>Panel kapalıyken de haber vereyim mi?</b><p>Yeni iş, SLA ve Git bildirimleri buradan gelir. Dokununca o iş açılır.</p><div><button class="btn" data-tp="bilyok">Gerek yok</button><button class="btn p" data-tp="bil">Bildirimi aç</button></div>';document.body.append(k);
 }
 const bilCiz=()=>{const e=$('#tpg');if(e)e.innerHTML=gitKart()};
 SW?.addEventListener?.('message',e=>{if(e.data?.git)dokunulan()});
@@ -297,7 +303,7 @@ function kare(yazi){
 const kareSvg=m=>`<svg viewBox="-3 -3 ${m.length+6} ${m.length+6}" role="img" aria-label="Bağlantı karekodu" shape-rendering="crispEdges" style="display:block;width:100%;max-width:320px;margin:12px auto 0;background:#fff;border-radius:14px"><path fill="#000" d="${m.map((r,y)=>r.map((x,i)=>x?`M${i} ${y}h1v1h-1z`:'').join('')).join('')}"/></svg>`;
 const TD='https://teknodesk.teknosergroup.com/TEKNODESK/SAPCONTENT/Forms/SapIsEmriDownloadAndList.aspx?operationtype=POS#ts-panel=';
 let kareAcik=false;
-const bilKart=()=>al('tp-git')!==1?'':!bilVar()?(iphone?`<p class="l" style="margin-top:6px">Bildirim için panel ana ekrandan açılmalı ve iPhone en az iOS 16.4 olmalı.</p>`:''):`<button class="an" role="switch" aria-checked="${bilAcik()}" data-tp="bil" style="margin-top:6px"><span class="f1">Panel kapalıyken bildirim gelsin</span><i></i></button>${bilHata?`<p class="l" role="alert" style="margin:2px 0 6px;color:var(--r)">${bilHata}</p>`:''}`;
+const bilKart=()=>al('tp-git')!==1?'':!bilVar()?(iphone?`<p class="l" style="margin-top:6px">Bildirim için panel ana ekrandan açılmalı ve iPhone en az iOS 16.4 olmalı.</p>`:''):`<button class="an" role="switch" aria-checked="${bilAcik()}" data-tp="bil" style="margin-top:6px"><span class="f1">Bildirim gelsin (yeni iş, SLA, Git)</span><i></i></button>${bilHata?`<p class="l" role="alert" style="margin:2px 0 6px;color:var(--r)">${bilHata}</p>`:''}`;
 const gitKart=()=>!bag?'':`<h2>Mozilla'dan Git</h2><div class="c"><p class="l">Android'deki iş kartında Git'e basınca navigasyon burada açılır. Burada işin içindeki + ise işi oradaki Mozilla'da açar. ${bilAcik()?'Panel kapalıysa bildirim gelir, dokununca açılır.':'Panel o sırada kapalıysa, on dakika içinde açınca gelir.'}</p>${bilKart()}${al('tp-git')==null?'':`<button class="an" role="switch" aria-checked="${al('tp-git')===1}" data-tp="git" style="margin-top:6px"><span class="f1">Mozilla'dan gelen Git</span><i></i></button>`}${kareAcik?`<p style="margin-top:10px">Android telefonunun kamerasıyla okut ve Firefox'ta aç. Kimseye gösterme.</p>${kareSvg(kare(TD+bag.tel))}<button class="btn" style="margin-top:12px" data-tp="telkopya">Bağlantıyı kopyala</button>`:''}<button class="btn${kareAcik?'':' p'}" style="margin-top:10px" data-tp="kare">${kareAcik?'Karekodu gizle':'Android\'i bağla: Karekodu göster'}</button></div>`;
 self.tpWeb={samsung,ayar:()=>`<div id="tpiphone">${iphoneKart()}</div><div id="tpg">${gitKart()}</div><div id="tpk">${kart()}</div>`,kare,telBagla,mozAc,sesKaynak,tazele:()=>tur(true)};
 document.addEventListener('click',async e=>{

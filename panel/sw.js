@@ -1,6 +1,6 @@
 // İnternet yokken panel yine açılsın. Yalnız sayfanın kendi dosyaları saklanır; GitHub'dan gelen bilgi buraya girmez.
 // Navigasyonun yol ağı (ag.json) ve ses paketi (ses.bin) büyüktür: ilk kullanımda iner, ancak içeriği değişince yenilenir.
-const SV='c8b4948ac26b',AD='panel-'+SV,AG='panel-ag-10a32d57e0ef',SES='panel-ses-cefb9b6dc29f',DOSYA=['./','panel.js','web.js','gun.js','nav.js','kamera.js','harita.js','sokak.json','kapi.json','simge.png'];
+const SV='6d14134e4229',AD='panel-'+SV,AG='panel-ag-10a32d57e0ef',SES='panel-ses-cefb9b6dc29f',DOSYA=['./','panel.js','web.js','gun.js','nav.js','kamera.js','harita.js','sokak.json','kapi.json','simge.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(AD).then(c=>c.addAll(DOSYA.map(d=>new Request(d,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('panel-')&&x!==AD&&x!==AG&&x!==SES).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
@@ -15,16 +15,18 @@ self.addEventListener('fetch',e=>{
     return !u.search||u.search==='?'+SV?eski:al().then(r=>r.ok?r:eski,()=>eski);
   })());
 });
-// Mozilla'da Git'e basılınca panel kapalıysa gelen bildirim (01 `itme`). Dokununca panel açılır; hangi iş olduğu 'git' kaydından okunur (web.js `dokunulan`).
+// Mozilla'da Git'e basılınca panel kapalıysa gelen bildirim (01 `itme`) ve Mac'ten gelen iş bildirimi (09 `sifre it`; başlığı `b`).
+// Dokununca panel açılır; hangi iş olduğu 'git' ya da 'is' kaydından okunur (web.js `dokunulan`). İş bildirimleri birbirini silmez.
 self.addEventListener('push',e=>e.waitUntil((async()=>{
   let d={};try{d=e.data.json()||{}}catch{}
-  for(const n of await self.registration.getNotifications().catch(()=>[]))n.close();
+  if(d.b)return self.registration.showNotification(String(d.b),{body:String(d.m||''),icon:'simge.png',tag:String(d.g||'is'),data:{is:1,no:String(d.no||''),t:+d.t||0}});
+  for(const n of await self.registration.getNotifications().catch(()=>[]))if(n.tag==='git')n.close();
   await self.registration.showNotification('📍 '+(d.ad||'Yeni hedef'),{body:'Navigasyonu açmak için dokun',icon:'simge.png',tag:'git',data:{no:String(d.no||''),t:+d.t||0}});
 })()));
 self.addEventListener('notificationclick',e=>{
   e.notification.close();
   e.waitUntil((async()=>{
-    const d=e.notification.data;if(d?.no)await caches.open('git').then(c=>c.put('git',new Response(JSON.stringify(d)))).catch(()=>{});
+    const d=e.notification.data;if(d?.is||d?.no)await caches.open('git').then(c=>c.put(d.is?'is':'git',new Response(JSON.stringify(d.is?{no:d.no,t:d.t,z:Date.now()}:d)))).catch(()=>{});
     const p=(await self.clients.matchAll({type:'window',includeUncontrolled:true})).find(c=>new URL(c.url).pathname===new URL('./',location.href).pathname);
     if(!p)return self.clients.openWindow('./');
     p.postMessage({git:1});return p.focus();

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      6.0.7
+// @version      6.0.8
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -76,10 +76,13 @@
   // Dosyalar simgeler/ klasöründen yayinla.sh ile çıkar. Renk adın içindedir: Bark resmi adresine göre sakladığı için renk değişince ad da değişmeli.
   const TS_SIMGE='https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/simge-';
   function tsBark(key,title,body,kind,icon,sira,no){try{if(!key)return;const u='/'+encodeURIComponent(title)+'/'+encodeURIComponent(body||' ')+'?group=TEKNOSER&icon='+encodeURIComponent(TS_SIMGE+(icon||(kind==='banka'?'is':kind||'is'))+'.png')+(kind==='sla'?'&level=timeSensitive&sound=alarm':kind==='banka'?'&level=timeSensitive&sound=bell':'&sound=alarm')+
-      (no===undefined?'':'&url='+encodeURIComponent('scriptable:///run/TEKNOSER%20Widget?panel=1'+(/^\d{1,20}$/.test(no)?'&is='+no:'')));
+      (no===undefined?'':'&url='+encodeURIComponent('shortcuts://run-shortcut?name=TEKNOSER%20Panel%20Ac'));
     // Mac'te TEKNOSER uygulaması aynı bildirimi zaten gönderir. Oradaki Firefox göndermez, sıraya yazar; uygulama kapalıysa 09 widget-sunucu.py gönderir (çift bildirim, 2026-12-26).
     if(sira&&tsMacFirefox()){let q=[];try{q=JSON.parse(localStorage.getItem('ts-bark-sira'))||[];}catch(e){}q.push({t:Date.now(),p:u});localStorage.setItem('ts-bark-sira',JSON.stringify(q.slice(-20)));return;}
-    const i=new Image();i.referrerPolicy='no-referrer';i.src='https://api.day.app/'+encodeURIComponent(key)+u;}catch(e){}}
+    const yedek='https://api.day.app/'+encodeURIComponent(key)+u,bark=()=>{const i=new Image();i.referrerPolicy='no-referrer';i.src=yedek;};
+    // Mac'teki TEKNOSER uygulaması bildirimi iPhone'daki TEKNOSER'e gönderir, dokununca iş orada açılır (kullanıcı isteği, 2027-01-01). Gidemezse Bark'ı da uygulama gönderir (10 `bildir`).
+    const uyg=sira&&typeof webkit==='object'&&webkit?.messageHandlers?.tsItme;if(!uyg)return bark();
+    try{uyg.postMessage({b:String(title),m:String(body||''),no:/^\d{1,20}$/.test(no)?String(no):'',tur:kind||'is',yedek}).catch(bark);}catch(e){bark();}}catch(e){}}
   function tsMacFirefox(){const u=navigator.userAgent||'';return /Macintosh/.test(u)&&/Firefox\//.test(u)&&!(navigator.maxTouchPoints>1)&&localStorage.getItem('ts-mac-monitor')==='1';}
   try{if(tsMacFirefox()&&!localStorage.getItem('ts-bark-sira'))localStorage.setItem('ts-bark-sira','[]');}catch(e){}
   // Tam adres ya da yalnız anahtar kabul edilir; büyük harf (Api.Day.App), boşluk, görünmez karakter, sondaki / veya parametreler sorun olmaz.

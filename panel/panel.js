@@ -12,6 +12,20 @@ if(WEB)WEB.git=(no,sonHak)=>{
   if(navVar()&&(yer(j)||WEB.burada))git('nav',j.no);else{git('is',j.no,son[0]==='nav');bildir('Yeri bilinmiyor, iş kartı açıldı')}
   return true;
 };
+// İş bildirimine dokunuldu (web/web.js `dokunulan`): iş kartı açılır, birkaç iş birlikteyse liste. Yeni işin bilgisi bildirimden birkaç saniye sonra gelebilir; liste açılır, iş gelince kartı açılır.
+let bekIs=null;
+if(WEB)WEB.is=(no,sonHak)=>{
+  const s=x=>String(x).replace(/^0+/,''),j=no&&V.ozet&&isler().find(j=>s(j.no)===s(no));
+  if(no&&!j&&!sonHak)return false;
+  if(['gonder','tur','hedef','rnd'].includes(G[G.length-1][0])||/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName||'')){bildir(j?'Bildirimdeki iş: '+j.ad:'Yeni bildirim var');return true}
+  if(j)git('is',j.no);else{git('isler');if(no){bekIs={no:s(no),t:Date.now()};bildir('İş bilgisi bekleniyor')}}
+  return true;
+};
+function gelenIs(){
+  if(!bekIs)return;const j=isler().find(j=>String(j.no).replace(/^0+/,'')===bekIs.no),son=G[G.length-1];
+  if(Date.now()-bekIs.t>12e4||son[0]!=='isler'){bekIs=null;return}
+  if(j){bekIs=null;git('is',j.no)}
+}
 if(WEB)WEB.bos=()=>$('#yp').hidden&&$('#mn').hidden&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')&&!['gonder','tur','harita','nav','rnd'].includes(G[G.length-1][0]);
 // Ana ekrandan açılan iPhone uygulamasında bağlantı Safari'de açılsın; uygulama içi pencerede TeknoDesk oturumu ve betikler yoktur.
 const FORM=(self.navigator?.standalone===true?'x-safari-':'')+'https://teknodesk.teknosergroup.com/TEKNODESK/SAPCONTENT/Forms/',LISTE=FORM+'SapIsEmriDownloadAndList.aspx?operationtype=POS',KOPRU='https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/TEKNOSER-Kopru.user.js';
@@ -2046,7 +2060,7 @@ function telefon(){
       const j=isler().find(x=>String(x.no).replace(/^0+/,'')===no.replace(/^0+/,''));
       if(G.length===1&&G[0][0]==='panel')G.push(['is',j?.no||no]);
     }
-    koptu=0;hal=n.ozet?'var':'bos';ciz();if(!$('#yp').hidden)ypCiz();if(V.ozet&&bekleyenY){const y=bekleyenY;bekleyenY=0;scrollTo(0,y)}
+    koptu=0;hal=n.ozet?'var':'bos';ciz();if(!$('#yp').hidden)ypCiz();if(V.ozet)gelenIs();if(V.ozet&&bekleyenY){const y=bekleyenY;bekleyenY=0;scrollTo(0,y)}
   },()=>{clearTimeout(z);if(!V.ozet){hal='yok';ciz()}else if(!koptu){koptu=1;bildir('Bağlantı koptu, yeniden bağlanılıyor')}});
   const birakI=dinle('islem',s=>{
     const n={};s.docs.forEach(d=>n[d.id]=d.data());
