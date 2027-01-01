@@ -241,13 +241,15 @@ function bkSec(j){
 }
 const ipTip=j=>{const t=ipF((j.mc||'')+' '+cihazAd(j)).toUpperCase(),k=Object.keys(TS_DEV_TYPE).sort((a,b)=>b.length-a.length).find(k=>t.includes(k));return k?TS_DEV_TYPE[k]:''};
 const bkKopya=(ad,v,etiket,cls='')=>`<button class="${cls}" data-kopya="${esc(v)}" aria-label="${esc(etiket)}"><small>${esc(ad)}${I('kopya')}</small><b>${esc(v)}</b></button>`;
+// Satırın adı da kutudur: mobil turkuaz, sabit gül (kullanıcı isteği, 2027-01-01).
+const ipHat=ad=>/sabit/i.test(ad)?'ipsb':/mobil|turkcell|vodafone|telekom/i.test(ad)?'ipmb':'';
 const ipSatir=(ad,v,kart=false)=>{
   const m=String(v).match(/^([\d.-]+):(\d+)$/);
   if(kart){
     const ip=m?m[1]:v,adIp=m?ad+' IP':ad;
     return `<div class="n3">${bkKopya(adIp,ip,adIp+' kopyala: '+ip)}${m?bkKopya('Port',m[2],ad+' port kopyala: '+m[2],'port'):''}</div>`;
   }
-  const dg=(x,ne,s='')=>`<button data-kopya="${esc(x)}"${s} aria-label="${esc(ad+' '+ne)} kopyala: ${esc(x)}">${ne==='port'?'<small>Port</small>':''}${esc(x)}</button>`;return `<div class="ipr${m?'':' ipx'}"><span${ad.length>6?' class="ipu"':''}>${esc(ad)}</span>${m?dg(m[1],'IP')+dg(m[2],'port',' class="ipp"'):dg(v,'',' class="ipt"')}</div>`};
+  const dg=(x,ne,s='')=>`<button data-kopya="${esc(x)}"${s} aria-label="${esc(ad+' '+ne)} kopyala: ${esc(x)}">${ne==='port'?'<small>Port</small>':''}${esc(x)}</button>`;return `<div class="ipr${m?'':' ipx'}"><span class="${ipHat(ad)}${ad.length>6?' ipu':''}">${esc(ad)}</span>${m?dg(m[1],'IP')+dg(m[2],'port',' class="ipp"'):dg(v,'',' class="ipt"')}</div>`};
 // Türüne göre renk: kısayol (ve her gün değişen yılın günü) turuncu, APN mavi, kodlar mor (kullanıcı seçimi A, 2027-01-01).
 const ipTur=ad=>/^(Kısayol|Yılın günü)/.test(ad)?'kis':/APN/.test(ad)?'apn':/kodu|NII/.test(ad)?'kod':'';
 const ipEk=([ad,v])=>{const t=ipTur(ad);return `<button class="${t}" data-kopya="${esc(v)}" aria-label="${esc(ad)} kopyala: ${esc(v)}">${t==='kis'?I(/^K/.test(ad)?'simsek':'takvim'):''}<small>${esc(ad)}</small><b>${esc(v)}</b></button>`};

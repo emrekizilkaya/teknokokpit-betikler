@@ -1,6 +1,6 @@
 // İnternet yokken panel yine açılsın. Yalnız sayfanın kendi dosyaları saklanır; GitHub'dan gelen bilgi buraya girmez.
 // Navigasyonun yol ağı (ag.json) ve ses paketi (ses.bin) büyüktür: ilk kullanımda iner, ancak içeriği değişince yenilenir.
-const SV='8bfffd3d4716',AD='panel-'+SV,AG='panel-ag-10a32d57e0ef',SES='panel-ses-cefb9b6dc29f',DOSYA=['./','panel.js','web.js','gun.js','nav.js','kamera.js','harita.js','sokak.json','kapi.json','simge.png'];
+const SV='078b607b1f9b',AD='panel-'+SV,AG='panel-ag-10a32d57e0ef',SES='panel-ses-cefb9b6dc29f',DOSYA=['./','panel.js','web.js','gun.js','nav.js','kamera.js','harita.js','sokak.json','kapi.json','simge.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(AD).then(c=>c.addAll(DOSYA.map(d=>new Request(d,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('panel-')&&x!==AD&&x!==AG&&x!==SES).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

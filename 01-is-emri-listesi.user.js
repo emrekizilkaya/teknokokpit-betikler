@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      6.0.15
+// @version      6.0.16
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -1641,7 +1641,7 @@ function tsIpAc(o){
   const fold=s=>String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]/g,''),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
   const devType=o=>{const t=fold([o.mk,o.md,o.mc].join(' ')).toUpperCase(),hit=Object.keys(TS_DEV_TYPE).sort((a,b)=>b.length-a.length).find(k=>t.includes(k));return hit?TS_DEV_TYPE[hit]:'';};
   const kop=(v,ad,c)=>'<button type="button"'+(c?' class="'+c+'"':'')+' data-k="'+esc(v)+'">'+(ad?'<small>'+esc(ad)+'</small>':'')+'<b>'+esc(v)+'</b></button>';
-  const sat=(ad,v)=>{const m=/^([\d.-]+):(\d+)$/.exec(v);return '<div class="r"><span'+(ad.length>6?' class="ipu"':'')+'>'+esc(ad)+'</span>'+(m?kop(m[1])+kop(m[2],'Port'):kop(v))+'</div>';};
+  const sat=(ad,v)=>{const m=/^([\d.-]+):(\d+)$/.exec(v);return '<div class="r"><span class="'+(/sabit/i.test(ad)?'sb':/mobil|turkcell|vodafone|telekom/i.test(ad)?'mb':'')+(ad.length>6?' ipu':'')+'">'+esc(ad)+'</span>'+(m?kop(m[1])+kop(m[2],'Port'):kop(v))+'</div>';};
   // Türüne göre renk, iPhone'daki panelle aynı: kısayol (ve yılın günü) turuncu, APN mavi, kodlar mor, üye ve terminal mint (kullanıcı seçimi A, 2027-01-01).
   const tur=ad=>/^(Kısayol|Yılın günü)/.test(ad)?'kis':/APN/.test(ad)?'apn':/kodu|NII/.test(ad)?'kod':'';
   const sim={K:'<path d="M13 3 5.500 13.500H11L10 21l8.500-10.500H13z"/>',Y:'<rect x="4" y="5.500" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/>'};
@@ -1667,13 +1667,13 @@ function tsIpAc(o){
 .ips{position:sticky;z-index:3;top:calc(env(safe-area-inset-top,0px) + 6px);border-radius:21px;overflow:hidden;background:#223238;box-shadow:inset 0 1px #ffffff33,inset 0 0 0 1px #ffffff17,0 8px 22px #0009}.light .ips{background:#fff;box-shadow:inset 0 0 0 1px var(--c),0 8px 20px #0f2b2433}.ips>div{display:flex;gap:6px;padding:5px 30px 5px 5px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),#0000);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),#0000);overflow-x:auto;scrollbar-width:none;touch-action:pan-x pan-y}.ips button{flex:none;display:flex;align-items:center;min-height:44px;padding:0 13px;border-radius:16px;background:var(--k2);font:720 15px system-ui;white-space:nowrap;box-shadow:inset 0 1px #ffffff33}
 .bant{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:4px 8px 4px 15px;background:var(--k2)}.bant>div{display:flex;flex-wrap:wrap;align-items:center;gap:1px 8px;min-width:0}.bant b{font-size:18px;font-weight:760;letter-spacing:-.1px}.bant small{color:inherit;font-size:12.5px;font-weight:600}.bant i{font-style:normal;font-size:12px;font-weight:700;border-radius:8px;padding:3px 8px;background:#0000002e}.bant a{position:relative;flex:none;display:flex;align-items:center;gap:7px;min-height:38px;padding:0 13px 0 11px;border-radius:19px;background:#0000002e;color:inherit;text-decoration:none;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}.bant a:after{content:"";position:absolute;inset:-5px -6px}.bant svg{width:17px;height:17px}
 .g{display:flex;flex-direction:column;gap:7px;padding:10px 12px 12px}.g p{margin:0}.g button{min-width:0;min-height:46px;border-radius:12px;padding:5px 12px;background:var(--k2);font:700 15.5px/1.25 system-ui;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.g button b{font-weight:inherit}.g :is(button,.q)>small{display:block;font-size:11.5px;font-weight:600;line-height:1.25;color:inherit;opacity:.85}
-.r{display:grid;grid-template-columns:60px minmax(0,1fr) 66px;gap:7px;align-items:center}.r span{color:var(--s);font-size:13.5px}.r .ipu{font-size:12px;letter-spacing:-.2px}.r button{min-height:50px;text-align:center;padding:4px;font-size:clamp(15px,5vw,20.5px);font-weight:730}.r button+button{font-size:clamp(13px,4.1vw,16px);line-height:1.2}
+.r{display:grid;grid-template-columns:60px minmax(0,1fr) 66px;gap:7px;align-items:center}.r span{display:flex;align-items:center;justify-content:center;align-self:stretch;min-height:50px;border-radius:12px;text-align:center;line-height:1.15;font-weight:650;color:var(--s);background:var(--k2);font-size:13.5px}.r .mb{background:#86dbe624;color:#a5e3ec}.r .sb{background:#ffb3c021;color:#f6c2cc}.r .ipu{font-size:11.5px;letter-spacing:-.3px}.r button{min-height:50px;text-align:center;padding:4px;font-size:clamp(15px,5vw,20.5px);font-weight:730}.r button+button{font-size:clamp(13px,4.1vw,16px);line-height:1.2}
 .e{display:flex;flex-wrap:wrap;gap:7px}.n{display:grid;grid-template-columns:1.7fr 1fr;gap:7px}.n>:only-child{grid-column:1/-1}.n button{min-height:52px;font-size:clamp(14px,4.5vw,18.5px);padding:5px 10px}
 .q{position:relative;display:flex;flex-wrap:wrap;border-radius:12px}.q>small{position:absolute;left:12px;top:8px;pointer-events:none}.g .q button{background:none;padding:21.5px 12px 8px}.q button+button{position:relative}.q button+button:before{content:"";position:absolute;left:0;top:23px;bottom:8px;border-left:1px solid;opacity:.35}
 .g .num{background:#98e4c526;color:var(--m)}.g .apn{background:#a1cafa24;color:var(--b)}.g .kod{background:#b795ff29;color:#d3bdff}.g .kis{display:flex;align-items:center;gap:8px;min-height:50px;background:#ffb454;color:#2b1900}.g .kis svg{width:19px;height:19px}.g .kis small{font-size:15px;opacity:1}.g .kis b{margin-left:auto;font-size:19px;font-weight:800}
-.light .g .num{background:#cdeedf}.light .g .apn{background:#dbe9f8}.light .g .kod{background:#e9e0fb;color:#57349b}.g button{transition:background-color .25s,color .25s}.c .g button[data-ok]{background:var(--m);color:var(--md);transition:none}
+.light .r .mb{background:#d3eef2;color:#155a66}.light .r .sb{background:#f9dfe4;color:#8a3347}.light .g .num{background:#cdeedf}.light .g .apn{background:#dbe9f8}.light .g .kod{background:#e9e0fb;color:#57349b}.g button{transition:background-color .25s,color .25s}.c .g button[data-ok]{background:var(--m);color:var(--md);transition:none}
 .tst{position:fixed;z-index:9;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translate(-50%,14px);opacity:0;background:var(--t);color:var(--z);font:680 14px/1.35 system-ui;padding:10px 15px;border-radius:12px;max-width:88vw;pointer-events:none;transition:.18s}.tst.ac{opacity:1;transform:translate(-50%,0)}@media(prefers-reduced-motion:reduce){.tst,.g button{transition:none}}
-@media(max-width:350px){.g{padding:9px 9px 10px}.r{grid-template-columns:56px minmax(0,1fr) 54px;gap:5px}.r span{font-size:12.5px}.r .ipu{font-size:11.5px;letter-spacing:-.35px}.bant{padding-left:11px}.bant b{font-size:16px}.bant a{font-size:13px;gap:5px;padding:0 10px 0 8px}.n{grid-template-columns:1.6fr 1fr;gap:5px}.n button{padding:5px 7px;font-size:13.5px}}`)+`</style><dialog aria-label="Bankaların IP listesi" class="${light?'light':''}"><div class="p"><header><div><h2>${b?esc(b[1])+' IP':'Banka IP listesi'}</h2><small>Dokununca kopyalanır</small></div><button type="button" class="x" aria-label="Kapat"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></header>${
+@media(max-width:350px){.g{padding:9px 9px 10px}.r{grid-template-columns:56px minmax(0,1fr) 54px;gap:5px}.r span{font-size:12.5px}.r .ipu{font-size:10.5px;letter-spacing:-.3px}.bant{padding-left:11px}.bant b{font-size:16px}.bant a{font-size:13px;gap:5px;padding:0 10px 0 8px}.n{grid-template-columns:1.6fr 1fr;gap:5px}.n button{padding:5px 7px;font-size:13.5px}}`)+`</style><dialog aria-label="Bankaların IP listesi" class="${light?'light':''}"><div class="p"><header><div><h2>${b?esc(b[1])+' IP':'Banka IP listesi'}</h2><small>Dokununca kopyalanır</small></div><button type="button" class="x" aria-label="Kapat"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></header>${
     o?`<div class="ipi"><div class="j"><b class="el">${esc(o.isy||o.no||'')}</b><small class="el">${esc([window.tsCihaz?.(o.mc)||[o.mk,o.md].filter(Boolean).join(' ')||o.mc,o.tip].filter(Boolean).join(', '))}</small></div>${serit(b?[s,...diger].filter(Boolean).map(x=>{const k=tsIpSec({mus:x[0]}).b;return [k?k[1]:x[0],k];}):[])}${(no=>b?kutu(b,no+satirlar(b,t)+(t||!b[2].s?'':'<p>Cihazın mobil mi sabit mi olduğu bilinmiyor, ikisi de yazıldı.</p>'),{tip:s&&s[1],is:1}):'<section class="c ipa"><div class="g">'+no+'<p>Bu banka için IP bilgisi yok.</p></div></section>')(bekle?'<p>Bu bankanın üye ve terminal bilgisi henüz gelmedi.</p>':num(uno,trm))}${alt}</div><h3>IP rehberi</h3>`:''}
 <label class="a"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input type="search" placeholder="Banka adı ya da IP" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Banka adı ya da IP ara"></label><div class="l"></div></div><div class="tst" role="status"></div></dialog>`;
   const d=root.querySelector('dialog'),q=root.querySelector('input'),l=root.querySelector('.l');
@@ -2187,6 +2187,8 @@ function waitForEntryTab(){
   return !/Macintosh/.test(ua)||!/Firefox\//.test(ua)||/Mobile|iPad|iPhone|Android/.test(ua)||
     navigator.maxTouchPoints>1||!preferredModeOn()||!tsAutoLoginOn()||signedOut();
 }
+// Mac'teki TEKNOSER uygulaması: penceresi çoğu zaman arkadadır, işini görünmeden de yapar.
+function tsMacUyg(){return typeof webkit==='object'&&!!webkit?.messageHandlers?.tsItme;}
 function signedOut(){
   try{if(localStorage.getItem('ts-signed-out'))return true;}catch{}
   try{return Date.now()-Number(sessionStorage.getItem('tdkLogout'))<120000;}catch{return false;}
@@ -2214,6 +2216,13 @@ function stage(text,action,callback){
 function releaseStage(){
   clearTimeout(stageTimer);
   document.getElementById('ts-entry')?.remove();
+}
+function listeAcilamadi(){
+  if(stageBlocked()){releaseStage();return;}
+  const ac=()=>location.assign('/TEKNODESK/SAPCONTENT/Forms/SapIsEmriDownloadAndList.aspx?operationtype=POS');
+  stage('İş listesi açılamadı.','Tekrar dene',ac);
+  // Mac uygulamasının başında kimse yoktur: 5 dakika sonra kendisi de dener (kullanıcı uzaktan bağlanıp basmak zorunda kaldı, 2027-01-01).
+  if(tsMacUyg())stageTimer=setTimeout(()=>{if(!signedOut()&&!stageBlocked()&&preferredModeOn())ac();},300000);
 }
 function stageBlocked(){
   return Array.from(document.querySelectorAll('input[type=password],.alert-danger:not(:empty),.error-page,.validation-summary-errors:not(:empty),iframe[src*=captcha i]')).some(nativeUsable);
@@ -2257,7 +2266,7 @@ if(loginPage||listPage||homePage||/\/logout\.aspx$/i.test(location.pathname)){
     if(signedOut()||/\/logout\.aspx$/i.test(location.pathname))stage('Çıkış istendi.','Giriş ekranı',()=>location.assign('/TEKNODESK/Login.aspx'));
     else if(listPage||fromLoginSubmission||/^\/teknodesk\/default\.aspx$/i.test(location.pathname)){
       stage('İşler hazırlanıyor…');
-      if(homePage)stageTimer=setTimeout(()=>{if(stageBlocked())releaseStage();else stage('İş listesi açılamadı.','Tekrar dene',()=>location.assign('/TEKNODESK/SAPCONTENT/Forms/SapIsEmriDownloadAndList.aspx?operationtype=POS'));},12000);
+      if(homePage)stageTimer=setTimeout(listeAcilamadi,12000);
     }
   }
   document.addEventListener('DOMContentLoaded',()=>{if(stageBlocked())releaseStage();},{once:true});
@@ -4906,7 +4915,7 @@ function maybeOpenAuthenticatedHome(signal) {
     if(tsGidiyor())return;
     if(signedOut()||didOpen||signal.aborted||Date.now()-started>40000){if(timer!==null)window.clearInterval(timer);return;}
     // Mac uygulamasının penceresi hep arkadadır: oturum dolup yeniden girince burada beklerse telefona yeni bilgi gitmez (2027-01-01).
-    if(waitForEntryTab()&&!(typeof webkit==='object'&&webkit?.messageHandlers?.tsItme)){started=Date.now();return;}
+    if(waitForEntryTab()&&!tsMacUyg()){started=Date.now();return;}
     if(entryBlocked(document)){
       if(preferredModeOn()){
         const alerts=posDialogs();
