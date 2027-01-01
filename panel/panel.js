@@ -571,6 +571,11 @@ const mahNe=j=>j.su?j.su.ad||'Şubesi belli değil':mahalle(j.adr+' '+j.ilce)?.[
 /* ---- arama yazılırken yalnız bu bölümler yenilenir ---- */
 const secStok={t:'',d:'',b:'',y:'',g:'ad',q:'',kod:'',ac:new Set()},secIs={k:'',u:'',q:''};let araQ='',secMod='';
 const isUyarilari=(now=Date.now())=>[['doldu','k','SLA doldu',j=>j.se&&j.se<=now],['az','t','Süresi az kalan',j=>j.sa&&j.se>now&&j.se-now<=A.esik*DK],['yeni','b','Yeni iş',j=>j.ye],['oncelik','r','QNB, YKB Kurulum',j=>j.w?.includes('qnb')||j.w?.includes('ykb')],['banka','r','Bankadan alınacak',j=>j.su],['adres','m','Farklı adres',j=>j.w?.includes('adres')],['randevu','m','Randevu önerisi',j=>j.w?.includes('randevu')]];
+// Haritadan açılan kart durum çubuğu ile alt menü arasında ortalanır, sığmazsa başından görünür (kullanıcı isteği, 2027-01-01; 01 kOrtala ile aynı).
+function ortala(e){
+  const r=e.getBoundingClientRect(),ust=parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)||0,alt=$('#nav').getBoundingClientRect().top||innerHeight;
+  scrollBy(0,r.top-ust-Math.max(12,(alt-ust-r.height)/2));
+}
 function haritadanIs(no){
   const j=isler().find(x=>x.no===no);
   if(!j)return bildir('Bu iş artık açık değil');
@@ -580,7 +585,7 @@ function haritadanIs(no){
   if(secIs.u&&!isUyarilari().find(u=>u[0]===secIs.u)?.[3](j))secIs.u='';
   secim.acik=no;
   git('isler',no);
-  $('#lst .kr.ac')?.scrollIntoView({block:'start'});
+  const k=$('#lst .kr.ac');if(k)ortala(k);
   gezYaz();
 }
 const LST={

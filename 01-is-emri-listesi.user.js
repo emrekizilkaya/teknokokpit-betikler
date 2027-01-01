@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      6.0.10
+// @version      6.0.11
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -2967,6 +2967,12 @@ function openCardJob(no) {
       }
       return '<div class="k-ic">'+h+'</div>';
     }
+    // Haritadan açılan kart, alttaki menünün üstünde kalan yerde ortalanır, sığmazsa başından görünür (kullanıcı isteği, 2027-01-01; 11 ortala ile aynı).
+    function kOrtala(e){
+      var r=e.getBoundingClientRect(),alt=innerHeight;
+      try{var n=parent.document.getElementById('tdk-topnav').getBoundingClientRect();if(n.height)alt=Math.min(alt,n.top-frameElement.getBoundingClientRect().top)}catch(x){}
+      scrollBy(0,r.top-Math.max(12,(alt-r.height)/2));
+    }
     function kListedeAc(no){
       var o=Object.values(S.orders).find(function(x){return x&&String(x.no)===no&&x.st!=='done'});
       if(!o)return false;
@@ -2983,7 +2989,7 @@ function openCardJob(no) {
       requestAnimationFrame(function(){
         if(!row.isConnected)return;
         row.querySelector('.k-ad')?.focus({preventScroll:true});
-        row.scrollIntoView({block:'start',behavior:'instant'});
+        kOrtala(row);
       });
       return true;
     }
