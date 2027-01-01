@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      6.0.14
+// @version      6.0.15
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -4905,7 +4905,8 @@ function maybeOpenAuthenticatedHome(signal) {
   function check(){
     if(tsGidiyor())return;
     if(signedOut()||didOpen||signal.aborted||Date.now()-started>40000){if(timer!==null)window.clearInterval(timer);return;}
-    if(waitForEntryTab()){started=Date.now();return;}
+    // Mac uygulamasının penceresi hep arkadadır: oturum dolup yeniden girince burada beklerse telefona yeni bilgi gitmez (2027-01-01).
+    if(waitForEntryTab()&&!(typeof webkit==='object'&&webkit?.messageHandlers?.tsItme)){started=Date.now();return;}
     if(entryBlocked(document)){
       if(preferredModeOn()){
         const alerts=posDialogs();
