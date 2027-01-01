@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      6.0.3
+// @version      6.0.5
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -443,7 +443,7 @@ function switchJob(on){
 }
 function installNativeView(){
   const style=document.createElement('style');
-  style.textContent='html[data-job-native] body :is(#ts-files-next,#ts-dosya-alt,#ts-durum,#ts-yrd-sec,#tdk-upload-status,#tk-slips,#tdk-ftype,#tk-reset-detail,.ts-bank-picks,.ts-bfo,#tk-complete,#tk-final-action,[data-tdk-qty-one],#tdk-quick,#tdk-hdr,#tdk-ids,#tdk-topnav,#tdk-sla,#tdk-cihaz,#tdk-top,#tdk-call,#tdk-job-summary-v535,#tdk-job-calls-v535,#tdk-job-pins-v535,#tdk-description,#tdk-client-more-v544,#tdk-status-label-v544,#tdk-phones-out,#tdk-saatgir,.tdk-status-trigger,.ts-rare,.ts-extra-btn,.tdk39-notice,.tdk-phone-v544,[data-job-mirror],#ts-detail-notice,#ts-job-update,.tdk35-summary,.tdk35-head,.tdk35-title,.tdk35-auth){display:none!important}';
+  style.textContent='html[data-job-native] body :is(#ts-files-next,#ts-dosya-alt,#ts-durum,#ts-yrd-sec,#tdk-upload-status,#tk-slips,#tdk-ftype,#tk-reset-detail,.ts-bank-picks,.ts-bfo,#tk-complete,#tk-final-action,#ts-rnd-sla,[data-tdk-qty-one],#tdk-quick,#tdk-hdr,#tdk-ids,#tdk-topnav,#tdk-sla,#tdk-cihaz,#tdk-top,#tdk-call,#tdk-job-summary-v535,#tdk-job-calls-v535,#tdk-job-pins-v535,#tdk-description,#tdk-client-more-v544,#tdk-status-label-v544,#tdk-phones-out,#tdk-saatgir,.tdk-status-trigger,.ts-rare,.ts-extra-btn,.tdk39-notice,.tdk-phone-v544,[data-job-mirror],#ts-detail-notice,#ts-job-update,.tdk35-summary,.tdk35-head,.tdk35-title,.tdk35-auth){display:none!important}';
   document.head.append(style);
 }
 
@@ -3367,6 +3367,7 @@ function slaSt(o,now){
 }
   function p2(n) { return (n < 10 ? '0' : '') + n; }
   function fmtD(t) { var d = new Date(t); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.' + d.getFullYear(); }
+  var slaTam = { no: '', t: 0, o: null }; // tam kayıt büyüktür, her çizimde yeniden okunmaz
   function slaInfo() {
     var bn=document.querySelector('#pwDurumDetay #inputBildirimNo')?.value?.trim()||'';
     if(!bn)new URLSearchParams(location.search).forEach(function(v,k){
@@ -3374,6 +3375,13 @@ function slaSt(o,now){
     });
     var i = null; try { i = (JSON.parse(localStorage.getItem('tdk_ids') || '{}'))[bn]; } catch (e) {}
     if (i && (i.se || i.ss)) return i;
+    // tdk_ids yalnız üye ya da terminal numarası olan işleri tutar; ötekiler listenin tam kaydında durur.
+    var no = bn.replace(/^0+/, '');
+    if (no && (slaTam.no !== no || Date.now() - slaTam.t > 1e4)) {
+      slaTam = { no: no, t: Date.now(), o: null };
+      try { var L = JSON.parse(localStorage.getItem('isemri_v1') || '{}') || {}; for (var a in L) if (L[a] && (L[a].se || L[a].ss) && String(L[a].no || '').trim().replace(/^0+/, '') === no) { slaTam.o = L[a]; break; } } catch (e) {}
+    }
+    if (no && slaTam.o) return slaTam.o;
     // Liste kaydı yoksa: sayfadaki SLA başlangıç/bitiş alanlarından oku (gg.aa.yyyy ss:dd[:ss]).
     var o = { ss: 0, se: 0, hs: 0, he: 0 };
     [].forEach.call(document.querySelectorAll('#pwDurumDetay .controls-panel'), function (r) {
@@ -3444,6 +3452,40 @@ function slaSt(o,now){
     if (k && k.id === 'tdk-cihaz') k = k.previousElementSibling;
     while (k && k.getAttribute && k.getAttribute('data-tdk-g')) { first = k; k = k.previousElementSibling; }
     if (box.nextElementSibling !== first) first.parentNode.insertBefore(box, first);
+  }
+  // Randevu ekranında SLA kartı (kullanıcı seçimi A, 2027-01-01): iş listesindeki açık kartın SLA kutusunun aynısı, "Randevu Gir" düğmesinin hemen altında.
+  // Yazı, renk ve eşikler 01 kSla, kKutu ve earlyEnd ile aynıdır; biri değişince öbürü de değişir (randevu-sla.test.cjs karşılaştırır).
+  var SGN = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' });
+  function rndSla(o, now) {
+    if (!o.se && !o.ss) return { c: 'yok', say: 0, b: 'SLA yok', h: '<b class="ts-bos">SLA yok</b>' };
+    var hm = function (d) { return p2(d.getHours()) + ':' + p2(d.getMinutes()); }, x = { c: 'yok', say: 0, b: 'SLA yok', l: '' }, son = o.he ? o.se : o.se + 86399000;
+    if (o.se) {
+      var k = son - now, d = new Date(o.se), gece = function (t) { return new Date(t).setHours(0, 0, 0, 0); }, bug = gece(o.se) === gece(now), g = bug ? 'Bugün' : SGN.format(d), s = o.he ? hm(d) : '';
+      if (k <= 0) x = { c: 'kir', say: 0, b: 'SLA doldu', l: '' };
+      else if (k <= 108e5) { var t = Math.ceil(k / 1000), h = Math.floor(t / 3600); x = { c: k < 36e5 ? 'kir' : 'tur', say: 1, b: (h ? h + ':' : '') + p2(Math.floor(t / 60) % 60) + ':' + p2(t % 60), l: 'Kalan' }; }
+      else x = { c: o.he && d.getHours() < 11 && Math.round((gece(o.se) - gece(now)) / 864e5) <= 1 ? 'tur' : 'iyi', say: 0, b: bug ? s || 'Bugün' : g, l: 'SLA bitişi' };
+    }
+    var z = function (v, saat) { var d = new Date(v); return SGN.format(d) + (saat ? ' ' + hm(d) : ''); };
+    x.h = '<div><span><small>' + x.l + '</small><b>' + x.b + '</b></span><span class="ts-tz">' + (o.ss ? 'Başlangıç <b>' + z(o.ss, o.hs) + '</b>' : '') + (o.se ? '<br>Bitiş <b>' + z(o.se, o.he) + '</b>' : '') + '</span></div>' +
+      (o.se && o.ss && son > o.ss ? '<i><i style="width:' + Math.max(2, Math.min(100, (now - o.ss) / (son - o.ss) * 100)).toFixed(0) + '%"></i></i>' : '');
+    return x;
+  }
+  function rndCiz() {
+    var k = document.getElementById('ts-rnd-sla'); if (!k || !k._o) return;
+    var x = rndSla(k._o, Date.now()), b = k.querySelector('b');
+    // Geri sayarken yalnız sayı değişir; kutunun tamamı renk ya da çubuk değişince yenilenir.
+    var iz = x.c + x.h.replace('<b>' + x.b + '</b>', x.say ? '' : x.b);
+    if (k._iz !== iz) { k._iz = iz; k.className = 'ts-sk ts-' + x.c; k.toggleAttribute('data-say', !!x.say); k.innerHTML = x.h; }
+    else if (b && b.firstChild && b.firstChild.data !== x.b) b.firstChild.data = x.b;
+  }
+  function rndPut() {
+    var yer = document.getElementById('tk-final-action'), k = document.getElementById('ts-rnd-sla');
+    var o = yer && yer.isConnected && document.documentElement.hasAttribute('data-tdk-appointment') && tsRandevu() ? slaInfo() : null;
+    if (!o) { if (k) k.remove(); return; }
+    if (!k) { k = document.createElement('div'); k.id = 'ts-rnd-sla'; k.setAttribute('role', 'group'); k.setAttribute('aria-label', 'SLA süresi'); }
+    k._o = { ss: +o.ss || 0, se: +o.se || 0, hs: o.hs ? 1 : 0, he: o.he ? 1 : 0 };
+    if (yer.nextElementSibling !== k) yer.after(k);
+    rndCiz();
   }
   function topAnchor() {
     var dd = document.getElementById('ddlDurumDetay_pwDurumDetay'); if (!dd) return null;
@@ -3553,8 +3595,8 @@ function slaSt(o,now){
     });
   }
   onStyle(put);
-  onLayout(function () { put(); layout(); group(); slaPut(); fixLight(); top(); });
-  setInterval(function () { try { if(!document.hidden)slaTickD(); } catch (e) {} }, 1000);
+  onLayout(function () { put(); layout(); group(); slaPut(); rndPut(); fixLight(); top(); });
+  setInterval(function () { try { if(!document.hidden){slaTickD();rndCiz();} } catch (e) {} }, 1000);
 })();
 
 /* Bölüm 15 */
@@ -7539,6 +7581,21 @@ if(detailPopup)(function tsCam(){
     ${B}#pwDurumDetay :is(#tdk-phones-out,#tdk-info-more-v560,#tdk-client-more-v544){width:100%!important;margin:0!important;padding:0!important;box-sizing:border-box!important;
       background:var(--job-surface)!important;border:1px solid var(--job-line)!important;border-radius:0!important;box-shadow:none!important}
     ${B}#pwDurumDetay #tdk-phones-out{border-bottom:0!important;border-radius:20px 20px 0 0!important;padding:8px 8px 7px!important}
+    /* Randevu ekranındaki SLA kartı: iş listesindeki kutuyla aynı ölçü ve renk (01 .k-sk) */
+    ${B}#ts-rnd-sla{--z:var(--c-ye,#d5efe3);--y:var(--c-yet,#14503a);display:block!important;clear:both!important;box-sizing:border-box!important;margin:0 5px 12px!important;padding:10px 13px 12px!important;border:0!important;border-radius:15px!important;
+      background:var(--z)!important;color:var(--y)!important;box-shadow:none!important;font:400 13px/1.35 system-ui!important}
+    ${B}#ts-rnd-sla.ts-tur{--z:var(--c-tu,#fbe6c4);--y:var(--c-tut,#6b4300)}
+    ${B}#ts-rnd-sla.ts-kir{--z:var(--c-ki,#fadcd8);--y:var(--c-kit,#8f1d15)}
+    ${B}#ts-rnd-sla.ts-yok{--z:var(--c-k2,#fff);--y:var(--c-s,#4a6a62)}
+    ${B}#ts-rnd-sla :is(div,span,small,b){float:none!important;width:auto!important;margin:0!important;padding:0!important;border:0!important;background:none!important;color:inherit!important;-webkit-text-fill-color:currentColor!important;letter-spacing:normal!important;text-transform:none!important}
+    ${B}#ts-rnd-sla>div{display:flex!important;align-items:flex-end!important;justify-content:space-between!important;gap:10px!important}
+    ${B}#ts-rnd-sla small{display:block!important;font:400 13px/1.35 system-ui!important;opacity:.85}
+    ${B}#ts-rnd-sla :is(.ts-bos,div>span:first-child>b){font:760 23px/1.25 system-ui!important;letter-spacing:-.3px!important;font-variant-numeric:tabular-nums!important}
+    ${B}#ts-rnd-sla[data-say] div>span:first-child>b{font-size:27px!important}
+    ${B}#ts-rnd-sla .ts-tz{text-align:right!important;font:400 13.5px/1.5 system-ui!important;font-variant-numeric:tabular-nums!important}
+    ${B}#ts-rnd-sla .ts-tz b{font:750 13.5px/1.5 system-ui!important}
+    ${B}#ts-rnd-sla>i{display:block!important;height:5px!important;margin:9px 0 0!important;border-radius:3px!important;background:#0003!important;overflow:hidden!important}
+    ${B}#ts-rnd-sla>i>i{display:block!important;height:100%!important;border-radius:3px!important;background:currentColor!important}
     /* Telefon kutusu: iş listesindeki kartla aynı ölçü ve renk (01 .k-tl) */
     ${B}.ts-tl{--z:#eaf2ee;--l:#c3d8ce;--t:#15332c;--s:#4a6a62;--w:#d3f3e0;--wt:#0c6b39;background:var(--z)!important;border:0!important;border-radius:15px!important;padding:5px 6px 5px 10px!important;box-sizing:border-box!important}
     ${K}.ts-tl{--z:#ffffff17;--l:#ffffff21;--t:#eaf5f1;--s:#b3c8c3;--w:#17402b;--wt:#7ff0ae}

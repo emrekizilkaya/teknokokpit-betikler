@@ -543,7 +543,6 @@ ${S?`<button class="so" style="left:${W+2}%" data-g="isler" aria-label="Sonraki 
 
 /* ---- iş kartı ---- */
 const aciliyet=j=>j.se?acil(j):'yok';
-const slaHap=j=>{const[a]=kalan(j);return j.se?`<span class="sl ${aciliyet(j)}">${a==='Doldu'?'SLA doldu':`${j.sa&&gun(j.se)==='Bugün'?'Bitiş '+saat(j.se)+' ':j.sa&&a===gun(j.se)?'Bitiş ':''}${kalanH(j)}${j.sa&&a===gun(j.se)?saat(j.se):''}`}</span>`:'<span class="sl yok">SLA yok</span>'};
 // Karttaki SLA: gün ve saat, son 3 saatte kalan süre (Mozilla listesiyle aynı).
 const slaKisa=j=>{const d=j.se-Date.now(),a=aciliyet(j);return `<span class="ks1 ${a}">${!j.se?'SLA yok':d<=0?'<b>SLA doldu</b>':j.sa&&d<=108e5?'Kalan '+kalanH(j):`${gun(j.se)}${j.sa?` <b>${saat(j.se)}</b>`:''}`}</span>`};
 const tarihSaat=t=>new Date(t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})+' '+saat(t);
@@ -561,13 +560,18 @@ function adrKutu(j){
   return `<div class="kt0"><div class="adr"><button class="adk" data-adk="${esc(j.no)}" aria-expanded="${ac}">${I('igne')}<span class="f1"><b class="el">${esc(mahNe(j))}</b><small class="el">${esc(alt)}</small>${p&&!p.k?`<small class="or">${p.s?'Adresi şüpheli':'Yeri yaklaşık'}</small>`:''}</span>${I('go')}</button>${navDug(j)||`<a class="btn ${yolS(j,nere)}" href="${esc(yol(j,nere))}" aria-label="${yolYazi(j)}">${I('nav')}Git</a>`}</div>
 <div class="adx${ac?' a':''}"${ac?'':' inert'}><div><p class="ad">${esc(su?sube||'Cihaz bankada, şubesi belli değil':tam)||'Adres yazmıyor'}</p>${su?`<p class="l" style="margin-top:3px">İşyerinin adresi: ${esc(tam)||'yazmıyor'}</p>`:''}${p&&!p.k&&p.s?'<p class="l" style="margin-top:3px">Varınca kapı numarasına bak.</p>':''}${hep?'':yk}<div class="i2"><a class="btn g" href="${esc(yol(j,'google'))}">${I('nav')}Google</a><a class="btn y" href="${esc(yol(j,'yandex'))}">${I('nav')}Yandex</a></div></div></div>${hep?yk:''}</div>`;
 }
+// SLA kutusu: iş kartında ve "Randevu gir" sayfasının üstünde aynıdır (kullanıcı seçimi A, 2027-01-01; Mozilla'da 02 rndSla).
+function slaKutu(j){
+  const ss=j.ss&&j.se>j.ss?Math.min(100,Math.max(0,(Date.now()-j.ss)/(j.se-j.ss)*100)):null;
+  return `<div class="sk ${aciliyet(j)}"><div class="row"><span><small>${j.se?'Kalan':'SLA'}</small>${j.se?kalanH(j):'<b>Yok</b>'}</span><span class="tz">${j.ss?`Başlangıç <b>${tarihSaat(j.ss)}</b><br>`:j.ge?`Geldi <b>${geldi(j)}</b><br>`:''}${j.se?`Bitiş <b>${j.sa?tarihSaat(j.se):gun(j.se)+' gün sonu'}</b>`:''}</span></div>${ss!==null?`<span class="cb"><i style="width:${ss}%"></i></span>`:''}${j.rs?`<small style="margin-top:7px">Randevu girilebilecek son an: <b>${gun(j.rs)} ${saat(j.rs)}</b></small>`:''}</div>`;
+}
 function govde(j,tam){
   const bk=bkSec(j);
-  const k=(t,v)=>v?`<button data-kopya="${esc(v)}" aria-label="${t} numarasını kopyala: ${esc(t==='İş emri'?sade(v):v)}"><small>${t}${I('kopya')}</small><b>${esc(t==='İş emri'?sade(v):v)}</b></button>`:'',ad=cihazAd(j),kod=j.mc&&j.mc!==ad?j.mc:'',cad=`<b>${esc(ad||'Cihaz')}</b>${kod?`<small>${esc(kod)}</small>`:''}`,ss=j.ss&&j.se>j.ss?Math.min(100,Math.max(0,(Date.now()-j.ss)/(j.se-j.ss)*100)):null,p=yer(j);
+  const k=(t,v)=>v?`<button data-kopya="${esc(v)}" aria-label="${t} numarasını kopyala: ${esc(t==='İş emri'?sade(v):v)}"><small>${t}${I('kopya')}</small><b>${esc(t==='İş emri'?sade(v):v)}</b></button>`:'',ad=cihazAd(j),kod=j.mc&&j.mc!==ad?j.mc:'',cad=`<b>${esc(ad||'Cihaz')}</b>${kod?`<small>${esc(kod)}</small>`:''}`,p=yer(j);
   return `<div class="gv">${j.su?`<p class="not"><b>Cihazı işyerinden değil bankadan alacaksın.</b> ${j.su.ad?'Yol tarifi şubeye gider.':'Hangi şube olduğu açıklamada yazıyor olabilir.'}</p>`:''}<div class="n3">${k('İş emri',j.no)}${k('Üye',bk.uno)}${k('Terminal',bk.trm)}</div>${bk.bekle?'<p class="l">'+esc(bk.b[1])+' üye ve terminal bilgisi bekleniyor.</p>':''}
 ${ad||j.sn||ipBanka(j)?`<div class="kt0">${tam||!j.sn?'':`<p class="dn0 el">${cad}</p>`}<div class="ds">${j.sn&&!tam?`<button class="sb f1" data-bk="${esc(j.sn)}" aria-label="Cihazın barkodunu aç, seri ${esc(j.sn)}">${I('bar')}${seriH(j.sn)}</button>`:`<p class="f1${tam?' el':' ns'}">${cad}</p>`}<button class="ipd" data-g="ip" data-a="${esc(j.no)}" aria-label="Bankaların IP listesi">${I('ag')}IP</button></div>${j.sn&&tam?`<button class="pp pk" data-bk="${esc(j.sn)}" aria-label="Barkodu büyüt, seri ${esc(j.sn)}">${barkod(j.sn,enP()-28)}${seriH(j.sn)}</button>`:''}</div>`:''}
 ${j.op?`<button class="btk" data-g="bankalar" data-a="${esc(j.no)}">${I('banka')}Tüm bankalar${j.bk?` (${j.bk.length})`:''}</button>`:''}
-<div class="sk ${aciliyet(j)}"><div class="row"><span><small>${j.se?'Kalan':'SLA'}</small>${j.se?kalanH(j):'<b>Yok</b>'}</span><span class="tz">${j.ss?`Başlangıç <b>${tarihSaat(j.ss)}</b><br>`:j.ge?`Geldi <b>${geldi(j)}</b><br>`:''}${j.se?`Bitiş <b>${j.sa?tarihSaat(j.se):gun(j.se)+' gün sonu'}</b>`:''}</span></div>${ss!==null?`<span class="cb"><i style="width:${ss}%"></i></span>`:''}${j.rs?`<small style="margin-top:7px">Randevu girilebilecek son an: <b>${gun(j.rs)} ${saat(j.rs)}</b></small>`:''}</div>
+${slaKutu(j)}
 ${adrKutu(j)}
 ${j.w?.includes('adres')?'<p class="not"><b>Açıklamada başka bir adres yazıyor.</b> Yola çıkmadan açıklamanın tamamını oku.</p>':''}
 ${acikKutu(j)}</div>`;
@@ -847,7 +851,7 @@ function rdKart(k,n){
 function rdSayfa(no){
   const j=bul(no);if(!j)return bas('Randevu gir')+islemKart('rnd')+'<div class="c">Bu iş listeden çıkmış. Kapanmış ya da başka birine geçmiş olabilir.</div>';
   rdAc(no);const x=islemNe(),dolu=islemYolda()||x&&x.q.is==='randevu'&&x.q.isno===no,hm=macHal(),engel=MACNE[hm],N0=rdNeden(),[A1,B1]=N0?rdSira(N0.L):[[],[]],simdi=Date.now();
-  const ust=bas('Randevu gir',esc(j.ad))+`<div class="rzs" style="margin:0 2px 2px;padding:0">${rozetler(j)}${slaHap(j)}</div>`+islemKart('rnd');if(dolu)return ust;
+  const ust=bas('Randevu gir',esc(j.ad))+`<div class="rzs" style="margin:0 2px 2px;padding:0">${rozetler(j)}</div>`+islemKart('rnd')+slaKutu(j);if(dolu)return ust;
   const ned=a=>`<button class="cr" data-rnn="${esc(a)}" aria-pressed="${RD.neden===a}"><span class="f1"><span class="w">${esc(a)}</span></span>${RD.neden===a?`<span class="mi">${I('tik')}</span>`:''}</button>`,dig=RD.dig||B1.includes(RD.neden);
   const G7=Array.from({length:7},(_,i)=>{const t=new Date();t.setDate(t.getDate()+i);return[isoGun(t),t,i]}),bas7=G7.some(g=>g[0]===RD.gun),gec=rdT(RD.gun,RD.saat)<=simdi,ozel=!RDS.includes(RD.saat);
   const gn=G7.map(([g,t,i])=>`<button data-rng="${g}" aria-pressed="${RD.gun===g}" ${t.getDay()?'':'disabled'}><small>${i?i===1?'Yarın':t.toLocaleDateString('tr-TR',{weekday:'short'}):'Bugün'}</small><b>${t.getDate()}</b><small>${t.toLocaleDateString('tr-TR',{month:'short'})}</small></button>`).join('')+`<label aria-pressed="${!bas7}"><small>${bas7?'Başka':new Date(rdT(RD.gun)).toLocaleDateString('tr-TR',{weekday:'short'})}</small><b>${bas7?'gün':new Date(rdT(RD.gun)).getDate()}</b>${bas7?'':`<small>${new Date(rdT(RD.gun)).toLocaleDateString('tr-TR',{month:'short'})}</small>`}<input type="date" id="rdg" min="${isoGun(simdi)}" value="${RD.gun}" aria-label="Başka gün seç"></label>`;
