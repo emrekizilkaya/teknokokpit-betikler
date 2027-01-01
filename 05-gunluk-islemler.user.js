@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      6.0.6
+// @version      6.0.19
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -1356,6 +1356,7 @@ button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:dis
       const j=ozet.get(String(o.no))||{w:[]};j.w.push('randevu');if(fold([o.tip,o.mus,o.mc,o.mk,o.md].map(x=>x||'').join(' ')).includes('okc'))j.rs=okcSon(son);ozet.set(String(o.no),j);
     }
     const yer={};for(const[no,v]of Object.entries(nes('ts-yer')))if(v&&typeof v.a==='number'&&typeof v.o==='number'&&v.a>40.7&&v.a<41.75&&v.o>27.4&&v.o<29.95)yer[no.replace(/^0+/,'')]=[v.a,v.o,v.s?1:0];
+    const kal=Object.entries(nes('ts-yer')).filter(([no,v])=>/^k[0-9]{3,20}$/.test(no)&&v&&typeof v==='object'&&v.k).map(([no])=>no.slice(1)).sort().slice(0,200);
     const bilinen=nes('ts-known-jobs'),bz=Object.values(bilinen).map(sayi).filter(Boolean),ilkG=bz.length?Math.min(...bz):0,ilk=no=>{const t=sayi(bilinen[no]);return t&&(t!==ilkG||gun(ilkG)!==gun(simdi))?t:0},sube=nes('ts-sube'),yuv=x=>Math.round(x*1e6)/1e6;
     const bnk={};for(const[no,v]of Object.entries(nes('ts-bank-idx')))if(v&&typeof v==='object'){const k=no.trim().replace(/^0+/,''),e=bnk[k],on=z=>(z.b?.length?1e15:0)+sayi(z.t);if(!e||on(v)>on(e))bnk[k]=v}
     const isler=acikO.map(o=>{
@@ -1398,7 +1399,7 @@ button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:dis
     const depoL=()=>{const o=nes('ts-depolar'),L=[],var_=new Set(),d=['y','h'].map(a=>o[a]&&typeof o[a]==='object'?o[a]:{});d.forEach((v,i)=>{for(const x of Array.isArray(v.L)?v.L:[]){const ad=metin(x,80);if(ad&&!var_.has(ad)&&L.length<3000){var_.add(ad);L.push([ad,i])}}});return L.length?{t:Math.max(...d.map(v=>sayi(v.t))),L}:null};
     const silAn=sayi(+oku_('ts-term-sil')),ara=dizi('ts-term-gecmis').filter(x=>x&&typeof x==='object'&&sayi(x.a)>silAn&&(x.t||x.s)).map(x=>{const r={a:sayi(x.a),b:metin(x.b,30)};for(const[k,v]of[['t',metin(x.t,40)],['s',metin(x.s,40)],['w',metin(telsiz(String(x.w||'')),60)],['d',metin(x.d,40)],['k',['good','bad','open'].includes(x.k)?x.k:'']])if(v)r[k]=v;return r}).sort((a,b)=>b.a-a.a).slice(0,20);
     const dizin=x=>Array.isArray(x)?x:[],y=nes('ts-yanina'),eksik=simdi-sayi(y.st)>GUN||simdi-sayi(y.t)>108e5?[]:(Array.isArray(y.e)?y.e:[]).filter(e=>e&&typeof e==='object'&&sayi(e.n)).map(e=>({a:metin(e.a,60),n:sayi(e.n),y:metin(e.y,60),i:dizin(e.i).slice(0,12).map(x=>metin(x,20))})).slice(0,30);
-    return{t:sayi(d.t),ozet:{v:1,say:{toplam:sayi(d.toplam),gunluk:sayi(d.gunluk),proje:sayi(d.proje),kapama:sayi(d.kapama),yeni:isler.filter(j=>j.ye).length,form:Number.isInteger(d.form)?d.form:null},isler:isler.slice(0,80),kapanan:kapanan.sort((a,b)=>b.t-a.t).slice(0,80),hafta:G.map(g=>({g,n:say[g]||0})),eksik,oran:null,dag:{n,bos,tur:sirala(tur),banka:sirala(banka)},ara},
+    return{t:sayi(d.t),ozet:{v:1,say:{toplam:sayi(d.toplam),gunluk:sayi(d.gunluk),proje:sayi(d.proje),kapama:sayi(d.kapama),yeni:isler.filter(j=>j.ye).length,form:Number.isInteger(d.form)?d.form:null},isler:isler.slice(0,80),kapanan:kapanan.sort((a,b)=>b.t-a.t).slice(0,80),hafta:G.map(g=>({g,n:say[g]||0})),eksik,oran:null,dag:{n,bos,tur:sirala(tur),banka:sirala(banka)},ara,kal},
       stok:{v:1,sim:Object.entries(S).map(([k,s])=>({k,s:s.sort()})).sort((a,b)=>b.s.length-a.s.length||(a.k<b.k?-1:1)),simt,stok:{t:sayi(so.t),k:sk},env:{kod,l:l.slice(0,1500)},depolar:depoL()}};
   }
   /* veri sonu */

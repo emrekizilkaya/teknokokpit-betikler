@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      6.0.18
+// @version      6.0.19
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -862,6 +862,7 @@ window.tsPencere=tsPencere;
 // Bölüm · Yenilikler (kullanıcı isteği ve seçimi B, 2027-01-01: "güncelleme gelince bana bildirilse, ekranda çıksa"). Yeni sürümden sonra iş listesinde bir kez çıkar, Tamam'a basana kadar durur.
 // Kullanıcının göreceği her değişiklikte başa bir satır eklenir: [tarih saat, kısa cümle]. Satır yoksa kart çıkmaz. iPhone paneli: 11 `YENILIK`.
 const TS_YENILIK=[
+['2027-01-01 23:59','Haritada bir işe dokununca yer imi çıkıyor. Ona basarsan iş kapansa da Yandex\'te kalır'],
 ['2027-01-01 23:58','Açıklamada başka adres yazıyorsa kartta o adres kendi ilçesiyle görünüyor'],
 ['2027-01-01 23:55','Haritada Ev, İş yerim ve Kayıtlılar düğmeleri var. Bir noktaya basılı tutup yer de kaydedebilirsin'],
 ['2027-01-01 23:54','Haritadaki iğneleri bağlayan ipler kalktı'],
@@ -5952,6 +5953,18 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     else if (!view.touched && !view.sel && !aim && marks.some(j=>{ const q=scr(view.h,flat(spot(j))); return q.x<12||q.y<30||q.x>w-12||q.y>t-8; })) fit(marks.map(spot));
     slide(); place();
   }
+  // "Yandex'te kalsın" (kullanıcı isteği, 2027-01-01: "bazı işleri yapıyorum ama silmemem gerekiyor", "sadece haritada gözüksün"): yer imi yalnız haritada seçilen işte çıkar.
+  // İşaretli iş kapanınca Mac (07 sweep) onu Yandex listesinden silmez. Seçim 'ts-yer' kaydındaki "k<iş no>" satırıdır, 05 onu Mac'e ve öteki cihazlara taşır.
+  const keepKey=no=>'k'+String(no).trim().replace(/^0+/,''), keepRaw=()=>{ try { return JSON.parse(localStorage.getItem('ts-yer'))||{}; } catch(e) { return {}; } }, kept=no=>!!keepRaw()[keepKey(no)]?.k;
+  function keepTap(no) {
+    const y=keepRaw(), on=!kept(no), o=view.jobs.find(j=>j.no===no);
+    y[keepKey(no)]={t:Date.now(),k:on?1:0,ad:String(o?.isy||'').trim()};
+    try { localStorage.setItem('ts-yer',JSON.stringify(y)); } catch(e) {}
+    render();
+  }
+  const keepBtn=o=>/^\d{3,20}$/.test(o.no)?'<button type="button" class="ymi" data-kal="'+esc(o.no)+'" aria-pressed="'+kept(o.no)+'" aria-label="İş kapansa da Yandex\'te kalsın" title="Yandex\'te kalsın">'+sicon('kyt')+'</button>':'';
+  // Eşitleme kapalıysa seçim Mac'e ulaşmaz; sessiz kalınmaz.
+  const keepNote=o=>!kept(o.no)?'':'<p class="kaln">'+(localStorage.getItem('ts-esitle')||localStorage.getItem('ts-panel-bag')||window.webkit?.messageHandlers?.tsItme?'İş kapansa da Yandex\'te kalır':'Cihaz eşitleme kapalı, seçim Mac\'e ulaşmaz')+'</p>';
   // Haritada seçilen işin kartı (dar ekran). Geniş ekranda iş, yandaki listede açılır.
   function kartHTML(o,now) {
     const p=spot(o), text=where(o), openJob=typeof window.__tdkOpen==='function' && /^\d+$/.test(o.no);
@@ -5960,7 +5973,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       '<button type="button" class="gi" data-kapa aria-label="Seçimi kaldır">'+IK.kapat+'</button>'+(openJob?artiDug(o):''))+'<div class="kd">'+
       (p && typeof window.tsGit==='function'?'<button type="button" class="ok" data-git="'+no+'" aria-label="Navigasyonu iPhone\'da aç"><span>Git</span></button>':'')+
       (p && typeof window.tsBurada==='function'?'<button type="button" data-burada="'+no+'" aria-label="Navigasyonu bu telefonda aç">Burada</button>':'')+
-      (p?'<a href="'+esc(goLink(p))+'" target="_blank" rel="noopener noreferrer">'+(p.near?'Yaklaşık yere':'Yandex')+' ➤</a>':o.mapSearch?'<a href="'+esc(MAPS+searchFor(o))+'" target="_blank" rel="noopener noreferrer">Adresi ara ↗</a>':'')+'</div></div>';
+      (p?'<a href="'+esc(goLink(p))+'" target="_blank" rel="noopener noreferrer">'+(p.near?'Yaklaşık yere':'Yandex')+' ➤</a>':o.mapSearch?'<a href="'+esc(MAPS+searchFor(o))+'" target="_blank" rel="noopener noreferrer">Adresi ara ↗</a>':'')+keepBtn(o)+'</div>'+keepNote(o)+'</div>';
   }
   function sheet(open) { root.classList.toggle('acik',open); root.querySelector('.tut').setAttribute('aria-expanded',String(open)); }
   // Haritada arama: işler, mahalleler ve sokaklar. Sokak adları haritanın kendi dosyasındandır, dışarıya soru gitmez.
@@ -6103,12 +6116,15 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       #ts-map .more{border-top:1px solid var(--l);margin:0 10px;padding:8px 0 10px;overflow-wrap:anywhere}
       #ts-map .more div{display:flex;gap:6px;margin-top:8px}
       #ts-map .more button{flex:1;background:var(--p2)}
+      #ts-map .ymi{flex:none!important;width:46px;padding:0!important;color:var(--a)}#ts-map .ymi svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}#ts-map .ymi[aria-pressed=true]{background:color-mix(in srgb,var(--a) 24%,var(--p2));box-shadow:inset 0 0 0 1.5px var(--a)}#ts-map .ymi[aria-pressed=true] svg{fill:currentColor}#ts-map .kaln{margin:0;padding:0 13px 10px;font-size:13px;color:var(--m)}#ts-map .genis{display:none}
+      @media(max-width:350px){#ts-map .kd:has(.ymi)>:not(.ymi){padding:0 2px;font-size:13.5px;white-space:nowrap}}
       #ts-map .part{font-weight:750;font-size:13px;color:var(--m);margin:14px 2px 8px}
       #ts-map .over-t{color:var(--danger)}#ts-map .soon-t{color:var(--soon)}
       #ts-map .empty{padding:14px 8px;text-align:center;color:var(--m)}
       @media(min-width:760px){
         #ts-map .pane,#ts-map .ust{right:360px}#ts-map .ust{right:372px;max-width:560px}
         #ts-map .ya-frame{inset:112px 0 0}#ts-map .kaynak,#ts-map.secili .kaynak{bottom:10px}#ts-map .kart,#ts-map .tut svg{display:none}
+        #ts-map .more .genis{display:flex;align-items:center;gap:10px}#ts-map .genis .ymi{min-height:44px}#ts-map .genis .kaln{padding:0}
         #ts-map .hks{bottom:36px}#ts-map:is(.secili,.acik):not(.yerli) .hks{visibility:visible}#ts-map.yerli .kart{display:block;right:auto;width:min(360px,calc(100% - 384px));bottom:36px}#ts-map.yerli .kart:empty{display:none}
         #ts-map .alt{left:auto;top:0;width:360px;max-height:none;border-radius:0;box-shadow:none;padding-top:env(safe-area-inset-top)}#ts-map .govde{display:block}#ts-map .tut{cursor:default}}
     `;
@@ -6133,7 +6149,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   function more(o, now) {
     const check=o.mapSearch && spot(o)?'<button type="button" data-search>Adresi ara</button>':'';
     return '<div class="more">'+esc([o.adr,o.ilce].filter(Boolean).join(' · ')||'Adres yok')+
-      '<span class="d">'+join([esc(o.no),esc(o.tip),o.bank?esc(o.branch||'Şube doğrulanmadı'):''])+'</span>'+(check?'<div>'+check+'</div>':'')+'</div>';
+      '<span class="d">'+join([esc(o.no),esc(o.tip),o.bank?esc(o.branch||'Şube doğrulanmadı'):''])+'</span>'+(check?'<div>'+check+'</div>':'')+'<div class="genis">'+keepBtn(o)+keepNote(o)+'</div></div>';
   }
   // Banka kısaltması, renkli tür, simge ve SLA kutusu iş listesindeki kartın kendi kodundan gelir; o hazır değilse düz yazı.
   const parca=()=>window.tsKartParca, bilgi=o=>(parca()?.bilgi(o)||esc(o.tip))+(prior(o)?', <b>Öncelikli</b>':'');
@@ -6485,6 +6501,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       else if (d.ygit) { const p=placeOf(d.ygit); if (p) window.tsGit(placeNo(p),b,placeArg(p)); }
       else if (d.yburada) { const p=placeOf(d.yburada); if (p) window.tsBurada(placeNo(p),placeArg(p)); }
       else if (placeTap(d)) return;
+      else if (d.kal) keepTap(d.kal);
       else if (d.git) window.tsGit(d.git,b);
       else if (d.burada) window.tsBurada(d.burada);
       else if (d.kapa!=null) select(view.sel);

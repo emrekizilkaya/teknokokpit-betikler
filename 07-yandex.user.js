@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      6.0.18
+// @version      6.0.19
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -1031,6 +1031,19 @@
       const open=Object.values(orders).filter(o=>o&&o.no&&o.st==='open');
       if(!open.length)return;
       const now=Date.now(),watch=GM_getValue(watchKey,{}),names=new Set(open.map(o=>key(o.isy))),busy=new Set();
+      // Kullanıcının haritada seçtiği işler (kalsinYaz). Seçim kaldırılınca iş yeniden olağan kurala döner; kapanmışsa o zaman silinir.
+      let secilen={};try{secilen=JSON.parse(localStorage.getItem('ts-yer')||'{}')||{}}catch{}
+      const sade=n=>String(n||'').trim().replace(/^0+/,'');
+      for(const [a,r] of Object.entries(secilen)){
+        const n=/^k(\d{3,20})$/.exec(a)?.[1];if(!n||!r)continue;
+        const o=Object.values(orders).find(o=>sade(o?.no)===n),no=o?String(o.no).trim():[...Object.keys(watch),...Object.keys(closed)].find(x=>sade(x)===n)||n,w=watch[no];
+        if(r.k){
+          const c=o&&candidate(o),name=c?.name||String(o?.isy||w?.name||closed[no]?.name||r.ad||'').trim();
+          if(name)watch[no]={...w,...(c?{list:c.list,org:c.org}:{}),last:w?.last||now,name,keep:1,sec:1};
+          // Seçim 14 gün eşitlenir; iş daha uzun açık kalırsa tazelenir.
+          if(o?.st==='open'&&now-r.t>7*86400000)try{localStorage.setItem('ts-yer',JSON.stringify({...secilen,[a]:{...r,t:now}}))}catch{}
+        }else if(w?.sec){const {keep,sec,...x}=w;watch[no]={...x,last:now,tries:0}}
+      }
       // Silinmeyecek iş izlemede işaretli kalır; aynı adlı başka iş kapanınca da onun kaydına dokunulmaz.
       for(const o of Object.values(orders))if(o?.no&&kept(o))watch[String(o.no).trim()]={name:String(o.isy).trim(),keep:1};
       for(const w of Object.values(watch))if(kept({isy:w.name}))w.keep=1; // listeden çoktan düşmüş iş
@@ -1404,10 +1417,17 @@
   const oku=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
   // İstek Mac uygulamasından gelir: {id, t, no, sec?}, {id, t, no, adres} ya da {id, t, adres}. sec: önceki aramanın adaylarından kullanıcının seçtiği; no ile adres: o işin kullanıcının yazdığı doğru adresi. Cevap: {id, d: calisiyor|bitti, k: tamam|aday|yok|hata, m, l, yer}.
   const araBekler=()=>{const q=oku(araKey);return q?.id&&Math.abs(Date.now()-q.t)<240000&&!(oku(cevapKey)?.id===q.id&&oku(cevapKey).d==='bitti')?q:null};
+  // "Yandex'te kalsın" (kullanıcı isteği, 2027-01-01: "bazı işleri yapıyorum ama silmemem gerekiyor"): haritada seçilen iş kapansa da Yandex'ten silinmez (sweep).
+  // Seçim 'ts-yer' içinde {"k<iş no>": {t, k: 1 kalsın|0 silinsin, ad}} olarak durur, 05 onu cihazlar arasında eşitler. Konumu olmadığı için yer okuyanlar atlar. 01 haritası aynı kaydı yazar.
+  function kalsinYaz(no,k,ad){const y=sharedRaw();y['k'+no]={t:Date.now(),k:k?1:0,ad:String(ad||y['k'+no]?.ad||'').trim()};localStorage.setItem(shareKey,JSON.stringify(y))}
   async function derin(){
     const q=araBekler();if(!q)return;
     const cevap=x=>{if(oku(araKey)?.id===q.id)localStorage.setItem(cevapKey,JSON.stringify({id:q.id,t:Date.now(),...x}))},bitti=(k,m,x)=>cevap({d:'bitti',k,m,...x});
     try{
+      // iPhone panelindeki yer imi: sec 8 kalsın, 9 silinsin. Arama yapılmaz.
+      if(/^[89]$/.test(q.sec)&&/^\d{3,20}$/.test(q.no)){
+        const n=q.no.replace(/^0+/,'');kalsinYaz(n,q.sec==='8',Object.values(oku('isemri_v1')||{}).find(o=>String(o?.no||'').trim().replace(/^0+/,'')===n)?.isy);return bitti('tamam','');
+      }
       if(q.adres!==undefined&&!q.no){
         const {L,sorun}=await adresAra(q.adres,()=>oku(araKey)?.id===q.id&&navigator.onLine!==false,(i,n)=>cevap({d:'calisiyor',a:"Yandex'te aranıyor"+(i>1?`, ${i}/${n}`:'')}));
         if(oku(araKey)?.id!==q.id)return;

@@ -686,8 +686,32 @@ async function istekYaz(v){
 /* ---- "Doğru yerini bul": yeri kesin olmayan tek işi Mac'teki Yandex betiği (07) birkaç ayrı yazımla arar. Hiçbir şey gönderilmez, SAP'a dokunulmaz.
    Aynı kapı ya da aynı sokakta aynı adlı işyeri çıkarsa yer kendiliğinden düzelir; emin olunamazsa adayları kullanıcı seçer. ---- */
 const sadeNo=n=>String(n||'').replace(/\D/g,'').replace(/^0+/,'');
+/* ---- "Yandex'te kalsın" (kullanıcı isteği, 2027-01-01: "bazı işleri yapıyorum ama silmemem gerekiyor", "sadece haritada gözüksün"): haritada seçilen işin kartındaki yer imi.
+   İşaretli iş kapanınca Mac (07 sweep) onu Yandex listesinden silmez. "yer" isteğiyle gider, SAP'a dokunmaz: sec 8 kalsın, 9 silinsin. Mac almadan seçim bitmiş sayılmaz; panel açıkken yeniden denenir.
+   ts-kal: {iş no: {k: 1|0, t: basıldığı an, g: son gönderme, s: Mac'in aldığı an}}. Mozilla'da seçilenler özetle gelir (ozet.kal, 09 panel.py). ---- */
+const kalL=()=>kay.al('ts-kal',{}),kalIs=q=>q?.is==='yer'&&/^[89]$/.test(q.sec);let kalZ=0;
+function kalVar(no){const n=sadeNo(no),y=kalL()[n],L=V.ozet?.kal;return y&&(!y.s||!Array.isArray(L)||Date.now()-y.s<6e5)?!!y.k:Array.isArray(L)&&L.includes(n)}
+const kalDug=j=>`<button class="ymi" data-kal="${esc(j.no)}" aria-pressed="${kalVar(j.no)}" aria-label="İş kapansa da Yandex'te kalsın">${I('kyt')}</button>`;
+function kalYazi(j){const y=kalL()[sadeNo(j.no)],b=y&&!y.s,m=b?['yok','uzak','eski'].includes(macHal())?" · Mac'e henüz ulaşmadı":" · Mac'e iletiliyor":'';return`<p class="l kaln">${kalVar(j.no)?"İş kapansa da Yandex'te kalır"+m:b?'Kapanınca silinecek'+m:''}</p>`}
+function kalCiz(){const e=$('#hk [data-kal]'),j=e&&bul(e.dataset.kal);if(!j)return;e.setAttribute('aria-pressed',kalVar(j.no));const p=$('#hk .kaln');if(p)p.outerHTML=kalYazi(j)}
+function kalBas(no){
+  const n=sadeNo(no);if(!bul(no)||n.length<3)return;if(!db||V.ozet?.ornek)return bildir('Örnek veride seçilmez');
+  const L=kalL(),k=+!kalVar(n);for(const x in L)if(Date.now()-L[x].t>12096e5)delete L[x];
+  L[n]={k,t:Date.now()};kay.yaz('ts-kal',L);kalYolla();kalCiz();
+}
+// Başka bir istek sürerken araya girmez, sonucu okunmamış işlemin üstüne yazmaz; sırası gelince gider.
+async function kalYolla(){
+  clearTimeout(kalZ);const L=kalL(),q=IS.istek,d=IS.durum;
+  if(kalIs(q)&&d?.id===q.id&&d.d==='bitti'&&d.k==='tamam'){const y=L[q.no];if(y&&!y.s&&y.k===+(q.sec==='8')&&y.t<=q.t){y.s=Date.now();kay.yaz('ts-kal',L);kalCiz()}}
+  const n=Object.keys(L).find(n=>!L[n].s);if(!n||!db||!V.ozet||V.ozet.ornek)return;
+  kalZ=setTimeout(kalYolla,5000);
+  const y=L[n],eski=q,yr=q?.is==='yer'&&yerNe(q.no)?.d;
+  if(document.hidden||['yok','uzak','eski'].includes(macHal())||kalIs(q)&&!(d?.id===q.id&&d.d==='bitti')&&Date.now()-q.t<BEKLE||islemNe()||yr==='ara'||yr==='aday'||adresYolda()||sorguYolda()||y.g&&y.g>=y.t&&Date.now()-y.g<9e4)return;
+  const v={v:1,id:'yer-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),t:Date.now(),is:'yer',no:n,sec:y.k?'8':'9'};
+  y.g=Date.now();kay.yaz('ts-kal',L);IS.istek=v;try{await db.doc('islem/istek').set(v)}catch{if(IS.istek===v)IS.istek=eski}
+}
 function yerNe(no){
-  const q=IS.istek,d=IS.durum;if(q?.is!=='yer'||sadeNo(q.no)!==sadeNo(no)||q.id===kay.al('ts-yer-kapat','')||!(Date.now()-q.t<18e5))return null;
+  const q=IS.istek,d=IS.durum;if(q?.is!=='yer'||kalIs(q)||sadeNo(q.no)!==sadeNo(no)||q.id===kay.al('ts-yer-kapat','')||!(Date.now()-q.t<18e5))return null;
   const c=d?.id===q.id?d:null;return{q,c,d:c?c.d==='bitti'?c.k:Date.now()-c.t>12e4?'mac':'ara':Date.now()-q.t>BEKLE?'mac':'ara'};
 }
 const yerAranan=()=>{const q=IS.istek;return q?.is==='yer'&&yerNe(q.no)?.d==='ara'?q.no:''};
@@ -1263,6 +1287,7 @@ function ypKapat(){if($('#yp').hidden)return false;$('#yp').hidden=true;soldur($
 /* Yenilikler (kullanıcı isteği ve seçimi B, 2027-01-01: "güncelleme gelince bana bildirilse, ekranda çıksa"): yeni sürüm inince panel boştayken bir kez çıkar, Tamam'a basana kadar durur.
    Kullanıcının göreceği her değişiklikte başa bir satır eklenir: [tarih saat, kısa cümle]. Satır yoksa kart çıkmaz. Mozilla: 01 TS_YENILIK. */
 const YENILIK=[
+['2027-01-01 23:59',"Haritada bir işe dokununca yer imi çıkıyor. Ona basarsan iş kapansa da Yandex'te kalır"],
 ['2027-01-01 23:58','Açıklamadaki farklı adres uyarıda yazıyor, tek dokunuşla kutuya geliyor. Adres kutusunda hepsini silen × var'],
 ['2027-01-01 23:57','Yeni sürüm gelince haritada ve cihaz gönderirken Güncelle düğmesi çıkıyor, öteki ekranlar kendisi yenileniyor'],
 ['2027-01-01 23:55','Süresi azalan işin kartı renkleniyor: 2 saat sarı, 1 saat turuncu, 10 dakika kırmızı'],
@@ -1532,6 +1557,7 @@ document.addEventListener('click',async e=>{
   if('blk'in d)return blKapat(true);
   if(d.ay)return ayarBas(d.ay);
   if('hkuzey'in d)return haritaKuzey();
+  if(d.kal)return kalBas(d.kal);
   if(d.hyak)return haritaSec(d.hyak,true);
   if(d.g==='harita'&&b.closest('#nav')){if(haritaGeri())return;haritaSifir()}
   if('yakin'in d)H.yakin=+d.yakin||0;
@@ -2012,7 +2038,7 @@ function haritaSec(no,yaklas){
   if(!eski&&j)kk.animate([az?{opacity:0}:{opacity:0,transform:'translateY(40px)'},{}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});
   if(j?.ev){kk.innerHTML=evKart(j);return}
   if(j&&yzA.no===j.no&&document.activeElement?.id==='yadr'&&kk.contains(document.activeElement))return;
-  kk.innerHTML=j?`<article class="kr">${kartUst(j,false,`data-is-kart="${esc(j.no)}"`,`data-hyak="${esc(j.no)}" aria-label="${esc(j.ad)}, haritada yakınlaş"`)}<div class="hkg">${p?.k?'':`<p class="l or">${p?.s?'Adresi şüpheli':'Yeri kesin değil'}</p>`}<div class="i2"><a class="btn ${yolS(j)}" href="${esc(yol(j))}">${I('nav')}${yolYazi(j)}</a>${A.yol==='panel'?'':navDug(j)}</div>${yerKart(j,1)}</div></article>`:'';
+  kk.innerHTML=j?`<article class="kr">${kartUst(j,false,`data-is-kart="${esc(j.no)}"`,`data-hyak="${esc(j.no)}" aria-label="${esc(j.ad)}, haritada yakınlaş"`)}<div class="hkg">${p?.k?'':`<p class="l or">${p?.s?'Adresi şüpheli':'Yeri kesin değil'}</p>`}<div class="i2"><a class="btn ${yolS(j)}" href="${esc(yol(j))}">${I('nav')}${yolYazi(j)}</a>${A.yol==='panel'?'':navDug(j)}${kalDug(j)}</div>${kalYazi(j)}${yerKart(j,1)}</div></article>`:'';
 }
 // Claude uygulaması sayfaya konum vermezse Yandex veya Google, kullanıcının konumundan başlayan rotayla açılır.
 function konumum(){
@@ -2181,12 +2207,12 @@ function telefon(){
       const j=isler().find(x=>String(x.no).replace(/^0+/,'')===no.replace(/^0+/,''));
       if(G.length===1&&G[0][0]==='panel')G.push(['is',j?.no||no]);
     }
-    koptu=0;hal=n.ozet?'var':'bos';ciz();if(!$('#yp').hidden)ypCiz();if(V.ozet){gelenIs();clearTimeout(ynZ);ynZ=setTimeout(yenilikAc,1500)}if(V.ozet&&bekleyenY){const y=bekleyenY;bekleyenY=0;scrollTo(0,y)}
+    koptu=0;hal=n.ozet?'var':'bos';ciz();if(!$('#yp').hidden)ypCiz();if(V.ozet){gelenIs();kalYolla();clearTimeout(ynZ);ynZ=setTimeout(yenilikAc,1500)}if(V.ozet&&bekleyenY){const y=bekleyenY;bekleyenY=0;scrollTo(0,y)}
   },()=>{clearTimeout(z);if(!V.ozet){hal='yok';ciz()}else if(!koptu){koptu=1;bildir('Bağlantı koptu, yeniden bağlanılıyor')}});
   const birakI=dinle('islem',s=>{
     const n={};s.docs.forEach(d=>n[d.id]=d.data());
     if(n.durum?.d!==IS.durum?.d)isBas=null;
-    const yb=yerSon;IS=n;islemGeldi();yerIsle();isSon=islemNe()?.d;yerSon=yerIz();stokGeldi();rdGeldi();adresGeldi();sorguGeldi();if(V.ozet)yb!==yerSon?yerCiz():islemEkran()&&ciz();
+    const yb=yerSon;IS=n;islemGeldi();yerIsle();kalYolla();isSon=islemNe()?.d;yerSon=yerIz();stokGeldi();rdGeldi();adresGeldi();sorguGeldi();if(V.ozet)yb!==yerSon?yerCiz():islemEkran()&&ciz();
   });
   // Kalan süre ve tazelik yazısı; ekran yeniden çizilmez, yalnız yazılar değişir.
   setInterval(()=>{
