@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      6.0.4
+// @version      6.0.6
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -1398,7 +1398,7 @@ button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:dis
     const depoL=()=>{const o=nes('ts-depolar'),L=[],var_=new Set(),d=['y','h'].map(a=>o[a]&&typeof o[a]==='object'?o[a]:{});d.forEach((v,i)=>{for(const x of Array.isArray(v.L)?v.L:[]){const ad=metin(x,80);if(ad&&!var_.has(ad)&&L.length<3000){var_.add(ad);L.push([ad,i])}}});return L.length?{t:Math.max(...d.map(v=>sayi(v.t))),L}:null};
     const silAn=sayi(+oku_('ts-term-sil')),ara=dizi('ts-term-gecmis').filter(x=>x&&typeof x==='object'&&sayi(x.a)>silAn&&(x.t||x.s)).map(x=>{const r={a:sayi(x.a),b:metin(x.b,30)};for(const[k,v]of[['t',metin(x.t,40)],['s',metin(x.s,40)],['w',metin(telsiz(String(x.w||'')),60)],['d',metin(x.d,40)],['k',['good','bad','open'].includes(x.k)?x.k:'']])if(v)r[k]=v;return r}).sort((a,b)=>b.a-a.a).slice(0,20);
     const dizin=x=>Array.isArray(x)?x:[],y=nes('ts-yanina'),eksik=simdi-sayi(y.st)>GUN||simdi-sayi(y.t)>108e5?[]:(Array.isArray(y.e)?y.e:[]).filter(e=>e&&typeof e==='object'&&sayi(e.n)).map(e=>({a:metin(e.a,60),n:sayi(e.n),y:metin(e.y,60),i:dizin(e.i).slice(0,12).map(x=>metin(x,20))})).slice(0,30);
-    return{t:sayi(d.t),ozet:{v:1,say:{toplam:sayi(d.toplam),gunluk:sayi(d.gunluk),proje:sayi(d.proje),kapama:sayi(d.kapama),yeni:Math.max(sayi(d.yeni),isler.filter(j=>j.ye).length),form:Number.isInteger(d.form)?d.form:null},isler:isler.slice(0,80),kapanan:kapanan.sort((a,b)=>b.t-a.t).slice(0,80),hafta:G.map(g=>({g,n:say[g]||0})),eksik,oran:null,dag:{n,bos,tur:sirala(tur),banka:sirala(banka)},ara},
+    return{t:sayi(d.t),ozet:{v:1,say:{toplam:sayi(d.toplam),gunluk:sayi(d.gunluk),proje:sayi(d.proje),kapama:sayi(d.kapama),yeni:isler.filter(j=>j.ye).length,form:Number.isInteger(d.form)?d.form:null},isler:isler.slice(0,80),kapanan:kapanan.sort((a,b)=>b.t-a.t).slice(0,80),hafta:G.map(g=>({g,n:say[g]||0})),eksik,oran:null,dag:{n,bos,tur:sirala(tur),banka:sirala(banka)},ara},
       stok:{v:1,sim:Object.entries(S).map(([k,s])=>({k,s:s.sort()})).sort((a,b)=>b.s.length-a.s.length||(a.k<b.k?-1:1)),simt,stok:{t:sayi(so.t),k:sk},env:{kod,l:l.slice(0,1500)},depolar:depoL()}};
   }
   /* veri sonu */
