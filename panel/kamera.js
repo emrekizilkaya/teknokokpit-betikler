@@ -354,6 +354,14 @@ dialog{--m:#98e4c5;--md:#112b24;--t:#eaf5f1;--s:#c3d5d0;--k:#10181bcc;--c:#fffff
 video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.b :is(video,canvas){object-fit:cover}
 button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}button:active{opacity:.7}button:focus-visible{outline:3px solid var(--m);outline-offset:2px}
 svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+dialog.slip[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:100%}
+.slip :is(video,canvas){position:relative;grid-area:2/1;min-height:0;min-width:0}
+.slip .u{position:relative;grid-row:1;padding:calc(4px + env(safe-area-inset-top,0px)) 8px 4px}
+.slip .y{width:44px;height:44px}
+.slip .a{position:relative;grid-row:3;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));gap:4px}
+.slip .c{width:60px;height:60px}
+.slip .d{min-height:48px;padding:0 6px}
+.slip .n{padding:4px 8px}
 .u{position:absolute;z-index:2;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 12px}
 .u b{flex:1;min-width:0;padding:11px 16px;border-radius:18px;background:var(--k);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .y{flex:none;display:grid;place-items:center;width:50px;height:50px;border-radius:50%;background:var(--k);border:1px solid var(--c)}.y[aria-pressed=true]{background:var(--m);color:var(--md)}
@@ -466,6 +474,7 @@ function tsKameraAc(tur,o){
       '<div class="u"><b></b><button type="button" class="y" data-is="isik" aria-label="Flaş" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"/></svg></button><button type="button" class="y" data-is="kapat" aria-label="Kapat"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>'+
       '<div class="a"><div class="n" role="status">Kamera açılıyor…</div>'+(barkod?'<div class="q" hidden></div><button type="button" class="d g" data-is="harici" hidden><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>Harici Kamera</button><input type="file" accept="image/*" capture="environment" hidden>'+(o.seri?'<div class="tp"><div class="rl"></div><button type="button" class="d" data-is="kapat">Kapat</button></div>':''):'<div class="s" hidden><button type="button" class="d" data-is="dosya">Dosya seç</button><button type="button" class="c" data-is="cek" aria-label="Fotoğraf çek"></button><button type="button" class="d" data-is="lens">Lens</button></div><div class="lensler" hidden></div><input class="telefon" type="file" accept="image/*" capture="environment" hidden><div class="o" hidden><button type="button" class="d" data-is="tekrar">Tekrar çek</button><button type="button" class="d m" data-is="kullan">Kullan</button></div>')+'</div></dialog>';
     const $=s=>kok.querySelector(s),d=$('dialog'),v=$('video'),tuval=$('canvas'),not=$('.n');$('.u b').textContent=o.ad||(barkod?'Barkod okut':'Fotoğraf çek');
+    if(!barkod&&/slibi$/i.test(o.ad))d.classList.add('slip');
     const zoom=TS_KADRAJ;
     let boyut;
     if(zoom>1){
@@ -479,7 +488,7 @@ function tsKameraAc(tur,o){
           v.style.clipPath='inset('+((h-H*olcek)/2)+'px '+((w-W*olcek)/2)+'px)';
         };
         v.addEventListener('resize',kirp);v.addEventListener('loadedmetadata',kirp);
-        if(typeof ResizeObserver==='function'){boyut=new ResizeObserver(kirp);boyut.observe(d);}
+        if(typeof ResizeObserver==='function'){boyut=new ResizeObserver(kirp);boyut.observe(v);}
       }
     }
     let akis=null,iz=null,bitti=false,zaman=0,nesil=0,ses=null,disari=false;
