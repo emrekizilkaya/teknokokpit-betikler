@@ -94,7 +94,7 @@ function simAd(k,kisa){
 const renk=k=>COLOR[parse(k).bank]||'#4d6470';
 
 /* ---- çizim parçaları ---- */
-const P={ahize:'<path d="M7 3H4a2 2 0 0 0-2 2c1 9 8 16 17 17a2 2 0 0 0 2-2v-3l-5-2-2 2a16 16 0 0 1-7-7l2-2z"/>',yenile:'<path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/>',okut:'<path d="M3 8V5a1 1 0 0 1 1-1h3M17 4h3a1 1 0 0 1 1 1v3M21 16v3a1 1 0 0 1-1 1h-3M7 20H4a1 1 0 0 1-1-1v-3M7 8.500v7M10.500 8.500v7M13.500 8.500v7M17 8.500v7"/>',cikan:'<path d="M6 15 17 4M9 4h8v8M4 20h16"/>',mik:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',oku:'<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>',kyt:'<path d="M7 4h10v16l-5-4-5 4z"/>',takvim:'<rect x="4" y="5.500" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/>',ag:'<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c3.200 2.400 3.200 14.600 0 17M12 3.500c-3.200 2.400-3.200 14.600 0 17"/>',zil:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',ayar:'<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',map:'<path d="M9 4 3 6.500v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13"/>',bar:'<path d="M4 6v12M7.500 6v12M10 6v12M14 6v12M16.500 6v12M20 6v12"/>',home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',banka:'<path d="M4 9.500 12 5l8 4.500zM6 12.500v4.500M10 12.500v4.500M14 12.500v4.500M18 12.500v4.500M4 20h16"/>',bag:'<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>',go:'<path d="m9 6 6 6-6 6"/>',geri:'<path d="m15 6-6 6 6 6"/>',nav:'<path d="M20 4 4 11l7 2 2 7z"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',dis:'<path d="M14 5h5v5M19 5l-8 8M11 6H6v12h12v-5"/>',arti:'<path d="M12 5v14M5 12h14"/>',eksi:'<path d="M5 12h14"/>',menu:'<path d="M4 9h16M4 15h10"/>',ara:'<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>',kopya:'<path d="M9 9h11v11H9zM15 9V4H4v11h5"/>',igne:'<path d="M12 21s-7-6.500-7-11.500a7 7 0 0 1 14 0C19 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',tik:'<path d="m5 12.500 4.500 4.500L19 7.500"/>',graf:'<path d="M5 20v-7M12 20V5M19 20v-10"/>',kutu:'<path d="M4 8 12 4l8 4v8.500L12 20l-8-3.500zM4 8l8 4 8-4M12 12v8"/>',eksik:'<path d="M12 4 3 19h18zM12 10v4M12 16.500h.01"/>',cevir:'<path d="M4 9h13l-3.500-3.500M20 15H7l3.500 3.500"/>',kamyon:'<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7.500" cy="17.500" r="1.800"/><circle cx="17" cy="17.500" r="1.800"/>',ben:'<circle cx="12" cy="12" r="3.500"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',sig:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'};
+const P={ahize:'<path d="M7 3H4a2 2 0 0 0-2 2c1 9 8 16 17 17a2 2 0 0 0 2-2v-3l-5-2-2 2a16 16 0 0 1-7-7l2-2z"/>',yenile:'<path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/>',okut:'<path d="M3 8V5a1 1 0 0 1 1-1h3M17 4h3a1 1 0 0 1 1 1v3M21 16v3a1 1 0 0 1-1 1h-3M7 20H4a1 1 0 0 1-1-1v-3M7 8.500v7M10.500 8.500v7M13.500 8.500v7M17 8.500v7"/>',cikan:'<path d="M6 15 17 4M9 4h8v8M4 20h16"/>',mik:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',oku:'<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>',kyt:'<path d="M7 4h10v16l-5-4-5 4z"/>',takvim:'<rect x="4" y="5.500" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/>',ag:'<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c3.200 2.400 3.200 14.600 0 17M12 3.500c-3.200 2.400-3.200 14.600 0 17"/>',zil:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',ayar:'<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',map:'<path d="M9 4 3 6.500v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13"/>',bar:'<path d="M4 6v12M7.500 6v12M10 6v12M14 6v12M16.500 6v12M20 6v12"/>',home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',banka:'<path d="M4 9.500 12 5l8 4.500zM6 12.500v4.500M10 12.500v4.500M14 12.500v4.500M18 12.500v4.500M4 20h16"/>',bag:'<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>',go:'<path d="m9 6 6 6-6 6"/>',geri:'<path d="m15 6-6 6 6 6"/>',nav:'<path d="M20 4 4 11l7 2 2 7z"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',dis:'<path d="M14 5h5v5M19 5l-8 8M11 6H6v12h12v-5"/>',arti:'<path d="M12 5v14M5 12h14"/>',eksi:'<path d="M5 12h14"/>',menu:'<path d="M4 9h16M4 15h10"/>',ara:'<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>',kopya:'<path d="M9 9h11v11H9zM15 9V4H4v11h5"/>',igne:'<path d="M12 21s-7-6.500-7-11.500a7 7 0 0 1 14 0C19 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',simsek:'<path d="M13 3 5.500 13.500H11L10 21l8.500-10.500H13z"/>',tik:'<path d="m5 12.500 4.500 4.500L19 7.500"/>',graf:'<path d="M5 20v-7M12 20V5M19 20v-10"/>',kutu:'<path d="M4 8 12 4l8 4v8.500L12 20l-8-3.500zM4 8l8 4 8-4M12 12v8"/>',eksik:'<path d="M12 4 3 19h18zM12 10v4M12 16.500h.01"/>',cevir:'<path d="M4 9h13l-3.500-3.500M20 15H7l3.500 3.500"/>',kamyon:'<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7.500" cy="17.500" r="1.800"/><circle cx="17" cy="17.500" r="1.800"/>',ben:'<circle cx="12" cy="12" r="3.500"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',sig:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'};
 const I=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
 // Simgenin iç rengi: ÖKC'nin sarı zemininde koyu (01 ICI ile aynı).
 const ICI=ad=>ad==='atm'?'#2b2410':'#fff';
@@ -247,23 +247,31 @@ const ipSatir=(ad,v,kart=false)=>{
     const ip=m?m[1]:v,adIp=m?ad+' IP':ad;
     return `<div class="n3">${bkKopya(adIp,ip,adIp+' kopyala: '+ip)}${m?bkKopya('Port',m[2],ad+' port kopyala: '+m[2],'port'):''}</div>`;
   }
-  const dg=(x,ne,s='')=>`<button data-kopya="${esc(x)}"${s} aria-label="${esc(ad+' '+ne)} kopyala: ${esc(x)}">${ne==='port'?'<small>Port</small>':''}${esc(x)}</button>`;return `<div class="ipr${m?'':' ipx'}"><span>${esc(ad)}</span>${m?dg(m[1],'IP')+dg(m[2],'port',' class="ipp"'):dg(v,'',' class="ipt"')}</div>`};
-const ipEk=([ad,v])=>ad==='Destek'?`<a href="tel:${v.replace(/ /g,'')}"><small>Destek, ara</small>${esc(v)}</a>`:`<button data-kopya="${esc(v)}" aria-label="${esc(ad)} kopyala: ${esc(v)}"><small>${esc(ad)}</small>${esc(v)}</button>`;
-const bkEk=([ad,v])=>ad==='Destek'?`<a class="destek" href="tel:${esc(v.replace(/ /g,''))}" aria-label="Desteği ara: ${esc(v)}">${I('ahize')}Desteği ara</a>`:bkKopya(ad,v,ad+' kopyala: '+v);
-const ipSatirlar=(b,t='',kart=false)=>{const {m,s,t:c,x}=b[2],e=(x||[]).filter(([ad])=>t==='m'?!/sabit/i.test(ad):t==='s'?!/mobil|APN/i.test(ad):true);return (t!=='s'||!s?(c||[['Mobil',m]]):[]).concat(t!=='m'&&s?[['Sabit',s]]:[]).map(([ad,v])=>ipSatir(ad,v,kart)).join('')+(e.length?`<div class="${kart?'n3':'ipe'}">${e.map(kart?bkEk:ipEk).join('')}</div>`:'')};
+  const dg=(x,ne,s='')=>`<button data-kopya="${esc(x)}"${s} aria-label="${esc(ad+' '+ne)} kopyala: ${esc(x)}">${ne==='port'?'<small>Port</small>':''}${esc(x)}</button>`;return `<div class="ipr${m?'':' ipx'}"><span${ad.length>6?' class="ipu"':''}>${esc(ad)}</span>${m?dg(m[1],'IP')+dg(m[2],'port',' class="ipp"'):dg(v,'',' class="ipt"')}</div>`};
+// Türüne göre renk: kısayol (ve her gün değişen yılın günü) turuncu, APN mavi, kodlar mor (kullanıcı seçimi A, 2027-01-01).
+const ipTur=ad=>/^(Kısayol|Yılın günü)/.test(ad)?'kis':/APN/.test(ad)?'apn':/kodu|NII/.test(ad)?'kod':'';
+const ipEk=([ad,v])=>{const t=ipTur(ad);return `<button class="${t}" data-kopya="${esc(v)}" aria-label="${esc(ad)} kopyala: ${esc(v)}">${t==='kis'?I(/^K/.test(ad)?'simsek':'takvim'):''}<small>${esc(ad)}</small><b>${esc(v)}</b></button>`};
+// Aynı adlı ekler (iki APN) tek kutuda yan yana durur, ad bir kez yazılır; her biri ayrı kopyalanır.
+const ipEkler=L=>{const g=[];for(const x of L){const o=g.find(o=>o[0][0]===x[0]);o?o.push(x):g.push([x])}return g.map(o=>o.length<2?ipEk(o[0]):`<div class="ipq ${ipTur(o[0][0])}"><small>${esc(o[0][0])}</small>${o.map(([ad,v])=>`<button data-kopya="${esc(v)}" aria-label="${esc(ad)} kopyala: ${esc(v)}"><b>${esc(v)}</b></button>`).join('')}</div>`).join('')};
+const bkEk=([ad,v])=>ad==='Destek'?`<a class="destek" href="tel:${esc(v.replace(/ /g,''))}" aria-label="Desteği ara: ${esc(v)}">${I('ahize')}Desteği ara</a>`:bkKopya(ad,v,ad+' kopyala: '+v,ipTur(ad));
+const ipSatirlar=(b,t='',kart=false)=>{const {m,s,t:c,x}=b[2],e=(x||[]).filter(([ad])=>t==='m'?!/sabit/i.test(ad):t==='s'?!/mobil|APN/i.test(ad):true),k=e.filter(([ad])=>ipTur(ad)==='kis'),d=e.filter(([ad])=>ad!=='Destek'&&ipTur(ad)!=='kis');return (t!=='s'||!s?(c||[['Mobil',m]]):[]).concat(t!=='m'&&s?[['Sabit',s]]:[]).map(([ad,v])=>ipSatir(ad,v,kart)).join('')+(kart?(e.length?`<div class="n3">${e.map(bkEk).join('')}</div>`:''):k.map(ipEk).join('')+(d.length?`<div class="ipe">${ipEkler(d)}</div>`:''))};
 const ipRozet=b=>`<span class="rz" style="background:${b[2].r};color:${b[2].r==='#ffcb29'?'#2a2000':'#fff'}">${esc(b[1])}</span>`;
-const ipKart=b=>`<section class="c ipk">${ipRozet(b)}${ipSatirlar(b)}</section>`;
+const ipRenk=b=>`background:${b[2].r};color:${b[2].r==='#ffcb29'?'#2a2000':'#fff'}`;
+// Kart: üstte banka renginde şerit (ad ve destek numarası), altında bilgiler. ad: tabloda olmayan bankanın adı.
+const ipKutu=(b,ic,{ad=b?.[1]||'',tip='',is=0}={})=>{const ds=b?.[2].x?.find(x=>x[0]==='Destek')?.[1];return `<section class="c ipa" data-ipk="${esc(b?.[1]||ad)}"><div class="ipb"${b?` style="${ipRenk(b)}"`:''}><div><b>${esc(b?.[1]||ad)}</b>${tip?`<small>${esc(tip)}</small>`:''}${is?'<i>İşin bankası</i>':''}</div>${ds?`<a href="tel:${esc(ds.replace(/ /g,''))}" aria-label="Desteği ara: ${esc(ds)}">${I('ahize')}${esc(ds)}</a>`:''}</div><div class="ipg">${ic}</div></section>`};
+const ipKart=b=>ipKutu(b,ipSatirlar(b));
+// Bankaya atlama çubuğu: kaydırınca üstte kalır, dokununca o bankanın kartına gider. L: [[ad, tablo satırı]].
+const ipSerit=L=>L.length<4?'':`<div class="ips"><div class="cp" role="group" aria-label="Bankaya git">${L.map(([ad,b])=>`<button data-ipg="${esc(ad)}"${b?` style="${ipRenk(b)}"`:''} aria-label="${esc(ad)} kartına git">${esc(ad.replace(/^Ziraat Bankası$/,'Ziraat').replace(/ (BBVA|Türk)$/,''))}</button>`).join('')}</div></div>`;
+const ipNum=(ad,uno,trm)=>{const n=(e,v,c)=>v&&/\d/.test(v)?`<button class="num" data-kopya="${esc(v)}" aria-label="${esc(ad+' '+e)} kopyala: ${esc(v)}"><small>${e}</small><b>${esc(v)}</b></button>`:'',k=n('Üye işyeri no',uno)+n('Terminal no',trm);return k?`<div class="ipn">${k}</div>`:''};
 // Karttaki IP düğmesi: önce bu işin bankası (cihaz mobilse yalnız mobil IP), altında bütün bankalar.
 const bkNum=(b,uno,trm)=>{
   const n=(ad,v)=>v&&/\d/.test(v)?bkKopya(ad,v,b+' '+ad+' numarasını kopyala'):'';
   return uno||trm?`<div class="n3">${n('Üye',uno)}${n('Terminal',trm)}</div>`:'';
 };
 function ipIs(j){
-  const {b,s,uno,trm,bekle}=bkSec(j),t=ipTip(j);
-  return `<section class="c ipk ipis"><p class="w el">${esc(j.ad)}</p><p class="l el">${esc([cihazAd(j),j.tip].filter(Boolean).join(', '))}</p>
-  ${b?`<div class="bkbas">${ipRozet(b)}${s?.[1]?`<span class="l">${esc(s[1])}</span><span class="bkhedef">İşin bankası</span>`:''}</div>`:''}
-  ${bekle?'<p class="l bkw">Bu bankanın üye ve terminal bilgisi henüz gelmedi.</p>':bkNum(b?.[1]||'',uno,trm)}
-  ${b?ipSatirlar(b,t)+(t||!b[2].s?'':'<p class="l bkw">Cihazın bağlantı tipi bilinmiyor.</p>'):'<p class="l bkw">Bu banka için IP bilgisi yok.</p>'}</section>`;
+  const {b,s,L=[],uno,trm,bekle}=bkSec(j),t=ipTip(j),no=bekle?'<p class="l">Bu bankanın üye ve terminal bilgisi henüz gelmedi.</p>':ipNum(b?.[1]||'',uno,trm);
+  return `<div class="ipj"><p class="w el">${esc(j.ad)}</p><p class="l el">${esc([cihazAd(j),j.tip].filter(Boolean).join(', '))}</p></div>`+ipSerit(b?[s,...L.filter(x=>x!==s)].filter(Boolean).map(x=>{const k=bkBanka(x);return [k?.[1]||x[0],k]}):[])+
+  (b?ipKutu(b,no+ipSatirlar(b,t)+(t||!b[2].s?'':'<p class="l">Cihazın bağlantı tipi bilinmiyor.</p>'),{tip:s?.[1],is:1}):`<section class="c ipa"><div class="ipg">${no}<p class="l">Bu banka için IP bilgisi yok.</p></div></section>`);
 }
 // Ortak POS işindeki bütün bankalar. j.bk: [banka, tip, üye, terminal].
 function ipDiger(j){
@@ -271,10 +279,10 @@ function ipDiger(j){
   if(!j.op&&!d.length)return '';
   const link=`<button class="${d.length?'bkl':'btk'}" data-g="bankalar" data-a="${esc(j.no)}">Tüm bankalar${L.length?' ('+L.length+')':''}</button>`;
   if(!d.length)return link;
-  return '<section class="ob"><div class="obbas"><h2>Diğer bankalar</h2>'+link+'</div>'+d.map(x=>{
+  return '<div class="obbas"><h2>Diğer bankalar</h2>'+link+'</div>'+d.map(x=>{
     const b=bkBanka(x);
-    return `<details class="c obd"><summary>${b?ipRozet(b):'<b>'+esc(x[0])+'</b>'}<span class="l">${esc(x[1]||'')}</span></summary>${bkNum(b?.[1]||x[0],x[2],x[3])}${b?ipSatirlar(b,ipTip(j)):''}</details>`;
-  }).join('')+'</section>';
+    return ipKutu(b,ipNum(b?.[1]||x[0],x[2],x[3])+(b?ipSatirlar(b,ipTip(j)):''),{ad:x[0],tip:x[1]});
+  }).join('');
 }
 function bkSatir(j,s,ilk){
   const [k,tip,uno,trm]=s,b=bkBanka(s),ad=b?.[1]||k;
@@ -578,7 +586,7 @@ function haritadanIs(no){
 const LST={
 ip(){
   const q=ipF(ipQ),L=TS_BANK_IP.filter(b=>!q||ipF(b[0]+' '+b[1]+' '+[b[2].m,b[2].s,b[2].t,b[2].x].flat(3).map(v=>String(v)+' '+String(v).replace(/\b0+(?=\d)/g,'')).join(' ')).includes(q));
-  return L.length?L.map(ipKart).join(''):bosSonuc('Bu adla banka yok');
+  return L.length?`<div class="ipi">${q?'':ipSerit(L.map(b=>[b[1],b]))}${L.map(ipKart).join('')}</div>`:bosSonuc('Bu adla banka yok');
 },
 hedef(){
   const q=fold(hedefQ).split(/\s+/).filter(Boolean),L=depolar(),uy=ad=>q.every(w=>(fold(ad)+' '+hedefK(ad)).includes(w)),g=[...(uy('0778 Güneşli')?[hedefSatir('0778 Güneşli','0778')]:[])];
@@ -1283,7 +1291,7 @@ hedef(){
   (yol||D().ornek?'':`<button class="btn${L.length||MACNE[hm]?'':' p'}" data-basla="depolar">${I('cevir')}Listeyi Mac'ten ${L.length?'yenile':'iste'}</button><p class="l">${MACNE[hm]?`<span class="or">${MACNE[hm]}</span> `:''}${L.length?`Liste ${once(V.stok.depolar.t)} okundu. `:''}Mac formu açıp yalnız listeyi okur, bir şey seçmez ve göndermez.</p>`);
 },
 bankalar(no){const j=bul(no),{s:hedef,L}=j?bkSec(j):{L:[]};return bas('Tüm bankalar')+(j?`<div class="c bkIs"><p class="w">${esc(j.ad)}</p><p class="l">${esc([cihazAd(j),j.tip].filter(Boolean).join(', '))}</p></div>`:'')+(L.length?L.map(s=>bkSatir(j,s,s===hedef)).join('')+`<p class="bkNot">${I('kopya')}Kopyalamak için numaraya dokun</p>`:`<div class="c"><span class="w">${j?'Banka listesi daha gelmedi':'Bu iş artık açık değil'}</span>${j?"<p class=\"l\" style=\"margin-top:3px\">Mac, TeknoDesk'teki bankalar sayfasını okuyunca kendiliğinden gelir.</p>":''}</div>`)},
-ip(no){const j=no&&bul(no),b=j&&ipBanka(j);return bas(b?b[1]+' IP':'Banka IP listesi','Dokununca kopyalanır')+(j?ipIs(j)+ipDiger(j)+'<h2>IP rehberi</h2>':'')+aramaKutu(ipQ,'Banka adı ya da IP')+`<div id="lst">${LST.ip()}</div>`},
+ip(no){const j=no&&bul(no),b=j&&ipBanka(j);return bas(b?b[1]+' IP':'Banka IP listesi','Dokununca kopyalanır')+(j?`<div class="ipi">${ipIs(j)}${ipDiger(j)}</div><h2>IP rehberi</h2>`:'')+aramaKutu(ipQ,'Banka adı ya da IP')+`<div id="lst">${LST.ip()}</div>`},
 ara(){return bas('Ara')+aramaKutu(araQ,'İş, seri no, terminal, adres')+`<div id="lst">${LST.ara()}</div>`},
 depo(){
   const L=depo(),n=L.filter(c=>hazir[c.s]).length,g=c=>yasGrup(yas(c)),B=[['Dün alınan',L.filter(c=>g(c)==='dun')],['Eski tarihli',L.filter(c=>g(c)==='eski')],['Bugün ya da günü belli olmayan',L.filter(c=>!g(c))]].filter(x=>x[1].length);
@@ -1493,7 +1501,8 @@ document.addEventListener('click',async e=>{
   if(d.simal){const g=gizli();delete g[d.simal];kay.yaz('ts-sim-gizli',g);const x=(V.stok?.sim||[]).find(x=>x.s?.includes(d.simal));secim.gizli='';if(x){G[G.length-1][1]=x.k;secim.sim={k:x.k,i:Math.max(0,simler().find(y=>y.k===x.k)?.s.indexOf(d.simal))}}ciz();return bildir('SIM geri geldi')}
   if('simgeri'in d){kay.yaz('ts-sim-gizli',{});secim.gizli='';ciz();return bildir('Gizlenen SIM\'ler geri geldi')}
   if(d.hz!==undefined)return +d.hz?yakinlas(+d.hz):haritaSigdir();
-  if(d.kopya){try{await navigator.clipboard.writeText(d.kopya);bildir(d.kopya.includes('\n')?d.kopya.split('\n').length+' seri numarası kopyalandı':'Kopyalandı')}catch{bildir('Kopyalanamadı, numarayı basılı tutup seç')}}
+  if(d.ipg){const k=[...b.closest('.ipi').children].find(x=>x.dataset.ipk===d.ipg);if(!k)return;k.scrollIntoView({block:'start',behavior:azHar()?'auto':'smooth'});k.animate([{outline:'3px solid '+getComputedStyle(k).getPropertyValue('--m'),outlineOffset:'2px'},{outline:'3px solid transparent',outlineOffset:'2px'}],{duration:1600,easing:'ease-in'});return}
+  if(d.kopya){try{await navigator.clipboard.writeText(d.kopya);if(b.closest('.ipa')){b.classList.add('ok');setTimeout(()=>b.classList.remove('ok'),900)}bildir(d.kopya.includes('\n')?d.kopya.split('\n').length+' seri numarası kopyalandı':'Kopyalandı')}catch{bildir('Kopyalanamadı, numarayı basılı tutup seç')}}
 });
 // Ayarlar'da açık bırakılan bölümler; yalnız bellekte.
 const ayAcik=new Set(),aySay=(n,t)=>`${n}/${t} açık`;
