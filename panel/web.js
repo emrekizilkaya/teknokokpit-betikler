@@ -241,7 +241,7 @@ addEventListener('online',()=>tur(true));
 
 /* ---- ekranlar ---- */
 // iPhone ana ekrandan açınca sayfayı durum çubuğu kadar kısa sayar, alttaki menü havada kalır; html o kadar uzatılır.
-const stil=document.createElement('style');stil.textContent=`${tamEkran?'html{min-height:calc(100% + env(safe-area-inset-top,0px))}':''}#tp{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;padding:calc(22px + var(--ut)) 20px calc(24px + env(safe-area-inset-bottom,0px))}#tp>div{max-width:430px;margin:auto;display:flex;flex-direction:column;gap:14px}#tp h1{font-size:25px}#tp ol{padding-left:22px;line-height:1.5}#tp li{margin:8px 0}#tp textarea,#tp input{font:16px/1.4 system-ui;width:100%;background:var(--k);color:var(--t);border:1px solid var(--ln);border-radius:13px;padding:12px}#tp .ht{color:var(--r);min-height:20px}#tpk{display:contents}#tp img{width:64px;height:64px;border-radius:15px}#tp a{color:var(--b);text-decoration:underline}#tp a.btn{color:var(--t);text-decoration:none}#tp a.btn.p{color:var(--md)}#tpb{position:fixed;z-index:6;left:12px;right:12px;bottom:calc(88px + env(safe-area-inset-bottom,0px));max-width:446px;margin:auto;padding:14px;border-radius:20px;background:#223238;color:#fff;box-shadow:inset 0 0 0 1px #ffffff24,0 12px 34px #000a}#tpb b{font-size:16px}#tpb p{margin:4px 0 12px;font-size:14px;line-height:1.4;color:#c3cfd4}#tpb div{display:grid;grid-template-columns:1fr 1.3fr;gap:8px}#tpb .btn{min-height:46px;font-size:15px}`;document.head.append(stil);
+const stil=document.createElement('style');stil.textContent=`${tamEkran?'html{min-height:calc(100% + env(safe-area-inset-top,0px))}':''}#tp{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;padding:calc(22px + var(--ut)) 20px calc(24px + env(safe-area-inset-bottom,0px))}#tp>div{max-width:430px;margin:auto;display:flex;flex-direction:column;gap:14px}#tp h1{font-size:25px}#tp ol{padding-left:22px;line-height:1.5}#tp li{margin:8px 0}#tp textarea,#tp input{font:16px/1.4 system-ui;width:100%;background:var(--k);color:var(--t);border:1px solid var(--ln);border-radius:13px;padding:12px}#tp .ht{color:var(--r);min-height:20px}#tpk{display:contents}#tp img{width:64px;height:64px;border-radius:15px}#tp a{color:var(--b);text-decoration:underline}#tp a.btn{color:var(--t);text-decoration:none}#tp a.btn.p{color:var(--md)}#tpb{position:fixed;z-index:6;left:12px;right:12px;bottom:calc(88px + env(safe-area-inset-bottom,0px));max-width:446px;margin:auto;padding:14px;border-radius:20px;background:#223238;color:#fff;box-shadow:inset 0 0 0 1px #ffffff24,0 12px 34px #000a}#tpb b{font-size:16px}#tpb p{margin:4px 0 12px;font-size:14px;line-height:1.4;color:#c3cfd4}#tpb div{display:grid;grid-template-columns:1fr 1.3fr;gap:8px}#tpb .btn{min-height:46px;font-size:15px}#tpy{position:fixed;z-index:6;left:12px;right:12px;bottom:calc(88px + env(safe-area-inset-bottom,0px));max-width:446px;margin:auto;padding:8px 8px 8px 16px;border-radius:18px;background:#223238;color:#fff;box-shadow:inset 0 0 0 1px #ffffff24,0 12px 34px #000a;display:flex;align-items:center;gap:12px}#tpy span{flex:1;min-width:0;font-size:15px;font-weight:680;line-height:1.25}#tpy small{display:block;font-size:13px;font-weight:400;color:#c3cfd4}#tpy .btn{flex:none;width:auto;min-height:46px;padding:0 18px;font-size:15px}#tpy.h{bottom:auto;top:calc(66px + var(--ut));left:14px;right:66px;margin:0}body:has(#hkn:not([hidden])) #tpy.h{top:calc(116px + var(--ut))}body:has(#tpy) main{padding-bottom:calc(178px + env(safe-area-inset-bottom,0px))}body:has(.sbar) #tpy{bottom:calc(154px + env(safe-area-inset-bottom,0px))}body:has(.sbar):has(#tpy) main{padding-bottom:calc(200px + env(safe-area-inset-bottom,0px))}`;document.head.append(stil);
 function ekran(h){let e=$('#tp');if(!h){e?.remove();document.body.style.overflow='';return}if(!e){e=document.createElement('div');e.id='tp';e.setAttribute('role','dialog');e.setAttribute('aria-modal','true');document.body.append(e)}document.body.style.overflow='hidden';e.innerHTML=`<div>${h}</div>`;e.scrollTop=0;return e}
 const hata=m=>{const e=$('#tp .ht');if(e)e.textContent=m};
 // Safari'de: anahtar adreste kalır, böylece ana ekrana eklenen simge onu da taşır.
@@ -252,7 +252,7 @@ function baglantiEkrani(){
   ekran(`<img src="simge.png" alt=""><h1>Telefonu Mac'e bağla</h1><p>Mac'te açılan karekodu telefonunun kamerasıyla okut. Kopyaladığın bağlantı varsa buraya yapıştır.</p><textarea id="tpb" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Bağlantı"></textarea><button class="btn p" data-tp="bagla">Bağla</button><p class="ht" role="alert"></p>`);
 }
 const saat=t=>new Date(t).toLocaleTimeString('tr',{hour:'2-digit',minute:'2-digit'});
-const kart=()=>`<h2>Sürüm</h2><div class="c"><span class="w">Panel sürümü ${SURUM.slice(0,6)||'bilinmiyor'}</span><p class="l" style="margin:3px 0 10px">Yenisi çıkınca panel kendisi yenilenir.</p><button class="btn" data-tp="guncel">Şimdi denetle</button></div><h2>Bağlantı</h2><div class="c"><span class="w">${durum.t?'Son kontrol '+saat(durum.t):'Henüz bağlanmadı'}</span><p class="l" style="margin:3px 0 10px">${durum.hata?'Bağlantı kurulamadı, yeniden denenecek.':'Bir iki dakikada bir yenilenir.'}</p><button class="btn" data-tp="sil">Bu telefonun bağlantısını sil</button></div><p class="l" style="margin-top:8px">Ayarların bu telefonda saklanır.</p>`;
+const kart=()=>`<h2>Sürüm</h2><div class="c"><span class="w">Panel sürümü ${SURUM.slice(0,6)||'bilinmiyor'}</span><p class="l" style="margin:3px 0 10px">Yenisi çıkınca panel kendisi yenilenir. Harita ve transferde Güncelle düğmesi çıkar.</p><button class="btn" data-tp="guncel">Şimdi denetle</button></div><h2>Bağlantı</h2><div class="c"><span class="w">${durum.t?'Son kontrol '+saat(durum.t):'Henüz bağlanmadı'}</span><p class="l" style="margin:3px 0 10px">${durum.hata?'Bağlantı kurulamadı, yeniden denenecek.':'Bir iki dakikada bir yenilenir.'}</p><button class="btn" data-tp="sil">Bu telefonun bağlantısını sil</button></div><p class="l" style="margin-top:8px">Ayarların bu telefonda saklanır.</p>`;
 // TeknoDesk'in açık olduğu telefona yalnız paneli yenileme yetkisi gider: notun kimliği ve anahtar. İşlem isteğinin adresi (i) verilmez.
 const iphone=/iPhone|iPad|iPod/.test(navigator.userAgent);
 const iphoneAcik=()=>!!bag&&al('tp-iphone-izin')===bag.p;
@@ -324,6 +324,7 @@ document.addEventListener('click',async e=>{
   else if(k==='bil'){const b=$('#tpb');if(b)d.disabled=true;if(!b&&bilAcik())await bilKapat();else await bilAc();b?.remove();if(b&&bilHata)alert(bilHata);bilCiz()}
   else if(k==='bilyok'){yaz('tp-bil',{d:0});$('#tpb')?.remove();bilCiz()}
   else if(k==='guncel'){d.textContent='Bakılıyor';const s=await denetle(true);if(d.isConnected)d.textContent=s==='yeni'?'Yeni sürüm iniyor':s==='ayni'?'En yeni sürüm bu':'Bakılamadı, bağlantını kontrol et'}
+  else if(k==='yenile'){d.disabled=true;d.textContent='Yenileniyor';location.reload()}
   else if(k==='kapan')self.tpWeb.burada?.();
   else if(k==='burada')basla($('#tp').dataset.b);
   else if(k==='bagla'){const b=ayikla($('#tpb').value.trim());b?basla(b):hata('Bu bağlantı eksik ya da yanlış. Mac\'teki pencereden yeniden kopyala.')}
@@ -377,13 +378,19 @@ else addEventListener('DOMContentLoaded',()=>gelen?eklemeEkrani(gelen):baglantiE
 addEventListener('hashchange',()=>{const b=ayikla(location.hash);if(b)tamEkran?basla(b):eklemeEkrani(b)});
 /* ---- yeni sürüm: iPhone uygulamayı arkada açık tutar, geri dönünce sayfayı yeniden yüklemez. Her dönüşte bakılır, inince panel boştayken yenilenir. ---- */
 let sonDenet=0,sonDok=0;
+// Harita ve transferde panel kendisi yenilenmez, düğme çıkar (kullanıcı isteği, 2027-01-01). k: '' yok, 'h' harita (üstte durur), öteki ekranlarda yenilenince neyin sıfırlanacağı.
+function guncelleSor(k){
+  const e=$('#tpy');if(!k||$('#tpb'))return e?.remove();if(e?.dataset.k===k)return;e?.remove();
+  const y=document.createElement('div');y.id='tpy';y.dataset.k=k;if(k==='h')y.className='h';y.setAttribute('role','status');
+  y.innerHTML=`<span>Yeni sürüm hazır${k==='h'?'':`<small>${k}</small>`}</span><button class="btn p" data-tp="yenile">Güncelle</button>`;document.body.append(y);
+}
 async function denetle(zorla){
   if(!SW||!zorla&&(document.hidden||Date.now()-sonDenet<6e4))return'';sonDenet=Date.now();
   try{const r=await SW.getRegistration();if(!r)return'';await r.update();return r.installing||r.waiting||r.active?.state==='activating'?'yeni':'ayni'}catch{return''}
 }
 if(SW){
   let vardi=!!SW.controller,yenileniyor=false;
-  const yenile=()=>{if(yenileniyor)return;if(self.tpWeb.bos?.()&&(document.hidden||Date.now()-sonDok>1500)){yenileniyor=true;location.reload()}else setTimeout(yenile,1500)};
+  const yenile=()=>{if(yenileniyor)return;if(self.tpWeb.bos?.()&&(document.hidden||Date.now()-sonDok>1500)){yenileniyor=true;location.reload()}else{guncelleSor(self.tpWeb.bekler?.()||'');setTimeout(yenile,1500)}};
   SW.addEventListener('controllerchange',()=>{if(vardi)yenile();vardi=true});
   addEventListener('pointerdown',()=>{sonDok=Date.now()},{capture:true,passive:true});
   document.addEventListener('visibilitychange',()=>denetle());addEventListener('pageshow',()=>denetle());setInterval(denetle,6e5);

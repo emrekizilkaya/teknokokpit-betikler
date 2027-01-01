@@ -27,7 +27,11 @@ function gelenIs(){
   if(Date.now()-bekIs.t>12e4||son[0]!=='isler'){bekIs=null;return}
   if(j){bekIs=null;git('is',j.no)}
 }
-if(WEB)WEB.bos=()=>$('#yn').hidden&&$('#yp').hidden&&$('#mn').hidden&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')&&!['gonder','tur','harita','nav','rnd'].includes(G[G.length-1][0]);
+// Panelin kendiliğinden yenilenmeyeceği işlem ekranları; alt ekranındayken de (hedef depo, stoktan seçme) sayılır. Cihaz seçimi kayıtlıdır, yazılanlar sıfırlanır.
+const YARIM={gonder:'Cihazlar kalır, hedef depoyu yeniden seçersin',tur:'Cihazlar kalır, yeni türü yeniden seçersin',rnd:'Girdiğin randevu silinir'},yarim=()=>YARIM[G.findLast(g=>Object.hasOwn(YARIM,g[0]))?.[0]]||'';
+const ekranBos=()=>$('#yn').hidden&&$('#yp').hidden&&$('#mn').hidden&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
+if(WEB)WEB.bekler=()=>!ekranBos()?'':yarim()||(G[G.length-1][0]==='harita'&&$('#har')?.hidden!==false?'h':'');
+if(WEB)WEB.bos=()=>ekranBos()&&!yarim()&&!['harita','nav'].includes(G[G.length-1][0]);
 // Ana ekrandan açılan iPhone uygulamasında bağlantı Safari'de açılsın; uygulama içi pencerede TeknoDesk oturumu ve betikler yoktur.
 const FORM=(self.navigator?.standalone===true?'x-safari-':'')+'https://teknodesk.teknosergroup.com/TEKNODESK/SAPCONTENT/Forms/',LISTE=FORM+'SapIsEmriDownloadAndList.aspx?operationtype=POS',KOPRU='https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/TEKNOSER-Kopru.user.js';
 
@@ -1160,6 +1164,7 @@ function ypKapat(){if($('#yp').hidden)return false;$('#yp').hidden=true;soldur($
 /* Yenilikler (kullanıcı isteği ve seçimi B, 2027-01-01: "güncelleme gelince bana bildirilse, ekranda çıksa"): yeni sürüm inince panel boştayken bir kez çıkar, Tamam'a basana kadar durur.
    Kullanıcının göreceği her değişiklikte başa bir satır eklenir: [tarih saat, kısa cümle]. Satır yoksa kart çıkmaz. Mozilla: 01 TS_YENILIK. */
 const YENILIK=[
+['2027-01-01 23:57','Yeni sürüm gelince haritada ve cihaz gönderirken Güncelle düğmesi çıkıyor, öteki ekranlar kendisi yenileniyor'],
 ['2027-01-01 23:55','Süresi azalan işin kartı renkleniyor: 2 saat sarı, 1 saat turuncu, 10 dakika kırmızı'],
 ['2027-01-01 23:54','Haritadan açılan iş ekranın ortasında geliyor'],
 ['2027-01-01 23:53',"Mozilla haritasında Ev, İş yerim ya da kayıtlı bir yerde Git'e basınca navigasyon burada açılıyor"],
