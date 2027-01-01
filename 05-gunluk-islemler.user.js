@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      6.0.0
+// @version      6.0.2
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -795,7 +795,9 @@ const esitBirlestir=(()=>{
   const KEY='ts-esitle',ST='ts-esitle-durum',MARK='ts-esitle-iz',FORM='tdk_service_form_added_559_',SIL='ts-term-sil';
   const K={term:'ts-term-gecmis',bar:'tk-recent-barcodes-v1',ozet:'ts-stok-ozet',kayit:'ts-stok-kayit',okuma:'ts-stok-okuma',kap:'ts-closed-mine',acik:'ts-not-closed',banka:'ts-bank-idx',yer:'ts-yer',canta:'ts-canta'};
   const raw=k=>{try{return localStorage.getItem(k);}catch{return null;}},read=k=>{try{return JSON.parse(raw(k)||'null');}catch{return null;}};
-  const put=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v));}catch{}};
+  // Aynı anahtar yeniden girilse de önceki oturumdan kalan işler geçersizdir.
+  let session=0;
+  const put=(k,v)=>{if(k===KEY)session++;try{v==null?localStorage.removeItem(k):localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v));}catch{}};
   const token=()=>raw(KEY)||'',state=()=>map(read(ST)),note=o=>put(ST,{...state(),...o});
   const hash=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677);}return(a>>>0).toString(36)+(b>>>0).toString(36)+s.length;};
   // Yerel kayıtlar. Barkodlarda önceki satırların hepsi gitmişse geçmiş elle temizlenmiştir; bu bilgi diğer cihazlara da gider.
@@ -859,9 +861,9 @@ const esitBirlestir=(()=>{
     throw fail('sunucu',r.status===409?5000:6e4);
   }
   // Not hesapta aranır, yoksa bir kez oluşturulur. İki cihaz aynı anda oluşturursa ikisi de en eskisini kullanır.
-  async function find(t,retry){
+  async function find(request,retry){
     const look=async()=>{
-      const r=await call(t,'/gists?per_page=100'),sc=r.headers.get('x-oauth-scopes');
+      const r=await request('/gists?per_page=100'),sc=r.headers.get('x-oauth-scopes');
       if(sc!=null){const a=sc.split(',').map(x=>x.trim()).filter(Boolean);if(!a.includes('gist'))throw fail('izin',36e5);if(a.length>1)throw fail('fazla',36e5);}
       return(await r.json()).filter(g=>g.description===NOTE&&g.files?.[FILE]).sort((x,y)=>x.created_at<y.created_at?-1:x.created_at>y.created_at?1:x.id<y.id?-1:1)[0]?.id;
     };
@@ -869,44 +871,48 @@ const esitBirlestir=(()=>{
     // Önceki POST işlenip yanıtı kaybolduysa not ilk listede henüz görünmeyebilir.
     if(retry){
       await new Promise(ok=>setTimeout(ok,1000));
-      if(token()!==t)throw fail('iptal');
       const late=await look();if(late)return late;
-      if(token()!==t)throw fail('iptal');
     }
-    const n=await(await call(t,'/gists',{method:'POST',body:{description:NOTE,public:false,files:{[FILE]:{content:'-'}}}})).json();
+    const n=await(await request('/gists',{method:'POST',body:{description:NOTE,public:false,files:{[FILE]:{content:'-'}}}})).json();
     // Yeni not listeye geç düşebilir; bulunamazsa oluşturulan kullanılır.
     for(let i=0;i<3;i++){const x=await look();if(x)return x;await new Promise(ok=>setTimeout(ok,1500));}
     return n.id;
   }
-  async function run(t,fresh){
-    const s=await secret(t);let d=state();
-    if(!d.g){const g=await find(t,d.ag);if(token()!==t)return;note({g,e:'',h:''});}
+  async function run(t,fresh,valid){
+    const request=(path,o)=>{if(!valid())throw fail('iptal');return call(t,path,o);};
+    const s=await secret(t);if(!valid())return;let d=state();
+    if(!d.g){const g=await find(request,d.ag);if(!valid())return;note({g,e:'',h:''});}
     d=state();
-    const r=await call(t,'/gists/'+d.g,{etag:!fresh&&hash(str(local()))===d.h?d.e:''});
+    const r=await request('/gists/'+d.g,{etag:!fresh&&hash(str(local()))===d.h?d.e:''});
+    if(!valid())return;
     if(r.status===304)return note({ok:Date.now(),err:'',wait:0,ag:0});
     const f=(await r.json()).files?.[FILE];let text=f?.content||'';
+    if(!valid())return;
     if(f?.truncated){try{text=await(await fetch(f.raw_url,{cache:'no-store',credentials:'omit'})).text();}catch{throw fail('ag',6e4);}}
     const far=fresh||!text||text==='-'?null:await unseal(text,s);
-    if(token()!==t)return;
+    if(!valid())return;
     // Okuma, birleştirme ve yazma arada beklemeden yapılır; bu sırada başka bir kayıt araya giremez.
     const near=local(),all=merge(far,near);store(all,near);
     const send=!far||str(all)!==str(far);
-    if(send)await call(t,'/gists/'+d.g,{method:'PATCH',body:{files:{[FILE]:{content:await seal(all,s)}}}});
-    if(token()===t)note({h:hash(str(all)),e:send?'':r.headers.get('etag')||'',ok:Date.now(),err:'',wait:0,ag:0});
+    if(send)await request('/gists/'+d.g,{method:'PATCH',body:{files:{[FILE]:{content:await seal(all,s)}}}});
+    if(valid())note({h:hash(str(all)),e:send?'':r.headers.get('etag')||'',ok:Date.now(),err:'',wait:0,ag:0});
   }
   let busy=null,seen='';
   function sync(hand,fresh){
     const t=token();if(!t)return Promise.resolve();
-    if(busy)return hand?busy.then(()=>sync(hand,fresh)):busy;
+    const id=session,valid=()=>session===id&&token()===t;
+    if(busy)return hand?busy.then(()=>valid()?sync(hand,fresh):undefined):busy;
     const go=async()=>{
+      if(!valid())return;
       note({at:Date.now()});
-      try{await run(t,fresh);}
+      try{await run(t,fresh,valid);}
       // Sayfa değişirken istek yarıda kesilir; tek kopma hata gösterilmeden hemen yeniden denenir.
-      catch(e){const net=e.code==='ag'?(state().ag||0)+1:0,soft=net===1&&!hand;if(token()===t)note({ag:net,err:soft?state().err||'':e.code||'bozuk',wait:Date.now()+(soft?1000:e.wait||6e4),...(e.code==='yok'?{g:'',e:'',h:''}:{})});}
-      seen='';view?.();
+      catch(e){const net=e.code==='ag'?(state().ag||0)+1:0,soft=net===1&&!hand;if(valid())note({ag:net,err:soft?state().err||'':e.code||'bozuk',wait:Date.now()+(soft?1000:e.wait||6e4),...(e.code==='yok'?{g:'',e:'',h:''}:{})});}
+      if(valid())seen='';
     };
     const lock=navigator.locks?.request?navigator.locks.request('ts-esitle',hand?{}:{ifAvailable:true},l=>l||hand?go():undefined):go();
-    return busy=Promise.resolve(lock).finally(()=>{busy=null;});
+    busy=Promise.resolve(lock).finally(()=>{busy=null;if(valid())view?.();});
+    view?.();return busy;
   }
   // Kayıtlar yalnız ham metin değiştiyse yeniden işlenir; boşta iş yapmaz.
   function dirty(){
@@ -943,7 +949,7 @@ button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:dis
     host.classList.toggle('light',(window.__tsTheme?window.__tsTheme.get():document.documentElement.dataset.tsTheme)==='light');
     const dlg=root.querySelector('dialog'),el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;if(tag==='button')n.type='button';return n;};
     const btn=(text,fn,cls)=>{const b=el('button',text,cls);b.onclick=()=>fn(b);return b;};
-    const close=()=>{view=null;host?.remove();host=null;};
+    const owner=host,close=()=>{if(host!==owner)return;view=null;owner.remove();host=null;};
     const when=t=>{const d=new Date(t),n=new Date();return(d.toDateString()===n.toDateString()?'bugün ':d.toLocaleDateString('tr-TR')+' ')+d.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});};
     const ask=()=>{
       const l=el('label','GitHub anahtarı'),i=el('input');l.htmlFor=i.id='a';i.autocomplete='off';i.spellcheck=false;i.setAttribute('autocapitalize','off');i.placeholder='ghp_…';
@@ -962,11 +968,11 @@ button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:dis
         const a=el('a','GitHub’da anahtar oluştur','b');a.href='https://github.com/settings/tokens/new?scopes=gist&description=TEKNOSER';a.target='_blank';a.rel='noopener noreferrer';
         out.push(a,...ask(),el('small','Kayıtlar GitHub’daki gizli nota şifrelenerek gider. TC, plaka ve giriş bilgileri gönderilmez. Bütün cihazlara aynı anahtarı yapıştır.'));
       }else{
-        const s=el('p',d.err?SAY[d.err]||SAY.sunucu:d.ok?'Açık. Son eşitleme '+when(d.ok):'Eşitleniyor…',d.err?'bad':'');s.setAttribute('role','status');out.push(s);
-        if(d.err&&d.ok)out.push(el('small','Son başarılı eşitleme '+when(d.ok)));
-        if(/^(anahtar|izin|fazla|yabanci)$/.test(d.err))out.push(...ask());
-        if(/^(yabanci|bozuk)$/.test(d.err))out.push(btn('Hesaptaki kaydı bu cihazdakiyle değiştir',b=>{if(confirm('GitHub’daki eşitleme kaydının yerine bu cihazdaki kayıtlar yazılsın mı? Diğer cihazların kendi kayıtları silinmez.')){b.disabled=true;sync(true,true);}}));
-        out.push(btn('Şimdi eşitle',b=>{b.disabled=true;b.textContent='Eşitleniyor…';sync(true);},d.err?'':'go'));
+        const s=el('p',busy?'Eşitleniyor…':d.err?SAY[d.err]||SAY.sunucu:d.ok?'Açık. Son eşitleme '+when(d.ok):'Eşitleniyor…',!busy&&d.err?'bad':'');s.setAttribute('role','status');out.push(s);
+        if((busy||d.err)&&d.ok)out.push(el('small','Son başarılı eşitleme '+when(d.ok)));
+        if(!busy&&/^(anahtar|izin|fazla|yabanci)$/.test(d.err))out.push(...ask());
+        if(!busy&&/^(yabanci|bozuk)$/.test(d.err))out.push(btn('Hesaptaki kaydı bu cihazdakiyle değiştir',b=>{if(confirm('GitHub’daki eşitleme kaydının yerine bu cihazdaki kayıtlar yazılsın mı? Diğer cihazların kendi kayıtları silinmez.')){b.disabled=true;sync(true,true);}}));
+        const now=btn('Şimdi eşitle',()=>sync(true),d.err?'':'go');now.disabled=!!busy;out.push(now);
         out.push(btn('Anahtarı kopyala',async b=>{try{await navigator.clipboard.writeText(token());b.textContent='Kopyalandı, diğer cihaza yapıştır';}catch{b.textContent='Kopyalanamadı';}}));
         out.push(btn('Bu cihazda eşitlemeyi bırak',()=>{if(confirm('Bu cihazda eşitleme bırakılsın mı? Kayıtlar silinmez.')){put(KEY,null);put(ST,null);view();}}));
       }
