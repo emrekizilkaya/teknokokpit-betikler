@@ -169,10 +169,12 @@ async function gitDinle(){
   if(document.hidden){gitE=[];return}
   gitE=AKTARMA.map(s=>{const e=new EventSource(s+'/'+konu+'/sse?since=10m');e.onmessage=o=>{try{gitGeldi(JSON.parse(o.data).message)}catch{}};return e});
 }
+// Gidilecek yer iş numarasıdır; Mozilla haritasındaki Ev "ev", İş yerim "isy" gelir (konumları bu panelde durur). Oradaki yer işareti "bul"dur, konumu ve adıyla aynı şifreli mesajda gelir (kullanıcı isteği, 2027-01-01).
+const hedefMi=d=>/^(\d{4,14}|ev|isy)$/.test(d?.no)||d?.no==='bul'&&Number.isFinite(d.yer?.a)&&Number.isFinite(d.yer.o)&&Math.abs(d.yer.a)<85&&Math.abs(d.yer.o)<=180;
 async function gitGeldi(m){
   const d=await ac('git',String(m||'')).catch(()=>null);
   // İki sunucu aynı isteği ayrı ayrı getirir; sayfa yeniden açılınca eskisi de gelir. Her istek bir kez uygulanır.
-  if(!d||!/^\d{4,14}$/.test(d.no)||!(d.t>(al('tp-git-son')||0)))return;
+  if(!hedefMi(d)||!(d.t>(al('tp-git-son')||0)))return;
   // Telefon "aldım"ı görünce bildirim göndermez.
   if(!document.hidden&&Date.now()-d.t<6e4)gitYaz('o','git-onay',{t:d.t}).catch(()=>{});
   gitAc(d);
@@ -180,6 +182,7 @@ async function gitGeldi(m){
 function gitAc(d){
   $('#tpb')?.remove();yaz('tp-git-son',Math.max(d.t,al('tp-git-son')||0));sonDok2={t:d.t,z:Date.now()};
   SW?.getRegistration?.().then(r=>r?.getNotifications?.()).then(l=>l?.forEach(n=>n.tag==='git'&&n.close())).catch(()=>{});
+  if(d.no==='bul')self.tpWeb.yer=d.yer;
   acDene('git',d.no);
 }
 // Bildirimden açılınca sayfanın betiği (tpWeb.git, tpWeb.is) ve bilgiler biraz sonra hazır olur; o zamana kadar sık denenir.
@@ -197,7 +200,7 @@ async function dokunulan(){
     // İş bildirimi: kartı açılır, birkaç iş birlikteyse liste. Açılamadan kalmış eski dokunuş sonradan iş açmaz.
     if(i){const d=await i.json();if(await c.delete('is')&&/^\d{0,20}$/.test(d.no)&&Date.now()-d.z<12e4)acDene('is',d.no)}
     const r=await c.match('git');if(!r)return;const d=await r.json();if(!await c.delete('git'))return;
-    if(/^\d{4,14}$/.test(d.no)&&!(sonDok2.t===d.t&&Date.now()-sonDok2.z<2e4))gitAc(d);
+    if(hedefMi(d)&&!(sonDok2.t===d.t&&Date.now()-sonDok2.z<2e4))gitAc(d);
   }catch{}
 }
 /* ---- Git bildirimi: panel kapalıyken Android doğrudan bu iPhone'a bildirim gönderir (Web Push). İş bildirimlerini Mac aynı yoldan gönderir (09 `sifre it`); s:2 bu sayfanın onları tanıdığını söyler. Adresi yalnız Android'e ve Mac'e, şifreli verilir; sunucular on iki saat saklar, panel açıldıkça yenilenir. ---- */
@@ -348,9 +351,10 @@ function buradaBasla(){
   if(location.hash==='#burada')yaz('ts-gez',null);
   ekran('<img src="simge.png" alt=""><h1>Navigasyon açılıyor</h1><p>İş bilgisi TeknoDesk sekmesinden alınıyor.</p>');
   const kur=d=>{
-    const L=d?.veri?.ozet?.isler;if(geldi||!Array.isArray(L)||!/^\d{4,14}$/.test(d.no))return;geldi=true;clearInterval(z);
-    try{sessionStorage.setItem('tp-burada',JSON.stringify({no:d.no,veri:d.veri}))}catch{}try{self.opener=null}catch{}
-    if(!L.some(j=>sade(j?.no)===sade(d.no)))return don('Bu iş açık işlerinde yok','İş kapanmış ya da liste yenilenmemiş olabilir. TeknoDesk\'te listeyi yenileyip tekrar dene.');
+    const L=d?.veri?.ozet?.isler;if(geldi||!Array.isArray(L)||!hedefMi(d))return;geldi=true;const is=/^\d/.test(d.no);clearInterval(z);
+    try{sessionStorage.setItem('tp-burada',JSON.stringify({no:d.no,veri:d.veri,yer:d.yer}))}catch{}try{self.opener=null}catch{}
+    if(d.no==='bul')self.tpWeb.yer=d.yer;
+    if(is&&!L.some(j=>sade(j?.no)===sade(d.no)))return don('Bu iş açık işlerinde yok','İş kapanmış ya da liste yenilenmemiş olabilir. TeknoDesk\'te listeyi yenileyip tekrar dene.');
     veri.panel={ozet:d.veri.ozet,stok:d.veri.stok,nabiz:{t:Date.now(),tel:1}};hazirla(db);goster('panel');
     const dene=n=>{if((self.tpWeb.git?self.tpWeb.git(d.no,n>40):false)===false&&n<=40)return setTimeout(dene,150,n+1);ekran('')};dene(0);
   };

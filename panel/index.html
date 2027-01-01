@@ -213,11 +213,13 @@ nav.ust{z-index:9}
 #gor.tam:not([data-sz]) :is(.hz,.ha,.hk,.nz,#npu,#ncat,#na){animation:altta .3s cubic-bezier(.2,.8,.2,1)}
 #nav{animation:bel .24s ease-out}
 #gor.tam #no{animation:altta .3s cubic-bezier(.2,.8,.2,1)}
-#yp.sol .yk{animation:altaa .22s ease-in both}#bl.sol .bp{animation:kucul .22s ease-in both}
+#yp.sol .yk,#yn.sol .ynk{animation:altaa .22s ease-in both}#bl.sol .bp{animation:kucul .22s ease-in both}
 }
 /* Kapanan pencere kısa süre sönerek durur (soldur). Hareketi Azalt açıkken yalnız söner. */
-#yp.sol[hidden],#bl.sol[hidden]{display:block!important;pointer-events:none;animation:sol .22s ease-in both}
+#yp.sol[hidden],#bl.sol[hidden],#yn.sol[hidden]{display:block!important;pointer-events:none;animation:sol .22s ease-in both}
 @keyframes bel{from{opacity:0}}@keyframes usttn{from{opacity:0;transform:translateY(-26px)}}@keyframes altta{from{opacity:0;transform:translateY(26px)}}@keyframes sol{to{opacity:0}}@keyframes altaa{to{transform:translateY(60%)}}@keyframes kucul{to{transform:scale(.94)}}
+/* Yenilikler kartı (01 tsYenilik ile aynı) */
+#yn{position:fixed;inset:0;z-index:9;background:#0009}.ynk{position:absolute;left:12px;right:12px;bottom:calc(18px + env(safe-area-inset-bottom,0px));max-width:440px;max-height:calc(100dvh - 60px - var(--ut));margin:auto;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;padding:18px 18px 16px;border-radius:26px;background:linear-gradient(#ffffff14 0 0),var(--bg);box-shadow:inset 0 1px #ffffff2b,inset 0 0 0 1px #ffffff1a,0 16px 40px #000c;animation:yuk .24s cubic-bezier(.2,.8,.2,1)}@media(prefers-reduced-motion:reduce){.ynk{animation:none}}.ynk header{display:flex;align-items:center;gap:12px}.ynk h2{margin:0;font-size:18px;line-height:1.2}.ynk small{display:block;margin-top:1px;font-size:13px;color:var(--s)}.ynk .im{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:color-mix(in srgb,var(--m) 22%,transparent);color:var(--m)}.ynk ul{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}.ynk li{position:relative;margin:0;padding:0 0 0 18px;border:0;overflow-wrap:anywhere}.ynk li::before{content:"";position:absolute;left:1px;top:7px;width:7px;height:7px;border-radius:50%;background:var(--m)}.ynk .btn{margin-top:4px}
 /* barkod penceresi */
 #yp{position:fixed;inset:0;z-index:8;background:#0b0d10b8}.yk{position:absolute;left:0;right:0;bottom:0;max-width:470px;margin:auto;background:#1b2226;border-radius:26px 26px 0 0;padding:12px 14px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:9px;max-height:calc(100dvh - 40px - var(--ut));overflow-y:auto;animation:yuk .2s cubic-bezier(.2,.8,.2,1)}/* Aramalı liste hep tam boydadır: kısalınca arama kutusu klavyenin altında kalıyordu. */.yk.tum{height:calc(100dvh - 40px - var(--ut))}@keyframes yuk{from{transform:translateY(50%);opacity:.4}}.yk header{display:flex;align-items:flex-start;gap:10px}.yk h2{margin:0;font-size:20px;line-height:1.2}.yk .rzs{padding:0}.yk .sr{font-size:22px;font-weight:600;color:var(--s)}.yk .sr b{font-size:32px;margin-left:2px}
 /* SIM sayfasında banka seçimi: üstte seçili banka, dokununca bankalar kendi renginde */
@@ -278,11 +280,12 @@ nav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max
 <nav id="nav" aria-label="Bölümler"><div></div></nav>
 <div id="bl" hidden><section class="bp" role="dialog" aria-modal="true" aria-label="Bildirimler"><header><h2>Bildirimler</h2><button class="ib" data-blk aria-label="Bildirimleri kapat"></button></header><div class="bi"></div><button class="giz" data-g="ayar">Hangi uyarılar gelsin?</button></section></div>
 <div id="mn" hidden><aside class="mk" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="mnb"><div class="mry" role="tablist" aria-orientation="vertical"></div><div class="mic"><div class="mbas"><div class="w" id="mnb"></div><button class="ib" data-mx aria-label="Menüyü kapat"></button></div><div class="mg" role="tabpanel"></div></div></aside></div>
+<div id="yn" hidden><section class="ynk" role="dialog" aria-modal="true" aria-labelledby="ynb"></section></div>
 <div id="yp" hidden><section class="yk" tabindex="-1" role="dialog" aria-modal="true" aria-label="Cihaz barkodu"></section></div>
 <div class="tst" role="status"></div>
-<script src="harita.js?078b607b1f9b"></script>
-<script src="web.js?078b607b1f9b"></script>
-<script src="gun.js?078b607b1f9b"></script>
-<script src="nav.js?078b607b1f9b"></script>
-<script src="kamera.js?078b607b1f9b"></script>
-<script src="panel.js?078b607b1f9b"></script></body></html>
+<script src="harita.js?6c536418ea1e"></script>
+<script src="web.js?6c536418ea1e"></script>
+<script src="gun.js?6c536418ea1e"></script>
+<script src="nav.js?6c536418ea1e"></script>
+<script src="kamera.js?6c536418ea1e"></script>
+<script src="panel.js?6c536418ea1e"></script></body></html>
