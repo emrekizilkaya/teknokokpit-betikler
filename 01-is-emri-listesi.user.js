@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      6.0.8
+// @version      6.0.9
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -5841,12 +5841,12 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   // Haritada seçilen işin kartı (dar ekran). Geniş ekranda iş, yandaki listede açılır.
   function kartHTML(o,now) {
     const p=spot(o), text=where(o), openJob=typeof window.__tdkOpen==='function' && /^\d+$/.test(o.no);
-    const ad='<b class="n">'+title(o)+'</b><span class="bi">'+bilgi(o)+'</span>'+(text?'<span class="d soon-t">'+text+'</span>':'');
-    const baslik=parca()?.ac?'<button type="button" class="listeAc" data-kart="'+esc(o.no)+'" aria-label="'+title(o)+', listede aç">'+ad+'</button>':'<div>'+ad+'</div>';
-    return '<div class="ks">'+pinSVG(o,'ic')+baslik+slaKutu(o,now)+'<button type="button" class="kx" data-kapa aria-label="Seçimi kaldır">×</button></div><div class="kd">'+
-      (openJob?'<button type="button" data-open="'+esc(o.no)+'">İş emrini aç</button>':'')+(p && typeof window.tsGit==='function'?'<button type="button" class="ok" data-git="'+esc(o.no)+'" aria-label="Navigasyonu iPhone\'da aç"><span>Git</span></button>':'')+
-      (p && typeof window.tsBurada==='function'?'<button type="button" data-burada="'+esc(o.no)+'" aria-label="Navigasyonu bu telefonda aç">Burada</button>':'')+
-      (p?'<a href="'+esc(goLink(p))+'" target="_blank" rel="noopener noreferrer">'+(p.near?'Yaklaşık yere':'Yandex')+' ➤</a>':o.mapSearch?'<a href="'+esc(MAPS+searchFor(o))+'" target="_blank" rel="noopener noreferrer">Adresi ara ↗</a>':'')+'</div>';
+    const no=esc(o.no), ad=kartAd(o,text?'<span class="soon-t">'+text+'</span>':'');
+    return '<div class="stop">'+kartBas(o,now,parca()?.ac?'<button type="button" class="listeAc" data-kart="'+no+'" aria-label="'+title(o)+', listede aç">'+ad+'</button>':'<div class="listeAc">'+ad+'</div>',
+      '<button type="button" class="gi" data-kapa aria-label="Seçimi kaldır">'+IK.kapat+'</button>'+(openJob?artiDug(o):''))+'<div class="kd">'+
+      (p && typeof window.tsGit==='function'?'<button type="button" class="ok" data-git="'+no+'" aria-label="Navigasyonu iPhone\'da aç"><span>Git</span></button>':'')+
+      (p && typeof window.tsBurada==='function'?'<button type="button" data-burada="'+no+'" aria-label="Navigasyonu bu telefonda aç">Burada</button>':'')+
+      (p?'<a href="'+esc(goLink(p))+'" target="_blank" rel="noopener noreferrer">'+(p.near?'Yaklaşık yere':'Yandex')+' ➤</a>':o.mapSearch?'<a href="'+esc(MAPS+searchFor(o))+'" target="_blank" rel="noopener noreferrer">Adresi ara ↗</a>':'')+'</div></div>';
   }
   function sheet(open) { root.classList.toggle('acik',open); root.querySelector('.tut').setAttribute('aria-expanded',String(open)); }
   // Haritada arama: işler, mahalleler ve sokaklar. Sokak adları haritanın kendi dosyasındandır, dışarıya soru gitmez.
@@ -5935,15 +5935,10 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       #ts-map .yan{position:absolute;right:12px;top:calc(var(--ust) + 104px);display:flex;flex-direction:column;gap:9px}
       #ts-map .yan button{display:grid;place-items:center;width:46px;height:46px;padding:0;border-radius:50%;box-shadow:var(--gol)}
       #ts-map .yan svg{display:block;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#ts-map .kuzey svg{transform:rotate(var(--r,0))}
-      #ts-map .kaynak{position:absolute;left:12px;bottom:calc(env(safe-area-inset-bottom) + 68px);font-size:11px;color:var(--m);opacity:.85}#ts-map.secili .kaynak{bottom:calc(env(safe-area-inset-bottom) + 204px)}
+      #ts-map .kaynak{position:absolute;left:12px;bottom:calc(env(safe-area-inset-bottom) + 68px);font-size:11px;color:var(--m);opacity:.85}#ts-map.secili .kaynak{bottom:calc(env(safe-area-inset-bottom) + 74px + var(--kb,141px))}
       #ts-map .kart{position:absolute;z-index:1;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 70px)}#ts-map .kart:empty,#ts-map.acik .kart{display:none}
-      #ts-map .kart>*{background:var(--p)}#ts-map .ks{display:flex;align-items:center;gap:10px;padding:12px 6px 8px 14px;border-radius:20px 20px 0 0;box-shadow:var(--gol)}
-      #ts-map .ks .ic{width:28px;height:36px;margin:0}#ts-map .ks>div,#ts-map .listeAc{flex:1;min-width:0}
-      #ts-map .listeAc{position:relative;text-align:left;padding:0 18px 0 0;background:none;font-weight:500;user-select:none;-webkit-user-select:none}
-      #ts-map .listeAc:after{content:'';position:absolute;right:5px;top:calc(50% - 4px);width:7px;height:7px;border:solid var(--a);border-width:2px 2px 0 0;transform:rotate(45deg)}
-      #ts-map .ks .n{font-size:16px}
-      #ts-map .kx{flex:none;width:44px;padding:0;background:none;font-size:20px;font-weight:500;color:var(--m)}
-      #ts-map .kd{display:flex;gap:7px;padding:2px 12px 12px;border-radius:0 0 20px 20px}
+      #ts-map .listeAc{user-select:none;-webkit-user-select:none}
+      #ts-map .kd{display:flex;gap:7px;padding:0 9px 9px}
       #ts-map .kd>*{flex:1 1 0;display:grid;place-items:center;min-height:46px;padding:0 6px;border-radius:14px;background:var(--p2);font-weight:750;font-size:14px;text-align:center}#ts-map .kd .ok{background:var(--a);color:var(--ad)}
       #ts-map .alt{position:absolute;z-index:2;left:0;right:0;bottom:0;display:flex;flex-direction:column;max-height:66%;padding-bottom:env(safe-area-inset-bottom);border-radius:20px 20px 0 0;background:var(--b);box-shadow:0 -4px 18px #0005}
       #ts-map .tut{flex:none;display:flex;align-items:center;gap:10px;width:100%;min-height:60px;padding:0 16px;border-radius:20px 20px 0 0;background:none;text-align:left;touch-action:none}
@@ -5961,10 +5956,11 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       /* Kartlar iş listesindeki kapalı kartla aynıdır; renkler oradan gelir (tsKartParca.renk). */
       #ts-map .stop{border:1px solid var(--k-c,var(--l));border-radius:16px;background:var(--k-k,var(--p));margin-bottom:7px;color:var(--k-t,var(--t))}
       #ts-map .stop.sel{border-color:var(--a)}
+      #ts-map .kart>.stop{margin:0;background:linear-gradient(var(--k-k,var(--p)) 0 0),var(--b);box-shadow:var(--gol)}
       #ts-map .bas{display:flex;gap:10px;min-height:70px;padding:9px}
       #ts-map .bas>:is(.k-im,.ic){flex:none;width:36px;height:36px;margin:5px 0 0;overflow:visible}html[data-ts-theme=light] #ts-map .k-im{--ortc:#fff;--r2:#e6dffc;--r2t:#3b2a7a}
-      #ts-map .bas>[data-job]{flex:1;min-width:0;min-height:44px;padding:0;border-radius:8px;background:none;text-align:left;font-weight:500}
-      #ts-map .bas>[data-job]>*{display:block}#ts-map .ad{font-size:13px;font-weight:690;line-height:16px;overflow-wrap:anywhere}
+      #ts-map .bas>:is([data-job],.listeAc){flex:1;min-width:0;min-height:44px;padding:0;border-radius:8px;background:none;text-align:left;font-weight:500}
+      #ts-map .bas>:is([data-job],.listeAc)>*{display:block}#ts-map .ad{font-size:13px;font-weight:690;line-height:16px;overflow-wrap:anywhere}
       #ts-map .bi{display:block;margin-top:2px;font-size:11.5px;line-height:15px;color:var(--k-s,var(--m))}#ts-map .bi b{font-weight:650;color:var(--k-m,var(--a))}
       #ts-map .yr{margin-top:2px;font-size:11.5px;line-height:15px;color:var(--k-s,var(--m));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       #ts-map .uz{margin-top:3px;font-size:11.5px;line-height:15px;font-weight:650}
@@ -6014,17 +6010,20 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   // Banka kısaltması, renkli tür, simge ve SLA kutusu iş listesindeki kartın kendi kodundan gelir; o hazır değilse düz yazı.
   const parca=()=>window.tsKartParca, bilgi=o=>(parca()?.bilgi(o)||esc(o.tip))+(prior(o)?', <b>Öncelikli</b>':'');
   const slaKutu=(o,now)=>parca()?.sla(o)||'<span class="k-sl k-yok">'+slaText(o,now)+'</span>';
-  const IK={git:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 3.5 10.7l7.2 2.6 2.6 7.2z"/></svg>',arti:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'};
+  const IK={git:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 3.5 10.7l7.2 2.6 2.6 7.2z"/></svg>',arti:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',kapat:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'};
+  // Kapalı kartın parçaları; haritanın altındaki listede ve haritada seçilen işte aynıdır (kullanıcı isteği, 2027-01-01).
+  const kartAd=(o,alt)=>'<span class="ad">'+title(o)+'</span><span class="bi">'+bilgi(o)+'</span>'+(street(o)?'<span class="yr">'+esc(street(o))+'</span>':'')+(alt?'<span class="uz">'+alt+'</span>':'');
+  const kartBas=(o,now,orta,dug)=>'<div class="bas">'+(parca()?.simge(o)||pinSVG(o,'ic'))+orta+'<div class="sag">'+slaKutu(o,now)+'<div class="dg">'+dug+'</div></div></div>';
+  const artiDug=o=>'<button type="button" class="ar" data-open="'+esc(o.no)+'" aria-label="'+title(o)+', iş emrine gir">'+IK.arti+'</button>';
   // 07, konumu aranacak işleri .row[data-resolve] ve data-no ile bulur.
   function jobHTML(o, now) {
     const sel=o.no===view.sel, ad=title(o), no=esc(o.no), text=where(o), yol=o.pos&&me?way(km(me,o.pos)):'';
-    return '<div class="stop'+(o.pos?'':' row')+(sel?' sel':'')+'" data-no="'+no+'"'+(!o.pos&&o.canResolve?' data-resolve':'')+'><div class="bas">'+(parca()?.simge(o)||pinSVG(o,'ic'))+
-      '<button type="button" data-job="'+no+'" aria-expanded="'+sel+'"><span class="ad">'+ad+'</span><span class="bi">'+bilgi(o)+'</span>'+(street(o)?'<span class="yr">'+esc(street(o))+'</span>':'')+
-      (yol||text?'<span class="uz">'+yol+(text?(yol?', ':'')+'<span class="soon-t">'+text+'</span>':'')+'</span>':'')+'</button>'+
-      '<div class="sag">'+slaKutu(o,now)+'<div class="dg">'+(o.pos?(typeof window.tsGit==='function'?'<button type="button" class="gi" data-git="'+no+'" aria-label="'+ad+', iPhone\'da navigasyonu aç">'+IK.git+'</button>'
+    return '<div class="stop'+(o.pos?'':' row')+(sel?' sel':'')+'" data-no="'+no+'"'+(!o.pos&&o.canResolve?' data-resolve':'')+'>'+kartBas(o,now,
+      '<button type="button" data-job="'+no+'" aria-expanded="'+sel+'">'+kartAd(o,yol+(text?(yol?', ':'')+'<span class="soon-t">'+text+'</span>':''))+'</button>',
+      (o.pos?(typeof window.tsGit==='function'?'<button type="button" class="gi" data-git="'+no+'" aria-label="'+ad+', iPhone\'da navigasyonu aç">'+IK.git+'</button>'
         :'<a class="gi" href="'+esc(goLink(o.pos))+'" target="_blank" rel="noopener noreferrer" aria-label="'+ad+', yol tarifi">'+IK.git+'</a>')
         :o.mapSearch?'<a class="gi" href="'+esc(MAPS+searchFor(o))+'" target="_blank" rel="noopener noreferrer" aria-label="'+ad+', adresi Yandex’te ara">Ara</a>':'')+
-      (typeof window.__tdkOpen==='function' && /^\d+$/.test(o.no)?'<button type="button" class="ar" data-open="'+no+'" aria-label="'+ad+', iş emrine gir">'+IK.arti+'</button>':'')+'</div></div></div>'+(sel?more(o,now):'')+'</div>';
+      (typeof window.__tdkOpen==='function' && /^\d+$/.test(o.no)?artiDug(o):''))+(sel?more(o,now):'')+'</div>';
   }
   function update(part, html) {
     const el = root.querySelector(part);
@@ -6064,7 +6063,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     const gps=me ? (me.accuracy?'Konum ±'+Math.ceil(me.accuracy)+' m':'Konum alındı') : meErr || (view.cihaz?'Telefon haritası':'Konum bekleniyor');
     root.querySelector('.status').textContent=gps+' · '+all.filter(spot).length+'/'+all.length+' iş haritada';
     root.querySelector('.sayi').textContent=list.length+' iş';
-    const chosen=list.find(o=>o.no===view.sel); update('.kart',chosen?kartHTML(chosen,now):''); root.classList.toggle('secili',!!chosen);
+    const chosen=list.find(o=>o.no===view.sel); update('.kart',chosen?kartHTML(chosen,now):''); root.classList.toggle('secili',!!chosen); if (chosen) root.style.setProperty('--kb',root.querySelector('.kart').offsetHeight+'px');
     const todo = all.filter(o=>o.pos===null).length;
     root.querySelector('.ya-wait').textContent=view.issue || (failed?'Harita çizimi indirilemedi, yeniden denenecek. İğneler ve liste çalışır.':todo ? todo+(view.lookup?' sokak aranıyor…':' adres arama sınırı nedeniyle bekliyor.') :
       !yerli.length && !view.sel && list.some(o=>o.mapSearch)?'Yandex’te adres aramak için bir iş seçin.':'');
@@ -6072,12 +6071,13 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   }
   function reset() { view.waitForMe=false; view.searchAddress=false; }
   function tapJob(o) {
-    if (o && o.no!==view.sel) select(o.no);
+    if (o && o.no!==view.sel) select(o.no,true);
   }
-  function select(no) {
+  // yerinde: iğneye dokunuldu, yalnız kart açılır, harita oynamaz (kullanıcı isteği, 2027-01-01). Aramadan, listeden ve iş kartından gelince işe yakınlaşır.
+  function select(no,yerinde) {
     reset();
     view.sel=view.sel===no?null:no; view.mark=null;
-    if (view.sel) { view.aim='sel'; if (!wide()) sheet(false); }
+    if (view.sel) { if (yerinde) view.touched=true; else view.aim='sel'; if (!wide()) sheet(false); }
     render();
     root.querySelector('.stop.sel')?.scrollIntoView({block:'nearest'});
   }
@@ -6264,7 +6264,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
         if (parca()?.ac?.(d.kart)) close();
         else root.querySelector('.status').textContent='İş listede bulunamadı. Listeyi yenileyin.';
       }
-      else if (d.job) select(d.job);
+      else if (d.job) select(d.job,!!b.closest('.pins'));
       else if (d.search!=null) { const on=!view.searchAddress; reset(); view.searchAddress=on; if (on) sheet(false); render(); }
       else if (d.open && typeof window.__tdkOpen==='function') {
         const no=d.open;

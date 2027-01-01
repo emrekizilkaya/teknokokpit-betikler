@@ -367,18 +367,6 @@ function ayarDinle(){
     gonder('ayar');gonder('okundu');
   },()=>{});
 }
-// Ayarlardaki küçük resimler
-function kucuk(k){
-  const r=(x,y,w,h,c='var(--k2)',q=2.5)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${q}" fill="${c}"/>`,d=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="2.600" fill="${c}"/>`,O='var(--o)',M='var(--m)',H='#31484e',Y='#8fa5a0',B='#dbe4e0';
-  const c=(x,y,n)=>[...Array(n)].map((_,i)=>r(x+i*2.4,y,i%3?1:1.6,7,B,0)).join('');
-  return `<svg viewBox="0 0 60 84" aria-hidden="true">${{
-    tek:r(4,8,52,11,'#4a381d')+d(10,13.5,O)+r(42,11,10,5,O)+[4,17.5,31,44.500].map(x=>r(x,22,11.5,12)).join('')+r(4,37,33,18,H)+d(14,45,O)+d(26,48,M)+r(39.5,37,16.5,18)+r(4,58,52,15)+c(9,62,9),
-    cizgi:r(4,8,52,31)+r(8,12,10,7,'var(--t)',1.5)+r(8,26,42,2.6,M,1.3)+d(14,23,O)+d(27,23,'#9b50e5')+d(41,23,'#3d8af5')+r(4,33,52,8,'#4a381d')+r(4,44,31,15,H)+r(38,44,18,15)+[41,45,49].map((x,i)=>r(x,55-i*3,2.6,3+i*3,i===2?M:Y,1)).join('')+r(4,62,52,13)+c(9,65,7),
-    cam:`<circle cx="52" cy="6" r="30" fill="#ffb454" opacity=".28"/><circle cx="4" cy="52" r="28" fill="#3fa3b0" opacity=".3"/>`+r(4,8,52,17,'#ffffff24',5)+r(4,8,32,17,'#ffb45455',5)+r(4,28,52,20,'#ffffff24',5)+`<path d="M10 43 20 34l12 5 16-7" stroke="${M}" stroke-width="2.200" fill="none"/>`+r(4,51,52,10,'#ffffff24',5)+r(8,72,44,8,'#ffffff30',4),
-    harita:r(0,0,60,42,H,0)+'<path d="M0 26 22 20 60 29M24 0l-6 42" stroke="#58727a" stroke-width="2.500" fill="none"/>'+d(16,14,O)+d(34,24,'#9b50e5')+d(46,12,'#50ba3d')+`<path d="M0 42q0-5 5-5h50q5 0 5 5v42H0z" fill="var(--bg)"/>`+[6,19.500,33,46.500].map(x=>r(x,43,7.5,5,'var(--t)',1.5)).join('')+r(4,53,52,19)+r(8,63,26,6,M),
-  }[k]}</svg>`;
-}
-
 /* Pazar çalışılmaz: Cumartesi günü Pazar ve Pazartesi 10:30'a kadar dolan işe randevu önerisi gelir (09 randevu_ekle, 11 kopru.js). */
 const randevuYazi=j=>{const p=new Date().getDay()===6&&gunNo(j.se)>gunNo(Date.now());return j.rs?`Randevu ver, son an ${gun(j.rs)==='Bugün'?'':gun(j.rs)+' '}${saat(j.rs)}${p?' · Yarın Pazar':''}`:p?'Yarın Pazar, bugün randevu gir':'Randevu öneriliyor'};
 
@@ -427,7 +415,7 @@ const ust=()=>`<header class="hd">${menuD()}<div><h1>${tarih()}</h1><small id="t
 const acil=j=>{const d=j?j.se-Date.now():9e9;return d<=18e5?'kir':d<=72e5?'tur':'min'};
 const sonraki=()=>isler().find(j=>j.se>Date.now());
 const eksikN=()=>(D().eksik||[]).reduce((a,e)=>a+ +e.n,0),simN=()=>simler().reduce((a,x)=>a+x.s.length,0);
-const mah=j=>esc(j.su?'bankadan alınacak':(mahalle(j.adr+' '+j.ilce)||[j.ilce])[0]),enP=()=>Math.min(innerWidth,470);
+const enP=()=>Math.min(innerWidth,470);
 const simCizgi=()=>{const x=simler()[0];if(!x)return'';const b=kod128(x.s[0]);return `<svg class="mb" viewBox="0 0 ${b.n} 60" preserveAspectRatio="none" aria-hidden="true">${b.r}</svg>`};
 const simYok='Yanında SIM görünmüyor';
 const simKutu=()=>{const S=simler();return `<div class="c sm"><button class="row sp" data-g="sim"><span><span class="w" style="font-size:16px">SIM barkodu</span><small>${S.length?'Bankaya dokun, ana telefona okut':simYok}</small></span>${simCizgi()}</button>${S.length?`<div class="bk">${bankalar(4)}</div>`:''}</div>`};
@@ -513,23 +501,6 @@ tek:{ad:'Tek ekran',b:['is','sayi','oran','depo','harita','malzeme','sim','uyari
   (ac('sim')?simKutu():'')+
   (ac('uyari')?u.length?`<div class="q" style="grid-template-columns:repeat(${Math.min(3,u.length)},minmax(0,1fr))">${u.slice(0,3).map(x=>`<button class="c wa" data-g="uyarilar"><b class="${x.c}">${x.n}</b>${x.t}</button>`).join('')}</div>`:'<div class="c l">Uyarı yok</div>':'');
 }},
-cizgi:{ad:'Gün çizgisi',b:['is','sayi','oran','depo','harita','malzeme','sim','uyari'],ciz(){
-  const n=sonraki(),u=uyarilar().filter(x=>x.k!=='depo'),bugun=isler().filter(j=>j.se&&gun(j.se)==='Bugün').length,y=isler().filter(j=>!j.se).length;
-  return ust()+`<section class="c s1">${ac('sayi')?`<button class="row s1u" data-g="isler"><b>${say('toplam')}</b><span class="f1"><span class="w">açık iş</span><span class="l el">${bugun?`${bugun} tanesi bugün bitiyor`:'Bugün biten yok'}</span></span>${say('yeni')?`<span class="yn">${say('yeni')} yeni</span>`:''}</button>`:''}${gunCizgisi()}
-${!ac('is')?'':n?`<div class="s1n ${acil(n)}"><button class="row" data-g="is" data-a="${esc(n.no)}">${kalanH(n)}<span class="f1"><span class="w el">${esc(n.ad)}</span><span class="el s1t">${esc(n.tip)}, ${mah(n)}</span></span></button><a class="go ${yolS(n)}" href="${esc(yol(n))}" aria-label="${esc(n.ad)} için yol tarifi">${I('nav')}</a></div>`:`<div class="s1n min"><span class="w">${y?`${y} işin SLA'sı yok, acelesi olan iş kalmadı`:'Süresi yaklaşan iş yok'}</span></div>`}</section>`+
-  oranDepo()+iki('s1m',ac('harita')&&minik(ac('malzeme')?(enP()-36)*.587:enP()-28,152,[29,18,8,18],.78),ac('malzeme')&&bagKutu())+
-  (ac('sim')?simler().length?`<div class="c sm s1s"><button class="s1b" data-g="sim" aria-label="SIM barkodunu aç">${simCizgi()}<span class="w">SIM okut</span></button><div class="bk">${bankalar(4)}</div></div>`:`<button class="c l" data-g="sim">${simYok}</button>`:'')+
-  iki('s1a',ac('sayi')&&`<button class="c" data-g="kapanan"><span class="w">Bugün kapanan</span><b style="font-size:26px;line-height:1.1;color:var(--m)">${say('kapama')}</b></button>`,ac('uyari')&&`<button class="c" data-g="uyarilar"><span class="w">${u.length?'Uyarılar':'Uyarı yok'}</span>${u.slice(0,2).map(x=>`<span class="l"><b class="${x.c}">${x.n}</b> ${x.t}</span>`).join('')}</button>`);
-}},
-harita:{ad:'Harita önde',b:['harita','sayi','is','oran','depo','uyari','sim','malzeme'],s:'harita',ciz(){
-  const n=sonraki(),s=stok(),u=uyarilar().filter(x=>x.k!=='depo'),d=(a,b,g,c='')=>`<button data-g="${g}"><b class="${c}">${a}</b>${b}</button>`;
-  return `<div class="h2m"><button class="tm" data-g="harita" aria-label="Büyük haritayı aç">${kutuHarita(enP(),372,[96,40,58,40],1.05,ac('is')?n?.no:'')}</button>${ust()}</div>
-<section class="h2s"><i class="tut"></i>${ac('sayi')?`<div class="h2q">${d(say('toplam'),'Açık','isler')}${d(say('kapama'),'Kapanan','kapanan','mi')}${d(say('yeni'),'Yeni','isler','bl')}</div>`:''}
-${!ac('is')?'':n?`<div class="c h2n ${acil(n)}"><button class="row" data-g="is" data-a="${esc(n.no)}">${pin(n)}<span class="f1"><span class="w el">${esc(n.ad)}</span><span class="l el">${esc(n.tip)}, ${mah(n)}</span></span><span class="h2k">${kalanH(n)}<small>${esc(slaYazi(n))}</small></span></button><div class="h2b"><a class="btn ${yolS(n)}" href="${esc(yol(n))}">${I('nav')}Yola çık</a><button class="btn" data-g="is" data-a="${esc(n.no)}">İşi aç</button></div></div>`:'<div class="c w">Süresi yaklaşan iş yok</div>'}
-${oranDepo()}
-${ac('uyari')?`<div class="cp">${u.map(x=>`<button data-g="${x.k==='malzeme'?'eksik':'uyarilar'}"><b class="${x.c}">${x.n}</b>${x.t}</button>`).join('')||'<button data-g="uyarilar">Uyarı yok</button>'}</div>`:''}
-${iki('h2g',ac('sim')&&`<button class="c sm" data-g="sim"><span class="row sp"><span class="w">SIM okut</span><small>${simN()} kart</small></span>${simCizgi()||`<small>${simYok}</small>`}</button>`,ac('malzeme')&&`<button class="c h2c" data-g="stok"><b>${topla(s.cihaz)}</b>cihaz stokta${eksikYazi()}</button>`)}</section>`;
-}},
 cam:{ad:'Cam',b:['harita','hizli','sayi','oran','depo','malzeme','uyari'],ciz(){
   const n=sonraki(),u=uyarilar().filter(x=>x.k!=='depo'),v=oran()?.v.b,s=stok(),t=(a,b,g,c='')=>`<button data-g="${g}"><b class="${c}">${a}</b>${b}</button>`;
   hava(n);
@@ -542,19 +513,6 @@ cam:{ad:'Cam',b:['harita','hizli','sayi','oran','depo','malzeme','uyari'],ciz(){
 };
 // Cam görünümünün parçaları
 const hava=n=>document.documentElement.style.setProperty('--hv',`var(--${{kir:'r',tur:'o',min:'m'}[acil(n)]})`);
-// Gün çizgisi: bugünün işleri SLA'larının dolacağı saatte durur
-function gunCizgisi(){
-  const now=Date.now(),e=new Date(now);e.setHours(20,0,0,0);
-  const son=Math.max(+e,now+3*36e5),W=81,L=isler().filter(j=>j.se>now),x=t=>Math.max(0,Math.min(1,(t-now)/(son-now)))*W;
-  const px=(enP()-60)*W/100/((son-now)/36e5),ad=px>39?1:px>20?2:4,C=[],kat=[];
-  const t=new Date(now);t.setMinutes(0,0,0);for(let k=+t+36e5;k<=son;k+=36e5)if(new Date(k).getHours()%ad===0&&x(k)>11&&(ad===1||x(k)<W-9))C.push(k);
-  const B=L.filter(j=>j.se<=son).map(j=>{const p=x(j.se);let k=0;while(k<3&&kat[k]!==undefined&&p-kat[k]<9)k++;kat[k]=p;return[j,p,k]}),S=L.length-B.length;
-  return `<div class="se" style="height:${88+Math.max(0,...B.map(b=>b[2]))*30}px"><i class="sy" style="width:${W}%;background:linear-gradient(90deg,var(--r) ${x(now+18e5)/W*100}%,var(--o) 0 ${x(now+72e5)/W*100}%,var(--cz) 0)"></i><i class="sy sn" style="left:${W+2}%"></i>
-${C.map(k=>`<span class="sa" style="left:${x(k)}%">${saat(k)}</span>`).join('')}<span class="sa si">Şimdi</span><i class="nk"></i>
-${B.map(([j,p,k])=>`<button class="sp" style="left:${p}%;--k:${k}" data-g="is" data-a="${esc(j.no)}" aria-label="${esc(j.ad+', SLA '+slaYazi(j))}">${pin(j)}</button>`).join('')}
-${S?`<button class="so" style="left:${W+2}%" data-g="isler" aria-label="Sonraki günlerde ${S} iş"><b>${S}</b><small>sonra</small></button>`:''}</div>`;
-}
-
 /* ---- iş kartı ---- */
 const aciliyet=j=>j.se?acil(j):'yok';
 // Karttaki SLA: gün ve saat, son 3 saatte kalan süre (Mozilla listesiyle aynı).
@@ -590,9 +548,13 @@ ${adrKutu(j)}
 ${j.w?.includes('adres')?'<p class="not"><b>Açıklamada başka bir adres yazıyor.</b> Yola çıkmadan açıklamanın tamamını oku.</p>':''}
 ${acikKutu(j)}</div>`;
 }
+// Kapalı iş kartı; İşler'de ve haritada seçilen işte aynıdır (kullanıcı isteği, 2027-01-01). dk: karta, hr: harita düğmesine basınca ne olacağı.
+function kartUst(j,a,dk,hr){
+  return `<button class="kn" ${dk}>${daire(j)}<span class="kx"><span class="w">${esc(j.ad)}</span><span class="kb">${bilgi(j)}</span>${a||!j.ac?'':`<span class="kb ka1 el">${esc(j.ac)}</span>`}${a||!j.ge?'':`<span class="kb kal" title="Geldiği gün">${geldi(j)}</span>`}</span>${slaKisa(j)}</button><span class="kdg">${yer(j)?`<button class="ka hk0" ${hr}>${I('map')}</button>`:''}<button class="ka" data-g="is" data-a="${esc(j.no)}" aria-label="${esc(j.ad)}, ayrıntılı görünüm">${I('arti')}</button></span>`;
+}
 function kart(j){
   const a=secim.acik===j.no;
-  return `<article class="kr${a?' ac':''}"><button class="kn" data-ac="${esc(j.no)}" aria-expanded="${a}">${daire(j)}<span class="kx"><span class="w">${esc(j.ad)}</span><span class="kb">${bilgi(j)}</span>${a||!j.ac?'':`<span class="kb ka1 el">${esc(j.ac)}</span>`}${a||!j.ge?'':`<span class="kb kal" title="Geldiği gün">${geldi(j)}</span>`}</span>${slaKisa(j)}</button><span class="kdg">${yer(j)?`<button class="ka hk0" data-g="harita" data-a="${esc(j.no)}" aria-label="${esc(j.ad)}, haritada göster">${I('map')}</button>`:''}<button class="ka" data-g="is" data-a="${esc(j.no)}" aria-label="${esc(j.ad)}, ayrıntılı görünüm">${I('arti')}</button></span>${a?`${j.ge?`<p class="l kge">Geldiği gün: ${geldi(j)}</p>`:''}${govde(j)}`:''}</article>`;
+  return `<article class="kr${a?' ac':''}">${kartUst(j,a,`data-ac="${esc(j.no)}" aria-expanded="${a}"`,`data-g="harita" data-a="${esc(j.no)}" aria-label="${esc(j.ad)}, haritada göster"`)}${a?`${j.ge?`<p class="l kge">Geldiği gün: ${geldi(j)}</p>`:''}${govde(j)}`:''}</article>`;
 }
 const aramaKutu=(q,yer)=>`<label class="as">${I('ara')}<input id="ara" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${yer}" aria-label="${yer}" value="${esc(q||'')}"><button class="ib" data-temiz aria-label="Aramayı temizle" ${q?'':'hidden'}>${I('x')}</button></label>`;
 const bosSonuc=t=>`<div class="c"><span class="w">${t}</span><p class="l" style="margin-top:3px">Aramayı kısalt ya da süzgeci kaldır.</p></div>`;
@@ -707,7 +669,7 @@ function yerNe(no){
   const c=d?.id===q.id?d:null;return{q,c,d:c?c.d==='bitti'?c.k:Date.now()-c.t>12e4?'mac':'ara':Date.now()-q.t>BEKLE?'mac':'ara'};
 }
 const yerAranan=()=>{const q=IS.istek;return q?.is==='yer'&&yerNe(q.no)?.d==='ara'?q.no:''};
-const yerCiz=()=>{if(G[G.length-1][0]==='harita'&&$('#hk')){haritaKur(false);if(H.no&&bul(H.no))haritaSec(H.no,!!yer(bul(H.no))?.k)}else ciz()};
+const yerCiz=()=>{if(G[G.length-1][0]==='harita'&&$('#hk')){haritaKur(false);const j=H.no&&bul(H.no),p=j&&yer(j);if(j)haritaSec(H.no,!!p?.k&&H.sy!==p.x+'|'+p.y)}else ciz()};
 // "Doğru adresi yaz" (kullanıcı isteği, 2026-12-28): bulunan seçenekler yanlışsa kullanıcı adresi kendisi yazar, Mac o adresi Yandex'te arar ve işin yeri o olur.
 // Kutu işin adresiyle dolu gelir: yinelenen "cadde cadde", bölünmüş kelime, posta kodu ve ilçe atılmıştır.
 let yzA={no:'',m:''};
@@ -1278,14 +1240,17 @@ panel(){
   return islemKart('panel')+GOR[A.g].ciz()+ekler();
 },
 ayar(){
-  const g=GOR[A.g],sw=(k,ad,a)=>`<button class="an" role="switch" aria-checked="${!!a}" data-ay="${k}"><span class="f1">${ad}</span><i></i></button>`,sec=(k,L)=>`<div class="s3">${L.map(([v,t])=>`<button data-ay="${k}:${v}" aria-pressed="${String(A[k])===String(v)}">${t}</button>`).join('')}</div>`;
-  return bas('Ayarlar')+`<h2>Görünüm</h2><div class="gs">${Object.entries(GOR).map(([k,x])=>`<button data-ay="g:${k}" aria-pressed="${k===A.g}">${kucuk(k)}<span>${x.ad}</span></button>`).join('')}</div>
-<h2>Renk</h2><div class="rs">${Object.entries(RENK).map(([k,x])=>`<button data-ay="c:${k}" aria-pressed="${k===A.c}" aria-label="${x[2]}"><i style="background:${x[0]}"></i></button>`).join('')}</div>
-<h2>Ön ekranda görünsün</h2><div class="ag">${[...g.b.filter(k=>k!==g.s),...EK.filter(k=>!g.b.includes(k))].map(k=>sw('b:'+k,BOL[k],ac(k))).join('')}</div>
-<h2>Uyarılar</h2><div class="ag">${Object.entries(UY).map(([k,x])=>sw('u:'+k,x[1],uyAc(k))).join('')}</div><p class="l">Kapattığın uyarı zilde ve ön ekranda görünmez. Telefonuna gelen Bark bildirimleri değişmez.</p>
-${navVar()?`<h2>Navigasyonda</h2><div class="ag">${navi().ayarlar().map(([k,t,a])=>sw('n:'+k,t,a)).join('')}</div>`:''}
-<h2>SLA'ya ne kadar kala uyarsın?</h2>${sec('esik',[[30,'30 dk'],[60,'1 saat'],[120,'2 saat']])}
-<h2>Yol tarifi nerede açılsın?</h2>${sec('yol',[['yandex','Yandex'],['google','Google'],...navVar()?[['panel','Bu panel']]:[]])}
+  // Kısa durur (kullanıcı isteği, 2027-01-01): seçimler tek satırda, aç/kapa listeleri dokununca açılır.
+  const g=GOR[A.g],satir=(ad,ic)=>`<div class="ays"><span>${ad}</span>${ic}</div>`,
+    sec=(ad,k,L)=>satir(ad,`<div class="s3" role="group" aria-label="${ad}">${L.map(([v,t])=>`<button data-ay="${k}:${v}" aria-pressed="${String(A[k])===String(v)}">${t}</button>`).join('')}</div>`),
+    bol=(b,ad,L,alt='')=>`<details class="ayb" data-ayb="${b}"${ayAcik.has(b)?' open':''}><summary><span class="f1">${ad}</span><small>${aySay(L.filter(x=>x[2]).length,L.length)}</small>${I('go')}</summary>${L.map(([k,t,a])=>`<button class="an" role="switch" aria-checked="${!!a}" data-ay="${b}:${k}"><span class="f1">${t}</span><i></i></button>`).join('')}${alt}</details>`;
+  return bas('Ayarlar')+`<div class="ag">${sec('Görünüm','g',Object.entries(GOR).map(([k,x])=>[k,x.ad]))}
+${satir('Renk',`<div class="rs" role="group" aria-label="Renk">${Object.entries(RENK).map(([k,x])=>`<button data-ay="c:${k}" aria-pressed="${k===A.c}" aria-label="${x[2]}"><i style="background:${x[0]}"></i></button>`).join('')}</div>`)}
+${sec('SLA uyarısı','esik',[[30,'30 dk'],[60,'1 saat'],[120,'2 saat']])}
+${sec('Yol tarifi','yol',[['yandex','Yandex'],['google','Google'],...navVar()?[['panel','Bu panel']]:[]])}</div>
+<div class="ag">${bol('b','Ön ekranda görünsün',[...g.b,...EK.filter(k=>!g.b.includes(k))].map(k=>[k,BOL[k],ac(k)]))}
+${bol('u','Uyarılar',Object.entries(UY).map(([k,x])=>[k,x[1],uyAc(k)]),'<p class="l">Kapattığın uyarı zilde ve ön ekranda görünmez. Telefonuna gelen bildirimler değişmez.</p>')}
+${navVar()?bol('n','Navigasyonda',navi().ayarlar()):''}</div>
 <h2>Mac</h2><button class="btn" data-g="macsiz">${I('dis')}Mac durumu ve Mac'siz kullanım</button>${WEB?WEB.ayar():`<p class="l" style="margin-top:8px">Ayarların Claude hesabındaki bu özel sayfada saklanır. Sayfayı başka cihazda açınca aynı gelir.</p>`}<button class="giz" data-ay="sifirla">Ayarları ilk haline getir</button>`;
 },
 asistan(){return bas('Asistan',tazelik())+(ozVar()?`<style>${tsGun.CSS}</style>`+tsGun.asistan(ozVeri(),ozEk()):'<div class="c">Asistan yalnız web panelinde çalışır.</div>')},
@@ -1427,13 +1392,15 @@ document.addEventListener('click',async e=>{
   if('blk'in d)return blKapat(true);
   if(d.ay)return ayarBas(d.ay);
   if('hkuzey'in d)return haritaKuzey();
-  if(d.g==='harita'&&b.closest('#nav'))haritaSifir();
+  if(d.hyak)return haritaSec(d.hyak,true);
+  if(d.g==='harita'&&b.closest('#nav')){if(haritaGeri())return;haritaSifir()}
   if('yakin'in d)H.yakin=+d.yakin||0;
   if(d.nav)return navi().tik(d.nav);
   // Şüpheli düğmesinin süzgeci yalnız o açılış içindir: Stok'a sonradan basınca liste yine tam açılır.
   if('supheli'in d){Object.assign(secStok,{t:'cihaz',d:'1',b:'',y:'',q:'',ev:1});secStok.ac.clear();return git('stok')}
   if(d.g==='stok'&&secStok.ev){Object.assign(secStok,{t:'',d:'',ev:0});secStok.ac.clear()}
   if(d.isKart)return haritadanIs(d.isKart);
+  if(d.g==='ayar'&&b.closest('#bl'))ayAcik.add('u');
   if(d.g)return git(d.g,d.a);
   if('menu'in d)return mnAc();
   if(d.mb){mnI=+d.mb;return mnCiz()}
@@ -1444,7 +1411,7 @@ document.addEventListener('click',async e=>{
   if('mx' in d)return kapa(null,'kapat');
   if('geri'in d)return kapa();
   // Haritada × önce açık aramayı ve iş kartını kapatır, harita yerinde kalır. Açık bir şey yoksa haritadan çıkar.
-  if('hkapat'in d){const i=$('#harq');if($('#hk').firstChild||H.ara||i.value){i.value='';harAra('');adresBirak();return haritaSec(null)}return cik('Harita kapandı')}
+  if('hkapat'in d)return haritaKapat()||cik('Harita kapandı');
   if('konum'in d)return konumum();
   if('evkonum'in d){bildir('Konumun soruluyor');return konumAl(()=>{evCiz();if(d.evkonum)bildir('Konumun güncellendi')},()=>bildir('Konum alınamadı. Telefonun Ayarlar bölümünden Konum Servisleri iznine bak.'))}
 
@@ -1528,14 +1495,17 @@ document.addEventListener('click',async e=>{
   if(d.hz!==undefined)return +d.hz?yakinlas(+d.hz):haritaSigdir();
   if(d.kopya){try{await navigator.clipboard.writeText(d.kopya);bildir(d.kopya.includes('\n')?d.kopya.split('\n').length+' seri numarası kopyalandı':'Kopyalandı')}catch{bildir('Kopyalanamadı, numarayı basılı tutup seç')}}
 });
+// Ayarlar'da açık bırakılan bölümler; yalnız bellekte.
+const ayAcik=new Set(),aySay=(n,t)=>`${n}/${t} açık`;
+document.addEventListener('toggle',e=>{const b=e.target.dataset?.ayb;if(b)ayAcik[e.target.open?'add':'delete'](b)},true);
 function ayarBas(k){
   if(k==='sifirla'){ayarla(ayarSuz(null));ciz();scrollTo(0,0);return bildir('Ayarlar ilk haline döndü')}
   const[a,b]=k.split(':');
-  if(a==='n')return $(`[data-ay="${k}"]`).setAttribute('aria-checked',navi().ayar(b));
+  const don=a=>{const e=$(`[data-ay="${k}"]`),B=e.closest('.ayb');e.setAttribute('aria-checked',!!a);B.querySelector('small').textContent=aySay(B.querySelectorAll('[aria-checked=true]').length,B.querySelectorAll('.an').length)};
+  if(a==='n')return don(navi().ayar(b));
   if(a==='b')ayarla({b:{...A.b,[b]:ac(b)?0:1}});else if(a==='u')ayarla({u:{...A.u,[b]:uyAc(b)?0:1}});else ayarla({[a]:a==='esik'?+b:b});
-  const e=$(`[data-ay="${k}"]`);
   // Aç/kapa düğmesi yerinde döner; görünüm ve renkte ekran yeniden çizilir.
-  if(a==='b'||a==='u')return e.setAttribute('aria-checked',a==='b'?ac(b):uyAc(b));
+  if(a==='b'||a==='u')return don(a==='b'?ac(b):uyAc(b));
   ciz();$(`[data-ay="${k}"]`)?.focus({preventScroll:true});
 }
 addEventListener('keydown',e=>{if(e.key!=='Escape'||blKapat(true)||mnKapat(true)||ypKapat())return;if(G.length>1)geri()});
@@ -1725,6 +1695,14 @@ async function samsungBul(){
   haritaCiz();
   bilgi('Samsung · Son konum',`${new Date(p.t).toLocaleString('tr-TR')} · ±${Math.ceil(p.r)} m${ok?'':' · Çevrimdışı'}<br>${p.a.toFixed(5)}, ${p.o.toFixed(5)}`);
 }
+// Haritada açık kartı ve aramayı kapatır, harita yerinde kalır. Kapatacak bir şey yoksa false.
+function haritaKapat(){const i=$('#harq');if(!$('#hk').firstChild&&!H.ara&&!i.value)return false;i.value='';harAra('');adresBirak();haritaSec(null);return true}
+// Alttaki Harita düğmesi, haritada iş seçiliyken ya da haritadan o işe girilmişken yalnız geri döner: harita bırakıldığı yerde, kart kapalı. İkinci basış konuma getirir (kullanıcı isteği, 2027-01-01).
+function haritaGeri(){
+  const i=G.findIndex(e=>e[0]==='harita');if(!H.no||i<0)return false;
+  blKapat();mnKapat();ypKapat();if(i===G.length-1)return haritaKapat();
+  G.length=i+1;H.no=null;yeniEkran(0,false,-1);return true;
+}
 function haritaSifir(){
   H.sira++;H.tel=null;
   Object.assign(H,{no:null,ara:null,r:0,var:false,dok:0});BLN=BA=TSL=null;H.yakin=KN.p?1/YAKIN:0;
@@ -1786,7 +1764,7 @@ function sokakCiz(){
 }
 function sokakAd(){
   const g=$('#hy');if(!g)return;const z=H.k,r=$('#hr').getBoundingClientRect();g.removeAttribute('transform');SK.b=[z,H.x,H.y,H.r];if(z<4||!SK.L){g.innerHTML='';return}
-  const dolu=[[0,0,r.width,64],[r.width-66,0,r.width,340]],Y=new Map(),kt=$('#hk .c')?.getBoundingClientRect();if(kt)dolu.push([kt.left-r.left,kt.top-r.top,kt.right-r.left,kt.bottom-r.top]);
+  const dolu=[[0,0,r.width,64],[r.width-66,0,r.width,340]],Y=new Map(),kt=$('#hk :is(.c,.kr)')?.getBoundingClientRect();if(kt)dolu.push([kt.left-r.left,kt.top-r.top,kt.right-r.left,kt.bottom-r.top]);
   for(const e of $('#hp').children){const[x,y]=hEk(+e.dataset.x,+e.dataset.y);dolu.push([x-17,y-40,x+17,y+4])}
   g.innerHTML=adlar(SK.L,z,H.x,H.y,r.width,r.height-62,dolu,H.r)+kapilar(z,r,dolu);
 }
@@ -1883,7 +1861,7 @@ function isaretSil(no){
 }
 function haritaSec(no,yaklas){
   if(no!==TSL?.i)taslakBirak();
-  H.no=no;const j=no&&bul(no),p=j&&yer(j);
+  H.no=no;const j=no&&bul(no),p=j&&yer(j);H.sy=p?p.x+'|'+p.y:'';
   if(yaklas&&p){const r=$('#hr').getBoundingClientRect();H.k=Math.max(H.k,p.k?17:6);hOrta(p.x,p.y,r.width/2,r.height*.42)}
   haritaCiz();const kk=$('#hk'),eski=kk.firstChild;
   // Kart kapanırken aşağı süzülür, açılırken aşağıdan gelir.
@@ -1891,7 +1869,7 @@ function haritaSec(no,yaklas){
   if(!eski&&j)kk.animate([az?{opacity:0}:{opacity:0,transform:'translateY(40px)'},{}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});
   if(j?.ev){kk.innerHTML=evKart(j);return}
   if(j&&yzA.no===j.no&&document.activeElement?.id==='yadr'&&kk.contains(document.activeElement))return;
-  kk.innerHTML=j?`<div class="c"><button class="row" data-is-kart="${esc(j.no)}" aria-label="${esc(j.ad)}, İşler listesinde aç">${pin(j).replace('class="pn"','class="pn" width="30" height="38" style="flex:none"')}<span class="f1"><span class="w el">${esc(j.ad)}</span><span class="l el">${esc(j.tip)}${j.se?', SLA '+esc(slaYazi(j)):''}</span>${p?.k?'':`<span class="l el or">${p?.s?'Adresi şüpheli':'Yeri kesin değil'}</span>`}</span>${I('go')}</button><a class="btn ${yolS(j)}" style="margin-top:10px" href="${esc(yol(j))}">${I('nav')}${yolYazi(j)}</a>${A.yol==='panel'?'':navDug(j)}${yerKart(j,1)}</div>`:'';
+  kk.innerHTML=j?`<article class="kr">${kartUst(j,false,`data-is-kart="${esc(j.no)}"`,`data-hyak="${esc(j.no)}" aria-label="${esc(j.ad)}, haritada yakınlaş"`)}<div class="hkg">${p?.k?'':`<p class="l or">${p?.s?'Adresi şüpheli':'Yeri kesin değil'}</p>`}<div class="i2"><a class="btn ${yolS(j)}" href="${esc(yol(j))}">${I('nav')}${yolYazi(j)}</a>${A.yol==='panel'?'':navDug(j)}</div>${yerKart(j,1)}</div></article>`:'';
 }
 // Claude uygulaması sayfaya konum vermezse Yandex veya Google, kullanıcının konumundan başlayan rotayla açılır.
 function konumum(){
@@ -1921,8 +1899,8 @@ function haritaDinle(s){
   s.onpointerup=e=>{
     bsBit();const y=n(e),tek=p.size===1&&hareket<=6&&!kon;p.delete(e.pointerId);if(!p.size)kon=false;ar=null;if(don){don=false;if(Math.abs(H.r)<.1)haritaKuzey()}if(!tek)return;
     const en=yakinPin(y);
-    // İş seçilince bina düzeyine yakınlaşır; seçili iğneye yeniden dokunmak haritayı oynatmaz.
-    haritaSec(en,!!en&&en!==H.no);
+    // İğneye dokunmak yalnız kartı açar, harita yerinde ve aynı yakınlıkta kalır (kullanıcı isteği, 2027-01-01). Yakınlaşmak için karttaki harita düğmesi var.
+    haritaSec(en);
   };
   s.onpointercancel=e=>{bsBit();p.delete(e.pointerId);if(!p.size)kon=false;ar=null;don=false};
   s.onwheel=e=>{e.preventDefault();const y=n(e);yakinlas(Math.exp(-e.deltaY/350),y[0],y[1])};
