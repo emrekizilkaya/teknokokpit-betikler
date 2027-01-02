@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      6.0.24
+// @version      6.0.25
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -879,6 +879,7 @@ window.tsPencere=tsPencere;
 // Bölüm · Yenilikler (kullanıcı isteği ve seçimi B, 2027-01-01: "güncelleme gelince bana bildirilse, ekranda çıksa"). Yeni sürümden sonra iş listesinde bir kez çıkar, Tamam'a basana kadar durur.
 // Kullanıcının göreceği her değişiklikte başa bir satır eklenir: [tarih saat, kısa cümle]. Satır yoksa kart çıkmaz. iPhone paneli: 11 `YENILIK`.
 const TS_YENILIK=[
+['2027-01-02 12:56','Kapatılan işin adresi artık bütün cihazlarında çıkıyor. Bu telefonda yoksa Mac\'ten kendiliğinden geliyor'],
 ['2027-01-02 12:55','Fotoğraf kamerası ikinci açılıştan sonra daha çabuk geliyor, telefonu oynatınca görüntü daha az takılmalı'],
 ['2027-01-02 12:15','Kapatılan işler listesinde işin adına dokununca adres, Git, Google, Yandex, cihaz ve açıklama çıkıyor'],
 ['2027-01-02 11:51','Servis formu yüklenince üstteki kutuda hemen "yüklendi" yazıyor, yeniden Yükle\'ye basman gerekmiyor'],
@@ -7059,6 +7060,7 @@ body :is(div,form,table){min-height:0!important}`;
   }
   // Kapanan işin adresi ve ayrıntıları (kullanıcı isteği, 2027-01-02): iş kapanınca listeden çıktığı için açık işlerin son hali bu cihazda durur ('ts-son-isler').
   // Alanlar panele giden özetinkidir (05 tsPanelVeri; 09 KAPANAN_EK ve 11 KAP_EK ile aynı), telefon numarası yoktur. 7 gün sonra, işin kapanış kaydı da düşünce silinir.
+  // Kapananınki Mac üzerinden bütün cihazlara gider (05 merkez 'det/', 09 DETAY); alan eklenirse üçünde de eklenir.
   var SON='ts-son-isler',SONA=['ad','mus','tip','mc','trm','sn','uno','adr','ilce','ac','a','o','m','op','su','bk'],sonIz='',sonT=0;
   function yalin(no){return String(no||'').trim().replace(/^0+/,'');}
   function hatirla(){
@@ -7142,7 +7144,7 @@ body :is(div,form,table){min-height:0!important}`;
     '.xd{display:none}.ax .xd{display:flex;flex-direction:column;gap:9px;margin-top:10px}.ta{font-weight:620;line-height:1.45;overflow-wrap:anywhere}.yo{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.yo a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;border-radius:13px;font-weight:720;text-decoration:none}.yo svg{width:18px;height:18px}.go{background:var(--c-ma,#1f3f55);color:var(--c-mat,#c5e4fc)}.ya{background:var(--c-tu,#4a3719);color:var(--c-tut,#ffd49a)}'+
     '.uy{margin:0 0 8px;padding:9px 11px;border-radius:12px;background:var(--c-tu,#4a3719);color:var(--c-tut,#ffd49a);font-size:11.5px}.uy b{display:block}';
   function ayrinti(no,r,k){
-    var var_=!!k;k=k||{};
+    k=k||{};
     var esc=function(x){return String(x).replace(/[&<>"]/g,function(c){return '&#'+c.charCodeAt(0)+';';});},ad=r.name||k.ad||no,mc=r.mc||k.mc||'';
     var is={no:no,isy:ad,mus:r.bank||k.mus||'',tip:r.tip||k.tip||'',mc:mc,uno:k.uno||'',trm:k.trm||'',op:k.op,bk:k.bk},s=tsIpSec(is),sn=String(k.sn||''),h='';
     var kut=function(t,v){return v?'<button type="button" data-c="'+esc(v)+'" aria-label="'+t+' numarasını kopyala"><small>'+t+'</small>'+ays('kopya')+'<b>'+esc(v)+'</b></button>':'';};
@@ -7159,7 +7161,7 @@ body :is(div,form,table){min-height:0!important}`;
       var git=window.tsGit&&(n||new Date(r.t).toDateString()===new Date().toDateString());
       h+='<div class="k adr">'+(not?'<p class="uy"><b>Açıklamada farklı adres</b>'+(k.adr?'Kayıtlı: '+esc(k.adr):'')+'</p>':'')+'<div class="xb"><button type="button" class="xt" aria-expanded="false"><small><span>'+esc(kis[0])+'</span>'+ays('ok')+'</small><span class="xm">'+esc(kis[1]||'Haritadaki yeri')+'</span></button>'+(n&&window.tsBurada?'<button type="button" class="bu" aria-label="Navigasyonu bu telefonda aç">'+ays('tel')+'<span>Burada</span></button>':'')+(git?'<button type="button" class="gt" aria-label="Navigasyonu iPhone\'da aç">'+ays('git')+'<span>Git</span></button>':'')+'</div>'+
         '<div class="xd">'+(tam?'<p class="ta">'+esc(tam)+'</p>':'')+'<div class="yo"><a class="go" target="_blank" rel="noopener noreferrer" href="'+(n?'https://www.google.com/maps/dir/?api=1&amp;destination='+n+'&amp;travelmode=driving':'https://www.google.com/maps/search/?api=1&amp;query='+q)+'">'+ays('git')+'Google</a><a class="ya" target="_blank" rel="noopener noreferrer" href="'+(n?'https://yandex.com.tr/maps/?rtext=~'+n+'&amp;rtt=auto':'https://yandex.com.tr/maps/?text='+q)+'">'+ays('git')+'Yandex</a></div></div></div>';
-    }else h+='<p class="k">'+(var_?'Bu işin adresi kayıtta yok.':'Bu iş kapanmadan önce bu cihazda görülmemiş, adresi kayıtta yok.')+'</p>';
+    }else h+='<p class="k">Bu işin adresi kayıtta yok.</p>';
     if(k.ac)h+='<div class="k ac"><button type="button" class="xt" aria-expanded="false"><small>Açıklama'+ays('ok')+'</small><span class="xm">'+esc(k.ac)+'</span></button></div>';
     var e=document.createElement('div'),root=e.attachShadow({mode:'open'});e.className='ts-kapay'+(document.documentElement.getAttribute('data-ts-theme')==='light'?' acik':'');
     root.innerHTML='<style>'+AY_CSS+'</style><div class="g">'+h+'</div>';
@@ -7177,6 +7179,8 @@ body :is(div,form,table){min-height:0!important}`;
     });
     return e;
   }
+  // Adres başka cihazdan sonradan gelirse (05 merkez, 'ts-son-isler') açık pencere yerinde tazelenir.
+  window.addEventListener('storage',function(e){if(e.key===SON)['ts-closed-mine','ts-closed-mine-inline'].forEach(function(i){var w=document.getElementById(i);if(w&&w.tsTazele)w.tsTazele();});});
   var ACIK={}; // ayrıntısı açık kalan kartlar; gün değişince de durur
   // Liste penceresi
   window.tsShowClosedMine=function(host,sel){if(host)host.replaceChildren();var son=read(SON)||{};
@@ -7189,6 +7193,8 @@ body :is(div,form,table){min-height:0!important}`;
     var w=el('div','position:fixed;inset:0;z-index:2147483500;background:'+C.bg+';color:'+C.ink+';overflow:auto;-webkit-overflow-scrolling:touch;font:600 15px/1.35 system-ui;padding:0 0 130px');
     w.id='ts-closed-mine';w.setAttribute('role','dialog');w.setAttribute('aria-label','Günlük kapatılan işler');
     var today=new Date().toDateString(),selD=sel||today,tk=ks.filter(function(no){return new Date(m[no].t).toDateString()===selD;});
+    var adIz=function(s){return JSON.stringify(tk.map(function(no){var j=s[yalin(no)];return j?[j.ad,j.adr,j.a,j.ac]:0;}));},iz0=adIz(son);
+    w.tsTazele=function(){if(adIz(read(SON)||{})===iz0)return;var t=w.scrollTop;window.tsShowClosedMine(host,sel);var y=document.getElementById('ts-closed-mine');if(y)y.scrollTop=t;};
     var ok=tk.filter(function(no){return kind(m[no])==='basarili';}).length,bad=tk.filter(function(no){return kind(m[no])==='sorunlu';}).length,unk=tk.length-ok-bad;
     var unup=tk.filter(function(no){return !uploaded(no)&&!formless(m[no]);});
     var head=el('div','position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:12px 12px 10px 14px;background:var(--c-bg,#141c20)');

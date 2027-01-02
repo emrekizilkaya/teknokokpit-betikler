@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Günlük İşlemler
 // @namespace    teknodesk-aktar
-// @version      6.0.19
+// @version      6.0.25
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/05-gunluk-islemler.user.js
 // @description  Günlük İşlemler için mobil görünüm.
@@ -986,11 +986,15 @@ button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:dis
   // Panele bağlı tarayıcı (ts-panel-bag) yalnız değişen kaydı şifreli yollar, öteki cihazların değişikliğini canlı dinler. Mac uygulamasının kayıtlarını Mac dosyadan okur, yenilerini 'ts-merkez' olayıyla verir (10 islem.swift).
   // ts-merkez: {c: bu cihaz, e: Mac'teki dosyanın kimliği, n: alınan son sıra, t: son cevap, k: Mac'in bildiği kayıtların izleri}. Mac kapalıyken GitHub eşitlemesi eskisi gibi sürer.
   const merkez=(()=>{
-    const MK='ts-merkez',EK={giden:'ts-giden',seri:'ts-seri-son'},HARITA=['kayit','okuma','kap','acik','banka','yer','form'],DAY=864e5;
-    const TUM=[...Object.values(K),...Object.values(EK),SIL],bag=()=>/^"?[\w-]{64}"?$/.test(raw('ts-panel-bag')||'');
+    const MK='ts-merkez',SURUM=2,EK={giden:'ts-giden',seri:'ts-seri-son'},HARITA=['kayit','okuma','kap','acik','banka','yer','form'],DAY=864e5;
+    // Kapanan işin adresi ve ayrıntıları (01 'ts-son-isler'; kullanıcı, 2027-01-02: "eşitle tüm cihazlarda"). Yalnız kesin kapanan işinki gider, açık iş listesi gitmez. Alanlar 01 SONA ile aynıdır.
+    const DET='ts-son-isler',DETA=['ad','mus','tip','mc','trm','sn','uno','adr','ilce','ac','a','o','m','op','su','bk'],yalin=n=>String(n).replace(/^0+/,'');
+    const detSade=v=>Object.fromEntries(DETA.filter(k=>v[k]&&(!/^[aom]$/.test(k)||Number.isFinite(v[k]))).map(k=>[k,v[k]]));
+    const detSec=(a,b)=>{const p=r=>(r.adr?1e15:0)+(+r.t||0),d=p(a)-p(b);return d>0||!d&&str(a)>=str(b)?a:b;};
+    const TUM=[...Object.values(K),...Object.values(EK),SIL,DET],bag=()=>/^"?[\w-]{64}"?$/.test(raw('ts-panel-bag')||'');
     const ozIz=o=>hash(Object.entries(map(o?.k)).map(([a,v])=>a+':'+v).sort().join('|')),seriIz=o=>hash(list(o?.s).map(String).sort().join('|'));
     // Yalnız okuma anı değişen kayıt değişmiş sayılmaz; o bilgi tek küçük kayıtla (an/) gider. 09 merkez.py ile aynı.
-    const AT={kayit:'son',okuma:'t',ozet:'t',yer:'t',banka:'t'},sade=(n,v)=>AT[n]?str({...v,[AT[n]]:undefined}):str(v);
+    const AT={kayit:'son',okuma:'t',ozet:'t',yer:'t',banka:'t',det:'t'},sade=(n,v)=>AT[n]?str({...v,[AT[n]]:undefined}):str(v);
     const iz=(y,v)=>hash(y+sade(y.slice(0,y.indexOf('/')),v)).padEnd(6,'0').slice(0,6);
     const karar=g=>list(g.L).filter(x=>x?.d==='ok'||x?.d==='bad').length;
     function duz(l){
@@ -999,21 +1003,25 @@ button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:dis
       for(const n of HARITA)for(const [k,v] of Object.entries(map(l[n])))m.set(n+'/'+k,v);
       if(l.ozet?.t)m.set('ozet/',l.ozet);if(l.canta)m.set('canta/',l.canta);
       for(const x of list(read(EK.giden)))if(x?.t)m.set('giden/'+x.t,x);for(const x of list(read(EK.seri)))if(x?.s&&x.t)m.set('seri/'+x.s,x);
+      const det=map(read(DET)),kes=new Set(Object.entries(map(l.kap)).filter(([,r])=>r.src!=='kayboldu').map(([n])=>yalin(n)));
+      for(const k in det)if(kes.has(k)&&det[k]){const v=detSade(det[k]);if(v.adr||v.a)m.set('det/'+k,{...v,t:+det[k].z||0});}
       const an={};if(l.ozet?.t)an.o={t:l.ozet.t,h:ozIz(l.ozet)};for(const s of ['m','r'])if(l.okuma[s])an[s]={t:l.okuma[s].t,h:seriIz(l.okuma[s])};
       if(an.o||an.m||an.r)m.set('an/',an);return m;
     }
-    const durum=()=>map(read(MK)),bilinen=k=>new Set(String(k||'').match(/.{6}/g)||[]);
+    // Yeni kayıt türü gelince SURUM artar: eski sürüm o türü almadan sırayı ilerletmiştir, kayıtlar bir kez baştan istenir (09 merkez.py SURUM ile aynı).
+    const durum=()=>{const d=map(read(MK));return d.v===SURUM?d:{...d,n:0};},bilinen=k=>new Set(String(k||'').match(/.{6}/g)||[]);
     function cihaz(){const d=durum();if(d.c)return d.c;const c=[...crypto.getRandomValues(new Uint8Array(6))].map(x=>x.toString(36).padStart(2,'0')).join('').slice(0,12);put(MK,{...d,c});return c;}
     // Mac'ten gelen kayıtlar: eşitlemedeki kurallarla birleşir, hiçbir yerel kayıt ezilmez.
     function al(m,gid){
-      const o={term:{c:0,l:[]},bar:{c:0,l:[]}},ek={giden:[],seri:[]},gelen=[];let an={};for(const n of HARITA)o[n]={};
+      const o={term:{c:0,l:[]},bar:{c:0,l:[]}},ek={giden:[],seri:[]},gelen=[],det={};let an={};for(const n of HARITA)o[n]={};
       for(const [y,v] of Object.entries(map(m.d))){
         const i=y.indexOf('/'),n=y.slice(0,i),k=y.slice(i+1);
         if(n==='form'){o.form[k]=1;gelen.push(iz(y,1));continue;}
         if(!v||typeof v!=='object')continue;gelen.push(iz(y,v));
+        if(n==='det'){if(/^[1-9]\d{0,19}$/.test(k))det[k]=v;continue;}
         if(n==='term'||n==='bar'){if(k)o[n].l.push(v);else o[n].c=+v.c||0;}else if(n==='ozet'||n==='canta')o[n]=v;else if(n==='an')an=v;else if(ek[n])ek[n].push(v);else if(o[n])o[n][k]=v;
       }
-      const near=local(),once={...hal(),...Object.fromEntries(Object.values(EK).map(k=>[k,raw(k)]))};
+      const near=local(),once={...hal(),...Object.fromEntries([...Object.values(EK),DET].map(k=>[k,raw(k)]))};
       // Liste aynıyken yalnız okuma anı ilerler; stok "eski" görünmez.
       if(!o.ozet&&near.ozet&&an.o?.h===ozIz(near.ozet)&&an.o.t>near.ozet.t)o.ozet={...near.ozet,t:an.o.t};
       for(const s of ['m','r']){
@@ -1026,9 +1034,15 @@ button.go{background:var(--go);border-color:var(--go);color:var(--gi)}button:dis
         for(const x of ek[n]){const a=M.get(ad(x)),f=a?n==='giden'?karar(x)-karar(a):x.t-a.t:1;if(f>0||!f&&str(x)>str(a))M.set(ad(x),x);}
         put(EK[n],[...M.values()].filter(x=>Date.now()-x.t<(n==='giden'?120:7)*DAY).sort((a,b)=>b.t-a.t).slice(0,n==='giden'?400:10));
       }
+      const S=map(read(DET));let yeniDet=false;
+      for(const [k,v] of Object.entries(det)){
+        const g={...detSade(v),t:+v.t||0},e=S[k]&&{...detSade(S[k]),t:+S[k].z||0};if(e&&detSec(e,g)===e)continue;
+        const {t,...x}=g;S[k]={...x,z:t};yeniDet=true;
+      }
+      if(yeniDet)put(DET,S);
       const st=durum(),bil=bilinen(st.e===m.e?st.k:'');for(const h of gid)bil.add(h);for(const h of gelen)bil.add(h);
       const k=[...new Set([...duz(local())].map(([y,v])=>iz(y,v)))].filter(h=>bil.has(h)).join('');
-      put(MK,{c:st.c,e:m.e,n:Math.max(st.e===m.e?+st.n||0:0,m.n),t:Date.now(),k});duyur(once);
+      put(MK,{v:SURUM,c:st.c,e:m.e,n:Math.max(st.e===m.e?+st.n||0:0,m.n),t:Date.now(),k});duyur(once);
     }
     let takim=null,dinleyen=[],bekle=null,iste=false,ilk=true,ham='',kirli=false,hata=0,sonra=0;const parca=new Map(),gitti=[];
     const gecerli=m=>m&&typeof m.e==='string'&&m.e&&m.n>=0&&m.n0>=0,yeter=(m,st)=>m.e===st.e?m.n0<=(+st.n||0):m.n0===0;
