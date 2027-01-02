@@ -1158,10 +1158,15 @@ const kodRz=b=>b?rozetB(b,KISA[b]||BANKS[b]||b):'',turYazi=u=>{const i=TURK.inde
 const srYaz=no=>/^\d{24}$/.test(no)?no.slice(-16):no.replace(/^(\d{3})[-*]?(\d{3})[-*]?(\d{3})$/,'$1*$2*$3');
 function srAra(no){ // stokta varsa hemen gösterilir; yoksa bütün depolarda Mac arar
   no=srYaz(String(no||'').trim());if(!/^[\w*./-]{4,40}$/.test(no))return bildir('Seri numarasını kontrol et');
-  srQ=no;srSon={no};kay.yaz('ts-seri-son',srSon);const i=$('#srk');if(i){i.value=no;$('[data-srsil]').hidden=false}
+  srQ=no;srSimTik(no);srSon={no};kay.yaz('ts-seri-son',srSon);const i=$('#srk');if(i){i.value=no;$('[data-srsil]').hidden=false}
   if(!seriBul(no))srSor(no);sorguCiz();
 }
 const srSor=no=>sorguIste('seri',{seri:no},true);
+// Depona çekteki "Sim Kart" tiki (kullanıcı, 2027-01-02: "ios uygulamada sim tiki yok"). Mozilla'daki kuralla numaraya göre konur ya da kalkar (02 simTik); tanınmayan numarada ve
+// kullanıcı o numarada tike kendisi dokunduysa karışılmaz. TeknoDesk'e kendiliğinden geçmez, tarifi değiştirir.
+const SIM_NO=/^\d{12}$|^89\d{16,18}$/,CIHAZ_NO=/[a-z]|^\d{3}([*-]?)\d{3}\1\d{3}$|^(?:\d{10}|\d{16}|\d{24})$/i;
+let srSim=SIM_NO.test(srSon?.no||''),srTik='';
+function srSimTik(no){if(srTik===no)return;if(SIM_NO.test(no))srSim=true;else if(CIHAZ_NO.test(no))srSim=false;const e=$('#srsim');if(e)e.checked=srSim}
 async function okutSeri(){const no=await tsKameraAc('barkod',{ad:'Seri numarasını okut',sure:700});if(no)srAra(no)}
 function srSonuc(cek){
   if(!srSon?.no)return cek?'<p class="l">Önce numarayı okut ya da yaz. Cihazın şu an kimde olduğu burada görünür.</p>':'<p class="l">Stokundaki cihaz hemen görünür. Stokunda olmayanı Mac, TeknoDesk\'te bütün depolarda arar.</p>';
@@ -1174,9 +1179,11 @@ function srSonuc(cek){
     L?(L.length?L.map(satir).join('')+(srSon.n>L.length?`<p class="l">${srSon.n} kayıttan ilk ${L.length} tanesi.</p>`:''):`<div class="c"><span class="w">TeknoDesk'te kayıt çıkmadı</span><p class="l" style="margin-top:3px">${esc(srSon.m||'Numarayı cihazın etiketiyle karşılaştır.')}</p></div>`)+`<p class="l">TeknoDesk'ten ${once(srSon.t)} okundu.</p>`+dg('Yeniden sor'):
     c?dg("TeknoDesk'te de sor"):`${['uzak','yok'].includes(hm)?`<p class="l"><span class="or">${MACNE[hm]}</span></p>`:''}${dg("TeknoDesk'te sor",' p')}`;
   // Depona çekme bir SAP işlemidir: burada yalnız numara hazırlanır, çekmeyi TeknoDesk'te kullanıcı yapar.
-  return kendi+site+(!cek?'':c?'<p class="l">Bu cihaz zaten stokunda, çekmene gerek yok.</p>':`<button class="btn p" data-cekac="${esc(no)}">${I('dis')}Numarayı kopyala, TeknoDesk'te aç</button><p class="l">Açılan sayfada numarayı kutuya yapıştır, klavyede Git’e bas. Çıkan cihazı seç, "Stok Depona Çek"e sen bas.</p>`);
+  // Kutuda başka bir şey yazıyorsa ya da kutu boşsa sonucun hangi numaraya ait olduğu yazar.
+  const kim=srYaz(srQ.trim())===no?'':`<p class="l">Aranan numara: ${seriH(no)}</p>`,ne=srSim?['SIM','SIM’i']:['cihaz','cihazı'];
+  return kim+kendi+site+(!cek?'':c?`<p class="l">Bu ${ne[0]} zaten stokunda, çekmene gerek yok.</p>`:`<button class="btn p" data-cekac="${esc(no)}">${I('dis')}Numarayı kopyala, TeknoDesk'te aç</button><p class="l">${srSim?'Açılan sayfada da önce "Sim Kart"ı işaretle, buradaki tik oraya geçmez. Sonra':'Açılan sayfada'} numarayı kutuya yapıştır, klavyede Git’e bas. Çıkan ${ne[1]} seç, "Stok Depona Çek"e sen bas.</p>`);
 }
-function seriSayfa(cek){return bas(cek?'Seriyi depona çek':'Stok seri sorgula','Cihaz kimin üstünde')+`<label class="as">${I('ara')}<input id="srk" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Seri numarası" aria-label="Seri numarası" value="${esc(srQ)}"><button class="ib" data-srsil aria-label="Numarayı sil" ${srQ?'':'hidden'}>${I('x')}</button></label>${okutVar()?`<button class="btn p" data-srok>${I('okut')}Barkod okut</button>`:''}<div id="srs">${srSonuc(cek)}</div>`}
+function seriSayfa(cek){return bas(cek?'Seriyi depona çek':'Stok seri sorgula','Cihaz kimin üstünde')+`<label class="as">${I('ara')}<input id="srk" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Seri numarası" aria-label="Seri numarası" value="${esc(srQ)}"><button class="ib" data-srsil aria-label="Numarayı sil" ${srQ?'':'hidden'}>${I('x')}</button></label>${cek?`<label class="tik"><input type="checkbox" id="srsim" ${srSim?'checked':''}>Sim Kart</label>`:''}${okutVar()?`<button class="btn p" data-srok>${I('okut')}Barkod okut</button>`:''}<div id="srs">${srSonuc(cek)}</div>`}
 // POS terminal sorgusu. 05 ile 11'de aynı kartlar ve işlem sırası (pos.test.cjs).
 function tsPosUI(){
   const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1362,6 +1369,7 @@ function ypKapat(){if($('#yp').hidden)return false;$('#yp').hidden=true;soldur($
 /* Yenilikler (kullanıcı isteği ve seçimi B, 2027-01-01: "güncelleme gelince bana bildirilse, ekranda çıksa"): yeni sürüm inince panel boştayken bir kez çıkar, Tamam'a basana kadar durur.
    Kullanıcının göreceği her değişiklikte başa bir satır eklenir: [tarih saat, kısa cümle]. Satır yoksa kart çıkmaz. Mozilla: 01 TS_YENILIK. */
 const YENILIK=[
+['2027-01-02 12:25','Seriyi depona çek ekranında "Sim Kart" tiki var. SIM okutunca kendisi konuyor, TeknoDesk\'te ne yapacağın ona göre yazıyor'],
 ['2027-01-02 11:47','Kapanan işin kartı açık iş kartı gibi: adres, Git, Google, Yandex, cihaz ve açıklama var'],
 ['2027-01-02 11:10','İş sayfasında Sorunlu, Randevu ve Başarılı düğmeleri var. Sorunlu ve stok hareketi olmayan iş buradan kapanıyor'],
 ['2027-01-02 11:09','Seriyi depona çekerken cihazın listelenmesi için klavyede Git\'e basman gerektiği yazıyor'],
@@ -1726,7 +1734,7 @@ document.addEventListener('click',async e=>{
   if('ekle'in d){secMod='sec';git('stok','sec');return}
   if('okut'in d)return okutSepet();
   if('srok'in d)return okutSeri();
-  if('srsil'in d){srQ='';const i=$('#srk');i.value='';b.hidden=true;i.focus();return}
+  if('srsil'in d){srQ='';const i=$('#srk');i.value='';b.hidden=true;i.focus();return sorguCiz()}
   if('srsor'in d)return srSor(d.srsor);
   if(d.gdsor)return gdSor(d.gdsor,true);
   if(d.cekac){navigator.clipboard?.writeText(d.cekac).catch(()=>{});return location.assign(FORM+'StockDeponaCek.aspx?opentype=new')}
@@ -1768,8 +1776,8 @@ function ayarBas(k){
 }
 addEventListener('keydown',e=>{if(e.key!=='Escape'||ynKapat(1)||blKapat(true)||mnKapat(true)||ypKapat())return;if(G.length>1)geri()});
 function araYaz(q,kod=''){const ad=G[G.length-1][0];if(ad==='isler')secIs.q=q;else if(ad==='hedef')hedefQ=q;else if(ad==='ip')ipQ=q;else if(ad==='stok'){secStok.q=q;secStok.kod=kod;secStok.ac.clear()}else araQ=q;$('[data-temiz]').hidden=!q;lstCiz()}
-document.addEventListener('change',e=>{const v=e.target.value;if(e.target.id==='rdg'&&/^\d{4}-\d\d-\d\d$/.test(v)){RD.gun=v;ciz()}else if(e.target.id==='rds'&&/^\d\d:\d\d/.test(v)){RD.saat=v.slice(0,5);ciz()}});
-document.addEventListener('input',e=>{if(e.target.id==='bck')barkodYaz(e.target.value);else if(e.target.id==='ara')araYaz(e.target.value);else if(e.target.id==='harq')harAra(e.target.value);else if(e.target.id==='srk'){srQ=e.target.value;$('[data-srsil]').hidden=!srQ}else if(e.target.id==='psbq'){psbQ=e.target.value;$('#psbl').innerHTML=psBankaL()}else if(e.target.id==='yadr')yzYaz(e.target.value);else if(e.target.id==='psk'){psQ=e.target.value;$('[data-pssil]').hidden=!psQ}else if(e.target.dataset?.isad)isaretYaz(e.target.dataset.isad,{ad:e.target.value.trim().slice(0,40)})});
+document.addEventListener('change',e=>{const v=e.target.value;if(e.target.id==='rdg'&&/^\d{4}-\d\d-\d\d$/.test(v)){RD.gun=v;ciz()}else if(e.target.id==='rds'&&/^\d\d:\d\d/.test(v)){RD.saat=v.slice(0,5);ciz()}else if(e.target.id==='srsim'){srSim=e.target.checked;srTik=srYaz(srQ.trim())||srSon?.no||'';sorguCiz()}});
+document.addEventListener('input',e=>{if(e.target.id==='bck')barkodYaz(e.target.value);else if(e.target.id==='ara')araYaz(e.target.value);else if(e.target.id==='harq')harAra(e.target.value);else if(e.target.id==='srk'){srQ=e.target.value;$('[data-srsil]').hidden=!srQ;sorguCiz()}else if(e.target.id==='psbq'){psbQ=e.target.value;$('#psbl').innerHTML=psBankaL()}else if(e.target.id==='yadr')yzYaz(e.target.value);else if(e.target.id==='psk'){psQ=e.target.value;$('[data-pssil]').hidden=!psQ}else if(e.target.dataset?.isad)isaretYaz(e.target.dataset.isad,{ad:e.target.value.trim().slice(0,40)})});
 document.addEventListener('focusin',e=>{if(e.target.id==='harq'&&e.target.value)harAra(e.target.value)});
 document.addEventListener('keydown',e=>{if(e.target.id==='bck'&&e.key==='Enter')e.target.blur();else if(e.target.id==='harq'&&e.key==='Enter')$('#har .cr')?.click();else if(e.target.dataset?.isad&&e.key==='Enter')e.target.blur()});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ara')e.target.blur();if(e.key==='Enter'&&e.target.id==='yadr'){e.preventDefault();adrAra(yzA.no)}if(e.key==='Enter'&&/^(srk|psk)$/.test(e.target.id)){e.preventDefault();e.target.blur();e.target.id==='srk'?srAra(srQ):psAra(psQ)}});
