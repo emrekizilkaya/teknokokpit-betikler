@@ -8,7 +8,7 @@ if(WEB)WEB.git=(no,sonHak)=>{
   if(no==='bul'&&WEB.yer&&V.ozet){const y=WEB.yer;WEB.yer=null;delete EVS.bul;BLN={a:+y.a,o:+y.o,ad:String(y.ad||'Yer işareti').slice(0,40),adr:String(y.adr||'').slice(0,80)}}
   const s=x=>String(x).replace(/^0+/,''),j=V.ozet&&(yerler().find(j=>j.no===no)||isler().find(j=>s(j.no)===s(no))),son=G[G.length-1];
   if(!j)return sonHak&&V.ozet?bildir(/^\d/.test(no)?'Mozilla\'dan gelen iş listede yok':'Bu yerin konumu panelde yok'):false;
-  if(['gonder','tur','hedef','rnd'].includes(son[0])||/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName||''))return bildir('Mozilla\'dan Git: '+j.ad);
+  if(['gonder','tur','hedef','rnd','kap'].includes(son[0])||/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName||''))return bildir('Mozilla\'dan Git: '+j.ad);
   if(son[0]==='nav'&&son[1]===j.no&&j.yt!=='bul')return true;
   if(navVar()&&(yer(j)||WEB.burada))git('nav',j.no);else{git('is',j.no,son[0]==='nav');bildir('Yeri bilinmiyor, iş kartı açıldı')}
   return true;
@@ -18,7 +18,7 @@ let bekIs=null;
 if(WEB)WEB.is=(no,sonHak)=>{
   const s=x=>String(x).replace(/^0+/,''),j=no&&V.ozet&&isler().find(j=>s(j.no)===s(no));
   if(no&&!j&&!sonHak)return false;
-  if(['gonder','tur','hedef','rnd'].includes(G[G.length-1][0])||/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName||'')){bildir(j?'Bildirimdeki iş: '+j.ad:'Yeni bildirim var');return true}
+  if(['gonder','tur','hedef','rnd','kap'].includes(G[G.length-1][0])||/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName||'')){bildir(j?'Bildirimdeki iş: '+j.ad:'Yeni bildirim var');return true}
   if(j)git('is',j.no);else{git('isler');if(no){bekIs={no:s(no),t:Date.now()};bildir('İş bilgisi bekleniyor')}}
   return true;
 };
@@ -28,7 +28,7 @@ function gelenIs(){
   if(j){bekIs=null;git('is',j.no)}
 }
 // Panelin kendiliğinden yenilenmeyeceği işlem ekranları; alt ekranındayken de (hedef depo, stoktan seçme) sayılır. Cihaz seçimi kayıtlıdır, yazılanlar sıfırlanır.
-const YARIM={gonder:'Cihazlar kalır, hedef depoyu yeniden seçersin',tur:'Cihazlar kalır, yeni türü yeniden seçersin',rnd:'Girdiğin randevu silinir'},yarim=()=>YARIM[G.findLast(g=>Object.hasOwn(YARIM,g[0]))?.[0]]||'';
+const YARIM={gonder:'Cihazlar kalır, hedef depoyu yeniden seçersin',tur:'Cihazlar kalır, yeni türü yeniden seçersin',rnd:'Girdiğin randevu silinir',kap:'Kapatma için seçtiklerin silinir'},yarim=()=>YARIM[G.findLast(g=>Object.hasOwn(YARIM,g[0]))?.[0]]||'';
 const ekranBos=()=>$('#yn').hidden&&$('#yp').hidden&&$('#mn').hidden&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
 if(WEB)WEB.bekler=()=>!ekranBos()?'':yarim()||(G[G.length-1][0]==='harita'&&$('#har')?.hidden!==false?'h':'');
 if(WEB)WEB.bos=()=>ekranBos()&&!yarim()&&!['harita','nav'].includes(G[G.length-1][0]);
@@ -871,7 +871,7 @@ function stokIste(el){ // el: düğmeye basıldı
 }
 // Mac okudu, liste bir dakikaya kadar gelir: gelene kadar sık bakılır.
 let stokB='';function stokGeldi(){const n=stokNe();stokCiz();if(n?.d!=='tamam'||stokB===n.q.id||Date.now()-n.c.t>12e4)return;stokB=n.q.id;[25,50,80].forEach(s=>setTimeout(()=>{if((Number(V.stok?.simt)||0)<n.q.t-6e4)self.tpWeb?.tazele?.()},s*1000))}
-const islemEkran=()=>['gonder','tur','panel','macsiz','hedef','rnd'].includes(G[G.length-1][0]);
+const islemEkran=()=>['gonder','tur','panel','macsiz','hedef','rnd','kap'].includes(G[G.length-1][0]);
 function islemBasla(k,ek){ // k: gonder, tur ya da dene (yalnız okur: formu ve stok listesini açar, cihazı arar, kapatır)
   const dene=k==='dene',SL=dene?[sepetL()[0]||env()[0]].filter(Boolean):secL(k).slice(0,MACN),c=SL[0],y=TURK[+yeniTur];if(!c&&k!=='depolar'||islemDolu(k)||k==='tur'&&yeniTur==='')return;
   if(V.ozet?.ornek)return bildir('Örnek veride işlem yapılmaz');
@@ -881,6 +881,7 @@ function islemBasla(k,ek){ // k: gonder, tur ya da dene (yalnız okur: formu ve 
 }
 function islemCevap(x){ // evet: SAP'a gönder, vazgec: bırak, s1/s0: sitenin sorusuna cevap, kapat: sonucu kaldır
   const n=islemNe();if(!n)return;const{q,c}=n;
+  if(x==='cik'&&q.is==='kapat'){kay.yaz('ts-islem-bitti',q.id);isBas=null;G=G.filter(e=>!(['is','rnd','kap'].includes(e[0])&&e[1]===q.isno));return yeniEkran(G[G.length-1][2],false,-1)}
   if(x==='cik'){kay.yaz('ts-islem-bitti',q.id);isBas=null;kay.yaz('ts-rd-son',{...Object.fromEntries(Object.entries(kay.al('ts-rd-son',{})).filter(e=>rdT(e[1].g)>Date.now()-3*864e5)),[q.isno]:{g:q.gun,s:q.saat}});return geri()}
   if(x==='kapat'){kay.yaz('ts-islem-bitti',q.id);isBas=null;if(n.d==='yok')return istekYaz({...q,onay:'vazgec'});return ciz()}
   if(basildi(n))return;const bas=()=>{isBas={id:q.id,no:c?.no||'',x}};
@@ -898,7 +899,7 @@ function islemGeldi(){ // tamamlanan cihaz listeden düşer; stok yeniden okunan
 }
 const SONUC={kismen:['uyar','Hepsi gitmedi'],tamam:['iyi','Tamamlandı'],hata:['kotu','Olmadı'],iptal:['','Vazgeçildi'],belirsiz:['uyar','Sonuç belli değil']};
 function islemKart(k){
-  const n=islemNe();if(!n)return'';if(/^(randevu|nedenler)$/.test(n.q.is))return rdKart(k,n);
+  const n=islemNe();if(!n)return'';if(/^(randevu|nedenler|kapat|sorunlar)$/.test(n.q.is))return rdKart(k,n);
   const{q,c,d}=n,t=q.is==='tur',dl=q.is==='depolar',dn=q.is==='dene'||dl,ad=dl?'Depo listesi':dn?'Bağlantı denemesi':t?'Stok türü değiştir':'Stok transfer et',cok=q.L?.length,cz=cok?null:cihazBul(q.sn),kisa=cok?cok+' cihaz':dl?'':esc(cz?.ad||q.kod)+', sonu '+esc(q.sn.slice(-3)),kim=dl?'':`<p class="ik">${cok?kisa:esc(cz?.ad||q.kod)+' '+seriH(q.sn)}</p>`;
   // Çok cihazda her satır: ad, seri, sağda tür ya da sonuç; altında nedeni
   const cl=(L,sag,alt)=>`<ul class="onl">${L.map(x=>`<li><span class="f1"><span class="on1"><span>${seriH(x[0])}</span><span class="el">${esc(cihazBul(x[0])?.ad||'')}</span></span>${alt?.(x)?`<small>${esc(alt(x))}</small>`:''}</span>${sag(x)}</li>`).join('')}</ul>`;
@@ -932,9 +933,9 @@ const isoGun=t=>new Date(t).toLocaleDateString('sv-SE'),rdT=(g,s='12:00')=>+new 
 const rdGun=g=>new Date(rdT(g)).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'}),rdNeden=()=>kay.al('ts-rd-neden',null);
 // Sitedeki varsayılan: üç gün sonra 20:00. Kullanıcı Pazar çalışmaz, Pazar'a denk gelirse Pazartesi.
 function rdAc(no){if(RD.no===no)return;const g=new Date();g.setDate(g.getDate()+3);if(!g.getDay())g.setDate(g.getDate()+1);RD={no,neden:'',gun:isoGun(g),saat:'20:00',dig:false}}
-function rdSira(L){const b=[];for(const k of RDK){const x=L.find(a=>hedefK(a).includes(k)&&!b.includes(a));if(x)b.push(x)}return b.length?[b,L.filter(a=>!b.includes(a))]:[L,[]]}
+function rdSira(L,K=RDK){const b=[];for(const k of K){const x=L.find(a=>hedefK(a).includes(k)&&!b.includes(a));if(x)b.push(x)}return b.length?[b,L.filter(a=>!b.includes(a))]:[L,[]]}
 function rdGeldi(){ // Mac'in okuduğu nedenler bu telefonda saklanır
-  const c=IS.durum,L=c?.nedenler;if(!Array.isArray(L)||!L.length)return;
+  const c=IS.durum,L=c?.nedenler;if(/^(kapat|sorunlar)$/.test(c?.is))return kpGeldi(c);if(!Array.isArray(L)||!L.length)return;
   const y=L.filter(x=>typeof x==='string'&&hedefK(x)).map(x=>x.slice(0,120));if(y.length&&JSON.stringify(rdNeden()?.L)!==JSON.stringify(y))kay.yaz('ts-rd-neden',{t:c.t,L:y});
   if(c.is==='nedenler'&&c.d==='bitti'&&c.k==='tamam')kay.yaz('ts-islem-bitti',c.id);
 }
@@ -943,36 +944,40 @@ function rdBasla(no,oku){
   const is=oku?'nedenler':'randevu',id=is+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);isBas=null;
   istekYaz({v:1,id,t:Date.now(),is,isno:no,...(oku?{}:{neden:hedefK(RD.neden),gun:RD.gun,saat:RD.saat})});scrollTo(0,0);
 }
+// Randevu ve kapatma aynı kartı kullanır, yalnız sözleri ayrıdır.
+const RDS0={ek:'rnd',ne:'randevu',hata:'Randevu girilmedi',belirsiz:'Randevu belli değil',hazir:'Randevu onayını bekliyor',yolda:'Randevu hazırlanıyor',oku:'neden listesini',kopuk:'Randevunun girilip girilmediği belli değil.',onaysiz:'Onay verilmediği için randevu girilmedi.',sen:'Sen onaylamadan randevu girilmez.',son:'Randevu giriliyor',duzelt:'Tarihi, saati ya da nedeni değiştirip yeniden deneyebilirsin.',olabilir:'Randevu girilmiş de olabilir.'},
+KPS0={ek:'kap',ne:'iş kapatma',hata:'İş kapanmadı',belirsiz:'Kapandı mı belli değil',hazir:'Kapatmak için onayını bekliyor',yolda:'Kapatma hazırlanıyor',oku:'sorun nedenlerini',kopuk:'İşin kapanıp kapanmadığı belli değil.',onaysiz:'Onay verilmediği için iş kapatılmadı.',sen:'Sen onaylamadan iş kapanmaz.',son:'İş kapatılıyor',duzelt:'Seçtiğini değiştirip yeniden deneyebilirsin.',olabilir:'İş kapanmış da olabilir.'};
 function rdKart(k,n){
-  const{q,c,d}=n,oku=q.is==='nedenler',j=bul(q.isno),ad=j?.ad||'İş '+sade(q.isno),bu=k==='rnd'&&G[G.length-1][1]===q.isno,bitik=['bitti','vazgec','yok','kopuk'].includes(d),kotu=d==='bitti'&&['hata','belirsiz'].includes(c.k),zm=q.gun?`${rdGun(q.gun)} ${q.saat}`:'';
+  const{q,c,d}=n,kp=/^(kapat|sorunlar)$/.test(q.is),W=kp?KPS0:RDS0,oku=q.is==='nedenler'||q.is==='sorunlar',j=bul(q.isno),kAd=kay.al('ts-kp-ad',{}),ad=j?.ad||(kAd.no===q.isno&&kAd.ad)||'İş '+sade(q.isno),bu=k===W.ek&&G[G.length-1][1]===q.isno,bitik=['bitti','vazgec','yok','kopuk'].includes(d),kotu=d==='bitti'&&['hata','belirsiz'].includes(c.k),zm=kp?oku?'':kpOzet(q,c?.ozet):q.gun?`${rdGun(q.gun)} ${q.saat}`:'';
   if(!bu){
     if(k==='panel'?oku||bitik&&!kotu:bitik)return'';
-    const b=k!=='panel'?'Önce açık işlemi bitir: randevu':kotu?c.k==='hata'?'Randevu girilmedi':'Randevu belli değil':d==='hazir'?'Randevu onayını bekliyor':d==='soru'?'Site soru soruyor':'Randevu hazırlanıyor';
-    return `<button class="c is0${kotu?c.k==='hata'?' kotu':' uyar':''}" data-g="rnd" data-a="${esc(q.isno)}"><span class="bs0"><span class="f1"><span class="w el">${b}</span><span class="l el">${esc(ad)}${zm?', '+zm:''}</span></span>${I('go')}</span></button>`;
+    const b=k!=='panel'?'Önce açık işlemi bitir: '+W.ne:kotu?c.k==='hata'?W.hata:W.belirsiz:d==='hazir'?W.hazir:d==='soru'?'Site soru soruyor':W.yolda;
+    return `<button class="c is0${kotu?c.k==='hata'?' kotu':' uyar':''}" data-g="${W.ek}" data-a="${esc(q.isno)}"><span class="bs0"><span class="f1"><span class="w el">${b}</span><span class="l el">${esc(ad)}${zm?', '+esc(zm):''}</span></span>${I('go')}</span></button>`;
   }
   const bs=basildi(n),nk='<i class="don" aria-hidden="true"></i>',dg=(x,y,s='')=>`<button class="btn ${s}" data-isl="${x}" ${bs?'disabled':''}>${bs===x?'İletiliyor':y}</button>`;
   const kutu=(s,b,i,a='')=>`<section class="c is0 ${s}" role="status"><b class="w">${b}</b>${i}${a?`<div class="i2" style="margin-top:12px">${a}</div>`:''}</section>`,p=(x,s='l')=>`<p class="${s}" style="margin-top:4px">${x}</p>`,site=(c?.yazi||[]).filter(y=>y!==c.m).map(y=>p('Sitenin yazdığı: '+esc(y))).join('');
-  if(d==='bekle')return kutu('',nk+"Mac'e soruluyor",p(oku?'Mac iş emrini açıp neden listesini okuyacak. Hiçbir şey gönderilmez.':'Mac formu doldurup özeti buraya getirecek. Beklemene gerek yok, hazır olunca bildirim gelir.'),dg('vazgec','Vazgeç'));
+  if(d==='bekle')return kutu('',nk+"Mac'e soruluyor",p(oku?`Mac iş emrini açıp ${W.oku} okuyacak. Hiçbir şey gönderilmez.`:'Mac formu doldurup özeti buraya getirecek. Beklemene gerek yok, hazır olunca bildirim gelir.'),dg('vazgec','Vazgeç'));
   if(d==='yok')return kutu('uyar','Mac cevap vermedi',p(MACNE[macHal()]||`Mac açık görünüyor ama istek ona ulaşmadı. Mac'te TEKNOSER${WEB?'':' ve TEKNOSER Paneli'} uygulamasını kapatıp yeniden aç.`,'')+p('Bir şey gönderilmedi.'),dg('kapat','Kapat'));
-  if(d==='kopuk')return kutu('uyar',"Mac'ten haber kesildi",p(['gonderiliyor','soru','mac'].includes(c.d)?'Randevunun girilip girilmediği belli değil. Yeniden denemeden önce işe bak.':'Onay verilmediği için randevu girilmedi.'),dg('kapat','Kapat'));
-  if(d==='vazgec')return kutu('','Vazgeçildi',p('Randevu girilmedi.'),dg('kapat','Kapat'));
-  if(d==='calisiyor')return kutu('',nk+esc(c.a||'Hazırlanıyor'),p(oku?'Hiçbir şey gönderilmez.':'Sen onaylamadan randevu girilmez. Hazır olunca bildirim gelir.'),dg('vazgec','Vazgeç'));
+  if(d==='kopuk')return kutu('uyar',"Mac'ten haber kesildi",p(['gonderiliyor','soru','mac'].includes(c.d)?W.kopuk+' Yeniden denemeden önce işe bak.':W.onaysiz),dg('kapat','Kapat'));
+  if(d==='vazgec')return kutu('','Vazgeçildi',p(W.hata+'.'),dg('kapat','Kapat'));
+  if(d==='calisiyor')return kutu('',nk+esc(c.a||'Hazırlanıyor'),p(oku?'Hiçbir şey gönderilmez.':W.sen+' Hazır olunca bildirim gelir.'),dg('vazgec','Vazgeç'));
   if(d==='hazir'){
-    const o=c.ozet||{},st=(a,b)=>b?`<div><dt>${a}</dt><dd>${b}</dd></div>`:'',ayni=o.gun===q.gun&&o.saat===q.saat&&o.isno===q.isno&&hedefK(o.neden||'')===q.neden;
-    return `<section class="c is0 ${ayni?'iyi':'kotu'}" role="status"><b class="w">${ayni?'Form hazır, son onay senin':'Form hazır ama bilgi farklı'}</b><dl class="onz">${st('Tarih',/^\d{4}-\d\d-\d\d$/.test(o.gun)?rdGun(o.gun):esc(o.gun))}${st('Saat',esc(o.saat))}${st('Neden',esc(o.neden))}${st('Müdahale saati',esc(o.mudahale))}</dl>${ayni?'':p('Formdaki bilgi seçtiğinle aynı değil. Vazgeçip yeniden dene.','re')}<div class="i2" style="margin-top:12px">${dg('vazgec','Vazgeç')}${ayni?dg('evet','Randevuyu gir','p'):''}</div></section>`;
+    const o=c.ozet||{},st=(a,b)=>b?`<div><dt>${a}</dt><dd>${b}</dd></div>`:'',fark=kp?kpFark(q,o):o.gun===q.gun&&o.saat===q.saat&&o.isno===q.isno&&hedefK(o.neden||'')===q.neden?'':'Formdaki bilgi seçtiğinle aynı değil. Vazgeçip yeniden dene.';
+    const sat=kp?kpSatir(o,st):`${st('Tarih',/^\d{4}-\d\d-\d\d$/.test(o.gun)?rdGun(o.gun):esc(o.gun))}${st('Saat',esc(o.saat))}${st('Neden',esc(o.neden))}${st('Müdahale saati',esc(o.mudahale))}`;
+    return `<section class="c is0 ${fark?'kotu':'iyi'}" role="status"><b class="w">${fark?'Form hazır ama bilgi farklı':'Form hazır, son onay senin'}</b><dl class="onz">${sat}</dl>${fark?p(fark,'re'):''}<div class="i2" style="margin-top:12px">${dg('vazgec','Vazgeç')}${fark?'':dg('evet',kp?'Evet, işi kapat':'Randevuyu gir','p')}</div></section>`;
   }
-  if(d==='gonderiliyor')return kutu('',nk+'Randevu giriliyor, sitenin cevabı bekleniyor',p('Beklemene gerek yok, sonuç bildirimle gelir. Yeniden gönderme.'));
+  if(d==='gonderiliyor')return kutu('',nk+W.son+', sitenin cevabı bekleniyor',p('Beklemene gerek yok, sonuç bildirimle gelir. Yeniden gönderme.'));
   if(d==='soru')return kutu('uyar','Site soruyor',p(esc(c.m),''),dg('s0','Hayır')+dg('s1','Evet','p'));
   if(d==='mac')return kutu('uyar',"Mac'te cevap bekliyor",p(esc(c.m),'')+p("Bunu Mac'in ekranında yanıtla."));
-  if(c.k==='tamam')return kutu('iyi',oku?'Nedenler okundu':'Randevu girildi',p(oku?esc(c.m):`<b>${zm}</b>`,'')+(oku?'':p('Sitenin yazdığı: '+esc(c.m))),dg(oku?'kapat':'cik','Tamam','p'));
-  if(c.k==='iptal')return kutu('','Randevu girilmedi',p(esc(c.m)),dg('kapat','Kapat'));
-  if(c.k==='hata')return kutu('kotu',oku?'Nedenler okunamadı':'Randevu girilmedi',p(c.b?`Sitenin yazdığı: <b>${esc(c.m)}</b>`:esc(c.m),'')+site+p(oku?'':c.b?'Tarihi, saati ya da nedeni değiştirip yeniden deneyebilirsin.':'Siteye bir şey gönderilmedi.'),dg('kapat',oku||!c.b?'Tamam':'Değiştir, yeniden dene','p'));
-  return kutu('uyar','Sonuç belli değil',p(esc(c.m),'')+site+p('Randevu girilmiş de olabilir. Yeniden denenmez, önce işe bak.'),dg('kapat','Kapat')+`<a class="btn p" href="${LISTE}">TeknoDesk'te aç</a>`);
+  if(c.k==='tamam')return kutu('iyi',oku?'Nedenler okundu':kp?'İş kapandı':'Randevu girildi',p(oku?esc(c.m):`<b>${esc(zm)}</b>`,'')+(oku?'':p('Sitenin yazdığı: '+esc(c.m)))+(kp&&!oku?p(q.sonuc==='sorunlu'&&kpFormsuz(c.ozet?.neden)?'Bu nedende servis formu gerekmez.':'Servis formu daha basılmadı. İş telefonunda, kapatılan işlerden bas.',''):''),dg(oku?'kapat':'cik','Tamam','p'));
+  if(c.k==='iptal')return kutu('',W.hata,p(esc(c.m)),dg('kapat','Kapat'));
+  if(c.k==='hata')return kutu('kotu',oku?'Nedenler okunamadı':W.hata,p(c.b?`Sitenin yazdığı: <b>${esc(c.m)}</b>`:esc(c.m),'')+site+p(oku?'':c.b?W.duzelt:'Siteye bir şey gönderilmedi.'),dg('kapat',oku||!c.b?'Tamam':'Değiştir, yeniden dene','p'));
+  return kutu('uyar','Sonuç belli değil',p(esc(c.m),'')+site+p(W.olabilir+' Yeniden denenmez, önce işe bak.'),dg('kapat','Kapat')+`<a class="btn p" href="${LISTE}">TeknoDesk'te aç</a>`);
 }
 function rdSayfa(no){
   const j=bul(no);if(!j)return bas('Randevu gir')+islemKart('rnd')+'<div class="c">Bu iş listeden çıkmış. Kapanmış ya da başka birine geçmiş olabilir.</div>';
   rdAc(no);const x=islemNe(),dolu=islemYolda()||x&&x.q.is==='randevu'&&x.q.isno===no,hm=macHal(),engel=MACNE[hm],N0=rdNeden(),[A1,B1]=N0?rdSira(N0.L):[[],[]],simdi=Date.now();
-  const ust=bas('Randevu gir',esc(j.ad))+`<div class="rzs" style="margin:0 2px 2px;padding:0">${rozetler(j)}</div>`+islemKart('rnd')+slaKutu(j);if(dolu)return ust;
+  const ust=bas('Randevu gir',esc(j.ad))+`<div class="rzs" style="margin:0 2px 2px;padding:0">${rozetler(j)}</div>`+islemKart('rnd')+(dolu?'':kpDug(no,'randevu'))+slaKutu(j);if(dolu)return ust;
   const ned=a=>`<button class="cr" data-rnn="${esc(a)}" aria-pressed="${RD.neden===a}"><span class="f1"><span class="w">${esc(a)}</span></span>${RD.neden===a?`<span class="mi">${I('tik')}</span>`:''}</button>`,dig=RD.dig||B1.includes(RD.neden);
   const G7=Array.from({length:7},(_,i)=>{const t=new Date();t.setDate(t.getDate()+i);return[isoGun(t),t,i]}),bas7=G7.some(g=>g[0]===RD.gun),gec=rdT(RD.gun,RD.saat)<=simdi,ozel=!RDS.includes(RD.saat);
   const gn=G7.map(([g,t,i])=>`<button data-rng="${g}" aria-pressed="${RD.gun===g}" ${t.getDay()?'':'disabled'}><small>${i?i===1?'Yarın':t.toLocaleDateString('tr-TR',{weekday:'short'}):'Bugün'}</small><b>${t.getDate()}</b><small>${t.toLocaleDateString('tr-TR',{month:'short'})}</small></button>`).join('')+`<label aria-pressed="${!bas7}"><small>${bas7?'Başka':new Date(rdT(RD.gun)).toLocaleDateString('tr-TR',{weekday:'short'})}</small><b>${bas7?'gün':new Date(rdT(RD.gun)).getDate()}</b>${bas7?'':`<small>${new Date(rdT(RD.gun)).toLocaleDateString('tr-TR',{month:'short'})}</small>`}<input type="date" id="rdg" min="${isoGun(simdi)}" value="${RD.gun}" aria-label="Başka gün seç"></label>`;
@@ -984,6 +989,70 @@ ${N0?'':`<button class="btn${engel?'':' p'}" data-rnoku="${esc(no)}">${I('cevir'
 ${okc?'<p class="not"><b>ÖKC işinde randevu yalnız 09:30 ile 20:00 arasında girilir.</b></p>':''}
 <button class="btn${engel?'':' p'}" style="min-height:54px;margin-top:4px" data-rnbas="${esc(no)}" ${RD.neden&&!gec?'':'disabled'}>${gec?'Bu saat geçti':RD.neden?`${rdGun(RD.gun)} ${RD.saat} için hazırla`:'Önce nedeni seç'}</button>
 <p class="l">${engel?`<span class="or">${engel}</span> `:''}Mac formu doldurur, özeti sana getirir. Sen ikinci kez onaylamadan randevu girilmez.${N0?` <button class="lk" data-rnoku="${esc(no)}">Nedenleri yeniden oku</button>`:''}</p>`;
+}
+
+/* ---- işi kapat: sonuç, neden, stok hareketi ve arıza tipi tek sayfada (kullanıcı seçimi A, 2027-01-02). Mac formu doldurup durur, ikinci onayla bir kez kapatır
+   (kullanıcı, 2027-01-02: "simdilik cift sonra teke cevircez"). Cihaz ve malzeme buradan henüz girilmez. Nedenler ve arıza tipleri 02 problemOrder ve faultOrder ile aynı sıradadır;
+   siteden okununca sitedeki adlarıyla yazar. ---- */
+const KPN=[['cihazmevcutdegil','Cihaz mevcut değil'],['sureklikapali','Üye işyeri sürekli kapalı'],['adrestelefonhatali','Adres ya da telefon hatalı'],['firmanintalebiyok','Firmanın talebi yok'],['sehirdisinda','Şehir dışında'],['yetkiliolmadigindan','Yetkili olmadığından yapılamadı'],['ulasilamadi','Ulaşılamadı']];
+const KPA=['Cihaz açılmıyor değiştirildi','Haberleşme ayarları yapıldı','Pil arızalı değiştirildi','GPRS haberleşmiyor değiştirildi','Genel bakım','SIM bozuk SIM değiştirildi'],KPA0='haberlesmeayarlariyapildi';
+let KPT={no:'',s:'',neden:'',ariza:'',hr:'',dig:false,arz:false};
+const kpAc=(no,s)=>{if(KPT.no!==no)KPT={no,s:'',neden:'',ariza:'',hr:'',dig:false,arz:false};if(s)KPT.s=s};
+// Servis formu istemeyen iki neden (02 TS_FORMSUZ ile aynı)
+const kpFormsuz=ad=>/surekli.*kapali|adres.{0,4}tel.*(?:hatali|eksik)/.test(fold(ad))||/^(sureklikapali|adrestelefonhatali)$/.test(ad||'');
+const kpDug=(no,s)=>`<div class="kpd${s?'':' bos'}" role="group" aria-label="İşin sonucu">${[['sorunlu','Sorunlu'],['randevu','Randevu'],['basarili','Başarılı']].map(([k,t])=>`<button class="${k[0]}" data-kpd="${k}" data-kpno="${esc(no)}" aria-pressed="${s===k}">${t}</button>`).join('')}</div>`;
+// Üç düğme arasında geçiş geçmişe sayfa eklemez, geri tuşu işe döner.
+function kpGec(no,s){
+  const son=G[G.length-1],ek=s==='randevu'?'rnd':'kap';if(ek==='kap')kpAc(no,s);
+  if(!['rnd','kap'].includes(son[0])||son[1]!==no)return git(ek,no);
+  if(son[0]===ek)return ciz();son[0]=ek;son[2]=0;yeniEkran(0,true);
+}
+// [öndekiler, ötekiler], her biri [anahtar, ad]
+function kpListe(k,K,H){const L=kay.al(k,null)?.L;if(!Array.isArray(L)||!L.length)return[H,[],false];return[...rdSira(L,K).map(x=>x.map(a=>[hedefK(a),a])),true]}
+const kpNedenL=()=>kpListe('ts-sr-neden',KPN.map(x=>x[0]),KPN),kpArizaL=()=>kpListe('ts-ar-tip',KPA.map(hedefK),KPA.map(a=>[hedefK(a),a]));
+function kpGeldi(c){ // Mac'in okuduğu listeler bu telefonda saklanır; kapanan iş, liste yenilenene kadar gösterilmez
+  for(const[k,L]of[['ts-sr-neden',c.nedenler],['ts-ar-tip',c.arizalar]]){
+    const y=Array.isArray(L)?L.filter(x=>typeof x==='string'&&hedefK(x)).map(x=>x.slice(0,120)):[];if(!y.length||JSON.stringify(kay.al(k,null)?.L)===JSON.stringify(y))continue;
+    kay.yaz(k,{t:c.t,L:y});const a=k==='ts-sr-neden'?'neden':'ariza',H=y.map(hedefK),b=H.filter(x=>x.includes(KPT[a]));if(KPT[a]&&!H.includes(KPT[a]))KPT[a]=b.length===1?b[0]:'';
+  }
+  if(c.d!=='bitti'||c.k!=='tamam')return;if(c.is==='sorunlar')return kay.yaz('ts-islem-bitti',c.id);
+  const K=kay.al('ts-kapandi',{}),n=sade(c.isno);if(!(K[n]>=c.t)){for(const x in K)if(Date.now()-K[x]>864e5)delete K[x];K[n]=c.t;kay.yaz('ts-kapandi',K)}kapAyikla();
+}
+function kapAyikla(){ // yalnız sitenin "başarılı" yazdığı iş düşer, altı saat sonra liste neyse o görünür
+  const K=kay.al('ts-kapandi',{}),o=V.ozet;if(!o?.isler||o.ornek)return;const y=o.isler.filter(j=>!(Date.now()-K[sade(j.no)]<216e5)),f=o.isler.length-y.length;
+  if(f){o.isler=y;if(o.say?.toplam>=f)o.say={...o.say,toplam:o.say.toplam-f}}
+}
+const kpOzet=(q,o)=>q.sonuc==='sorunlu'?'Sorunlu, '+(o?.neden||kpNedenL().flat().find(x=>x?.[0]===q.neden)?.[1]||'nedeni seçildi'):'Başarılı, stok hareketi yok';
+// Mac'in formdan okuduğu bilgi seçilenden farklıysa nedeni; boşsa onay düğmesi çıkar.
+function kpFark(q,o){
+  if(sade(o.isno)!==sade(q.isno))return'Açılan iş emri bu iş değil. Vazgeçip yeniden dene.';
+  if(o.durum!==q.sonuc||(q.sonuc==='sorunlu'?!o.neden||!hedefK(o.neden).includes(q.neden):o.hareket!=='yok'||q.ariza&&o.ariza!==undefined&&!hedefK(o.ariza).includes(q.ariza)))return'Formdaki bilgi seçtiğinle aynı değil. Vazgeçip yeniden dene.';
+  return q.sonuc==='basarili'&&o.ariza===''?'Arıza tipi boş kaldı. Vazgeçip listeden seç, yeniden dene.':'';
+}
+const kpSatir=(o,st)=>st('Sonuç',o.durum==='sorunlu'?'Sorunlu':'Başarılı')+st('Neden',esc(o.neden||''))+(o.hareket?st('Stok hareketi','Yok'):'')+st('Arıza tipi',esc(o.ariza||''))+st('Banka',esc(Object.hasOwn(BANKS,o.banka)?BANKS[o.banka]:o.banka||''))+st('İşyerine ulaşıldı',esc(o.ulasildi||''))+st('Saat',esc(o.baslama&&o.bitis?o.baslama+' ile '+o.bitis+' arası':o.baslama||o.bitis||o.mudahale||''))+st('Not',esc(o.not||''))+st('Boş kalan',o.bos?.length?`<span class="or">${esc(o.bos.join(', '))}</span>`:'');
+function kpBasla(no,oku){
+  if(D().ornek)return bildir('Örnek veride işlem yapılmaz');const sr=KPT.s==='sorunlu';
+  if(KPT.no!==no||islemYolda()||!oku&&(sr?!KPT.neden:KPT.s!=='basarili'||KPT.hr!=='yok'))return;
+  const is=oku?'sorunlar':'kapat',id=is+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);isBas=null;kay.yaz('ts-kp-ad',{no,ad:bul(no)?.ad||''});
+  istekYaz({v:1,id,t:Date.now(),is,isno:no,...(oku?{}:sr?{sonuc:'sorunlu',neden:KPT.neden}:{sonuc:'basarili',...(KPT.ariza?{ariza:KPT.ariza}:{})})});scrollTo(0,0);
+}
+function kapSayfa(no){
+  const j=bul(no),x=islemNe(),kx=x&&/^(kapat|sorunlar)$/.test(x.q.is)&&x.q.isno===no,kart=islemKart('kap');
+  if(!j)return bas('İşi kapat',kx?esc(kay.al('ts-kp-ad',{}).ad||''):'')+kart+(kx?'':'<div class="c">Bu iş listeden çıkmış. Kapanmış ya da başka birine geçmiş olabilir.</div>');
+  kpAc(no);const ust=bas('İşi kapat',esc(j.ad))+`<div class="rzs" style="margin:0 2px 2px;padding:0">${rozetler(j)}</div>`+kart;if(islemYolda()||kx)return ust;
+  const engel=MACNE[macHal()],sec=(v,k,ad,a,alt='')=>`<button class="cr" data-${v}="${esc(k)}" aria-pressed="${a}"><span class="f1"><span class="w">${esc(ad)}</span>${alt?`<small>${alt}</small>`:''}</span>${a?`<span class="mi">${I('tik')}</span>`:''}</button>`;
+  const gnd=(t,a)=>`<button class="btn kpg${engel?'':' p'}" data-kpbas="${esc(no)}" ${a?'':'disabled'}>${t}</button><p class="l">${engel?`<span class="or">${engel}</span> `:''}Mac formu doldurur, özeti sana getirir. Sen ikinci kez onaylamadan iş kapanmaz.</p>`;
+  let h=ust+kpDug(no,KPT.s);
+  if(KPT.s==='sorunlu'){
+    const[A,B,ok]=kpNedenL(),dig=KPT.dig||B.some(x=>x[0]===KPT.neden),ned=([k,a])=>sec('kpn',k,a,KPT.neden===k,kpFormsuz(a)||kpFormsuz(k)?'Servis formu gerekmez':'');
+    return h+`<h2>Sorun nedeni</h2><section class="gr">${A.map(ned).join('')}${dig?B.map(ned).join(''):B.length?`<button class="cr tl" data-kpdig>Diğer nedenler, ${B.length}</button>`:''}${ok?'':`<button class="cr tl" data-kpoku="${esc(no)}">Aradığın yoksa listeyi siteden oku</button>`}</section>`+gnd(KPT.neden?'Gönder':'Önce nedeni seç',KPT.neden);
+  }
+  if(KPT.s!=='basarili')return h+'<div class="c"><span class="w">Önce sonucu seç</span></div>';
+  h+=`<div class="kph" role="group" aria-label="Stok hareketi"><button data-kph="var" aria-pressed="${KPT.hr==='var'}"><b>Stok hareketi var</b><small>Cihaz ve malzeme gir</small></button><button class="y" data-kph="yok" aria-pressed="${KPT.hr==='yok'}"><b>Stok hareketi yok</b><small>Direkt işi kapat</small></button></div>`;
+  if(KPT.hr==='var')return h+`<div class="c"><span class="w">Cihaz ve malzeme buradan henüz girilemiyor</span><p class="l" style="margin-top:3px">Bu işi şimdilik iş telefonunda Mozilla'dan kapat.</p>${WEB&&!WEB.burada?`<button class="btn moz" style="margin-top:10px" data-moz="${esc(no)}" aria-live="polite">${I('arti')}<span>Mozilla'da aç</span></button>`:''}</div>`;
+  const[A,B]=kpArizaL(),L=[...A,...B],se=L.find(x=>x[0]===(KPT.ariza||KPA0))||L.find(x=>x[0].includes(KPA0))||['','Seçilmedi'];
+  h+=KPT.arz?`<h2>Arıza tipi</h2><section class="gr">${(KPT.dig?L:A).map(([k,a])=>sec('kpa',k,a,se[0]===k)).join('')}${B.length&&!KPT.dig?`<button class="cr tl" data-kpdig>Diğer, ${B.length}</button>`:''}</section>`:`<section class="gr"><button class="cr" data-kparz><span class="f1"><small>Arıza tipi</small><span class="w">${esc(se[1])}</span></span><span class="hdg">Değiştir</span></button></section>`;
+  return h+gnd(KPT.hr?'Gönder':'Önce stok hareketini seç',KPT.hr);
 }
 // Gidecek cihazlar: işareti kaldırılmayanlar. Tür değiştirmede zaten yeni türde olan atlanır. Mac bir formda en çok MACN cihaz hazırlar.
 const haric=new Set(),MACN=40,secL=k=>sepetL().filter(c=>!haric.has(c.s)&&(k!=='tur'||yeniTur===''||c.d!==+yeniTur));
@@ -1099,7 +1168,7 @@ function srSonuc(cek){
     L?(L.length?L.map(satir).join('')+(srSon.n>L.length?`<p class="l">${srSon.n} kayıttan ilk ${L.length} tanesi.</p>`:''):`<div class="c"><span class="w">TeknoDesk'te kayıt çıkmadı</span><p class="l" style="margin-top:3px">${esc(srSon.m||'Numarayı cihazın etiketiyle karşılaştır.')}</p></div>`)+`<p class="l">TeknoDesk'ten ${once(srSon.t)} okundu.</p>`+dg('Yeniden sor'):
     c?dg("TeknoDesk'te de sor"):`${['uzak','yok'].includes(hm)?`<p class="l"><span class="or">${MACNE[hm]}</span></p>`:''}${dg("TeknoDesk'te sor",' p')}`;
   // Depona çekme bir SAP işlemidir: burada yalnız numara hazırlanır, çekmeyi TeknoDesk'te kullanıcı yapar.
-  return kendi+site+(!cek?'':c?'<p class="l">Bu cihaz zaten stokunda, çekmene gerek yok.</p>':`<button class="btn p" data-cekac="${esc(no)}">${I('dis')}Numarayı kopyala, TeknoDesk'te aç</button><p class="l">Açılan sayfada numarayı kutuya yapıştır, çekme düğmesine sen bas.</p>`);
+  return kendi+site+(!cek?'':c?'<p class="l">Bu cihaz zaten stokunda, çekmene gerek yok.</p>':`<button class="btn p" data-cekac="${esc(no)}">${I('dis')}Numarayı kopyala, TeknoDesk'te aç</button><p class="l">Açılan sayfada numarayı kutuya yapıştır, klavyede Git’e bas. Çıkan cihazı seç, "Stok Depona Çek"e sen bas.</p>`);
 }
 function seriSayfa(cek){return bas(cek?'Seriyi depona çek':'Stok seri sorgula','Cihaz kimin üstünde')+`<label class="as">${I('ara')}<input id="srk" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Seri numarası" aria-label="Seri numarası" value="${esc(srQ)}"><button class="ib" data-srsil aria-label="Numarayı sil" ${srQ?'':'hidden'}>${I('x')}</button></label>${okutVar()?`<button class="btn p" data-srok>${I('okut')}Barkod okut</button>`:''}<div id="srs">${srSonuc(cek)}</div>`}
 // POS terminal sorgusu. 05 ile 11'de aynı kartlar ve işlem sırası (pos.test.cjs).
@@ -1287,6 +1356,8 @@ function ypKapat(){if($('#yp').hidden)return false;$('#yp').hidden=true;soldur($
 /* Yenilikler (kullanıcı isteği ve seçimi B, 2027-01-01: "güncelleme gelince bana bildirilse, ekranda çıksa"): yeni sürüm inince panel boştayken bir kez çıkar, Tamam'a basana kadar durur.
    Kullanıcının göreceği her değişiklikte başa bir satır eklenir: [tarih saat, kısa cümle]. Satır yoksa kart çıkmaz. Mozilla: 01 TS_YENILIK. */
 const YENILIK=[
+['2027-01-02 11:10','İş sayfasında Sorunlu, Randevu ve Başarılı düğmeleri var. Sorunlu ve stok hareketi olmayan iş buradan kapanıyor'],
+['2027-01-02 11:09','Seriyi depona çekerken cihazın listelenmesi için klavyede Git\'e basman gerektiği yazıyor'],
 ['2027-01-02 08:25','Haritadan bir işe girince altta "Haritaya dön" düğmesi çıkıyor, bıraktığın yere götürüyor'],
 ['2027-01-01 23:59',"Haritada bir işe dokununca yer imi çıkıyor. Ona basarsan iş kapansa da Yandex'te kalır"],
 ['2027-01-01 23:58','Açıklamadaki farklı adres uyarıda yazıyor, tek dokunuşla kutuya geliyor. Adres kutusunda hepsini silen × var'],
@@ -1425,7 +1496,7 @@ isler(){return bas('Açık işler',`<span id="liste-zaman">${listeBekle?'Yenilen
 is(no){
   const j=bul(no);if(!j)return bas('İş listeden çıkmış')+'<div class="c">Kapanmış ya da başka birine geçmiş olabilir.</div>';
   const p=yer(j),rs=kay.al('ts-rd-son',{})[j.no];
-  return bas(j.ad)+`<div class="row" style="margin:0 2px 2px"><div class="rzs f1" style="margin:0;padding:0">${rozetler(j)}</div>${WEB&&!WEB.burada?`<button class="btn moz" data-moz="${esc(j.no)}" aria-live="polite">${I('arti')}<span>Mozilla'da aç</span></button>`:''}</div><div class="is">${govde(j,1)}</div>${p?`<button class="c mp yh" data-g="harita" data-a="${esc(j.no)}" aria-label="Haritada göster">${kutuHarita(enP()-28,170,[50,20,20,20],.86,j.no,p)}</button>`:''}${rs?`<p class="not"><b>Randevu girildi:</b> ${rdGun(rs.g)} ${esc(rs.s)}</p>`:''}<button class="btn${j.w?.includes('randevu')?' p':''}" data-g="rnd" data-a="${esc(j.no)}">${I('takvim')}Randevu gir</button><a class="btn" href="${LISTE}">${I('dis')}TeknoDesk'te aç</a>`;
+  return bas(j.ad)+`<div class="row" style="margin:0 2px 2px"><div class="rzs f1" style="margin:0;padding:0">${rozetler(j)}</div>${WEB&&!WEB.burada?`<button class="btn moz" data-moz="${esc(j.no)}" aria-live="polite">${I('arti')}<span>Mozilla'da aç</span></button>`:''}</div><div class="is">${govde(j,1)}</div>${p?`<button class="c mp yh" data-g="harita" data-a="${esc(j.no)}" aria-label="Haritada göster">${kutuHarita(enP()-28,170,[50,20,20,20],.86,j.no,p)}</button>`:''}${rs?`<p class="not"><b>Randevu girildi:</b> ${rdGun(rs.g)} ${esc(rs.s)}</p>`:''}<h2>İşi kapat ya da randevu gir</h2>${kpDug(j.no,'')}<a class="btn" href="${LISTE}">${I('dis')}TeknoDesk'te aç</a>`;
 },
 sim(k){
   const S=simler(),x=S.find(s=>s.k===k)||S[0],g=Object.keys(gizli()).filter(n=>(V.stok?.sim||[]).some(s=>s.s?.includes(n))).length;
@@ -1455,14 +1526,14 @@ depo(){
   const L=depo(),n=L.filter(c=>hazir[c.s]).length,g=c=>yasGrup(yas(c)),B=[['Dün alınan',L.filter(c=>g(c)==='dun')],['Eski tarihli',L.filter(c=>g(c)==='eski')],['Bugün ya da günü belli olmayan',L.filter(c=>!g(c))]].filter(x=>x[1].length);
   return bas('Depoya verilecekler',stokZaman())+stokEski()+bekliyor()+(L.length?`<div class="c"><span class="row"><span class="f1 w">${n===L.length?'Hepsi hazır':`${n} / ${L.length} hazır`}</span><span class="l">Çantaya koyunca kutusuna dokun</span></span><span class="mt" style="height:8px;margin-top:9px"><i style="width:${n/L.length*100}%"></i></span></div>${B.map(([t,x])=>`<h2>${t}, ${x.length}</h2><section class="gr">${x.map(c=>`<div class="cr"><button role="checkbox" aria-checked="${!!hazir[c.s]}" data-hazir="${esc(c.s)}" aria-label="${esc(c.ad+' '+c.s)} hazır" style="min-width:44px;min-height:46px;display:grid;place-items:center;margin-left:-9px"><span class="kc">${I('tik')}</span></button><button class="f1" style="min-height:46px" data-bk="${esc(c.s)}"><b class="el">${esc(c.ad)}</b>${seriH(c.s)}</button><button class="sg0" style="min-height:46px;justify-content:center" data-bk="${esc(c.s)}" tabindex="-1">${rozetB(c.b,KISA[c.b]||BANKS[c.b])}<span class="d${c.d}">${DURUM[c.d][0]}, ${yasKisa(yas(c))||'gün belirsiz'}</span></button></div>`).join('')}</section>`).join('')}${barkodlar(L,'Barkodları sırayla göster')}<button class="btn" data-depoekle data-git="gonder">${I('kamyon')}Gönderme listesine al</button>`:V.stok?.env?'<div class="c"><span class="w">Şüpheli ya da arızalı cihaz yok</span><p class="l" style="margin-top:3px">Stokta seri numaralı şüpheli cihaz olunca burada görünür.</p></div>':'');
 },
-rnd(no){return rdSayfa(no)},
+rnd(no){return rdSayfa(no)},kap(no){return kapSayfa(no)},
 gonder(){return islem('gonder')},tur(){return islem('tur')},
 seri(){return seriSayfa()},cek(){return seriSayfa(true)},pos(){return posSayfa()},giden(){return onaySayfa('giden')},gelen(){return onaySayfa('gelen')},rndl(){return rndlSayfa()},supadr:supheliAdresSayfa,
 macsiz(){
   const h=macHal(),ok=h==='hazir';
-  return bas('Mac ve bu telefon')+islemKart('macsiz')+`<div class="c"><span class="w">${ok?'Mac hazır':h==='eski'?'Mac açık':h==='uzak'?"Mac'ten haber yok":'Mac açık, işlem yapamıyor'}</span><p class="l" style="margin-top:3px">${MACNE[h]||(ok?'Telefondan cihaz gönderme, tür değiştirme ve randevu girme çalışır.':"Hazır olup olmadığını bildirmiyor. Mac'te TEKNOSER uygulamasını kapatıp yeniden aç.")}</p>${islemYolda()||D().ornek||!env().length?'':'<button class="btn" style="margin-top:10px" data-basla="dene">Bağlantıyı dene</button><p class="l" style="margin-top:6px">Mac formu ve stok listeni açıp kapatır. Hiçbir şey seçilmez ve gönderilmez.</p>'}</div>
+  return bas('Mac ve bu telefon')+islemKart('macsiz')+`<div class="c"><span class="w">${ok?'Mac hazır':h==='eski'?'Mac açık':h==='uzak'?"Mac'ten haber yok":'Mac açık, işlem yapamıyor'}</span><p class="l" style="margin-top:3px">${MACNE[h]||(ok?'Telefondan cihaz gönderme, tür değiştirme, randevu girme ve iş kapatma çalışır.':"Hazır olup olmadığını bildirmiyor. Mac'te TEKNOSER uygulamasını kapatıp yeniden aç.")}</p>${islemYolda()||D().ornek||!env().length?'':'<button class="btn" style="margin-top:10px" data-basla="dene">Bağlantıyı dene</button><p class="l" style="margin-top:6px">Mac formu ve stok listeni açıp kapatır. Hiçbir şey seçilmez ve gönderilmez.</p>'}</div>
 <h2>Mac kapalıyken çalışanlar</h2><div class="c"><ul class="ml"><li>Stok transfer et ve stok türü değiştir. "Bu telefonda hazırla" düğmesi TeknoDesk'i açar ve formu doldurur.</li><li>Barkodlar, harita, adresler ve son gelen bilgiler.</li>${WEB?'<li>İşler ve stok. Aşağıdaki bağlantıyı bir kez kurarsan, telefonda TeknoDesk açıkken panel de yenilenir.</li>':''}</ul></div>
-<h2>Mac kapalıyken duranlar</h2><div class="c"><ul class="ml"><li>Randevu girme</li><li>iPhone bildirimleri ve ana ekran widget'ı</li><li>İstatistiklerdeki dört oran</li>${WEB?'':'<li>Buradaki bilgilerin yenilenmesi. Telefondan yenileme yalnız web panelinde var.</li>'}</ul></div>
+<h2>Mac kapalıyken duranlar</h2><div class="c"><ul class="ml"><li>Randevu girme ve iş kapatma</li><li>iPhone bildirimleri ve ana ekran widget'ı</li><li>İstatistiklerdeki dört oran</li>${WEB?'':'<li>Buradaki bilgilerin yenilenmesi. Telefondan yenileme yalnız web panelinde var.</li>'}</ul></div>
 <h2>Form boş açılıyorsa</h2><div class="c"><ul class="ml"><li><b>Android, Firefox:</b> TEKNOSER betikleri kuruluysa hazır gelir. Açılmadıysa Violentmonkey'de Günlük İşlemler'i güncelle.</li><li><b>iPhone, Safari:</b> Userscripts uygulamasına Köprü betiğini bir kez ekle.</li></ul><a class="btn" style="margin-top:10px" href="${KOPRU}" target="_blank" rel="noopener">${I('dis')}Köprü betiğini aç</a></div>${WEB?.telBagla?.(LISTE,ffde)||''}`;
 },
 eksik(){
@@ -1618,6 +1689,14 @@ document.addEventListener('click',async e=>{
   if('sghep'in d){const L=sepetL(),h=L.some(c=>haric.has(c.s));haric.clear();if(!h)L.forEach(c=>haric.add(c.s));return ciz()}
   if(d.rnn){RD.neden=RD.neden===d.rnn?'':d.rnn;return ciz()}
   if('rnd0'in d){RD.dig=true;return ciz()}
+  if(d.kpd)return kpGec(d.kpno,d.kpd);
+  if(d.kpn){KPT.neden=KPT.neden===d.kpn?'':d.kpn;return ciz()}
+  if('kpdig'in d){KPT.dig=true;return ciz()}
+  if(d.kph){KPT.hr=d.kph;return ciz()}
+  if('kparz'in d){KPT.arz=true;return ciz()}
+  if(d.kpa){KPT.ariza=d.kpa;KPT.arz=false;return ciz()}
+  if(d.kpoku)return kpBasla(d.kpoku,true);
+  if(d.kpbas)return kpBasla(d.kpbas);
   if(d.rng){RD.gun=d.rng;return ciz()}
   if(d.rnh){RD.saat=d.rnh;return ciz()}
   if(d.rnoku)return rdBasla(d.rnoku,true);
@@ -2207,7 +2286,7 @@ function telefon(){
     if(!s.docs.length&&s.metadata?.fromCache)return;
     clearTimeout(z);const n={};s.docs.forEach(d=>n[d.id]=d.data());
     if(n.ozet?.ornek)n.ozet=ornek(n.ozet);
-    V=n;yerIsle();
+    V=n;kapAyikla();yerIsle();
     if(WEB?.bildirimNo&&V.ozet){
       const no=WEB.bildirimNo;WEB.bildirimNo='';
       const j=isler().find(x=>String(x.no).replace(/^0+/,'')===no.replace(/^0+/,''));
@@ -2264,8 +2343,8 @@ function kopru(m){
   // Telefondan gelen istek: yalnız bilinen alanlar, yalnız taze olan ve yalnız gönderim açıkken dosyaya yazılır.
   let ist=null,sonIst='',sonDur='',mesgulI=false,durma=0,sorgu=0,bagS=0;
   const temizIs=q=>{
-    if(!q||q.v!==1||!/^[a-z0-9-]{8,40}$/.test(q.id)||!['gonder','tur','dene','randevu','nedenler','depolar','yer','adres','stok','seri','giden','gelen','pos','posal'].includes(q.is)||!(Math.abs(Date.now()-q.t)<9e5))return null;
-    const r={v:1,id:q.id,t:+q.t,is:q.is};for(const k of['sn','kod','tur','yeni','depo','isno','neden','gun','saat','onay','no','sec','seri','banka'])if(typeof q[k]==='string'&&q[k])r[k]=q[k].slice(0,k==='depo'||k==='neden'?80:60);if(['adres','yer'].includes(q.is)&&typeof q.adres==='string'&&q.adres.trim())r.adres=q.adres.slice(0,100);if(['gonder','tur'].includes(q.is)&&Array.isArray(q.L)&&q.L.length>1&&q.L.length<=40&&q.L.every(x=>Array.isArray(x)&&x.length===3&&x.every(z=>typeof z==='string'&&z)))r.L=q.L.map(x=>x.map(z=>z.slice(0,60)));if(typeof q.cevap==='boolean')r.cevap=q.cevap;return r;
+    if(!q||q.v!==1||!/^[a-z0-9-]{8,40}$/.test(q.id)||!['gonder','tur','dene','randevu','nedenler','kapat','sorunlar','depolar','yer','adres','stok','seri','giden','gelen','pos','posal'].includes(q.is)||!(Math.abs(Date.now()-q.t)<9e5))return null;
+    const r={v:1,id:q.id,t:+q.t,is:q.is};for(const k of['sn','kod','tur','yeni','depo','isno','neden','sonuc','ariza','gun','saat','onay','no','sec','seri','banka'])if(typeof q[k]==='string'&&q[k])r[k]=q[k].slice(0,k==='depo'||k==='neden'||k==='ariza'?80:60);if(['adres','yer'].includes(q.is)&&typeof q.adres==='string'&&q.adres.trim())r.adres=q.adres.slice(0,100);if(['gonder','tur'].includes(q.is)&&Array.isArray(q.L)&&q.L.length>1&&q.L.length<=40&&q.L.every(x=>Array.isArray(x)&&x.length===3&&x.every(z=>typeof z==='string'&&z)))r.L=q.L.map(x=>x.map(z=>z.slice(0,60)));if(typeof q.cevap==='boolean')r.cevap=q.cevap;return r;
   };
   async function islemTur(){
     if(!acik||mesgulI||!ist)return;mesgulI=true;const q=ist;
