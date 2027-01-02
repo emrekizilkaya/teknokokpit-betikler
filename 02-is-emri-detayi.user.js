@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      6.0.14
+// @version      6.0.21
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -8551,12 +8551,13 @@ startDetailSession();
     if(f&&on()&&(!a||a===document.body))f.focus({preventScroll:true});
   });
   // Kamerayla okunan numara (01 tsKamera): klavyedeki okuyucu gibi kutunun kendi F8 yolundan bir kez verilir.
-  // "Seriyi depona çek"te stok hareketi olabileceği için yalnız kutuya yazılır, düğmeye kullanıcı basar. F8 tanımayan kutuya da yalnız yazılır.
-  const f8=el=>['onkeydown','onkeypress'].map(a=>el.getAttribute?.(a)||'').join(' ');
+  // "Seriyi depona çek"te de verilir: sitede F8 orada yalnız aramayı (#btnSearchBarcode) başlatır ve cihaz başka yoldan listelenmez (kullanıcı, 2027-01-02).
+  // Cihazı seçmek ve "Stok Depona Çek"e basmak kullanıcınındır. F8 tanımayan kutuya yalnız yazılır.
+  const f8=el=>['onkeydown','onkeyup','onkeypress'].find(a=>/DisplayKeyCode/.test(el.getAttribute?.(a)||''));
   function ver(el){
-    const kod=f8(el);if(!on()||!el.value||!/DisplayKeyCode/.test(kod)||/StockDeponaCek/.test(kod))return false;
+    const olay=f8(el);if(!on()||!el.value||!olay)return false;
     wrap();typed.set(el,Date.now());fields.add(el);
-    el.onkeydown?.call(el,{type:'keydown',which:119,keyCode:119,key:'F8',code:'F8',target:el,preventDefault(){},stopPropagation(){}});return true;
+    el[olay]?.call(el,{type:'keydown',which:119,keyCode:119,key:'F8',code:'F8',target:el,preventDefault(){},stopPropagation(){}});return true;
   }
   // Stoktan seçilen SIM okutulmuş gibi girilir (kullanıcı isteği, 2026-12-27: "barkod okutur gibi girmen lazım listeden seçince").
   // Önce kutunun F8 yolu; siteye hiç istek gitmediyse kullanıcının elle bastığı kaleme bir kez basılır. İstek gittiyse sonucu ne olursa olsun yinelenmez.
@@ -8583,7 +8584,7 @@ startDetailSession();
     step();
   }
   // Seri girilen her kutuda barkod düğmesi (kullanıcı isteği, 2026-12-27: "cihaz okutulan her yerde olmalı").
-  const KUTU='input[onkeydown*="DisplayKeyCode"],input[onkeypress*="DisplayKeyCode"],#pwMalzemeler tr[data-tdk551-material-row] td:is([data-tdk-serial-slot=field],[data-tdk551-material-label*="Seri" i]) input[type=text]';
+  const KUTU='input[onkeydown*="DisplayKeyCode"],input[onkeyup*="DisplayKeyCode"],input[onkeypress*="DisplayKeyCode"],#pwMalzemeler tr[data-tdk551-material-row] td:is([data-tdk-serial-slot=field],[data-tdk551-material-label*="Seri" i]) input[type=text]';
   // Satırın adı işaretlenmeden önce de tanınır. Adın önünde sitenin gizli bir hücresi olabilir; seçim kutulu hücreler sayılmaz, seçeneklerinde SIM adı geçer.
   const simMi=k=>[...k.closest('tr')?.cells||[]].some(c=>/^\s*s[iıİ]m/i.test(c.textContent)&&!c.querySelector('input,select'));
   // Sitede adı seri numarası ya da barkod olan öteki kutular (sayım, seri sorgu filtreleri…): yalnız yazılır. Kutunun adı yoksa önündeki yazıya bakılır.
