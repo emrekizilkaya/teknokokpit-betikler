@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Detayı
 // @namespace    teknodesk-aktar
-// @version      6.0.21
+// @version      6.0.22
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/02-is-emri-detayi.user.js
 // @description  İş emri detay ekranı, banka, malzeme, cihaz, barkod ve kapanış bağlantısı.
@@ -8528,9 +8528,24 @@ startDetailSession();
     };
     step();
   }
+  // "Seriyi depona çek"te site SIM'i yalnız "Sim Kart" tiki işaretliyken arar (kullanıcı, 2027-01-02). Tik aramadan hemen önce numaraya göre konur.
+  // SAP'ta SIM numarası tam 12 rakamdır, cihazda böylesi yoktur; 89 ile başlayan uzun numara SIM'in kendi numarasıdır. Tanınmayan numarada ve
+  // kullanıcı o numarada tike kendisi dokunduysa karışılmaz. Yalnız arama seçeneğidir, listelemez ve çekmez.
+  const DEPONA='DisplayKeyCode_StockDeponaCek',depona=el=>['onkeydown','onkeyup','onkeypress'].some(a=>el?.getAttribute?.(a)?.includes(DEPONA));
+  const simKutu=form=>[...form?.querySelectorAll('input[type=checkbox]')||[]].find(c=>/^\s*s[iıİ]m\s*kart\s*$/i.test(c.labels?.[0]?.textContent||c.nextSibling?.textContent||''));
+  const simNo=k=>String(k?.value||'').replace(/\^/g,'').trim();
+  let tikNo='';
+  function simTik(k){
+    const c=simKutu(k?.form),no=simNo(k);if(!c||c.disabled||!no||tikNo===no)return;
+    if(/^\d{12}$|^89\d{16,18}$/.test(no))c.checked=true;
+    else if(/[a-z]/i.test(no)||/^\d{3}([*-]?)\d{3}\1\d{3}$|^(?:\d{10}|\d{16}|\d{24})$/.test(no))c.checked=false;
+  }
+  document.addEventListener('change',e=>{if(on()&&depona(e.target))simTik(e.target)},true);
+  document.addEventListener('click',e=>{const c=e.target;if(e.isTrusted&&c?.type==='checkbox'&&c===simKutu(c.form))tikNo=simNo([...c.form.querySelectorAll('input')].find(depona))},true);
   function wrap(){
     for(const name of NAMES){
-      const own=window[name];if(typeof own!=='function'||own.tsOkut)continue;
+      let own=window[name];if(typeof own!=='function'||own.tsOkut)continue;
+      if(name===DEPONA){const site=own;own=function(evt,el){if(on()&&[13,94,119].includes(evt?.which||evt?.keyCode))simTik(el);return site.apply(this,arguments)}}
       const f=function(evt,el,...rest){
         const e=evt||window.event||{};if(el&&typeof el==='object')fields.add(el);
         const f8=e.type!=='keypress'&&(e.key==='F8'||e.code==='F8'||(e.which||e.keyCode)===119);

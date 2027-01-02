@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - Servis Formu
 // @namespace    teknodesk-aktar
-// @version      6.0.0
+// @version      6.0.22
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/03-servis-formu.user.js
 // @description  Servis formu, dosya yükleme, fiş önizlemesi ve yazdırma.
@@ -65,6 +65,13 @@ function preferredModeOn() {
 }
 if (window.top !== window) return;
 if (!serviceFormPath(location.pathname) || !preferredModeOn()) return;
+// Site yükleme cevabını iki yoldan verir: hata hep sayfa içi pencereyle (sweetalert_error); başarı, tarayıcıyı Chrome ya da Firefox
+// diye tanımazsa düz alert ile (sweetalert_success). Düz uyarı da okunur, kendisi yine çıkar. Yoksa ilk yükleme görülmüyordu (2027-01-02).
+var duzUyari=[],duzOku=null;
+(function(){
+  var asil=window.alert;if(typeof asil!=='function')return;
+  window.alert=function(m){duzUyari.push(String(m==null?'':m));try{if(duzOku)duzOku();}catch(e){}return asil.apply(this,arguments);};
+})();
 // Yazdırma: ilk açılışta bir kez kendiliğinden; sayfa yenilenince (site yazdırmayı yeniden gönderse de) yazdırmaz.
 // Kullanıcı Yazdır'a bastıysa (20 sn içinde) yazdırma serbest.
 (function tsPrintOnce(){
@@ -170,6 +177,14 @@ function setupServiceForm() {
   function serviceIsRemembered(number){
     try{return serviceKeys(number).some(k=>localStorage.getItem(k)==='1');}catch(e){return false}
   }
+  // Dosya gönderilip sayfa cevapsız dönerse kutu boş kalmaz, gönderildiği saat yazar. Sonuç gelince silinir.
+  const GIDEN='ts-form-giden';
+  function gidenYaz(t){try{var k=serviceKeys()[0];if(t&&k)sessionStorage.setItem(GIDEN,k+'|'+t);else if(!t)sessionStorage.removeItem(GIDEN);}catch(e){}}
+  function gidenOku(){
+    try{var g=(sessionStorage.getItem(GIDEN)||'').split('|'),d=new Date(+g[1]);
+      return serviceKeys().includes(g[0])&&Date.now()-d<432e5?'Form gönderildi · '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+'. Sonucu görmek için Dosyayı yükle’ye bas.':'';
+    }catch(e){return '';}
+  }
   var sheet=doc.createElement('style');
   sheet.textContent=`
 @media screen {
@@ -195,7 +210,7 @@ html.tdk-service #divServisForm :focus-visible{outline:2px solid #98e4c5;outline
 #divServisForm #fileUploader .ruInputs>li{display:block!important;position:relative!important;float:none!important;clear:both!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important}
 #divServisForm #fileUploader .ruButton,#divServisForm #fileUploader input.ruButton,#divServisForm #fileUploader .ruBrowse{display:flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;min-height:60px!important;padding:0 18px!important;border:0!important;border-radius:12px!important;background:#b9e3d2!important;color:#13291f!important;-webkit-text-fill-color:#13291f!important;font:800 18px/1.2 system-ui,sans-serif!important;cursor:pointer!important}
 #divServisForm :is([data-tdk-uploader-branch],#fileUploader .ruInputs>li,#fileUploader .ruFileWrap){height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;transform:none!important}
-#divServisForm [data-tdk-uploader-branch]{display:flow-root!important;position:relative!important;float:none!important;clear:both!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important}
+#divServisForm [data-tdk-uploader-branch]{margin-left:0!important;margin-right:0!important;display:flow-root!important;position:relative!important;float:none!important;clear:both!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important}
 #divServisForm #fileUploader .ruFileWrap:has(.ruFileInput){min-height:60px!important}
 #divServisForm #fileUploader .ruFileInput{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;opacity:0!important;cursor:pointer!important}
 #divServisForm #fileUploader :is([data-tdk-service-remove],.ruFileName,.ruUploadProgress,.ruUploadSuccess,.ruUploadFailure){position:static!important;float:none!important;transform:none!important;line-height:1.35!important}
@@ -368,7 +383,7 @@ ${F} #printerGenerator[data-tdk-preview-collapsed]::after{background:linear-grad
 ${H} :focus-visible{outline-color:var(--c-m)!important}
 }`;})();
   doc.head.appendChild(cam);
-  var state='',result='',progress,locked=false,transferring=false,manager=null,control=null,hooks=[],lastNotice=null,lastText='';
+  var state='',result='',giden,progress,locked=false,transferring=false,manager=null,control=null,hooks=[],lastNotice=null,lastText='';
   function ui(tag,id){var n=doc.createElement(tag);n.setAttribute('data-tdk-service-ui','');if(id)n.id=id;return n;}
   function paint(){
     var out=doc.getElementById('tdk-service-status');if(!out)return;
@@ -381,7 +396,7 @@ ${H} :focus-visible{outline-color:var(--c-m)!important}
     out.toggleAttribute('data-busy',progress!==undefined&&!result);
     if(state){var msg=doc.createElement('span');msg.textContent=state;out.appendChild(msg);}
   }
-  function report(text,kind,value){state=text;result=kind||'';progress=value;paint();}
+  function report(text,kind,value){if(kind)gidenYaz(0);state=text;result=kind||'';progress=value;paint();}
   function action(form,id,label){
     var button=form.querySelector('input[type=image]#'+id);if(!button)return;
     var parent=button.parentElement;
@@ -479,6 +494,15 @@ ${H} :focus-visible{outline-color:var(--c-m)!important}
       lastText=box.innerText.replace(/\s+/g,' ').trim();
     }else{clearReturnButton();report('Sunucu yanıtı doğrulanmadı.');}
   }
+  // Düz alert ile gelen yükleme cevabı. Yüklemeyle ilgisi olmayan uyarıya dokunulmaz.
+  function duz(){
+    for(const ham of duzUyari.splice(0)){
+      const yazi=ham.replace(/\s+/g,' ').trim(),ekli=/yüklemek istediğiniz servis formu eklidir(?=$|[.!\s])/.test(yazi.toLocaleLowerCase('tr'));
+      if(!ekli&&!/servis formu/i.test(yazi))continue;
+      if(serviceError(yazi)){clearTimeout(autoSend);locked=false;transferring=false;report('Yükleme tamamlanmadı.','error');}
+      else if(ekli||ham.split('\n').some(s=>s.trim()===success)){clearTimeout(autoSend);locked=false;transferring=false;rememberServiceAdded();report(ekli?'Servis Formu zaten ekli.':success,'success');}
+    }
+  }
   var autoSend=0;
   function bind(controlNow){
     if(controlNow===control)return;
@@ -503,7 +527,9 @@ ${H} :focus-visible{outline-color:var(--c-m)!important}
     on('fileUploadRemoved',()=>{clearTimeout(autoSend);transferring=false;if(!locked)report('');});
   }
   function isSend(el){return !!el && el.matches('input[type=image]#btnfileupload') && !!el.closest('#divServisForm');}
-  function pending(){locked=true;report('Sunucu yanıtı bekleniyor…','',null);}
+  function pending(){
+    if(doc.querySelector('#divServisForm #fileUploader :is(.ruUploadSuccess,.ruFileName,[data-tdk-service-remove])'))gidenYaz(Date.now());
+    locked=true;report('Sunucu yanıtı bekleniyor…','',null);}
   doc.addEventListener('click',e=>{
     if(e.target.closest('#divServisForm #btnformprint'))doc.documentElement.dataset.tdkPrintRequested='1';
     if(isSend(e.target) && (locked||transferring)){e.preventDefault();e.stopImmediatePropagation();}
@@ -572,7 +598,8 @@ ${H} :focus-visible{outline-color:var(--c-m)!important}
     if(!form.querySelector('#tdk-service-status')){
       var out=ui('div','tdk-service-status');out.setAttribute('role','status');head.after(out);paint();
     }
-    if(!state&&serviceIsRemembered(number))report('Servis Formu bu iş emrine ekli.','success');
+    if((!state||state===giden)&&serviceIsRemembered(number))report('Servis Formu bu iş emrine ekli.','success');
+    else if(!state&&(giden=gidenOku()))report(giden);
     var prm=window.Sys&&Sys.WebForms&&Sys.WebForms.PageRequestManager&&Sys.WebForms.PageRequestManager.getInstance();
     if(prm&&!manager){
       manager=prm;
@@ -586,6 +613,10 @@ ${H} :focus-visible{outline-color:var(--c-m)!important}
   new MutationObserver(()=>{if(!queued){queued=true;setTimeout(()=>{queued=false;sync();},0);}}).observe(doc.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class','style','hidden','aria-hidden','open']});
   if(window.Sys&&Sys.Application&&Sys.Application.add_load)Sys.Application.add_load(sync);
   window.addEventListener('pageshow',e=>{if(e.persisted){locked=false;transferring=false;report('');sync();}});
+  // Form başka sekmeden yüklendiyse ya da kayıt eşitlemeyle geldiyse açık duran sayfa da yazısını değiştirir.
+  window.addEventListener('storage',e=>{if(!e.key||e.key.startsWith('tdk_service_form_added_559_'))sync();});
+  doc.addEventListener('visibilitychange',()=>{if(!doc.hidden)sync();});
+  duzOku=duz;duz();
   sync();
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupServiceForm, {once:true});

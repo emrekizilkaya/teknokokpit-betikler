@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      6.0.21
+// @version      6.0.22
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -870,6 +870,8 @@ window.tsPencere=tsPencere;
 // Bölüm · Yenilikler (kullanıcı isteği ve seçimi B, 2027-01-01: "güncelleme gelince bana bildirilse, ekranda çıksa"). Yeni sürümden sonra iş listesinde bir kez çıkar, Tamam'a basana kadar durur.
 // Kullanıcının göreceği her değişiklikte başa bir satır eklenir: [tarih saat, kısa cümle]. Satır yoksa kart çıkmaz. iPhone paneli: 11 `YENILIK`.
 const TS_YENILIK=[
+['2027-01-02 11:51','Servis formu yüklenince üstteki kutuda hemen "yüklendi" yazıyor, yeniden Yükle\'ye basman gerekmiyor'],
+['2027-01-02 11:50','Seriyi depona çekerken SIM okutunca "Sim Kart" tiki kendiliğinden konuyor'],
 ['2027-01-02 10:33','Seriyi depona çek ekranında barkodu okutunca cihaz kendiliğinden listeleniyor. Seçip çekmek sende'],
 ['2027-01-02 08:25','Haritadan bir işe girince altta "Haritaya dön" düğmesi çıkıyor. Harita bıraktığın yerde, aynı iş seçili açılıyor'],
 ['2027-01-01 23:59','Haritada bir işe dokununca yer imi çıkıyor. Ona basarsan iş kapansa da Yandex\'te kalır'],
