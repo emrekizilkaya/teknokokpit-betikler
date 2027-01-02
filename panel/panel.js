@@ -961,7 +961,7 @@ function rdKart(k,n){
     return `<button class="c is0${kotu?c.k==='hata'?' kotu':' uyar':''}" data-g="${W.ek}" data-a="${esc(q.isno)}"><span class="bs0"><span class="f1"><span class="w el">${b}</span><span class="l el">${esc(ad)}${zm?', '+esc(zm):''}</span></span>${I('go')}</span></button>`;
   }
   const bs=basildi(n),nk='<i class="don" aria-hidden="true"></i>',dg=(x,y,s='')=>`<button class="btn ${s}" data-isl="${x}" ${bs?'disabled':''}>${bs===x?'İletiliyor':y}</button>`;
-  const kutu=(s,b,i,a='')=>`<section class="c is0 ${s}" role="status"><b class="w">${b}</b>${i}${a?`<div class="i2" style="margin-top:12px">${a}</div>`:''}</section>`,p=(x,s='l')=>`<p class="${s}" style="margin-top:4px">${x}</p>`,site=(c?.yazi||[]).filter(y=>y!==c.m).map(y=>p('Sitenin yazdığı: '+esc(y))).join('');
+  const kutu=(s,b,i,a='')=>`<section class="c is0 ${s}" role="status"><b class="w">${b}</b>${i}${a?`<div class="i2" style="margin-top:12px">${a}</div>`:''}</section>`,p=(x,s='l')=>`<p class="${s}" style="margin-top:4px">${x}</p>`,site=(c?.yazi||[]).filter(y=>y!==c.m).map(y=>p('Sitenin yazdığı: '+esc(y))).join(''),ek=c?.ek?p("Site ayrı bir pencere daha açtı, buradan görülemiyor. Gerekliyse TeknoDesk'ten bak.",'or'):'';
   if(d==='bekle')return kutu('',nk+"Mac'e soruluyor",p(oku?`Mac iş emrini açıp ${W.oku} okuyacak. Hiçbir şey gönderilmez.`:'Mac formu doldurup özeti buraya getirecek. Beklemene gerek yok, hazır olunca bildirim gelir.'),dg('vazgec','Vazgeç'));
   if(d==='yok')return kutu('uyar','Mac cevap vermedi',p(MACNE[macHal()]||`Mac açık görünüyor ama istek ona ulaşmadı. Mac'te TEKNOSER${WEB?'':' ve TEKNOSER Paneli'} uygulamasını kapatıp yeniden aç.`,'')+p('Bir şey gönderilmedi.'),dg('kapat','Kapat'));
   if(d==='kopuk')return kutu('uyar',"Mac'ten haber kesildi",p(['gonderiliyor','soru','mac'].includes(c.d)?W.kopuk+' Yeniden denemeden önce işe bak.':W.onaysiz),dg('kapat','Kapat'));
@@ -970,15 +970,15 @@ function rdKart(k,n){
   if(d==='hazir'){
     const o=c.ozet||{},st=(a,b)=>b?`<div><dt>${a}</dt><dd>${b}</dd></div>`:'',fark=kp?kpFark(q,o):o.gun===q.gun&&o.saat===q.saat&&o.isno===q.isno&&hedefK(o.neden||'')===q.neden?'':'Formdaki bilgi seçtiğinle aynı değil. Vazgeçip yeniden dene.';
     const sat=kp?kpSatir(o,st):`${st('Tarih',/^\d{4}-\d\d-\d\d$/.test(o.gun)?rdGun(o.gun):esc(o.gun))}${st('Saat',esc(o.saat))}${st('Neden',esc(o.neden))}${st('Müdahale saati',esc(o.mudahale))}`;
-    return `<section class="c is0 ${fark?'kotu':'iyi'}" role="status"><b class="w">${fark?'Form hazır ama bilgi farklı':'Form hazır, son onay senin'}</b><dl class="onz">${sat}</dl>${fark?p(fark,'re'):''}<div class="i2" style="margin-top:12px">${dg('vazgec','Vazgeç')}${fark?'':dg('evet',kp?'Evet, işi kapat':'Randevuyu gir','p')}</div></section>`;
+    return `<section class="c is0 ${fark?'kotu':o.yeni?.length||ek?'uyar':'iyi'}" role="status"><b class="w">${fark?'Form hazır ama bilgi farklı':'Form hazır, son onay senin'}</b><dl class="onz">${sat}</dl>${fark?p(fark,'re'):''}${site.replace(/class="l"/g,'class=""')}${ek}${kp&&!fark&&o.yeni?.length?p("Tanınmayan alanı Mac doldurmadı. Gerekliyse Vazgeç'e bas, işi Mozilla'dan kapat.",'or'):''}<div class="i2" style="margin-top:12px">${dg('vazgec','Vazgeç')}${fark?'':dg('evet',kp?'Evet, işi kapat':'Randevuyu gir','p')}</div></section>`;
   }
   if(d==='gonderiliyor')return kutu('',nk+W.son+', sitenin cevabı bekleniyor',p('Beklemene gerek yok, sonuç bildirimle gelir. Yeniden gönderme.'));
   if(d==='soru')return kutu('uyar','Site soruyor',p(esc(c.m),''),dg('s0','Hayır')+dg('s1','Evet','p'));
   if(d==='mac')return kutu('uyar',"Mac'te cevap bekliyor",p(esc(c.m),'')+p("Bunu Mac'in ekranında yanıtla."));
-  if(c.k==='tamam')return kutu('iyi',oku?'Nedenler okundu':kp?'İş kapandı':'Randevu girildi',p(oku?esc(c.m):`<b>${esc(zm)}</b>`,'')+(oku?'':p('Sitenin yazdığı: '+esc(c.m)))+(kp&&!oku?p(q.sonuc==='sorunlu'&&kpFormsuz(c.ozet?.neden)?'Bu nedende servis formu gerekmez.':'Servis formu daha basılmadı. İş telefonunda, kapatılan işlerden bas.',''):''),dg(oku?'kapat':'cik','Tamam','p'));
+  if(c.k==='tamam')return kutu('iyi',oku?'Nedenler okundu':kp?'İş kapandı':'Randevu girildi',p(oku?esc(c.m):`<b>${esc(zm)}</b>`,'')+(oku?'':p('Sitenin yazdığı: '+esc(c.m))+ek)+(kp&&!oku?p(q.sonuc==='sorunlu'&&kpFormsuz(c.ozet?.neden)?'Bu nedende servis formu gerekmez.':'Servis formu daha basılmadı. İş telefonunda, kapatılan işlerden bas.',''):''),dg(oku?'kapat':'cik','Tamam','p'));
   if(c.k==='iptal')return kutu('',W.hata,p(esc(c.m)),dg('kapat','Kapat'));
-  if(c.k==='hata')return kutu('kotu',oku?'Nedenler okunamadı':W.hata,p(c.b?`Sitenin yazdığı: <b>${esc(c.m)}</b>`:esc(c.m),'')+site+p(oku?'':c.b?W.duzelt:'Siteye bir şey gönderilmedi.'),dg('kapat',oku||!c.b?'Tamam':'Değiştir, yeniden dene','p'));
-  return kutu('uyar','Sonuç belli değil',p(esc(c.m),'')+site+p(W.olabilir+' Yeniden denenmez, önce işe bak.'),dg('kapat','Kapat')+`<a class="btn p" href="${LISTE}">TeknoDesk'te aç</a>`);
+  if(c.k==='hata')return kutu('kotu',oku?'Nedenler okunamadı':W.hata,p(c.b?`Sitenin yazdığı: <b>${esc(c.m)}</b>`:esc(c.m),'')+site+ek+p(oku?'':c.b?W.duzelt:'Siteye bir şey gönderilmedi.'),dg('kapat',oku||!c.b?'Tamam':'Değiştir, yeniden dene','p'));
+  return kutu('uyar','Sonuç belli değil',p(esc(c.m),'')+site+ek+p(W.olabilir+' Yeniden denenmez, önce işe bak.'),dg('kapat','Kapat')+`<a class="btn p" href="${LISTE}">TeknoDesk'te aç</a>`);
 }
 function rdSayfa(no){
   const j=bul(no);if(!j)return bas('Randevu gir')+islemKart('rnd')+'<div class="c">Bu iş listeden çıkmış. Kapanmış ya da başka birine geçmiş olabilir.</div>';
@@ -1035,7 +1035,7 @@ function kpFark(q,o){
   if(o.durum!==q.sonuc||(q.sonuc==='sorunlu'?!o.neden||!hedefK(o.neden).includes(q.neden):o.hareket!=='yok'||q.ariza&&o.ariza!==undefined&&!hedefK(o.ariza).includes(q.ariza)))return'Formdaki bilgi seçtiğinle aynı değil. Vazgeçip yeniden dene.';
   return q.sonuc==='basarili'&&o.ariza===''?'Arıza tipi boş kaldı. Vazgeçip listeden seç, yeniden dene.':'';
 }
-const kpSatir=(o,st)=>st('Sonuç',o.durum==='sorunlu'?'Sorunlu':'Başarılı')+st('Neden',esc(o.neden||''))+(o.hareket?st('Stok hareketi','Yok'):'')+st('Arıza tipi',esc(o.ariza||''))+st('Banka',esc(Object.hasOwn(BANKS,o.banka)?BANKS[o.banka]:o.banka||''))+st('İşyerine ulaşıldı',esc(o.ulasildi||''))+st('Saat',esc(o.baslama&&o.bitis?o.baslama+' ile '+o.bitis+' arası':o.baslama||o.bitis||o.mudahale||''))+st('Not',esc(o.not||''))+st('Boş kalan',o.bos?.length?`<span class="or">${esc(o.bos.join(', '))}</span>`:'');
+const kpSatir=(o,st)=>st('Sonuç',o.durum==='sorunlu'?'Sorunlu':'Başarılı')+st('Neden',esc(o.neden||''))+(o.hareket?st('Stok hareketi','Yok'):'')+st('Arıza tipi',esc(o.ariza||''))+st('Banka',esc(Object.hasOwn(BANKS,o.banka)?BANKS[o.banka]:o.banka||''))+st('İşyerine ulaşıldı',esc(o.ulasildi||''))+st('Saat',esc(o.baslama&&o.bitis?o.baslama+' ile '+o.bitis+' arası':o.baslama||o.bitis||o.mudahale||''))+st('Not',esc(o.not||''))+st('Boş kalan',o.bos?.length?`<span class="or">${esc(o.bos.join(', '))}</span>`:'')+st('Tanınmayan alan',o.yeni?.length?`<span class="or">${esc(o.yeni.join(', '))}</span>`:'');
 function kpBasla(no,oku){
   if(D().ornek)return bildir('Örnek veride işlem yapılmaz');const sr=KPT.s==='sorunlu';
   if(KPT.no!==no||islemYolda()||!oku&&(sr?!KPT.neden:KPT.s!=='basarili'||KPT.hr!=='yok'))return;
@@ -1369,6 +1369,7 @@ function ypKapat(){if($('#yp').hidden)return false;$('#yp').hidden=true;soldur($
 /* Yenilikler (kullanıcı isteği ve seçimi B, 2027-01-01: "güncelleme gelince bana bildirilse, ekranda çıksa"): yeni sürüm inince panel boştayken bir kez çıkar, Tamam'a basana kadar durur.
    Kullanıcının göreceği her değişiklikte başa bir satır eklenir: [tarih saat, kısa cümle]. Satır yoksa kart çıkmaz. Mozilla: 01 TS_YENILIK. */
 const YENILIK=[
+['2027-01-02 12:30','İş kapatırken bankaya özel bir ekran ya da uyarı çıkarsa Mac tahmin etmiyor, ne çıktığını sana yazıyor'],
 ['2027-01-02 12:25','Seriyi depona çek ekranında "Sim Kart" tiki var. SIM okutunca kendisi konuyor, TeknoDesk\'te ne yapacağın ona göre yazıyor'],
 ['2027-01-02 11:47','Kapanan işin kartı açık iş kartı gibi: adres, Git, Google, Yandex, cihaz ve açıklama var'],
 ['2027-01-02 11:10','İş sayfasında Sorunlu, Randevu ve Başarılı düğmeleri var. Sorunlu ve stok hareketi olmayan iş buradan kapanıyor'],
