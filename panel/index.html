@@ -120,6 +120,10 @@ ul{padding-left:19px}li{margin:5px 0}
 .mi0 small{display:block;margin-top:2px;font-size:13px;font-weight:530;color:var(--s)}.mi0 small.or{color:#ffce8b}.mi0[aria-current]::before{content:'';position:absolute;left:-17px;top:15px;bottom:15px;width:4px;border-radius:0 4px 4px 0;background:var(--m)}
 @media(max-height:600px){.mry>*{min-height:38px;gap:2px;font-size:11px}.mry svg{width:19px;height:19px}.mi0{min-height:38px}}
 nav.ust{z-index:9}
+/* Haritadan girilen işten geri dönüş: alttaki menünün üstünde durur (01 #ts-hdon ile aynı) */
+#hdn{position:absolute;left:0;right:0;bottom:calc(100% + 9px);width:max-content;margin:auto;flex:none;flex-direction:row;gap:6px;min-height:46px;padding:0 20px 0 13px;border-radius:23px;background:var(--m);color:var(--md);font-size:15px;font-weight:720;line-height:1;box-shadow:0 8px 22px #0007;transition:opacity .2s}#hdn:active{opacity:.75}#hdn svg{width:21px;height:21px;stroke-width:2.2}nav.ust #hdn,body:has(#app.ck) #hdn{opacity:0;pointer-events:none}
+body:has(#hdn:not([hidden])) main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}body:has(#hdn:not([hidden])) .tst:not(.d){bottom:calc(148px + env(safe-area-inset-bottom,0px))}
+@media(prefers-reduced-motion:no-preference){#hdn{animation:altta .3s cubic-bezier(.2,.8,.2,1)}}
 /* arama */
 .stok-ara{gap:8px}.stok-ara .as{flex:1;min-width:0}.stok-ara .btn{width:auto;flex:none;min-height:50px;padding:0 12px;gap:5px}
 .as{display:flex;align-items:center;gap:9px;background:var(--k);border-radius:15px;padding:0 6px 0 13px;min-height:50px;color:var(--s)}.as:focus-within{outline:2px solid var(--m)}.as input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--t);font:500 16px system-ui,-apple-system,sans-serif;height:50px;padding:0}.as input::placeholder{color:#8ea5a0}.as input::-webkit-search-cancel-button{display:none}.as .ib{width:44px;height:44px;background:none}
@@ -277,15 +281,15 @@ nav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max
 </head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="taban"></g></defs></svg>
 <main id="app"><div id="mac"></div><div id="gor"><div class="hd"><h1>Bilgiler alınıyor</h1></div></div></main>
-<nav id="nav" aria-label="Bölümler"><div></div></nav>
+<nav id="nav" aria-label="Bölümler"><div></div><button id="hdn" data-hdon hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Haritaya dön</button></nav>
 <div id="bl" hidden><section class="bp" role="dialog" aria-modal="true" aria-label="Bildirimler"><header><h2>Bildirimler</h2><button class="ib" data-blk aria-label="Bildirimleri kapat"></button></header><div class="bi"></div><button class="giz" data-g="ayar">Hangi uyarılar gelsin?</button></section></div>
 <div id="mn" hidden><aside class="mk" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="mnb"><div class="mry" role="tablist" aria-orientation="vertical"></div><div class="mic"><div class="mbas"><div class="w" id="mnb"></div><button class="ib" data-mx aria-label="Menüyü kapat"></button></div><div class="mg" role="tabpanel"></div></div></aside></div>
 <div id="yn" hidden><section class="ynk" role="dialog" aria-modal="true" aria-labelledby="ynb"></section></div>
 <div id="yp" hidden><section class="yk" tabindex="-1" role="dialog" aria-modal="true" aria-label="Cihaz barkodu"></section></div>
 <div class="tst" role="status"></div>
-<script src="harita.js?5b4e99bef818"></script>
-<script src="web.js?5b4e99bef818"></script>
-<script src="gun.js?5b4e99bef818"></script>
-<script src="nav.js?5b4e99bef818"></script>
-<script src="kamera.js?5b4e99bef818"></script>
-<script src="panel.js?5b4e99bef818"></script></body></html>
+<script src="harita.js?b59e8aab15a3"></script>
+<script src="web.js?b59e8aab15a3"></script>
+<script src="gun.js?b59e8aab15a3"></script>
+<script src="nav.js?b59e8aab15a3"></script>
+<script src="kamera.js?b59e8aab15a3"></script>
+<script src="panel.js?b59e8aab15a3"></script></body></html>

@@ -582,7 +582,7 @@ const secStok={t:'',d:'',b:'',y:'',g:'ad',q:'',kod:'',ac:new Set()},secIs={k:'',
 const isUyarilari=(now=Date.now())=>[['doldu','k','SLA doldu',j=>j.se&&j.se<=now],['az','t','Süresi az kalan',j=>j.sa&&j.se>now&&j.se-now<=A.esik*DK],['yeni','b','Yeni iş',j=>j.ye],['oncelik','r','QNB, YKB Kurulum',j=>j.w?.includes('qnb')||j.w?.includes('ykb')],['banka','r','Bankadan alınacak',j=>j.su],['adres','m','Farklı adres',j=>j.w?.includes('adres')],['randevu','m','Randevu önerisi',j=>j.w?.includes('randevu')]];
 // Haritadan açılan kart durum çubuğu ile alt menü arasında ortalanır, sığmazsa başından görünür (kullanıcı isteği, 2027-01-01; 01 kOrtala ile aynı).
 function ortala(e){
-  const r=e.getBoundingClientRect(),ust=parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)||0,alt=$('#nav').getBoundingClientRect().top||innerHeight;
+  const r=e.getBoundingClientRect(),ust=parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)||0,alt=$('#hdn').getBoundingClientRect().top||$('#nav').getBoundingClientRect().top||innerHeight;
   scrollBy(0,r.top-ust-Math.max(12,(alt-ust-r.height)/2));
 }
 function haritadanIs(no){
@@ -1287,6 +1287,7 @@ function ypKapat(){if($('#yp').hidden)return false;$('#yp').hidden=true;soldur($
 /* Yenilikler (kullanıcı isteği ve seçimi B, 2027-01-01: "güncelleme gelince bana bildirilse, ekranda çıksa"): yeni sürüm inince panel boştayken bir kez çıkar, Tamam'a basana kadar durur.
    Kullanıcının göreceği her değişiklikte başa bir satır eklenir: [tarih saat, kısa cümle]. Satır yoksa kart çıkmaz. Mozilla: 01 TS_YENILIK. */
 const YENILIK=[
+['2027-01-02 08:25','Haritadan bir işe girince altta "Haritaya dön" düğmesi çıkıyor, bıraktığın yere götürüyor'],
 ['2027-01-01 23:59',"Haritada bir işe dokununca yer imi çıkıyor. Ona basarsan iş kapansa da Yandex'te kalır"],
 ['2027-01-01 23:58','Açıklamadaki farklı adres uyarıda yazıyor, tek dokunuşla kutuya geliyor. Adres kutusunda hepsini silen × var'],
 ['2027-01-01 23:57','Yeni sürüm gelince haritada ve cihaz gönderirken Güncelle düğmesi çıkıyor, öteki ekranlar kendisi yenileniyor'],
@@ -1517,6 +1518,7 @@ function cubuk(){
   const c=$('#nav div'),ad=sekmeler.some(n=>n[0]===son)?son:sekmeler.some(n=>n[0]===kok)?kok:'panel',s=sekmeler.findIndex(n=>n[0]===ad),y=say('yeni');
   if(c.childElementCount!==sekmeler.length+1)c.innerHTML=`<span class="nv" style="width:${100/sekmeler.length}%"></span>`+sekmeler.map(([k,i,t])=>`<button data-g="${k}">${I(i)}${t}</button>`).join('');
   c.style.setProperty('--s',s);c.querySelectorAll('button').forEach((b,i)=>{i===s?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
+  $('#hdn').hidden=haritaAlt()<0;
   const b=c.querySelector('[data-g="isler"]'),e=b.querySelector('i');if(!y)e?.remove();else if(e)e.textContent=y;else b.insertAdjacentHTML('beforeend',`<i>${y}</i>`);
 }
 function git(ad,a,bastan){
@@ -1575,6 +1577,7 @@ document.addEventListener('click',async e=>{
   if(d.m==='irs')return location.assign(FORM+'StockReportEIrsaliye.aspx?opentype=new');
   if(d.m)return d.m==='ayar'?git('ayar'):git(d.m,undefined,true);
   if('mx' in d)return kapa(null,'kapat');
+  if('hdon'in d)return haritayaDon();
   if('geri'in d)return kapa();
   // Haritada × önce açık aramayı ve iş kartını kapatır, harita yerinde kalır. Açık bir şey yoksa haritadan çıkar.
   if('hkapat'in d)return haritaKapat()||cik('Harita kapandı');
@@ -1872,6 +1875,9 @@ function haritaGeri(){
   blKapat();mnKapat();ypKapat();if(i===G.length-1)return haritaKapat();
   G.length=i+1;H.no=null;yeniEkran(0,false,-1);return true;
 }
+// "Haritaya dön" (kullanıcı isteği, 2027-01-01: "geri butonu koy"): haritadan girilen işte durur, haritayı bırakıldığı yerde ve dokunulan iş seçili getirir. Altındaki haritanın yığındaki yeri, yoksa -1.
+function haritaAlt(){const is=e=>e[0]==='isler'||e[0]==='is';let i=G.length-1;if(!is(G[i]))return -1;while(i>0&&is(G[i]))i--;return G[i][0]==='harita'?i:-1}
+function haritayaDon(){const i=haritaAlt();if(i<0)return;blKapat();mnKapat();ypKapat();G.splice(i+1,G.length-i-2);kapa()}
 function haritaSifir(){
   H.sira++;H.tel=null;
   Object.assign(H,{no:null,ara:null,r:0,var:false,dok:0});BLN=BA=TSL=null;H.yakin=KN.p?1/YAKIN:0;
