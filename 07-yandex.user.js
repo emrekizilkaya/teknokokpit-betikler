@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TEKNOSER - Yandex listelerine kaydet
 // @namespace    teknodesk-aktar
-// @version      6.0.19
+// @version      6.0.26
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/07-yandex.user.js
 // @description  Açılan iş kartından Yandex listesine yer ve işyeri notu ekler.
@@ -414,7 +414,7 @@
     const id='tsY'+crypto.randomUUID(),until=Date.now()+(data.lookup?35000:ttl);
     // Arama Arnavutköy haritasında açılır; ilçe yazmadan doğru binayı bulur.
     const url='https://yandex.com.tr'+(org||'/maps/107759/arnavutkoy/?ll=28.718771%2C41.226423&z=11&text='+encodeURIComponent(q));
-    const openOrder=()=>Object.values(JSON.parse(localStorage.getItem('isemri_v1')||'{}')).some(o=>String(o?.no).trim()===data.no&&o.st==='open');
+    const openOrder=()=>data.kalsin||Object.values(JSON.parse(localStorage.getItem('isemri_v1')||'{}')).some(o=>String(o?.no).trim()===data.no&&o.st==='open');
     if(data.tx){
       const old=GM_getValue(data.tx,{});
       if(!openOrder()||navigator.onLine===false||!GM_getValue(autoKey,false)||sessionStorage.getItem('tdk_tab_mode_557')==='off')return done('Bağlantı veya açık iş bekleniyor');
@@ -592,7 +592,19 @@
     const queueKey='tsY-queue-v1',feedKey='ts-new-feed-v1',startKey='tsY-enabled-from';
     const online=()=>navigator.onLine!==false;
     const readOrders=()=>JSON.parse(localStorage.getItem('isemri_v1')||'{}');
-    const findOrder=no=>Object.values(readOrders()).find(o=>String(o?.no).trim()===no);
+    // "Yandex'te kalsın" seçilen iş kapanınca listeden düşer; kaydı yoksa geri konabilsin diye 01'in hatırladığı son hali ('ts-son-isler') kullanılır.
+    const secili=()=>{
+      const oku=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{}}catch{return{}}},sade=n=>String(n||'').trim().replace(/^0+/,'');
+      const acik=Object.values(readOrders()).map(o=>sade(o?.no)).filter(Boolean),son=oku('ts-son-isler'),kap=Object.keys(oku('ts-closed-mine'));
+      if(!acik.length)return []; // liste yenileniyor
+      return Object.entries(oku('ts-yer')).flatMap(([a,r])=>{
+        const n=/^k(\d{3,20})$/.exec(a)?.[1],j=r?.k&&son[n];
+        return j?.ad&&!acik.includes(n)?[{kalsin:1,no:kap.find(x=>sade(x)===n)?.trim()||n,st:'open',isy:j.ad,tip:j.tip,mus:j.mus,mc:j.mc,adr:j.adr,ilce:j.ilce,ac:j.ac,op:j.op}]:[];
+      });
+    };
+    const findOrder=no=>[...Object.values(readOrders()),...secili()].find(o=>String(o?.no).trim()===no);
+    // İş t anından sonra listeden düşüp dönmüş mü? O arada kaydını biz silmiş olabiliriz, "zaten eklendi" sayılmaz.
+    const dondu=(no,t)=>{let c;try{c=JSON.parse(localStorage.getItem('ts-closed-mine')||'{}')?.[no]}catch{}return c?.src==='kayboldu'&&c.t>t};
     const loadQueue=()=>JSON.parse(localStorage.getItem(queueKey)||'null')||{items:[],through:0,ok:0,review:0,lines:[]};
     const save=q=>{
       localStorage.setItem(queueKey,JSON.stringify(q));
@@ -695,7 +707,8 @@
         let item=q.items.find(current);
         if(!item)continue;
         const ord=findOrder(item.no),tx=GM_getValue(item.tx,{});
-        if(tx.confirmed || Date.now()-GM_getValue(seenKey,{})[item.no]<30*86400000){
+        const ekli=GM_getValue(seenKey,{})[item.no];
+        if(tx.confirmed || Date.now()-ekli<30*86400000&&!dondu(item.no,ekli)){
           complete(q,item,'ok');continue;
         }
         // Yenileme sırasında liste geçici olarak boş olabilir. Kapandığı belli olmayanı gönderme.
@@ -730,7 +743,7 @@
         }
         if(tx.review){complete(q,item,'review','⚠️ '+job.name+' · '+tx.review);continue}
         status='Gönderiliyor';show();
-        const result=await smartSend({...job,tx:item.tx,no:item.no});
+        const result=await smartSend({...job,tx:item.tx,no:item.no,...(ord.kalsin?{kalsin:1}:{})});
         // Başka sekme bu sırada işi bitirmiş veya yeni bir iş almış olabilir.
         // Eski kuyruğu geri yazma, yalnız aynı denemenin sonucunu işle.
         q=loadQueue();
@@ -930,7 +943,7 @@
       }catch{}
     });
     // Açık olduğu hâlde listede olmayan iş yeniden sıraya girer; isimsiz kayıt için not taraması başlar.
-    // Bir kez listede görülen ya da eklenen iş tekrar eklenmez: kullanıcı silmiş veya taşımış olabilir.
+    // Bir kez listede görülen ya da eklenen iş tekrar eklenmez: kullanıcı silmiş veya taşımış olabilir. Listeden düşüp dönen iş ayrıdır (dondu).
     const fixKey='tsY-fix-v1',RETRY=[0,6*3600000,24*3600000];
     async function repair(){
       if(!online()||!frame())return;
@@ -938,7 +951,7 @@
       if(q.items.length||now-(q.done||0)<600000||now<(fix.wait||0))return;
       const jobs=fix.jobs||{},blank=fix.blank||{},seen=GM_getValue(seenKey,{});
       const open=[];
-      for(const o of Object.values(readOrders())){
+      for(const o of [...Object.values(readOrders()),...secili()]){
         const no=String(o?.no||'').trim(),c=/^\d{1,30}$/.test(no)&&candidate(o);
         if(c&&!c.hint)open.push({no,c,name:key(c.name),sign:key(c.list+' '+(c.org||c.q))});
       }
@@ -947,7 +960,7 @@
         const items=GM_getValue(placesKey,{})?.items||[],lost=[];
         if(!items.length)return {lost,items,empty:true};
         for(const j of open){
-          if(jobs[j.no]?.ok||now-seen[j.no]<30*86400000)continue;
+          if(jobs[j.no]?.ok&&!dondu(j.no,jobs[j.no].ok)||now-seen[j.no]<30*86400000&&!dondu(j.no,seen[j.no]))continue;
           const twin=x=>x.name===j.name&&x.c.list===j.c.list;
           const need=new Set(open.filter(twin).map(x=>x.sign)).size;
           const have=items.filter(e=>key(e.list)===key(j.c.list)&&[j.name,j.name+'adressupheli'].includes(key(e.note))).length;
@@ -1005,9 +1018,10 @@
         return;
       }
     }
-    // Kapanan işleri izle: açıkken listesiyle kaydedilir, açık listeden düşünce Yandex kaydı silinir. 02'de kapatılan iş hemen, 01'in kapandı
+    // Kapanan işleri izle: açıkken listesiyle kaydedilir, açık listeden düşünce Yandex kaydı silinir (randevulu iş dışında). 02'de kapatılan iş hemen, 01'in kapandı
     // yazdığı (ts-closed-mine) iş 4 dakika, hakkında kayıt olmayan iş 30 dakika sonra: liste o sırada eksik gelmiş olabilir.
     const isGone=(w,c,now)=>{
+      if(w.last===now)return false;
       if(c?.src==='kapat'&&c.t>w.last-3600000)return true;
       return now-w.last>=(c?.t>w.last-600000&&now-c.t>=240000?240000:1800000);
     };
@@ -1024,6 +1038,17 @@
       return e;
     }
     const watchKey='tsY-watch',lateKey='tsY-late-v1';
+    // Randevu girilen iş TeknoDesk listesinden düşse de bitmiş sayılmaz (kullanıcı, 2027-01-02: "randevu girdigim isleri haritadan siliyosun").
+    // Kapandığı belli olana (kapanış kaydı ya da servis formu) kadar, en çok randevudan sonra 14 gün, kaydı durur.
+    function randevulu(){
+      const oku=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{}}catch{return{}}},sade=n=>String(n||'').trim().replace(/^0+/,''),kap={},out=new Set();
+      for(const [no,c] of Object.entries(oku('ts-closed-mine')))if(c&&(c.src!=='kayboldu'||c.fromForm))kap[sade(no)]=c.t;
+      const form=n=>[n,n.padStart(12,'0')].some(x=>localStorage.getItem('tdk_service_form_added_559_'+x)==='1');
+      for(const [no,r] of Object.entries(oku('ts-not-closed'))){
+        const n=sade(no);if(r?.why==='randevu'&&Date.now()-r.t<14*86400000&&!(kap[n]>=r.t)&&!form(n))out.add(n);
+      }
+      return out;
+    }
     async function sweep(){
       if(!online()||!enabled()||!frame())return;
       const queued=new Set(loadQueue().items.map(item=>item.no));
@@ -1058,6 +1083,8 @@
         late[no]=now;watch[no]={name:c.name,list:e.list,last:c.t,tries:0};
       }
       GM_setValue(lateKey,late);
+      const rnd=randevulu();
+      for(const no in watch){const w=watch[no];if(!w.keep&&rnd.has(sade(no))){w.last=now;w.tries=0;if(w.org)busy.add(w.org)}}
       // Listeden az önce düşen iş geri gelebilir: bekleme süresi dolana kadar aynı adlı eski iş onun kaydını sildirmez.
       const alive=Object.keys(watch).filter(n=>!watch[n].keep&&!isGone(watch[n],closed[n],now));
       for(const n of alive)names.add(key(watch[n].name));
