@@ -59,13 +59,17 @@ const BOL=['ozet','stok','nabiz','ozet2','stok2','nabiz2'],HAMB={};let mesgul=fa
 async function coz(m){
   const v={};await Promise.all(BOL.map(async k=>{v[k]=sonM[k]===m[k]&&HAMB[k]||await ac(k,m[k]).catch(e=>{if(k.endsWith('2'))return null;throw e})}));return v;
 }
+const KAP_EK=['ad','mus','tip','mc','trm','sn','uno','adr','ilce','ac','a','o','m','op','su','bk']; // 09 panel.py KAPANAN_EK ile aynı
 function birlestir(v){
   const mt=v.nabiz?.t||0,tt=v.nabiz2?.t||0,A=v.ozet,B=v.ozet2;
   if(!B?.isler||!(tt>mt))return A&&v.nabiz?{ozet:A,stok:v.stok,nabiz:v.nabiz}:null;
   // Telefonun bilmedikleri Mac'in son gönderdiğinden kalır: oranlar, haritadaki yer, önceki günlerin sayısı.
   const eski=new Map((A?.isler||[]).map(j=>[j.no,j])),H=new Map((A?.hafta||[]).map(h=>[h.g,h.n]));
   const isler=B.isler.map(j=>{const e=eski.get(j.no);return e&&(!('a'in j)||j.m&&!e.m)&&'a'in e&&e.adr===j.adr?{...j,a:e.a,o:e.o,m:e.m}:j});
-  return{ozet:{...B,isler,hafta:(B.hafta||[]).map(h=>({...h,n:Math.max(h.n,H.get(h.g)||0)})),oran:A?.oran??null,ara:B.ara||A?.ara||[],...(A?.ev?{ev:A.ev}:{}),...(A?.isy?{isy:A.isy}:{})},stok:v.stok2?.env?.l?.length?{...v.stok2,depolar:v.stok2.depolar||v.stok?.depolar||null}:v.stok||v.stok2,nabiz:{t:tt,tel:1,mt,m:v.nabiz?.m}};
+  // Kapanan işin adı, adresi ve ayrıntıları da Mac'in son bildiğinden tamamlanır; telefonun yazdığı ezilmez.
+  const yalin=n=>String(n).replace(/^0+/,''),bilinen=new Map([...(A?.isler||[]),...(A?.kapanan||[])].map(j=>[yalin(j.no),j]));
+  const kapanan=(B.kapanan||[]).map(k=>{const e=bilinen.get(yalin(k.no)),r={...k};if(e)for(const a of KAP_EK)if(!r[a]&&e[a])r[a]=e[a];return r});
+  return{ozet:{...B,isler,kapanan,hafta:(B.hafta||[]).map(h=>({...h,n:Math.max(h.n,H.get(h.g)||0)})),oran:A?.oran??null,ara:B.ara||A?.ara||[],...(A?.ev?{ev:A.ev}:{}),...(A?.isy?{isy:A.isy}:{})},stok:v.stok2?.env?.l?.length?{...v.stok2,depolar:v.stok2.depolar||v.stok?.depolar||null}:v.stok||v.stok2,nabiz:{t:tt,tel:1,mt,m:v.nabiz?.m}};
 }
 const koyPanel=(m,v,p)=>{sonM=m;Object.assign(HAMB,v);veri.panel=p;goster('panel')};
 async function panelOku(){

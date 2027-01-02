@@ -317,7 +317,7 @@ function nokta(j){
 }
 const ters=(x,y)=>[(Math.atan(Math.exp((142442.287-y)/3124.3751*Math.PI/180))*360/Math.PI-90).toFixed(5),((x+88753.2279)/3117.6467).toFixed(5)];
 // Web panelinin kendi navigasyonu (web/nav.js). Claude yapıtında konum olmadığından orada yoktur.
-let naviE=null;const navi=()=>naviE??=navEkran({$,esc,I,kay,bas,bul,yer,yol,duz,igne,isler,yerler,isaretKoy,isaretKaydet,isaretSil,taslakBirak,taslak:()=>TSL?.i,saat,sonAn,git,cik,rotaBul,rotaHesap,H,KN,RT,listIcon,aciliyet,gun,kalan,slaYazi,say,uyAc,uyarilar,esik:()=>A.esik*DK,degis:no=>{G[G.length-1]=['nav',no];ciz()}});
+let naviE=null;const navi=()=>naviE??=navEkran({$,esc,I,kay,bas,bul:bulK,yer,yol,duz,igne,isler,yerler,isaretKoy,isaretKaydet,isaretSil,taslakBirak,taslak:()=>TSL?.i,saat,sonAn,git,cik,rotaBul,rotaHesap,H,KN,RT,listIcon,aciliyet,gun,kalan,slaYazi,say,uyAc,uyarilar,esik:()=>A.esik*DK,degis:no=>{G[G.length-1]=['nav',no];ciz()}});
 const navVar=()=>!!WEB&&typeof navEkran==='function'&&!!navigator.geolocation,navDug=(j,s='')=>navVar()&&yer(j)?`<button class="btn p nvd" data-g="nav" data-a="${esc(j.no)}"${s}>${I('nav')}Git</button>`:'';
 const yol=(j,nere=A.yol)=>{
   if(nere==='panel'){if(navVar()&&yer(j))return'#nav-'+j.no;nere='yandex'}
@@ -492,15 +492,20 @@ function kapHatirla(ad){
   kapAcik.clear();
   for(const e of document.querySelectorAll('#gor .kap[open]'))kapAcik.add(e.dataset.kap);
 }
+// Kapanan iş, açık iş kartının parçalarıyla çizilsin diye iş biçimine çevrilir (kp: kapandı, kt: kapanış anı). SLA, uyarı ve randevu taşımaz.
+// Kesin kapanış liste yenilenmeden gelebilir. Ek alanları yalnız aynı işten al, kapanış kaydında yazılı olanı ezme.
+function kapIs(k){
+  const no=sade(k.no),j=no&&isler().find(x=>sade(x.no)===no),r={adr:'',ilce:'',...j,...Object.fromEntries(Object.entries(k).filter(([,v])=>v!==''&&v!=null))};
+  return{...r,ad:k.ad||j?.ad||k.no||'İşyeri adı yok',ktrm:k.trm||'',kp:1,kt:k.t>0&&Number.isFinite(+new Date(+k.t))?+k.t:0,se:0,rs:0,ss:0,sa:0,ge:0,ye:0,w:[]};
+}
+const kapananIs=no=>{const s=sade(no),k=s&&(D().kapanan||[]).find(k=>sade(k.no)===s);return k?kapIs(k):undefined},bulK=no=>bul(no)||kapananIs(no);
+// Açık işteki SLA kutusunun yerinde kapanış saati ve sonucu durur.
+const kapKutu=j=>`<div class="sk yok"><div class="row"><span><small>Kapandı</small><b>${j.kt?tarihSaat(j.kt):'Saati bilinmiyor'}</b></span>${j.durum?`<span class="tz">Sonuç<br><b>${esc(j.durum)}</b></span>`:''}</div></div>`;
+// Kart açık iş kartı gibidir: numaralar, cihaz, adres, Git ve açıklama (kullanıcı isteği, 2027-01-02). Randevu, kapatma ve yer düzeltme burada yoktur.
 function kapSatir(k){
-  // Kesin kapanış liste yenilenmeden gelebilir. Ek alanları yalnız aynı işten al.
-  const no=sade(k.no),j=no&&isler().find(x=>sade(x.no)===no),mus=k.mus||j?.mus,tip=k.tip||j?.tip;
-  const bk=j?bkSec(j):{},t=k.t>0&&Number.isFinite(+new Date(+k.t))?+k.t:0;
-  const sat=(ad,v,uzun=false)=>v?`<div${uzun?' class="uzun"':''}><dt>${ad}</dt><dd>${esc(v)}</dd></div>`:'';
-  return `<details class="job kap" data-kap="${esc(k.no)}"${kapAcik.has(String(k.no))?' open':''}><summary>${pin(k)}<span class="f1"><span class="w el">${esc(k.ad||j?.ad||k.no||'İşyeri adı yok')}</span><span class="l el">${esc([tip,mus].filter(Boolean).join(', '))}</span></span><span class="sg">${t?saat(t):''}</span>${I('go')}</summary>
-<dl class="onz">${sat('İş emri',k.no)}${sat('Kapanış',t?tarihSaat(t):'Bilinmiyor')}${sat('Sonuç',k.durum)}${sat('İş türü',tip)}${sat('Banka',Object.hasOwn(BANKS,mus)?BANKS[mus]:mus)}
-${sat('Cihaz',cihazAd({mc:k.mc||j?.mc}))}${sat('Seri no',k.sn||j?.sn)}${sat('Üye no',k.uno||bk.uno)}${sat('Terminal',k.trm||bk.trm)}
-${sat('Adres',[k.adr||j?.adr,k.ilce||j?.ilce].filter(Boolean).join(', '),true)}${sat('Açıklama',k.ac||j?.ac,true)}</dl></details>`;
+  const j=kapIs(k);
+  return `<details class="job kap" data-kap="${esc(k.no)}"${kapAcik.has(String(k.no))?' open':''}><summary>${pin(j)}<span class="f1"><span class="w el">${esc(j.ad)}</span><span class="l el">${esc([j.tip,Object.hasOwn(BANKS,j.mus)?BANKS[j.mus]:j.mus].filter(Boolean).join(', '))}</span></span><span class="sg">${j.kt?saat(j.kt):''}</span>${I('go')}</summary>
+${govde(j)}</details>`;
 }
 // Ayarlardan eklenen bölümler; görünümün kendi yerleşiminde olmayanlar altına gelir
 function ekler(){
@@ -538,13 +543,14 @@ const tarihSaat=t=>new Date(t).toLocaleDateString('tr-TR',{day:'numeric',month:'
 const sade=n=>String(n||'').replace(/^0+(?=\d)/,'');
 // Uzun açıklamanın iki satırı görünür, dokununca tamamı açılır (kullanıcı isteği, 2026-12-27). Açıkken yazı seçilip kopyalanabilir.
 function acikKutu(j){
-  const t=String(j.ac||'').trim(),uz=t.length>70||t.includes('\n'),a=secim.akn===j.no;
+  const t=String(j.ac||'').trim(),uz=t.length>70||t.includes('\n'),a=secim.akn===j.no;if(j.kp&&!t)return'';
   if(!uz)return`<div class="ak"><b>Açıklama</b>${esc(t)||`<span class="l">${j.ac===undefined&&!D().ornek?'Bu işin açıklaması gelmedi.':'Açıklama yazılmamış.'}</span>`}</div>`;
   return`<div class="ak uz${a?' a':''}"><button data-akn="${esc(j.no)}" aria-expanded="${a}"><b>Açıklama</b>${I('go')}</button><p>${esc(t)}</p></div>`;
 }
 // Adres kısa görünür, dokununca tam adres ile Google ve Yandex açılır. Git hep aynı satırdadır (kullanıcı isteği, 2026-12-27).
 const sokakNe=a=>{const m=/^.*?\bM(?:AH(?:ALLES[İI])?|H)(?:\.|(?=[\s,]))[\s,]*(.+)$/i.exec(String(a||''));return m?m[1]:String(a||'')};
 function adrKutu(j){
+  if(j.kp&&!j.adr&&!j.a&&!j.su)return'<p class="l">Bu işin adresi Mac\'in kaydında yok.</p>';
   const p=yer(j),su=j.su,ac=secim.adr===j.no,tam=[j.adr,j.ilce].filter(Boolean).join(', '),sube=su?.ad?[su.ad,su.adr,!nrm(su.adr).includes(nrm(su.ilce))&&su.ilce].filter(Boolean).join(', '):'',yk=yerKart(j),hep=yk&&yerNe(j.no),alt=su?su.ad?su.adr:'Şubeyi açıklamadan bul':sokakNe(j.adr)||'Adres yazmıyor',nere=A.yol==='google'?'google':'yandex';
   return `<div class="kt0"><div class="adr"><button class="adk" data-adk="${esc(j.no)}" aria-expanded="${ac}">${I('igne')}<span class="f1"><b class="el">${esc(mahNe(j))}</b><small class="el">${esc(alt)}</small>${p&&!p.k?`<small class="or">${p.s?'Adresi şüpheli':'Yeri yaklaşık'}</small>`:''}</span>${I('go')}</button>${navDug(j)||`<a class="btn ${yolS(j,nere)}" href="${esc(yol(j,nere))}" aria-label="${yolYazi(j)}">${I('nav')}Git</a>`}</div>
 <div class="adx${ac?' a':''}"${ac?'':' inert'}><div><p class="ad">${esc(su?sube||'Cihaz bankada, şubesi belli değil':tam)||'Adres yazmıyor'}</p>${su?`<p class="l" style="margin-top:3px">İşyerinin adresi: ${esc(tam)||'yazmıyor'}</p>`:''}${p&&!p.k&&p.s?'<p class="l" style="margin-top:3px">Varınca kapı numarasına bak.</p>':''}${hep?'':yk}<div class="i2"><a class="btn g" href="${esc(yol(j,'google'))}">${I('nav')}Google</a><a class="btn y" href="${esc(yol(j,'yandex'))}">${I('nav')}Yandex</a></div></div></div>${hep?yk:''}</div>`;
@@ -557,10 +563,10 @@ function slaKutu(j){
 function govde(j,tam){
   const bk=bkSec(j);
   const k=(t,v)=>v?`<button data-kopya="${esc(v)}" aria-label="${t} numarasını kopyala: ${esc(t==='İş emri'?sade(v):v)}"><small>${t}${I('kopya')}</small><b>${esc(t==='İş emri'?sade(v):v)}</b></button>`:'',ad=cihazAd(j),kod=j.mc&&j.mc!==ad?j.mc:'',cad=`<b>${esc(ad||'Cihaz')}</b>${kod?`<small>${esc(kod)}</small>`:''}`,p=yer(j);
-  return `<div class="gv">${j.su?`<p class="not"><b>Cihazı işyerinden değil bankadan alacaksın.</b> ${j.su.ad?'Yol tarifi şubeye gider.':'Hangi şube olduğu açıklamada yazıyor olabilir.'}</p>`:''}<div class="n3">${k('İş emri',j.no)}${k('Üye',bk.uno)}${k('Terminal',bk.trm)}</div>${bk.bekle?'<p class="l">'+esc(bk.b[1])+' üye ve terminal bilgisi bekleniyor.</p>':''}
+  return `<div class="gv">${j.su&&!j.kp?`<p class="not"><b>Cihazı işyerinden değil bankadan alacaksın.</b> ${j.su.ad?'Yol tarifi şubeye gider.':'Hangi şube olduğu açıklamada yazıyor olabilir.'}</p>`:''}<div class="n3">${k('İş emri',j.no)}${k('Üye',bk.uno)}${k('Terminal',j.ktrm||bk.trm)}</div>${bk.bekle&&!j.kp?'<p class="l">'+esc(bk.b[1])+' üye ve terminal bilgisi bekleniyor.</p>':''}
 ${ad||j.sn||ipBanka(j)?`<div class="kt0">${tam||!j.sn?'':`<p class="dn0 el">${cad}</p>`}<div class="ds">${j.sn&&!tam?`<button class="sb f1" data-bk="${esc(j.sn)}" aria-label="Cihazın barkodunu aç, seri ${esc(j.sn)}">${I('bar')}${seriH(j.sn)}</button>`:`<p class="f1${tam?' el':' ns'}">${cad}</p>`}<button class="ipd" data-g="ip" data-a="${esc(j.no)}" aria-label="Bankaların IP listesi">${I('ag')}IP</button></div>${j.sn&&tam?`<button class="pp pk" data-bk="${esc(j.sn)}" aria-label="Barkodu büyüt, seri ${esc(j.sn)}">${barkod(j.sn,enP()-28)}${seriH(j.sn)}</button>`:''}</div>`:''}
 ${j.op?`<button class="btk" data-g="bankalar" data-a="${esc(j.no)}">${I('banka')}Tüm bankalar${j.bk?` (${j.bk.length})`:''}</button>`:''}
-${slaKutu(j)}
+${j.kp?kapKutu(j):slaKutu(j)}
 ${adrKutu(j)}
 ${notKutu(j)}
 ${acikKutu(j)}</div>`;
@@ -842,7 +848,7 @@ function yerIsle(){
 // Yalnız haritada şüpheli işaretlenen işyerleri. Şube konumu ayrı yönetilir.
 const supheliAdresler=()=>isler().filter(j=>!j.su&&j.m&&j.a&&j.o);
 function yerKart(j,har){
-  if(j.su||!db&&!V.ozet?.ornek)return'';const n=yerNe(j.no),k=yer(j)?.k,dg=(y,s='')=>`<button class="btn yrd" data-yer="${esc(j.no)}"${s}>${I('ara')}${y}</button>`;
+  if(j.kp||j.su||!db&&!V.ozet?.ornek)return'';const n=yerNe(j.no),k=yer(j)?.k,dg=(y,s='')=>`<button class="btn yrd" data-yer="${esc(j.no)}"${s}>${I('ara')}${y}</button>`;
   const yz=(y,s='')=>`<button class="btn yrd${s}" data-yaz="${esc(j.no)}">${I('igne')}${y}</button>`;
   if(yzA.no===j.no)return adrForm(j);
   if(!n)return k?har?'':yz('Yeri yanlışsa düzelt'):`<div class="i2 yr2">${dg('Yerini bul')}${yz('Adresi yaz')}</div>`;
@@ -1356,6 +1362,7 @@ function ypKapat(){if($('#yp').hidden)return false;$('#yp').hidden=true;soldur($
 /* Yenilikler (kullanıcı isteği ve seçimi B, 2027-01-01: "güncelleme gelince bana bildirilse, ekranda çıksa"): yeni sürüm inince panel boştayken bir kez çıkar, Tamam'a basana kadar durur.
    Kullanıcının göreceği her değişiklikte başa bir satır eklenir: [tarih saat, kısa cümle]. Satır yoksa kart çıkmaz. Mozilla: 01 TS_YENILIK. */
 const YENILIK=[
+['2027-01-02 11:47','Kapanan işin kartı açık iş kartı gibi: adres, Git, Google, Yandex, cihaz ve açıklama var'],
 ['2027-01-02 11:10','İş sayfasında Sorunlu, Randevu ve Başarılı düğmeleri var. Sorunlu ve stok hareketi olmayan iş buradan kapanıyor'],
 ['2027-01-02 11:09','Seriyi depona çekerken cihazın listelenmesi için klavyede Git\'e basman gerektiği yazıyor'],
 ['2027-01-02 08:25','Haritadan bir işe girince altta "Haritaya dön" düğmesi çıkıyor, bıraktığın yere götürüyor'],
@@ -1494,7 +1501,7 @@ asistan(){return bas('Asistan',tazelik())+(ozVar()?`<style>${tsGun.CSS}</style>`
 ozet(){return bas('Gün özeti',tazelik())+(ozVar()?`<style>${tsGun.CSS}</style>`+tsGun.html(ozVeri(),ozEk()):'<div class="c">Gün özeti yalnız web panelinde çalışır.</div>')},
 isler(){return bas('Açık işler',`<span id="liste-zaman">${listeBekle?'Yenileniyor…':tazelik()}</span>`,1,listeDugme())+aramaKutu(secIs.q,'İşyeri, adres, terminal, açıklama')+`<div id="lst">${LST.isler()}</div><a class="btn" href="${LISTE}">${I('dis')}TeknoDesk'te aç</a>`},
 is(no){
-  const j=bul(no);if(!j)return bas('İş listeden çıkmış')+'<div class="c">Kapanmış ya da başka birine geçmiş olabilir.</div>';
+  const j=bul(no),k=!j&&kapananIs(no);if(k)return bas(k.ad,'İş kapandı')+`<div class="is">${govde(k,1)}</div>`;if(!j)return bas('İş listeden çıkmış')+'<div class="c">Kapanmış ya da başka birine geçmiş olabilir.</div>';
   const p=yer(j),rs=kay.al('ts-rd-son',{})[j.no];
   return bas(j.ad)+`<div class="row" style="margin:0 2px 2px"><div class="rzs f1" style="margin:0;padding:0">${rozetler(j)}</div>${WEB&&!WEB.burada?`<button class="btn moz" data-moz="${esc(j.no)}" aria-live="polite">${I('arti')}<span>Mozilla'da aç</span></button>`:''}</div><div class="is">${govde(j,1)}</div>${p?`<button class="c mp yh" data-g="harita" data-a="${esc(j.no)}" aria-label="Haritada göster">${kutuHarita(enP()-28,170,[50,20,20,20],.86,j.no,p)}</button>`:''}${rs?`<p class="not"><b>Randevu girildi:</b> ${rdGun(rs.g)} ${esc(rs.s)}</p>`:''}<h2>İşi kapat ya da randevu gir</h2>${kpDug(j.no,'')}<a class="btn" href="${LISTE}">${I('dis')}TeknoDesk'te aç</a>`;
 },
@@ -1519,8 +1526,8 @@ hedef(){
   return bas('Hedef depo',L.length?`${L.length+1} depo ve teknisyen`:'')+islemKart('hedef')+(L.length?aramaKutu(hedefQ,'Ad, depo adı ya da depo kodu')+`<div id="lst">${LST.hedef()}</div>`:`<section class="gr">${hedefSatir('0778 Güneşli','0778')}</section><div class="c"><span class="w">Öteki depolar ve teknisyenler daha gelmedi</span><p class="l" style="margin-top:3px">Liste TeknoDesk'in stok transferi ekranından okunur. Mac'ten iste ya da o ekranı bir kez aç, liste bir iki dakika içinde burada görünür.</p></div>`)+
   (yol||D().ornek?'':`<button class="btn${L.length||MACNE[hm]?'':' p'}" data-basla="depolar">${I('cevir')}Listeyi Mac'ten ${L.length?'yenile':'iste'}</button><p class="l">${MACNE[hm]?`<span class="or">${MACNE[hm]}</span> `:''}${L.length?`Liste ${once(V.stok.depolar.t)} okundu. `:''}Mac formu açıp yalnız listeyi okur, bir şey seçmez ve göndermez.</p>`);
 },
-bankalar(no){const j=bul(no),{s:hedef,L}=j?bkSec(j):{L:[]};return bas('Tüm bankalar')+(j?`<div class="c bkIs"><p class="w">${esc(j.ad)}</p><p class="l">${esc([cihazAd(j),j.tip].filter(Boolean).join(', '))}</p></div>`:'')+(L.length?L.map(s=>bkSatir(j,s,s===hedef)).join('')+`<p class="bkNot">${I('kopya')}Kopyalamak için numaraya dokun</p>`:`<div class="c"><span class="w">${j?'Banka listesi daha gelmedi':'Bu iş artık açık değil'}</span>${j?"<p class=\"l\" style=\"margin-top:3px\">Mac, TeknoDesk'teki bankalar sayfasını okuyunca kendiliğinden gelir.</p>":''}</div>`)},
-ip(no){const j=no&&bul(no),b=j&&ipBanka(j);return bas(b?b[1]+' IP':'Banka IP listesi','Dokununca kopyalanır')+(j?`<div class="ipi">${ipIs(j)}${ipDiger(j)}</div><h2>IP rehberi</h2>`:'')+aramaKutu(ipQ,'Banka adı ya da IP')+`<div id="lst">${LST.ip()}</div>`},
+bankalar(no){const j=bulK(no),{s:hedef,L}=j?bkSec(j):{L:[]};return bas('Tüm bankalar')+(j?`<div class="c bkIs"><p class="w">${esc(j.ad)}</p><p class="l">${esc([cihazAd(j),j.tip].filter(Boolean).join(', '))}</p></div>`:'')+(L.length?L.map(s=>bkSatir(j,s,s===hedef)).join('')+`<p class="bkNot">${I('kopya')}Kopyalamak için numaraya dokun</p>`:`<div class="c"><span class="w">${j?'Banka listesi daha gelmedi':'Bu iş artık açık değil'}</span>${j?"<p class=\"l\" style=\"margin-top:3px\">Mac, TeknoDesk'teki bankalar sayfasını okuyunca kendiliğinden gelir.</p>":''}</div>`)},
+ip(no){const j=no&&bulK(no),b=j&&ipBanka(j);return bas(b?b[1]+' IP':'Banka IP listesi','Dokununca kopyalanır')+(j?`<div class="ipi">${ipIs(j)}${ipDiger(j)}</div><h2>IP rehberi</h2>`:'')+aramaKutu(ipQ,'Banka adı ya da IP')+`<div id="lst">${LST.ip()}</div>`},
 ara(){return bas('Ara')+aramaKutu(araQ,'İş, seri no, terminal, adres')+`<div id="lst">${LST.ara()}</div>`},
 depo(){
   const L=depo(),n=L.filter(c=>hazir[c.s]).length,g=c=>yasGrup(yas(c)),B=[['Dün alınan',L.filter(c=>g(c)==='dun')],['Eski tarihli',L.filter(c=>g(c)==='eski')],['Bugün ya da günü belli olmayan',L.filter(c=>!g(c))]].filter(x=>x[1].length);
@@ -1574,7 +1581,7 @@ function ciz(){
   if(kim===sonEkran&&document.activeElement?.id==='yadr'&&yzA.no)return cubuk();
   if(kim===sonEkran)kapHatirla(ad);
   const odak=kim===sonEkran&&document.activeElement?.closest('.kap')?.dataset.kap;
-  g.className=(ad==='harita'||ad==='nav'&&navVar()&&bul(a)&&yer(bul(a)))&&V.ozet?'tam':'';g.innerHTML=(V.ozet?E[ad]:E.panel)(a);sonEkran=kim;
+  g.className=(ad==='harita'||ad==='nav'&&navVar()&&bulK(a)&&yer(bulK(a)))&&V.ozet?'tam':'';g.innerHTML=(V.ozet?E[ad]:E.panel)(a);sonEkran=kim;
   if(odak)[...g.querySelectorAll('.kap')].find(e=>e.dataset.kap===odak)?.querySelector('summary').focus({preventScroll:true});
   g.querySelectorAll('.cp').forEach((e,i)=>{if(y[i])e.scrollLeft=y[i]});
   if(ad==='nav'&&$('#nc'))navi().ac(a);
