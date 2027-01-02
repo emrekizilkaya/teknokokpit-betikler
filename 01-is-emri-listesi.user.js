@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TeknoKokpit - İş Emri Listesi
 // @namespace    teknodesk-aktar
-// @version      6.0.23
+// @version      6.0.24
 // @updateURL    https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @downloadURL  https://raw.githubusercontent.com/emrekizilkaya/teknokokpit-betikler/main/01-is-emri-listesi.user.js
 // @description  Giriş, POS iş emri listesi, filtreler ve liste barkodu.
@@ -879,6 +879,7 @@ window.tsPencere=tsPencere;
 // Bölüm · Yenilikler (kullanıcı isteği ve seçimi B, 2027-01-01: "güncelleme gelince bana bildirilse, ekranda çıksa"). Yeni sürümden sonra iş listesinde bir kez çıkar, Tamam'a basana kadar durur.
 // Kullanıcının göreceği her değişiklikte başa bir satır eklenir: [tarih saat, kısa cümle]. Satır yoksa kart çıkmaz. iPhone paneli: 11 `YENILIK`.
 const TS_YENILIK=[
+['2027-01-02 12:55','Fotoğraf kamerası ikinci açılıştan sonra daha çabuk geliyor, telefonu oynatınca görüntü daha az takılmalı'],
 ['2027-01-02 12:15','Kapatılan işler listesinde işin adına dokununca adres, Git, Google, Yandex, cihaz ve açıklama çıkıyor'],
 ['2027-01-02 11:51','Servis formu yüklenince üstteki kutuda hemen "yüklendi" yazıyor, yeniden Yükle\'ye basman gerekmiyor'],
 ['2027-01-02 11:50','Seriyi depona çekerken SIM okutunca "Sim Kart" tiki kendiliğinden konuyor'],
@@ -1327,28 +1328,37 @@ function tsAnaArka(L){
     adaylar.find(x=>/^(back|rear) camera$|^arka kamera$/i.test(x.label));
 }
 async function tsKameraAkis(barkod,aktif,secim={},elle){
-  const m=navigator.mediaDevices,iste=id=>m.getUserMedia({audio:false,video:{...(!id?{facingMode:{ideal:'environment'}}:{deviceId:{exact:id}}),width:{ideal:1920},height:{ideal:1080}}});
+  const m=navigator.mediaDevices,iste=(id,[w,h]=[1920,1080])=>m.getUserMedia({audio:false,video:{...(!id?{facingMode:{ideal:'environment'}}:{deviceId:{exact:id}}),width:{ideal:w},height:{ideal:h},...(id&&h!==1080?{resizeMode:'none'}:{})}});
   if(barkod)return iste();
   // Android önceki kamerayı geç bırakır, hemen ardından açılan kamera "Starting videoinput failed" ile düşer. Yalnız bu geçici hata yeniden denenir.
-  const ac=async id=>{
-    for(let n=1;;n++)try{return await iste(id);}catch(e){
+  const ac=async(id,boy)=>{
+    for(let n=1;;n++)try{return await iste(id,boy);}catch(e){
       if(n>3||!aktif()||!/Abort|NotReadable/.test(e.name))throw e;
       await new Promise(r=>setTimeout(r,n*300));
     }
   };
   const anahtar='ts-foto-lens',kimlik=s=>s.getVideoTracks()[0]?.getSettings?.().deviceId;
+  // Yönü belirtilmeyen aygıtlar elle seçilebilir, otomatik seçim yalnız arka kameralar arasından yapılır.
+  const listele=async()=>{try{secim.liste=(await m.enumerateDevices()).filter(x=>x.kind==='videoinput'&&x.deviceId&&!/front|ön kamera|depth|facing user/i.test(x.label));}catch{secim.liste=[];}};
   let s,id=elle;
-  secim.uyari='';
+  secim.uyari='';secim.hazir=false;
   if(elle===undefined){
-    s=await ac();
-    if(!aktif())return s;
-    try{
-      // Yönü belirtilmeyen aygıtlar elle seçilebilir, otomatik seçim yalnız arka kameralar arasından yapılır.
-      secim.liste=(await m.enumerateDevices()).filter(x=>x.kind==='videoinput'&&x.deviceId&&!/front|ön kamera|depth|facing user/i.test(x.label));
-    }catch{secim.liste=[];}
-    if(!aktif())return s;
     let kayit;
     try{kayit=localStorage.getItem(anahtar);}catch{}
+    // Geçen açılışta bulunan lens ve boy doğrudan istenir, kamera bir kez açılır. Açılmazsa kayıt unutulur ve aşağıdaki yoldan yeniden bulunur.
+    const on=tsFotoAcilis(kayit);
+    if(on)try{
+      s=await ac(on.id,on.b);
+      if(kimlik(s)===on.id){secim.hazir=true;if(aktif())listele();return s;}
+      s.getTracks().forEach(t=>t.stop());
+    }catch(e){
+      if(!aktif()||/NotAllowed|Security/.test(e.name))throw e;
+    }
+    if(on)tsFotoUnut();
+    s=await ac();
+    if(!aktif())return s;
+    await listele();
+    if(!aktif())return s;
     // Barkod okuyucunun açtığı akışı koru. Benzer etiketler lens değiştirmek için yeterli değil.
     const mevcut=kimlik(s),etiket=[s.getVideoTracks()[0]?.label,secim.liste.find(x=>x.deviceId===mevcut)?.label].join(' ');
     const ultra=/ultra|0[.,][56]\s*[×x]/i.test(etiket);
@@ -1361,6 +1371,7 @@ async function tsKameraAkis(barkod,aktif,secim={},elle){
     s.getTracks().forEach(t=>t.stop());
   }else if(!elle){
     try{localStorage.removeItem(anahtar);}catch{}
+    tsFotoUnut();
     return tsKameraAkis(false,aktif,secim);
   }
   try{
@@ -1377,15 +1388,31 @@ async function tsKameraAkis(barkod,aktif,secim={},elle){
     return ac();
   }
 }
-// Fotoğraf 4:3 ve yüksek çözünürlüktedir: 16:9 görüntü sensörün kenarlarını keser. Boy açılışta istenmez, çünkü Firefox lensi istenen boya göre seçer ve geniş açıya geçebilir;
-// açık kameranın boyu değiştirilir. Uygun boy yoksa ilk görüntü kalır.
+// Fotoğraf 4:3'tür: 16:9 görüntü sensörün kenarlarını keser. Boy açılışta istenmez, çünkü Firefox lensi istenen boya göre seçer ve geniş açıya geçebilir; açık kameranın boyu değiştirilir.
+// Önizleme de bu boyda akar ve Firefox her kareyi tam boyda kopyalar: 5 megapikselde telefon yetişemiyor, görüntü takılıyordu (kullanıcı, 2027-01-02). Bu yüzden 1440 satırlık en küçük 4:3 boy seçilir.
+// exact boy kamerada yoksa kamera kapatılmadan geri çevrilir; hiçbiri yoksa en yakın boy denenir, o da yoksa ilk görüntü kalır.
 async function tsFotoBoy(iz,aktif){
   if(typeof iz?.applyConstraints!=='function')return;
   const iyi=()=>{const {width:w,height:h}=iz.getSettings?.()||{},k=Math.min(w,h);return k>=1440&&Math.abs(Math.max(w,h)/k-4/3)<.03;};
+  for(const [w,h] of [[1920,1440],[2048,1536],[2560,1920],[2592,1944],[3264,2448],[4000,3000]]){
+    if(iyi()||!aktif())return;
+    try{await iz.applyConstraints({width:{exact:w},height:{exact:h},resizeMode:'none'});}catch{}
+  }
   for(const [w,h] of [[2592,1944],[3264,2448],[4000,3000],[1920,1440],[1920,1080]]){
     if(iyi()||!aktif())return;
     try{await iz.applyConstraints({width:{ideal:w},height:{ideal:h}});}catch{}
   }
+}
+// Firefox her boy ya da lens değişikliğinde kamerayı kapatıp baştan açar. İlk açılışta bulunan lens ve boy bu telefonda saklanır, sonraki açılış tek seferde olur.
+// {id, b:[en,boy], l: elle seçilen lens ya da '', t}. 30 gün, 4:3 bulunamadıysa bir gün geçerlidir.
+const TS_FOTO_ACILIS='ts-foto-acilis';
+function tsFotoAcilis(lens){
+  try{const k=JSON.parse(localStorage.getItem(TS_FOTO_ACILIS)),[w,h]=k.b;return k.id&&w>0&&h>0&&k.l===(lens||'')&&Date.now()-k.t<(h>=1440?30:1)*864e5?k:null;}catch{return null;}
+}
+function tsFotoUnut(){try{localStorage.removeItem(TS_FOTO_ACILIS);}catch{}}
+function tsFotoHatirla(iz,secim){
+  const {deviceId:id,width:w,height:h}=iz.getSettings?.()||{};if(!id||!w||!h||secim.uyari)return;
+  try{localStorage.setItem(TS_FOTO_ACILIS,JSON.stringify({id,b:[Math.max(w,h),Math.min(w,h)],l:localStorage.getItem('ts-foto-lens')||'',t:Date.now()}));}catch{}
 }
 function tsKareAl(v,c,z){
   const W=v.videoWidth,H=v.videoHeight,w=c.width=Math.round(W/z),h=c.height=Math.round(H/z);
@@ -1533,6 +1560,11 @@ function tsKameraAc(tur,o){
     const ac=elle=>{const benim=++nesil;yaz('Kamera açılıyor…');tsKameraAkis(barkod,()=>!bitti&&benim===nesil,secim,elle).then(async s=>{
       if(bitti||benim!==nesil){s.getTracks().forEach(t=>t.stop());return;}
       akis=s;iz=s.getVideoTracks()[0];iz.addEventListener('ended',()=>{if(!bitti&&benim===nesil)hata('Kamera kapandı. Pencereyi kapatıp yeniden aç.');});
+      // Hatırlanan ayarla kare hiç gelmezse play() da bitmez; kayıt silinir, kamera eski yoldan açılır.
+      if(secim.hazir&&v.requestVideoFrameCallback){
+        let kare=false;v.requestVideoFrameCallback(()=>{kare=true;});
+        setTimeout(()=>{if(kare||bitti||benim!==nesil||akis!==s||document.hidden)return;tsFotoUnut();sondur();ac(elle);},3000);
+      }
       v.srcObject=s;try{await v.play();}catch(e){}
       if(bitti||benim!==nesil)return;
       if(!barkod){
@@ -1541,14 +1573,15 @@ function tsKameraAc(tur,o){
           const z=iz.getCapabilities?.().zoom;
           if(z?.min<=1&&z.max>=1&&iz.getSettings?.().zoom<1)await iz.applyConstraints({zoom:1});
         }catch{}
-        if(!secim.boysuz)await tsFotoBoy(iz,()=>!bitti&&benim===nesil);
+        if(!secim.boysuz&&!secim.hazir)await tsFotoBoy(iz,()=>!bitti&&benim===nesil);
         if(bitti||benim!==nesil)return;
         // Boy değişince görüntü donduysa kamera ilk haliyle yeniden açılır.
-        if(!secim.boysuz&&v.requestVideoFrameCallback&&!await new Promise(r=>{v.requestVideoFrameCallback(()=>r(true));setTimeout(r,3000);})){
+        if(!secim.boysuz&&!secim.hazir&&v.requestVideoFrameCallback&&!await new Promise(r=>{v.requestVideoFrameCallback(()=>r(true));setTimeout(r,3000);})){
           if(bitti||benim!==nesil)return;
           secim.boysuz=true;sondur();ac(elle);return;
         }
         if(bitti||benim!==nesil)return;
+        if(!secim.hazir)tsFotoHatirla(iz,secim);
       }
       tsKameraIsik(iz,isik,t=>{if(!bitti&&benim===nesil&&barkod){sus=performance.now()+4000;yaz(t,'hata');harici.hidden=!dokunmatik;}});
       if(harici)harici.hidden=!dokunmatik||!isik.hidden;
